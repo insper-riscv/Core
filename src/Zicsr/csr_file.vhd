@@ -192,6 +192,8 @@ architecture rtl of csr_file is
     signal old_value        : word_t;
     -- Novo valor calculado para escrita pela operação CSR (RW, RS ou RC).
     signal new_value        : word_t;
+    -- Dado de escrita do banco do Zihpm: a modificação sobre a leitura do próprio banco.
+    signal hpm_wdata        : word_t;
     -- Indica se o endereço i_addr corresponde a um CSR reconhecido pelo hardware.
     signal is_known_addr    : std_logic;
     -- Indica se o endereço i_addr pertence à faixa somente-leitura (bits [11:10] = "11").
@@ -394,6 +396,13 @@ begin
         i_wdata when CSR_OP_WRITE,
         old_value or i_wdata when CSR_OP_SET,
         old_value and (not i_wdata) when others;
+
+    -- Uma escrita no banco do Zihpm só pode ler o próprio banco, então o valor antigo dela sai de bank_rdata: o
+    -- caminho do minstret (vai-um, retirada pendente e seleção de leitura) não chega aos contadores de eventos.
+    with i_op(1 downto 0) select hpm_wdata <=
+        i_wdata when CSR_OP_WRITE,
+        bank_rdata or i_wdata when CSR_OP_SET,
+        bank_rdata and (not i_wdata) when others;
 
     has_write_effect <= '1' when (i_op(1 downto 0) = CSR_OP_WRITE or i_src_zero = '0') else '0';
     is_read_only     <= '1' when i_addr(11 downto 10) = CSR_ADDR_READ_ONLY else '0';
@@ -792,7 +801,7 @@ begin
                 i_sel_lo      => in_lo_range,
                 i_sel_hi      => in_hi_range,
                 i_we          => hpm_we,
-                i_wdata       => new_value,
+                i_wdata       => hpm_wdata,
                 o_rdata       => bank_rdata,
                 o_ovf_irq     => ovf_irq
             );
