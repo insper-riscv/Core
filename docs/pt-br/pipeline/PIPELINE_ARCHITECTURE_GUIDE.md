@@ -102,7 +102,7 @@ No estágio EX:
 
 A codificação do código de operação e o somador-subtrator compartilhado estão descritos em [ULA.md](../ISA/I/ULA.md).
 
-4. **Seleção do resultado de EX:** o sinal `ex_alu_mux_result` escolhe entre `ex_muldiv_result` (`i_is_muldiv = '1'`), `csr_rdata` (`i_is_csr = '1'`) e `ex_alu_result`. Em seguida, `u_mux_ex_final` (`mux_2x1`) seleciona entre `ex_alu_mux_result` (`i_sel_pc4_alu = '0'`) e `i_pc4` (`i_sel_pc4_alu = '1'`, usado em `JAL` e `JALR`).
+4. **Seleção do resultado de EX:** as fontes que não são a ULA são reunidas em paralelo, com a prioridade PC + 4 (`JAL` e `JALR`), multiplicador e divisor, CSR e Zicond. O resultado da ULA, o último a ficar pronto, entra só num E-OU final, habilitado quando nenhuma das outras fontes vale.
 5. **Alinhamento de Store (`store_manager`):** desloca `ex_fwd_rs2_val` para as lanes de byte correspondentes a `ex_alu_result(1 downto 0)` e gera a máscara de 4 bits `o_store_byte_mask` (`"1111"` para `SW`, `"0011"`/`"1100"` para `SH` e `"0001"`/`"0010"`/`"0100"`/`"1000"` para `SB`).
 
 ### 2.4. Estágio 4: Acesso à Memória de Dados (`stage_mem`)

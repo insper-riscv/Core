@@ -69,7 +69,9 @@ Conditional branches, unconditional jumps, exceptions, and `FENCE.I` barriers ar
 | 3 | `PC_SRC_BRANCH` (`"01"`) | `i_branch_target` = $\text{PC} + \text{imm}$, computed by the dedicated branch adder | `i_ex_branch_taken = '1'` (`i_valid = '1'` with `OPCODE_JAL` or satisfied `OPCODE_BRANCH`) |
 | 4 (default) | `PC_SRC_PC4` (`"00"`) | $\text{PC} + 4$ | Normal sequential flow |
 
-When a branch or jump is taken while the pipeline is advancing (`pipe_run = '1'`), or when a trap, `MRET`, or `FENCE.I` occurs, `reg_if_id` and `reg_id_ex` receive `i_flush = '1'`, discarding the two speculatively fetched instructions.
+A taken branch or jump is resolved in EX and applied in the following cycle. When it leaves EX while the pipeline is advancing (`pipe_run = '1'`) and without a trap, the `core` registers the decision and the target (of the `JALR` or of the branch and `JAL`), and in the following cycle the PC loads that target through the branch input and `reg_if_id`, `reg_id_ex` and `reg_ex_mem` receive `i_flush = '1'`, discarding the three wrong-path instructions. Trap, `MRET` and `FENCE.I` empty `reg_if_id` and `reg_id_ex` in the same cycle.
+
+Two instructions spend one wait cycle in EX, which stops the whole pipeline. One is any CSR instruction, because the value read comes from a register. The other is the conditional branch whose target is not a multiple of 4, so that the address exception uses the registered condition.
 
 ### 2.4. Global Multi-Cycle Stall Coordination
 

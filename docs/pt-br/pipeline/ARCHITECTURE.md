@@ -69,7 +69,9 @@ A resolução de desvios condicionais, saltos incondicionais, exceções e barre
 | 3 | `PC_SRC_BRANCH` (`"01"`) | `i_branch_target` = $\text{PC} + \text{imm}$, calculado pelo somador dedicado de branch | `i_ex_branch_taken = '1'` (`i_valid = '1'` com `OPCODE_JAL` ou `OPCODE_BRANCH` satisfeito) |
 | 4 (padrão) | `PC_SRC_PC4` (`"00"`) | $\text{PC} + 4$ | Fluxo sequencial normal |
 
-Quando um desvio ou salto é tomado com o pipeline em avanço (`pipe_run = '1'`), ou quando ocorre trap, `MRET` ou `FENCE.I`, os registradores `reg_if_id` e `reg_id_ex` recebem `i_flush = '1'`, descartando as duas instruções buscadas especulativamente.
+O desvio ou salto tomado é resolvido em EX e aplicado no ciclo seguinte. Quando ele deixa EX com o pipeline em avanço (`pipe_run = '1'`) e sem trap, o `core` registra a decisão e o alvo (do `JALR` ou do desvio e `JAL`), e no ciclo seguinte o PC carrega esse alvo pela entrada de desvio e os registradores `reg_if_id`, `reg_id_ex` e `reg_ex_mem` recebem `i_flush = '1'`, descartando as três instruções do caminho errado. Trap, `MRET` e `FENCE.I` esvaziam `reg_if_id` e `reg_id_ex` no próprio ciclo.
+
+Duas instruções gastam um ciclo de espera em EX, que para o pipeline inteiro. Uma é qualquer instrução CSR, porque o valor lido sai de um registrador. A outra é o desvio condicional cujo alvo não é múltiplo de 4, para que a exceção de endereço use a condição registrada.
 
 ### 2.4. Coordenação Global de Stalls Multiciclo
 

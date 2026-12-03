@@ -77,7 +77,7 @@ Branches and jumps resolve in EX, under the assume-not-taken policy.
 | `JALR` | $(x[rs1] + \text{imm}_I) \land \texttt{0xFFFFFFFE}$, in the ALU | Always taken |
 | `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, in the branch adder | ALU `o_branch` |
 
-`JAL` and `JALR` write $\text{pc} + 4$ to `rd` through the normal EX result path. When a branch or jump is taken, the IF/ID and ID/EX registers are discarded, which costs two cycles. The `pc` selector and its priority are in [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.3.
+`JAL` and `JALR` write $\text{pc} + 4$ to `rd` through the normal EX result path. When a branch or jump is taken, the IF/ID, ID/EX and EX/MEM registers are discarded in the following cycle, which costs three cycles. The `pc` selector and its priority are in [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.3.
 
 ## 7. Data-Memory Access
 
