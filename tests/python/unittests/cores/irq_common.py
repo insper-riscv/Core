@@ -334,6 +334,9 @@ def group_choices(options):
 
 def emit_tail(prog):
     """Guarda os resultados na RAM e sinaliza o fim do programa."""
+    # Sem interrupções daqui em diante: uma tomada depois da leitura do
+    # ponteiro do registro deixaria uma entrada a mais que ele.
+    prog.emit(csrrci(0, MSTATUS, MIE_BIT), "mstatus")
     prog.emit(addi(14, 0, 1))
     prog.emit(lw(13, 20, 0))
     prog.emit(csrrs(5, MSCRATCH, 0))
