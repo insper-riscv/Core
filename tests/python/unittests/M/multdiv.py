@@ -47,11 +47,15 @@ def _multiply(op, a, b):
 
 def _divide(op, a, b):
     """Return the divide result of the operation, as 32 bits."""
-    sa, sb = _signed(a), _signed(b)
     if b == 0:
         return MASK if op in ("div", "divu") else a
     if op in ("divu", "remu"):
         return (a // b if op == "divu" else a % b) & MASK
+    return _divide_signed(op, _signed(a), _signed(b))
+
+
+def _divide_signed(op, sa, sb):
+    """Return the result of a signed divide by a non-zero divisor."""
     if sa == -(1 << 31) and sb == -1:
         return 0x80000000 if op == "div" else 0
     quotient = abs(sa) // abs(sb)
