@@ -173,8 +173,10 @@ architecture rtl of reg_ex_mem is
     signal r_in_main    : std_logic    := '0';
     -- O endereço está na última palavra de uma região (a seguinte é de outra).
     signal r_last       : std_logic    := '0';
-    -- O endereço registrado aceita escrita no mapa.
-    signal r_ok_wr      : std_logic    := '1';
+    -- O endereço registrado está na BOOT_MEMORY, que não aceita escrita.
+    signal r_ro_boot    : std_logic    := '0';
+    -- O endereço registrado está na FLASH, que não aceita escrita.
+    signal r_ro_flash   : std_logic    := '0';
     -- O acesso registrado cruza a palavra.
     signal r_cross      : std_logic    := '0';
     -- O acesso registrado é exceção de endereço se estiver na última palavra da região da memória principal.
@@ -194,8 +196,10 @@ architecture rtl of reg_ex_mem is
     signal in_in_main  : std_logic;
     -- Entrada de r_last, decodificada do resultado da ULA.
     signal in_last     : std_logic;
-    -- Entrada de r_ok_wr, decodificada do resultado da ULA.
-    signal in_ok_wr    : std_logic;
+    -- Entrada de r_ro_boot, decodificada do resultado da ULA.
+    signal in_ro_boot  : std_logic;
+    -- Entrada de r_ro_flash, decodificada do resultado da ULA.
+    signal in_ro_flash : std_logic;
     -- Entrada de r_cross, decidida pelos controles do acesso e pelo byte do endereço efetivo.
     signal in_cross    : std_logic;
     -- Entrada de r_ea_xlast, decidida pelo funct3, pelos controles e pelos dois bits baixos do endereço efetivo.
@@ -229,15 +233,18 @@ begin
     in_in_main  <= '1' when is_main_addr(unsigned(i_ea)) else '0';
     in_last     <= '1' when is_last_word(unsigned(i_ea)) else '0';
 
-    -- A validade do endereço para escrita no mapa do núcleo sai de EX como a classificação, para o estágio MEM só
-    -- conferir o bit. O endereço que nenhuma região atende não é recusado aqui: a porta externa responde erro.
+    -- A validade do endereço para escrita no mapa do núcleo sai de EX como a classificação: um bit por região só de
+    -- leitura, cada um com a sua comparação, juntados depois dos registradores. O endereço que nenhuma região atende
+    -- não é recusado aqui: a porta externa responde erro.
 
     gen_faults : if HAS_ACCESS_FAULTS generate
-        in_ok_wr <= '1' when addr_writable(unsigned(i_ea)) else '0';
+        in_ro_boot  <= '1' when is_boot_addr(unsigned(i_ea)) else '0';
+        in_ro_flash <= '1' when is_flash_addr(unsigned(i_ea)) else '0';
     end generate gen_faults;
 
     gen_no_faults : if not HAS_ACCESS_FAULTS generate
-        in_ok_wr <= '1';
+        in_ro_boot  <= '0';
+        in_ro_flash <= '0';
     end generate gen_no_faults;
 
     -- O cruzamento da palavra também sai de EX e fica registrado: o estágio MEM só confere o bit.
@@ -295,7 +302,8 @@ begin
                 r_is_bus_mem <= '0';
                 r_in_main    <= '0';
                 r_last       <= '0';
-                r_ok_wr      <= '1';
+                r_ro_boot    <= '0';
+                r_ro_flash   <= '0';
                 r_cross      <= '0';
                 r_ea_xlast   <= '0';
                 r_ea_unal    <= '0';
@@ -316,7 +324,8 @@ begin
                 r_is_bus_mem <= in_is_bus_mem;
                 r_in_main    <= in_in_main;
                 r_last       <= in_last;
-                r_ok_wr      <= in_ok_wr;
+                r_ro_boot    <= in_ro_boot;
+                r_ro_flash   <= in_ro_flash;
                 r_cross      <= in_cross;
                 r_ea_xlast   <= in_ea_xlast;
                 r_ea_unal    <= in_ea_unal;
@@ -363,7 +372,7 @@ begin
     -- As duas palavras de um acesso que cruza ficam na mesma região quando o endereço está na memória principal e não
     -- na última palavra dela; a combinação sai em MEM, um nível depois dos registradores.
     o_same_region <= r_in_main and (not r_last);
-    o_ok_wr       <= r_ok_wr;
+    o_ok_wr       <= not (r_ro_boot or r_ro_flash);
     o_cross       <= r_cross;
     o_ea_xlast    <= r_ea_xlast;
     o_ea_unal     <= r_ea_unal;
