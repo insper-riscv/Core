@@ -572,7 +572,7 @@ begin
         -- (a soma da ULA) só alimenta mtval, então a causa 0 não espera a ULA.
         jalr_target_bit1 <= ex_alu_op_a(1) xor ex_alu_op_b(1) xor (ex_alu_op_a(0) and ex_alu_op_b(0));
         ex_cf_bit1       <= jalr_target_bit1 when jalr_taken_int = '1' else branch_target_int(1);
-        ex_cf_target_hi  <= ex_alu_result((XLEN - 1) downto 2) when jalr_taken_int = '1' else
+        ex_cf_target_hi  <= ex_sum((XLEN - 1) downto 2) when jalr_taken_int = '1' else
                           branch_target_int((XLEN - 1) downto 2);
 
         ex_cf_taken  <= cf_trap_taken;
@@ -728,9 +728,9 @@ begin
 
     jalr_taken_int <= i_valid when i_opcode = OPCODE_JALR else '0';
 
-    -- O endereço alvo de JALR ((rs1 + imm) & ~1) já é calculado por u_alu via ALU_JALR.
     o_branch_target <= branch_target_int;
-    o_jalr_target   <= ex_alu_result;
+    -- O alvo do JALR, (rs1 + imm) & ~1, sai direto do somador, sem a seleção do resultado da ULA.
+    o_jalr_target   <= ex_sum((XLEN - 1) downto 1) & '0';
     o_alu_result    <= ex_alu_result;
     o_ea            <= ex_sum;
     o_branch_taken  <= branch_taken_int;
