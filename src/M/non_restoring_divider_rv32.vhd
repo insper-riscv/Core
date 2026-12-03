@@ -117,6 +117,7 @@ begin
         if rising_edge(i_clk) then
             if i_rst = '1' then
                 state        <= S_IDLE;
+                start_inhibit <= '0';
                 rem_reg      <= (others => '0');
                 quot_reg     <= (others => '0');
                 div_reg      <= (others => '0');

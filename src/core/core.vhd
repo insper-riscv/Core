@@ -539,7 +539,11 @@ begin
     begin
 
         if rising_edge(i_clk) then
-            mis_stall_q <= mis_stall;
+            if i_rst = '1' then
+                mis_stall_q <= '0';
+            else
+                mis_stall_q <= mis_stall;
+            end if;
         end if;
 
     end process p_mis_stall_proc;
