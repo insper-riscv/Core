@@ -92,7 +92,9 @@ entity csr_file is
         -- O CSR time espelha o mtime que a plataforma entrega em i_mtime (o CLINT), no lugar do contador próprio.
         time_external       : boolean                             := false;
         -- O valor lido de qualquer CSR sai de um registrador e vale um ciclo depois (o_bank_read pede a espera): o
-        -- caminho dos contadores e da seleção de leitura não chega ao resultado de EX nem à escrita no mesmo ciclo.
+        -- caminho dos contadores e da seleção de leitura não chega ao resultado de EX nem à escrita no mesmo ciclo. O
+        -- reconhecimento do endereço (o_illegal e a habilitação de escrita) também sai de um registrador, então
+        -- o_illegal só vale a partir do segundo ciclo com o mesmo i_addr.
         registered_rdata : boolean                             := false;
         -- A leitura do banco do Zihpm sai de um registrador: o_bank_read avisa que o endereço é do banco e que o valor
         -- lido só vale um ciclo depois de o endereço aparecer.
@@ -205,6 +207,10 @@ architecture rtl of csr_file is
     signal hpm_wdata        : word_t;
     -- Indica se o endereço i_addr corresponde a um CSR reconhecido pelo hardware.
     signal is_known_addr    : std_logic;
+    -- O mesmo, como a ilegalidade e a escrita o usam: registrado com registered_rdata.
+    signal known_use        : std_logic;
+    -- is_known_addr capturado na borda anterior (registered_rdata).
+    signal known_q          : std_logic := '0';
     -- Indica se o endereço i_addr pertence à faixa somente-leitura (bits [11:10] = "11").
     signal is_read_only     : std_logic;
     -- Indica se a instrução CSR produz efeito de escrita (CSRRW ou fonte não nula).
@@ -391,6 +397,7 @@ begin
 
     gen_rdata_comb : if not registered_rdata generate
         old_value <= direct_value or ext_value;
+        known_use <= is_known_addr;
     end generate gen_rdata_comb;
 
     gen_rdata_reg : if registered_rdata generate
@@ -407,6 +414,19 @@ begin
         end process p_direct_reg;
 
         old_value <= direct_q or ext_value;
+
+        -- Toda instrução CSR espera um ciclo com o endereço parado, então o reconhecimento do endereço também sai de um
+        -- registrador: a comparação do endereço não segue pelo detector de trap até a escrita dos contadores.
+        p_known_reg : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                known_q <= is_known_addr;
+            end if;
+
+        end process p_known_reg;
+
+        known_use <= known_q;
 
     end generate gen_rdata_reg;
 
@@ -438,9 +458,9 @@ begin
 
     has_write_effect <= '1' when (i_op(1 downto 0) = CSR_OP_WRITE or i_src_zero = '0') else '0';
     is_read_only     <= '1' when i_addr(11 downto 10) = CSR_ADDR_READ_ONLY else '0';
-    o_illegal        <= (not is_known_addr) or (has_write_effect and is_read_only);
+    o_illegal        <= (not known_use) or (has_write_effect and is_read_only);
 
-    csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and is_known_addr = '1' and
+    csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and known_use = '1' and
                                     is_read_only = '0') else
                        '0';
 
