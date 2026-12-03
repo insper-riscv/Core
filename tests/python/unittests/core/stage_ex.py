@@ -224,9 +224,9 @@ async def test_branch_decisions_and_targets(dut):
         )
         check_equal(seen["jalr_taken"], valid, (index, "jalr"))
         check_equal(seen["branch_taken"], 0, (index, "jalr"))
-        check_equal(
-            seen["jalr_target"], (a + b) & MASK32, (index, "jalr alvo")
-        )
+        # o estágio zera o bit 0 do alvo em qualquer operação da ULA
+        target = (a + b) & MASK32 & ~1
+        check_equal(seen["jalr_target"], target, (index, "jalr alvo"))
 
 
 @cocotb.test()

@@ -91,6 +91,11 @@ entity csr_file is
         hpm_width           : natural range 0 to 64               := 64;
         -- O CSR time espelha o mtime que a plataforma entrega em i_mtime (o CLINT), no lugar do contador próprio.
         time_external       : boolean                             := false;
+        -- O valor lido de qualquer CSR sai de um registrador e vale um ciclo depois (o_bank_read pede a espera): o
+        -- caminho dos contadores e da seleção de leitura não chega ao resultado de EX nem à escrita no mesmo ciclo. O
+        -- reconhecimento do endereço (o_illegal e a habilitação de escrita) também sai de um registrador, então
+        -- o_illegal só vale a partir do segundo ciclo com o mesmo i_addr.
+        registered_rdata : boolean                             := false;
         -- A leitura do banco do Zihpm sai de um registrador: o_bank_read avisa que o endereço é do banco e que o valor
         -- lido só vale um ciclo depois de o endereço aparecer.
         hpm_registered_read : boolean                             := false;
@@ -190,10 +195,22 @@ architecture rtl of csr_file is
     signal misa_value       : word_t;
     -- Valor lido combinacionalmente do CSR selecionado por i_addr.
     signal old_value        : word_t;
+    -- Leitura do endereço fora do banco do Zihpm e do mcountinhibit (esses chegam por ext_value).
+    signal direct_value : word_t;
+    -- A mesma leitura, registrada (registered_rdata).
+    signal direct_q : word_t := (others => '0');
+    -- O endereço pede a espera da leitura registrada do banco.
+    signal bank_read_req : std_logic;
     -- Novo valor calculado para escrita pela operação CSR (RW, RS ou RC).
     signal new_value        : word_t;
+    -- Dado de escrita do banco do Zihpm: a modificação sobre a leitura do próprio banco.
+    signal hpm_wdata        : word_t;
     -- Indica se o endereço i_addr corresponde a um CSR reconhecido pelo hardware.
     signal is_known_addr    : std_logic;
+    -- O mesmo, como a ilegalidade e a escrita o usam: registrado com registered_rdata.
+    signal known_use        : std_logic;
+    -- is_known_addr capturado na borda anterior (registered_rdata).
+    signal known_q          : std_logic := '0';
     -- Indica se o endereço i_addr pertence à faixa somente-leitura (bits [11:10] = "11").
     signal is_read_only     : std_logic;
     -- Indica se a instrução CSR produz efeito de escrita (CSRRW ou fonte não nula).
@@ -366,7 +383,7 @@ begin
     mstatus_value <= (12 => '1', 11 => '1', 7 => mstatus_mpie, 3 => mstatus_mie, others => '0');
 
     -- Seleção combinacional de leitura do CSR.
-    with i_addr select old_value <=
+    with i_addr select direct_value <=
         mstatus_value when ADDR_MSTATUS,
         misa_value when ADDR_MISA,
         mtvec_value when ADDR_MTVEC,
@@ -376,7 +393,44 @@ begin
         mtval_reg when ADDR_MTVAL,
         mie_value when ADDR_MIE,
         mip_value when ADDR_MIP,
-        cntr_value or ext_value when others;
+        cntr_value when others;
+
+    gen_rdata_comb : if not registered_rdata generate
+        old_value <= direct_value or ext_value;
+        known_use <= is_known_addr;
+    end generate gen_rdata_comb;
+
+    gen_rdata_reg : if registered_rdata generate
+    begin
+
+        -- Dado sem reset: só é usado no ciclo seguinte à captura, durante a espera.
+        p_direct_reg : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                direct_q <= direct_value;
+            end if;
+
+        end process p_direct_reg;
+
+        old_value <= direct_q or ext_value;
+
+        -- Toda instrução CSR espera um ciclo com o endereço parado, então o reconhecimento do endereço também sai de um
+        -- registrador: a comparação do endereço não segue pelo detector de trap até a escrita dos contadores.
+        p_known_reg : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                known_q <= is_known_addr;
+            end if;
+
+        end process p_known_reg;
+
+        known_use <= known_q;
+
+    end generate gen_rdata_reg;
+
+    o_bank_read <= '1' when registered_rdata else bank_read_req;
 
     with i_addr select is_known_addr <=
         '1' when ADDR_MSTATUS | ADDR_MISA | ADDR_MIE | ADDR_MTVEC | ADDR_MSTATUSH |
@@ -395,11 +449,18 @@ begin
         old_value or i_wdata when CSR_OP_SET,
         old_value and (not i_wdata) when others;
 
+    -- Uma escrita no banco do Zihpm só pode ler o próprio banco, então o valor antigo dela sai de bank_rdata: o
+    -- caminho do minstret (vai-um, retirada pendente e seleção de leitura) não chega aos contadores de eventos.
+    with i_op(1 downto 0) select hpm_wdata <=
+        i_wdata when CSR_OP_WRITE,
+        bank_rdata or i_wdata when CSR_OP_SET,
+        bank_rdata and (not i_wdata) when others;
+
     has_write_effect <= '1' when (i_op(1 downto 0) = CSR_OP_WRITE or i_src_zero = '0') else '0';
     is_read_only     <= '1' when i_addr(11 downto 10) = CSR_ADDR_READ_ONLY else '0';
-    o_illegal        <= (not is_known_addr) or (has_write_effect and is_read_only);
+    o_illegal        <= (not known_use) or (has_write_effect and is_read_only);
 
-    csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and is_known_addr = '1' and
+    csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and known_use = '1' and
                                     is_read_only = '0') else
                        '0';
 
@@ -792,7 +853,7 @@ begin
                 i_sel_lo      => in_lo_range,
                 i_sel_hi      => in_hi_range,
                 i_we          => hpm_we,
-                i_wdata       => new_value,
+                i_wdata       => hpm_wdata,
                 o_rdata       => bank_rdata,
                 o_ovf_irq     => ovf_irq
             );
@@ -800,13 +861,13 @@ begin
         is_ext_addr <= is_inhibit_addr or
                        (idx_is_hpm and (in_event_range or in_lo_range or in_hi_range or
                                            (to_sl(HAS_SSCOF) and in_eventh_range)));
-        o_bank_read <= is_ext_addr when hpm_registered_read else '0';
+        bank_read_req <= is_ext_addr when hpm_registered_read else '0';
     end generate gen_zihpm;
 
     gen_no_zihpm : if not HAS_ZIHPM generate
         ovf_irq     <= '0';
         bank_rdata  <= (others => '0');
-        o_bank_read <= '0';
+        bank_read_req <= '0';
         is_ext_addr <= is_inhibit_addr and to_sl(HAS_ZICNTR);
     end generate gen_no_zihpm;
 

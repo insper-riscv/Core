@@ -77,7 +77,7 @@ Os desvios e saltos são resolvidos em EX, sob a política de assumir desvio nã
 | `JALR` | $(x[rs1] + \text{imm}_I) \land \texttt{0xFFFFFFFE}$, na ULA | Sempre tomado |
 | `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, no somador de desvio | `o_branch` da ULA |
 
-`JAL` e `JALR` gravam $\text{pc} + 4$ em `rd` pelo caminho normal do resultado de EX. Quando um desvio ou salto é tomado, os registradores IF/ID e ID/EX são descartados, o que custa dois ciclos. O seletor de `pc` e sua prioridade estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.3.
+`JAL` e `JALR` gravam $\text{pc} + 4$ em `rd` pelo caminho normal do resultado de EX. Quando um desvio ou salto é tomado, os registradores IF/ID, ID/EX e EX/MEM são descartados no ciclo seguinte, o que custa três ciclos. O seletor de `pc` e sua prioridade estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.3.
 
 ## 7. Acesso à Memória de Dados
 

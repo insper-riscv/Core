@@ -16,6 +16,8 @@
 // address the property asks about: mepc, mcause and mtval are written one cycle after the trap, from the trap
 // registers of the CSR bank. No other instruction is constrained. The properties depend only on the state at t and
 // t + 1, so they are proven by induction.
+// Every CSR read costs one wait cycle (the value comes from a register): the pipeline holds the instruction while the
+// stage asks for it (o_csr_wait), and the cycles counted above are the ones without a wait.
 module props (input clk);
   (* anyseq *) wire reset, base_run, pipe_run, valid, valid_raw, retire, sel_pc4_alu, sel_rs2_imm, sel_pc_rs1;
   (* anyseq *) wire is_muldiv, is_csr, illegal, irq_sw, irq_tm, irq_ex, dc_done;
@@ -29,6 +31,7 @@ module props (input clk);
   wire [3:0] store_mask;
   wire branch_taken, jalr_taken, trap_take, trap_sig, mret_take, fencei_take, fencei_inval, fencei_busy, dc_flush;
   wire muldiv_stall, muldiv_fused;
+  wire csr_wait;
 
   // The SYSTEM classes the ID stage decodes and registers (ECALL, EBREAK, MRET, WFI, SYSTEM illegal): the decode of the
   // fields of the instruction, as stage_id writes it, so the proof sees the flags the pipeline would hand to EX.
@@ -58,7 +61,7 @@ module props (input clk);
     .o_jalr_target(jalr_target), .o_redirect_pc(redirect_pc), .o_trap_take(trap_take), .o_trap_sig(trap_sig),
     .o_trap_sig_cause(sig_cause), .o_trap_sig_pc(sig_pc), .o_mret_take(mret_take), .o_fencei_take(fencei_take),
     .o_fencei_inval(fencei_inval), .o_fencei_busy(fencei_busy), .o_dc_flush(dc_flush),
-    .o_muldiv_stall(muldiv_stall), .o_muldiv_fused(muldiv_fused));
+    .o_muldiv_stall(muldiv_stall), .o_muldiv_fused(muldiv_fused), .o_csr_wait(csr_wait));
 
   localparam [6:0] SYSTEM = 7'b1110011, OP_IMM = 7'b0010011;
 
@@ -68,6 +71,14 @@ module props (input clk);
   // The pipeline advances only when EX and MEM are free, and the core has no multiplier here.
   always @(*) assume (!pipe_run || base_run);
   always @(*) assume (!is_muldiv);
+
+  // The core stalls the whole pipeline while the stage asks for the wait, and the instruction in EX stays as it is.
+  always @(*) if (csr_wait) assume (!pipe_run && !base_run);
+  reg p_wait = 0;
+  reg [59:0] p_instr = 0;
+  wire [59:0] instr = {valid, valid_raw, is_csr, illegal, sel_pc4_alu, opcode, funct3, rs1_idx, rd_idx, imm[11:0], pc[31:13]};
+  always @(posedge clk) begin p_wait <= csr_wait && !reset; p_instr <= instr; end
+  always @(*) if (f_past && p_wait && !reset) assume (instr == p_instr);
 
   // What the previous cycle (t) was.
   reg p_reset = 1, p_take = 0, p_irq_sw = 0, p_irq_tm = 0, p_irq_ex = 0;
@@ -83,7 +94,7 @@ module props (input clk);
   wire csr_op = is_csr && opcode == SYSTEM && funct3 != 3'b000 && funct3 != 3'b100;
   wire csr_target = imm[11:0] == 12'h340 || imm[11:0] == 12'h304 || imm[11:0] == 12'h305;
   wire plain_now = valid && pipe_run && opcode == OP_IMM && !is_csr && !illegal && !sel_pc4_alu;
-  wire csrw_now = valid && pipe_run && csr_op && csr_target && !illegal && !sel_pc4_alu;
+  wire csrw_now = valid && pipe_run && csr_op && csr_target && !illegal && !sel_pc4_alu && p_wait;
 
   wire ecall_now = valid && pipe_run && opcode == SYSTEM && funct3 == 3'b000 && rd_idx == 5'd0 &&
                    rs1_idx == 5'd0 && imm[11:0] == 12'h000 && !illegal && !is_csr && !sel_pc4_alu;
@@ -92,6 +103,7 @@ module props (input clk);
 
   always @(posedge clk) begin
     f_past <= 1;
+    if (!csr_wait) begin
     pp_reset <= p_reset; pp_take <= p_take; pp_ecall <= p_ecall; pp_plain <= p_plain; pp_csrw <= p_csrw;
     pp_irq_sw <= p_irq_sw; pp_irq_tm <= p_irq_tm; pp_irq_ex <= p_irq_ex;
     pp_pc <= p_pc; pp_redirect <= p_redirect; pp_final <= p_final; pp_addr <= p_addr;
@@ -102,6 +114,7 @@ module props (input clk);
     p_plain <= plain_now;
     p_csrw <= csrw_now;
     p_pc <= pc; p_redirect <= redirect_pc; p_final <= final_result; p_addr <= imm[11:0];
+    end
   end
 
   // The registers clear while reset is high, so a trap seen in a reset cycle changes nothing.
@@ -110,11 +123,13 @@ module props (input clk);
   wire after_csrw = live && pp_take && pp_csrw;
   wire after_ecall = live && pp_take && pp_ecall;
   // Cycle t + 1, the one after a trap, holds a bubble.
-  always @(*) if (p_take) assume (!valid && !valid_raw);
+  reg p_cycle_take = 0;
+  always @(posedge clk) p_cycle_take <= trap_take;
+  always @(*) if (p_cycle_take) assume (!valid && !valid_raw);
 
   // Cycle t + 1 reads a CSR: the one the aborted access addressed, or one of the four the properties ask about.
-  wire read_form = valid && pipe_run && base_run && is_csr && opcode == SYSTEM && funct3 == 3'b010 &&
-                   rs1_idx == 5'd0 && !illegal && !sel_pc4_alu;
+  wire read_form = valid && valid_raw && ((pipe_run && base_run) || csr_wait) && is_csr && opcode == SYSTEM &&
+                   funct3 == 3'b010 && rs1_idx == 5'd0 && !illegal && !sel_pc4_alu;
   wire read_asked = imm[11:0] == 12'h341 || imm[11:0] == 12'h342 || imm[11:0] == 12'h300 || imm[11:0] == 12'h305;
   always @(*) begin
     if (after_plain) assume (read_form && read_asked);
@@ -124,7 +139,7 @@ module props (input clk);
 
   wire [3:0] code = final_result[3:0];
 
-  always @(*) if (f_past && !reset) begin
+  always @(*) if (f_past && !reset && !csr_wait) begin
     if (after_plain && imm[11:0] == 12'h341) assert (final_result == {pp_pc[31:2], 2'b00});
     if (after_plain && imm[11:0] == 12'h342) begin
       assert (final_result[31] && final_result[30:4] == 27'h0);
@@ -147,7 +162,7 @@ module props (input clk);
   end
 
 `ifdef COVER
-  always @(*) if (f_past && !reset) begin
+  always @(*) if (f_past && !reset && !csr_wait) begin
     cover (after_plain && imm[11:0] == 12'h341);
     cover (after_plain && imm[11:0] == 12'h342 && code == 4'd11);
     cover (after_plain && imm[11:0] == 12'h305 && final_result[0]);
