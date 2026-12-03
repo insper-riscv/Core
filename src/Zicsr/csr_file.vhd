@@ -91,6 +91,9 @@ entity csr_file is
         hpm_width           : natural range 0 to 64               := 64;
         -- O CSR time espelha o mtime que a plataforma entrega em i_mtime (o CLINT), no lugar do contador próprio.
         time_external       : boolean                             := false;
+        -- O valor lido de qualquer CSR sai de um registrador e vale um ciclo depois (o_bank_read pede a espera): o
+        -- caminho dos contadores e da seleção de leitura não chega ao resultado de EX nem à escrita no mesmo ciclo.
+        registered_rdata : boolean                             := false;
         -- A leitura do banco do Zihpm sai de um registrador: o_bank_read avisa que o endereço é do banco e que o valor
         -- lido só vale um ciclo depois de o endereço aparecer.
         hpm_registered_read : boolean                             := false;
@@ -190,6 +193,12 @@ architecture rtl of csr_file is
     signal misa_value       : word_t;
     -- Valor lido combinacionalmente do CSR selecionado por i_addr.
     signal old_value        : word_t;
+    -- Leitura do endereço fora do banco do Zihpm e do mcountinhibit (esses chegam por ext_value).
+    signal direct_value : word_t;
+    -- A mesma leitura, registrada (registered_rdata).
+    signal direct_q : word_t := (others => '0');
+    -- O endereço pede a espera da leitura registrada do banco.
+    signal bank_read_req : std_logic;
     -- Novo valor calculado para escrita pela operação CSR (RW, RS ou RC).
     signal new_value        : word_t;
     -- Dado de escrita do banco do Zihpm: a modificação sobre a leitura do próprio banco.
@@ -368,7 +377,7 @@ begin
     mstatus_value <= (12 => '1', 11 => '1', 7 => mstatus_mpie, 3 => mstatus_mie, others => '0');
 
     -- Seleção combinacional de leitura do CSR.
-    with i_addr select old_value <=
+    with i_addr select direct_value <=
         mstatus_value when ADDR_MSTATUS,
         misa_value when ADDR_MISA,
         mtvec_value when ADDR_MTVEC,
@@ -378,7 +387,30 @@ begin
         mtval_reg when ADDR_MTVAL,
         mie_value when ADDR_MIE,
         mip_value when ADDR_MIP,
-        cntr_value or ext_value when others;
+        cntr_value when others;
+
+    gen_rdata_comb : if not registered_rdata generate
+        old_value <= direct_value or ext_value;
+    end generate gen_rdata_comb;
+
+    gen_rdata_reg : if registered_rdata generate
+    begin
+
+        -- Dado sem reset: só é usado no ciclo seguinte à captura, durante a espera.
+        p_direct_reg : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                direct_q <= direct_value;
+            end if;
+
+        end process p_direct_reg;
+
+        old_value <= direct_q or ext_value;
+
+    end generate gen_rdata_reg;
+
+    o_bank_read <= '1' when registered_rdata else bank_read_req;
 
     with i_addr select is_known_addr <=
         '1' when ADDR_MSTATUS | ADDR_MISA | ADDR_MIE | ADDR_MTVEC | ADDR_MSTATUSH |
@@ -809,13 +841,13 @@ begin
         is_ext_addr <= is_inhibit_addr or
                        (idx_is_hpm and (in_event_range or in_lo_range or in_hi_range or
                                            (to_sl(HAS_SSCOF) and in_eventh_range)));
-        o_bank_read <= is_ext_addr when hpm_registered_read else '0';
+        bank_read_req <= is_ext_addr when hpm_registered_read else '0';
     end generate gen_zihpm;
 
     gen_no_zihpm : if not HAS_ZIHPM generate
         ovf_irq     <= '0';
         bank_rdata  <= (others => '0');
-        o_bank_read <= '0';
+        bank_read_req <= '0';
         is_ext_addr <= is_inhibit_addr and to_sl(HAS_ZICNTR);
     end generate gen_no_zihpm;
 

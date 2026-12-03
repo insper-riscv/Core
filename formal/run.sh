@@ -339,7 +339,7 @@ echo "stage_ex with interrupts"
 stage_props="$root/formal/stage_ex_irq_props.sv"
 ex_gens="-ghas_zicsr=true -ghas_interrupts=true"
 netlist_tree stage_ex stage_irq $ex_gens
-expect "an interrupt aborts the instruction in EX: mepc is its address, mcause its cause and line, MIE 0 and MPIE 1, the next PC is BASE or the vector, an aborted CSR access changes nothing (induction)" PASS "$(prove stage_irq.v "$stage_props" prove 4 '' stage_irq_safety)"
+expect "an interrupt aborts the instruction in EX: mepc is its address, mcause its cause and line, MIE 0 and MPIE 1, the next PC is BASE or the vector, an aborted CSR access changes nothing (induction)" PASS "$(prove stage_irq.v "$stage_props" prove 6 '' stage_irq_safety)"
 expect "cover: the aborts of an ADDI and of CSR accesses to mscratch, mie and mtvec, and the vectored mode, are reachable" PASS "$(prove stage_irq.v "$stage_props" cover 14 '-DCOVER' stage_irq_cover)"
 
 echo "zicond_unit"

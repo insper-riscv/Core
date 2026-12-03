@@ -455,7 +455,7 @@ begin
         csr_trap_tval  <= i_mem_trap_tval when i_mem_trap_take = '1' else trap_tval;
 
         csr_commit   <= i_is_csr and i_valid and i_pipe_run;
-        csr_wait_now <= i_is_csr and i_valid_raw and csr_bank_read and (not csr_wait_done);
+        csr_wait_now <= i_is_csr and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         o_csr_wait   <= csr_wait_now;
 
         p_csr_wait_proc : process (i_clk) is
@@ -481,6 +481,7 @@ begin
                 hpm_counters        => hpm_counters,
                 hpm_width           => hpm_width,
                 time_external       => time_external,
+                registered_rdata    => true,
                 hpm_registered_read => true,
                 hpm_registered_events => true
             )

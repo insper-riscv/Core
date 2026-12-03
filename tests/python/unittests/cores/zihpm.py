@@ -203,17 +203,18 @@ def add(rd, rs1, rs2):
 
 
 @cocotb.test()
-async def test_a_bank_read_costs_one_cycle(dut):
-    """Verifica que cada CSR do banco do Zihpm custa um ciclo a mais."""
-    base = await run_program(dut, timing_program(MSCRATCH), max_cycles=3000)
-    bank = await run_program(
-        dut, timing_program(MHPMCOUNTER3), max_cycles=3000
-    )
-    check_equal(
-        bank[RAM_BASE] - base[RAM_BASE],
-        READS,
-        f"base {base[RAM_BASE]}, banco {bank[RAM_BASE]}",
-    )
+async def test_every_csr_read_costs_one_cycle(dut):
+    """Verifica que cada leitura de CSR custa um ciclo a mais."""
+    reads = timing_program(MSCRATCH)
+    plain = [NOP if word == csrrs(11, MSCRATCH) else word for word in reads]
+    base = await run_program(dut, plain, max_cycles=3000)
+    for addr in (MSCRATCH, MHPMCOUNTER3):
+        timed = await run_program(dut, timing_program(addr), max_cycles=3000)
+        check_equal(
+            timed[RAM_BASE] - base[RAM_BASE],
+            READS,
+            f"CSR {addr:#x}: base {base[RAM_BASE]}, csr {timed[RAM_BASE]}",
+        )
 
 
 @cocotb.test()
