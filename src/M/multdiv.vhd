@@ -136,6 +136,10 @@ architecture rtl of multdiv is
     -- Pulso interno de conclusão combinando multiplicador e divisor.
     signal done_int  : std_logic;
 
+    -- Operando A capturado na partida, de onde saem os termos de correção da parte alta.
+    signal a_latched      : word_t;
+    -- Operando B capturado na partida, para o mesmo uso.
+    signal b_latched      : word_t;
     -- Termo de correção unsigned para o operando A quando interpretado como sem sinal (MULHU).
     signal corr_a         : word_t;
     -- Termo de correção unsigned para o operando B quando interpretado como sem sinal (MULHSU e MULHU).
@@ -306,9 +310,35 @@ begin
         div_busy      <= '0';
     end generate gen_divider;
 
+    -- Operandos da instrução em curso, capturados na partida como o funct3: o término é pelo menos um ciclo depois, e
+    -- a correção não passa pelo caminho do adiantamento até o registrador do resultado.
+    u_a_reg : entity work.generic_register
+        generic map (
+            data_width => word_t'length
+        )
+        port map (
+            i_clk    => i_clk,
+            i_rst    => i_rst,
+            i_enable => start_pulse,
+            i_d      => i_a,
+            o_d      => a_latched
+        );
+
+    u_b_reg : entity work.generic_register
+        generic map (
+            data_width => word_t'length
+        )
+        port map (
+            i_clk    => i_clk,
+            i_rst    => i_rst,
+            i_enable => start_pulse,
+            i_d      => i_b,
+            o_d      => b_latched
+        );
+
     -- Correção da parte alta para operandos sem sinal (MULHSU / MULHU).
-    corr_a <= i_b when (i_a(31) = '1' and signed_mode(1) = '0') else (others => '0');
-    corr_b <= i_a when (i_b(31) = '1' and signed_mode(0) = '0') else (others => '0');
+    corr_a <= b_latched when (a_latched(31) = '1' and signed_mode(1) = '0') else (others => '0');
+    corr_b <= a_latched when (b_latched(31) = '1' and signed_mode(0) = '0') else (others => '0');
 
     u_adder_corr_a : entity work.adder
         generic map (
