@@ -12,6 +12,9 @@
 | From `minstret` to the write of the event counters | A write to the Zihpm bank modifies the read of the bank itself | None |
 | From the ALU, through the source selectors, to the EX result | The ALU result enters a single final AND-OR | None |
 | From the branch comparison to the trap detector | A branch with a misaligned target waits one cycle and the trap uses the registered condition | One more cycle for that branch, which is always an exception when taken |
+| From the ALU to the `JALR` target, `mtval` and the PC | The `JALR` target comes straight from the adder, with bit 0 cleared | None |
+| From the CSR address comparison, through the trap detector, to the counter writes | The address recognition comes from a register, captured during the CSR wait | None besides the wait of the read |
+| From the adder, through the address classification, to the write permission bit in EX/MEM | Each read-only region registers its own bit, and both are joined after the register | None |
 
 The `start_inhibit` registers of the multiplier and of the divider and the registered stall of the misaligned access have a reset, so the core does not depend on any signal initial value.
 
@@ -28,6 +31,7 @@ and with $q = 1$ the PC loads the registered target, the IF/ID, ID/EX and EX/MEM
 | Guarantee | Verification |
 | :--- | :--- |
 | The core behaves the same, with the extra cycles of the table | Core tests and Core profiles |
+| The `JALR` target is the sum with bit 0 cleared | EX stage test `test_branch_decisions_and_targets` |
 | Every CSR read costs one cycle | Core test `test_every_csr_read_costs_one_cycle` |
 | An interrupt still aborts the instruction in EX, also during the wait of a CSR | Formal proof `stage_ex_irq_props` (induction of depth 6) and core interrupt tests |
 | A MEM exception does not get stuck in the wait of a CSR | Core test `CoreMemTrapEx` |
@@ -38,10 +42,10 @@ The `doom` platform of Insper-RISC-V, profile with M, Zicclsm, Zicntr, Zihpm (29
 
 | Board | Without the step | With the step |
 | :--- | :--- | :--- |
-| DE2-115 | 0 of 6 (worst setup -2.73 ns) | 3 of 6 (worst setup -0.50 ns) |
-| DE0-CV | 4 of 6 (worst setup -0.10 ns) | 6 of 6 (worst setup +0.35 ns) |
+| DE2-115 | 0 of 6 (worst setup -2.73 ns) | 6 of 6 (worst setup +0.04 ns) |
+| DE0-CV | 4 of 6 (worst setup -0.10 ns) | 6 of 6 (worst setup +0.54 ns) |
 
-On the DE0-CV, the DOOM `-timedemo demo1` takes 377.5 s without the step (CPI 2.23) and 390.3 s with it (CPI 2.32), with the same CRC of the last frame.
+On the DE0-CV, the DOOM `-timedemo demo1` takes 377.5 s without the step (CPI 2.23) and 390.4 s with it (CPI 2.32), with the same CRC of the last frame.
 
 ---
 

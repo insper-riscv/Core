@@ -12,6 +12,9 @@
 | Do `minstret` até a escrita dos contadores de eventos | A escrita no banco do Zihpm modifica a leitura do próprio banco | Nenhum |
 | Da ULA, pelos seletores de fonte, até o resultado de EX | O resultado da ULA entra num único E-OU final | Nenhum |
 | Da comparação do desvio até o detector de trap | O desvio com alvo desalinhado espera um ciclo e o trap usa a condição registrada | Um ciclo a mais nesse desvio, que é sempre uma exceção quando tomado |
+| Da ULA até o alvo do `JALR`, o `mtval` e o PC | O alvo do `JALR` sai direto do somador, com o bit 0 zerado | Nenhum |
+| Da comparação do endereço de CSR, pelo detector de trap, até a escrita dos contadores | O reconhecimento do endereço sai de um registrador, capturado na espera do CSR | Nenhum além da espera da leitura |
+| Do somador, pela classificação do endereço, até o bit de escrita permitida no EX/MEM | Cada região só de leitura registra o seu bit, e os dois são juntados depois do registrador | Nenhum |
 
 Os registradores `start_inhibit` do multiplicador e do divisor e o registro da parada do acesso desalinhado passam a ter reset, para o núcleo não depender de valor inicial de sinal.
 
@@ -28,6 +31,7 @@ e com $q = 1$ o PC carrega o alvo registrado, os registradores IF/ID, ID/EX e EX
 | Garantia | Verificação |
 | :--- | :--- |
 | O comportamento do núcleo é o mesmo, com os ciclos a mais da tabela | Testes de núcleo e perfis do Core |
+| O alvo do `JALR` é a soma com o bit 0 zerado | Teste do estágio EX `test_branch_decisions_and_targets` |
 | Cada leitura de CSR custa um ciclo | Teste de núcleo `test_every_csr_read_costs_one_cycle` |
 | Uma interrupção continua abortando a instrução em EX, também na espera de um CSR | Prova formal `stage_ex_irq_props` (indução de profundidade 6) e testes de núcleo de interrupção |
 | Uma exceção de MEM não fica presa na espera de um CSR | Teste de núcleo `CoreMemTrapEx` |
@@ -38,10 +42,10 @@ Plataforma `doom` do Insper-RISC-V, perfil com M, Zicclsm, Zicntr, Zihpm (29 con
 
 | Placa | Sem o passo | Com o passo |
 | :--- | :--- | :--- |
-| DE2-115 | 0 de 6 (pior setup de -2,73 ns) | 3 de 6 (pior setup de -0,50 ns) |
-| DE0-CV | 4 de 6 (pior setup de -0,10 ns) | 6 de 6 (pior setup de +0,35 ns) |
+| DE2-115 | 0 de 6 (pior setup de -2,73 ns) | 6 de 6 (pior setup de +0,04 ns) |
+| DE0-CV | 4 de 6 (pior setup de -0,10 ns) | 6 de 6 (pior setup de +0,54 ns) |
 
-Na DE0-CV, o `-timedemo demo1` do DOOM leva 377,5 s sem o passo (CPI 2,23) e 390,3 s com ele (CPI 2,32), com o mesmo CRC do último quadro.
+Na DE0-CV, o `-timedemo demo1` do DOOM leva 377,5 s sem o passo (CPI 2,23) e 390,4 s com ele (CPI 2,32), com o mesmo CRC do último quadro.
 
 ---
 
