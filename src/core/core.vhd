@@ -395,6 +395,14 @@ architecture rtl of core is
     signal ex_valid_live     : std_logic;
     -- Exceção síncrona em EX ou em MEM: redireciona o PC para o vetor de traps.
     signal any_trap_take     : std_logic;
+    -- Um desvio ou salto tomado deixa EX neste ciclo, sem trap.
+    signal redirect_now      : std_logic;
+    -- Redirecionamento registrado: vale no ciclo seguinte ao desvio, e a instrução em EX é do caminho errado.
+    signal redirect_q        : std_logic := '0';
+    -- Alvo do redirecionamento registrado (dado, qualificado por redirect_q).
+    signal redirect_target_q : word_t    := (others => '0');
+    -- Instrução em EX válida e do caminho certo, sem o cancelamento por trap de MEM.
+    signal ex_valid_path     : std_logic;
     -- Instrução em MEM válida e sem exceção de endereço, liberada para a unidade de acesso desalinhado.
     signal mis_valid         : std_logic;
     -- PC da instrução em MEM trazido de EX/MEM.
@@ -522,7 +530,8 @@ begin
     -- Com CSRs, a exceção de endereço do load ou store é tomada em MEM (mem_trap_take): é de uma instrução mais
     -- antiga que a de EX, então redireciona o pipeline e descarta a instrução de EX. Sem CSRs, o endereço é
     -- conferido em EX junto das demais causas, que só são sinalizadas, e mem_trap_take fica em zero.
-    ex_valid_live <= ex_valid and (not mem_trap_take);
+    ex_valid_path <= ex_valid and (not redirect_q);
+    ex_valid_live <= ex_valid_path and (not mem_trap_take);
     any_trap_take <= trap_take or mem_trap_take;
     mis_valid     <= exmem_valid and (not mem_trap_take);
 
@@ -563,6 +572,28 @@ begin
     );
     o_retire   <= retire_pulse;
 
+    -- O desvio é resolvido em EX e aplicado no ciclo seguinte: o comparador termina num registrador, e o descarte do
+    -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).
+    redirect_now <= (ex_branch_taken or ex_jalr_taken) and pipe_run and (not any_trap_take);
+
+    p_redirect_proc : process (i_clk) is
+    begin
+
+        if rising_edge(i_clk) then
+            if i_rst = '1' then
+                redirect_q <= '0';
+            else
+                redirect_q <= redirect_now;
+            end if;
+            if ex_jalr_taken = '1' then
+                redirect_target_q <= ex_jalr_target;
+            else
+                redirect_target_q <= ex_branch_target;
+            end if;
+        end if;
+
+    end process p_redirect_proc;
+
     -- ---------------------------------------------------------------------------
     -- Checagem da configuração: o check_isa do config_pkg falha na elaboração, antes de gerar hardware,
     -- quando as dependências entre as extensões ou o mapa de memória são inválidos, e a nota informa a ISA.
@@ -575,11 +606,11 @@ begin
             severity note;
     end generate gen_report;
 
-    flush_if_id  <= ((ex_branch_taken or ex_jalr_taken) and pipe_run) or trap_take or mem_trap_take or mret_take or
+    flush_if_id  <= redirect_q or trap_take or mem_trap_take or mret_take or
                     fencei_take or if_replay;
-    flush_id_ex  <= ((ex_branch_taken or ex_jalr_taken) and pipe_run) or trap_take or mem_trap_take or mret_take or
+    flush_id_ex  <= redirect_q or trap_take or mem_trap_take or mret_take or
                     fencei_take;
-    flush_ex_mem <= trap_take or trap_sig or mem_trap_take or (fencei_busy and base_run);
+    flush_ex_mem <= redirect_q or trap_take or trap_sig or mem_trap_take or (fencei_busy and base_run);
 
     -- Validade das três instruções à frente depois da borda em que a instrução de ID entra em EX: o adiantamento
     -- é decidido já com ela e registrado em ID/EX. A exceção de EX ou de MEM (trap_take, mem_trap_take) que
@@ -601,8 +632,8 @@ begin
             i_rst              => i_rst,
             i_hdu_pc_we        => id_pc_we,
             i_pipe_run         => pipe_run,
-            i_ex_branch_taken  => ex_branch_taken,
-            i_ex_jalr_taken    => ex_jalr_taken,
+            i_ex_branch_taken  => redirect_q,
+            i_ex_jalr_taken    => '0',
             i_trap_take        => any_trap_take,
             i_mret_take        => mret_take,
             i_fencei_take      => fencei_take,
@@ -610,7 +641,7 @@ begin
             i_ifid_en          => ifid_write_en,
             i_flush_if_id      => flush_if_id,
             i_ifid_pc          => ifid_pc,
-            i_branch_target    => ex_branch_target,
+            i_branch_target    => redirect_target_q,
             i_jalr_target      => ex_jalr_target,
             i_redirect_pc      => ex_redirect_pc,
             i_boot_memory_data => i_boot_memory_data,
@@ -780,7 +811,7 @@ begin
             i_base_run        => base_run,
             i_pipe_run        => pipe_run,
             i_valid           => ex_valid_live,
-            i_valid_raw       => ex_valid,
+            i_valid_raw       => ex_valid_path,
             i_mem_trap_take   => mem_trap_take,
             i_mem_trap_cause  => mem_trap_cause,
             i_mem_trap_pc     => exmem_pc,

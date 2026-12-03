@@ -19,6 +19,8 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.opcode_consts.all;
+use work.funct3_consts.all;
+use work.alu_consts.all;
 use work.fwd_consts.all;
 use work.byte_mask_consts.all;
 use ieee.numeric_std.all;
@@ -181,6 +183,28 @@ architecture rtl of stage_ex is
     signal ex_sum             : word_t;
     -- Flag de condição de desvio calculada pela ULA principal.
     signal ex_alu_branch_flag : std_logic;
+    -- Operandos do comparador de desvio, com o bit de sinal invertido nas comparações com sinal.
+    signal br_cmp_a : std_logic_vector((XLEN - 1) downto 0);
+    -- Segundo operando do comparador de desvio.
+    signal br_cmp_b : std_logic_vector((XLEN - 1) downto 0);
+    -- A comparação do desvio é com sinal (BLT e BGE).
+    signal br_signed : std_logic;
+    -- Menor-que dos operandos do desvio.
+    signal br_lt : std_logic;
+    -- Igualdade dos operandos do desvio.
+    signal br_eq : std_logic;
+    -- Condição do desvio selecionada pelo funct3 que a operação da ULA carrega.
+    signal br_cond : std_logic;
+    -- Desvio condicional com alvo desalinhado em EX: o PC é múltiplo de 4, então o bit 1 do alvo é o do imediato.
+    signal br_misal : std_logic;
+    -- Ciclo de espera desse desvio, em que a condição é registrada.
+    signal cf_wait : std_logic;
+    -- A espera já aconteceu: a condição registrada vale.
+    signal cf_wait_q : std_logic := '0';
+    -- Condição do desvio registrada na espera.
+    signal br_cond_q : std_logic := '0';
+    -- Transferência de controle tomada, como o detector de trap a vê: o comparador não chega a ele.
+    signal cf_trap_taken : std_logic;
     -- Resultado de 32 bits produzido pela unidade multdiv.
     signal ex_muldiv_result   : word_t;
 
@@ -456,7 +480,32 @@ begin
 
         csr_commit   <= i_is_csr and i_valid and i_pipe_run;
         csr_wait_now <= i_is_csr and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
-        o_csr_wait   <= csr_wait_now;
+        -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
+        -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
+        br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
+        cf_wait  <= br_misal and (not cf_wait_q);
+
+        p_cf_wait_proc : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                if i_rst = '1' then
+                    cf_wait_q <= '0';
+                else
+                    cf_wait_q <= br_misal and (cf_wait or (cf_wait_q and (not i_pipe_run)));
+                end if;
+                if cf_wait = '1' then
+                    br_cond_q <= br_cond and i_alu_op(ALU_BIT_CLASS) and i_alu_op(ALU_BIT_INV);
+                end if;
+            end if;
+
+        end process p_cf_wait_proc;
+
+        cf_trap_taken <= (i_valid and br_cond_q and cf_wait_q) when i_opcode = OPCODE_BRANCH else
+                         i_valid when (i_opcode = OPCODE_JAL or i_opcode = OPCODE_JALR) else
+                         '0';
+
+        o_csr_wait   <= csr_wait_now or cf_wait;
 
         p_csr_wait_proc : process (i_clk) is
         begin
@@ -526,7 +575,7 @@ begin
         ex_cf_target_hi  <= ex_alu_result((XLEN - 1) downto 2) when jalr_taken_int = '1' else
                           branch_target_int((XLEN - 1) downto 2);
 
-        ex_cf_taken  <= branch_taken_int or jalr_taken_int;
+        ex_cf_taken  <= cf_trap_taken;
         ex_cf_target <= ex_cf_target_hi & ex_cf_bit1 & '0';
 
         sig_take  <= '0';
@@ -658,7 +707,22 @@ begin
             o_d => branch_target_int
         );
 
-    branch_taken_int <= (i_valid and ex_alu_branch_flag) when i_opcode = OPCODE_BRANCH else
+    -- Comparador próprio do desvio, direto dos operandos adiantados: a decisão não passa pelo somador-subtrator da ULA
+    -- (seletores de operando e inversão de B), que é o caminho crítico até o PC.
+    br_signed <= not i_alu_op(1);
+    br_cmp_a  <= (ex_fwd_rs1_val(XLEN - 1) xor br_signed) & ex_fwd_rs1_val(XLEN - 2 downto 0);
+    br_cmp_b  <= (ex_fwd_rs2_val(XLEN - 1) xor br_signed) & ex_fwd_rs2_val(XLEN - 2 downto 0);
+    br_lt     <= '1' when unsigned(br_cmp_a) < unsigned(br_cmp_b) else '0';
+    br_eq     <= '1' when ex_fwd_rs1_val = ex_fwd_rs2_val else '0';
+
+    with i_alu_op(2 downto 0) select br_cond <=
+        br_eq when FUNCT3_BEQ,
+        not br_eq when FUNCT3_BNE,
+        br_lt when FUNCT3_BLT | FUNCT3_BLTU,
+        not br_lt when FUNCT3_BGE | FUNCT3_BGEU,
+        '0' when others;
+
+    branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
                         i_valid when i_opcode = OPCODE_JAL else
                         '0';
 

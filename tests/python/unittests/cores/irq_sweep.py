@@ -52,7 +52,8 @@ def check_run(ram, prog, entries):
 @cocotb.test()
 async def test_timer_at_many_instants(dut):
     """Verifica mepc preciso com a interrupção em muitos instantes."""
-    ram, prog, entries = await run_sweep(dut, 0, SEEDS[0], GAPS)
+    # Semente que cobre todos os tipos com o desvio resolvido depois.
+    ram, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 9, GAPS)
     check_run(ram, prog, entries)
     check_count(entries, 31)
     kinds = covered_kinds(prog, entries)
