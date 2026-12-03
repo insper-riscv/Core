@@ -266,8 +266,10 @@ architecture rtl of stage_ex is
     signal ex_is_zicond      : std_logic;
     -- Resultado da instrução da extensão Zicond em EX.
     signal ex_zicond_result  : word_t;
-    -- Resultado selecionado entre ULA, MulDiv, CSR e Zicond antes do mux de PC + 4.
-    signal ex_alu_mux_result : word_t;
+    -- A ULA fornece o resultado final.
+    signal final_alu_en : std_logic;
+    -- Resultado das demais fontes, zero quando é a ULA.
+    signal final_other  : word_t;
 
     -- Sinais internos de cálculo de endereço e decisão de branch/JAL/JALR.
     signal branch_target_int : word_t;
@@ -634,21 +636,16 @@ begin
     -- =========================================================================
     -- Seleção do Resultado de Execução e Cálculo de Desvios / Store Manager
     -- =========================================================================
-    ex_alu_mux_result <= ex_muldiv_result when i_is_muldiv = '1' else
-                         csr_rdata when i_is_csr = '1' else
-                         ex_zicond_result when ex_is_zicond = '1' else
-                         ex_alu_result;
 
-    u_mux_ex_final : entity work.mux_2x1
-        generic map (
-            data_width => word_t'length
-        )
-        port map (
-            i_d0  => ex_alu_mux_result,
-            i_d1  => i_pc4,
-            i_sel => i_sel_pc4_alu,
-            o_d   => o_final_result
-        );
+    -- O resultado da ULA é o último a chegar: entra num único E-OU final. As demais fontes, que partem de registradores
+    -- ou ficam prontas antes, são reunidas em paralelo; a prioridade é PC+4, multdiv, CSR, Zicond e ULA.
+    final_alu_en <= not (i_sel_pc4_alu or i_is_muldiv or i_is_csr or ex_is_zicond);
+    final_other  <= i_pc4 when i_sel_pc4_alu = '1' else
+                    ex_muldiv_result when i_is_muldiv = '1' else
+                    csr_rdata when i_is_csr = '1' else
+                    ex_zicond_result when ex_is_zicond = '1' else
+                    (others => '0');
+    o_final_result <= final_other or (ex_alu_result and (word_t'range => final_alu_en));
 
     u_branch_target_adder : entity work.adder
         generic map (
