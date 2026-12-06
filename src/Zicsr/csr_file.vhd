@@ -112,7 +112,7 @@ entity csr_file is
         -- Endereço de 12 bits do registrador CSR (extraído de instr[31:20]).
         i_addr           : in    std_logic_vector(11 downto 0);
         -- Código funct3 que seleciona o modo da operação CSR (RW, RS, RC).
-        i_op             : in    funct3_t;
+        i_op             : in    funct3_st;
         -- Dado de 32 bits de entrada para escrita/modificação (rs1 ou imediato zimm).
         i_wdata          : in    word_t;
         -- Indica que o campo fonte rs1/zimm é igual a zero (inibe escrita em RS/RC).
@@ -404,27 +404,27 @@ begin
     begin
 
         -- Dado sem reset: só é usado no ciclo seguinte à captura, durante a espera.
-        p_direct_reg : process (i_clk) is
+        proc_direct_reg : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
                 direct_q <= direct_value;
             end if;
 
-        end process p_direct_reg;
+        end process proc_direct_reg;
 
         old_value <= direct_q or ext_value;
 
         -- Toda instrução CSR espera um ciclo com o endereço parado, então o reconhecimento do endereço também sai de um
         -- registrador: a comparação do endereço não segue pelo detector de trap até a escrita dos contadores.
-        p_known_reg : process (i_clk) is
+        proc_known_reg : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
                 known_q <= is_known_addr;
             end if;
 
-        end process p_known_reg;
+        end process proc_known_reg;
 
         known_use <= known_q;
 
@@ -506,7 +506,7 @@ begin
                  '0';
     mtval_nxt <= trap_tval_q when trap_q = '1' else new_value;
 
-    u_trap_ff : entity work.flip_flop
+    inst_trap_ff : entity work.flip_flop
         port map (
             i_d      => i_trap_take,
             o_d      => trap_q,
@@ -515,7 +515,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_trap_pc_reg : entity work.generic_register
+    inst_trap_pc_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -527,7 +527,7 @@ begin
             o_d      => trap_pc_q
         );
 
-    u_trap_cause_reg : entity work.generic_register
+    inst_trap_cause_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -539,7 +539,7 @@ begin
             o_d      => trap_cause_q
         );
 
-    u_trap_tval_reg : entity work.generic_register
+    inst_trap_tval_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -590,7 +590,7 @@ begin
                                   i_mret_take = '0') else
                      '0';
 
-        u_irq_en_reg : entity work.generic_register
+        inst_irq_en_reg : entity work.generic_register
             generic map (
                 data_width => IRQ_COUNT
             )
@@ -617,7 +617,7 @@ begin
                       (csr_write_valid and to_sl(i_addr = ADDR_MIP) and (not i_trap_early) and (not i_mret_take));
         lcofip_nxt <= ovf_irq or new_value(IRQ_BIT_LCOFI);
 
-        u_lcofip : entity work.flip_flop
+        inst_lcofip : entity work.flip_flop
             port map (
                 i_d      => lcofip_nxt,
                 o_d      => lcofip,
@@ -626,7 +626,7 @@ begin
                 i_rst    => i_rst
             );
 
-        u_lcofie : entity work.flip_flop
+        inst_lcofie : entity work.flip_flop
             port map (
                 i_d      => new_value(IRQ_BIT_LCOFI),
                 o_d      => lcofie,
@@ -650,7 +650,7 @@ begin
 
     gen_mtvec_mode : if HAS_INTERRUPTS generate
 
-        u_mtvec_mode_ff : entity work.flip_flop
+        inst_mtvec_mode_ff : entity work.flip_flop
             port map (
                 i_d      => mtvec_mode_nxt,
                 o_d      => mtvec_mode,
@@ -697,7 +697,7 @@ begin
                       (others => '0');
 
         -- mcycle soma 1 a cada ciclo de clock do core, inclusive nos ciclos de parada.
-        u_mcycle : entity work.counter64
+        inst_mcycle : entity work.counter64
             port map (
                 i_clk   => i_clk,
                 i_rst   => i_rst,
@@ -712,7 +712,7 @@ begin
         -- A retirada de EX fica pendente até o ciclo em que o estágio MEM avança, para que um trap tomado em MEM a
         -- cancele, mesmo depois de ciclos de espera; uma escrita em minstret no mesmo ciclo descarta a retirada da
         -- própria instrução de escrita.
-        p_retire_pending_proc : process (i_clk) is
+        proc_retire_pending_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -723,7 +723,7 @@ begin
                 end if;
             end if;
 
-        end process p_retire_pending_proc;
+        end process proc_retire_pending_proc;
 
         minstret_inc <= retire_pending and (not i_retire_cancel) and (not i_retire_hold) and (not inhibit_reg(2));
 
@@ -734,7 +734,7 @@ begin
 		                  unsigned'(0 => retire_pending and (not inhibit_reg(2)) and to_sl(minstret_lo = WORD_ALL_ONES)));
 
         -- minstret soma 1 a cada instrução retirada em EX, um ciclo depois da retirada e salvo cancelamento.
-        u_minstret : entity work.counter64
+        inst_minstret : entity work.counter64
             port map (
                 i_clk   => i_clk,
                 i_rst   => i_rst,
@@ -748,7 +748,7 @@ begin
 
         gen_time_own : if not time_external generate
             -- Divisor que gera o tick do contador time.
-            u_time_tick : entity work.tick_divider
+            inst_time_tick : entity work.tick_divider
                 generic map (
                     tick_cycles => tick_cycles
                 )
@@ -759,7 +759,7 @@ begin
                 );
 
             -- time soma 1 a cada tick e não aceita escrita (os endereços 0xC01 e 0xC81 são somente leitura).
-            u_time : entity work.counter64
+            inst_time : entity work.counter64
                 port map (
                     i_clk   => i_clk,
                     i_rst   => i_rst,
@@ -811,7 +811,7 @@ begin
         inhibit_we  <= cntr_gate and has_write_effect and is_inhibit_addr;
         inhibit_nxt <= new_value(2 downto 0) and inhibit_mask;
 
-        u_inhibit_reg : entity work.generic_register
+        inst_inhibit_reg : entity work.generic_register
             generic map (
                 data_width => inhibit_reg'length
             )
@@ -835,7 +835,7 @@ begin
 
     gen_zihpm : if HAS_ZIHPM generate
 
-        u_hpm_bank : entity work.hpm_counter_bank
+        inst_hpm_bank : entity work.hpm_counter_bank
             generic map (
                 hpm_counters    => hpm_counters,
                 hpm_width       => hpm_width,
@@ -878,7 +878,7 @@ begin
     ext_value                 <= (bank_rdata and (word_t'range => is_ext_addr)) or inhibit_word;
 
     -- Instâncias estruturais de flip_flop e generic_register para os CSRs.
-    u_mstatus_mie_ff : entity work.flip_flop
+    inst_mstatus_mie_ff : entity work.flip_flop
         port map (
             i_d      => mie_nxt,
             o_d      => mstatus_mie,
@@ -887,7 +887,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_mstatus_mpie_ff : entity work.flip_flop
+    inst_mstatus_mpie_ff : entity work.flip_flop
         port map (
             i_d      => mpie_nxt,
             o_d      => mstatus_mpie,
@@ -896,7 +896,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_mtvec_reg : entity work.generic_register
+    inst_mtvec_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -908,7 +908,7 @@ begin
             o_d      => mtvec_reg
         );
 
-    u_mscratch_reg : entity work.generic_register
+    inst_mscratch_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -920,7 +920,7 @@ begin
             o_d      => mscratch_reg
         );
 
-    u_mepc_reg : entity work.generic_register
+    inst_mepc_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -932,7 +932,7 @@ begin
             o_d      => mepc_reg
         );
 
-    u_mcause_reg : entity work.generic_register
+    inst_mcause_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -944,7 +944,7 @@ begin
             o_d      => mcause_reg
         );
 
-    u_mtval_reg : entity work.generic_register
+    inst_mtval_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )

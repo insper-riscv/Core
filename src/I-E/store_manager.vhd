@@ -20,9 +20,9 @@ use work.funct3_consts.all;
 entity store_manager is
     port (
         -- Campo opcode (bits [6:0]) da instrução no estágio EX.
-        i_opcode      : in    opcode_t;
+        i_opcode      : in    opcode_st;
         -- Campo funct3 (bits [14:12]) que define a largura do store (FUNCT3_SB, FUNCT3_SH, FUNCT3_SW).
-        i_funct3      : in    funct3_t;
+        i_funct3      : in    funct3_st;
         -- Deslocamento de byte dentro da palavra (bits [1:0] do endereço efetivo calculado).
         i_byte_offset : in    std_logic_vector(1 downto 0);
         -- Valor de 32 bits do registrador rs2 a ser armazenado na memória.
@@ -30,7 +30,7 @@ entity store_manager is
         -- Palavra de 32 bits com o dado posicionado nos bytes correspondentes ao endereço.
         o_data        : out   word_t;
         -- Máscara de habilitação de escrita por byte (1 bit por byte da palavra de 32 bits).
-        o_byte_mask   : out   byte_mask_t
+        o_byte_mask   : out   byte_mask_st
     );
 end entity store_manager;
 
@@ -45,11 +45,11 @@ architecture rtl of store_manager is
     -- Palavra alinhada para escrita de meia-palavra (SH).
     signal sh_data  : word_t;
     -- Máscara de bytes para escrita de meia-palavra (SH).
-    signal sh_mask  : byte_mask_t;
+    signal sh_mask  : byte_mask_st;
     -- Palavra alinhada para escrita de byte (SB).
     signal sb_data  : word_t;
     -- Máscara de bytes para escrita de byte (SB).
-    signal sb_mask  : byte_mask_t;
+    signal sb_mask  : byte_mask_st;
 
 begin
 

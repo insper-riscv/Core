@@ -28,9 +28,9 @@ entity stage_wb is
         -- Habilitação de escrita no banco de registradores vinda do registrador MEM/WB.
         i_we_reg      : in    std_logic;
         -- Modo de extensão de leitura da memória de dados vindo do registrador MEM/WB.
-        i_ext_ram_op  : in    ext_ram_op_t;
+        i_ext_ram_op  : in    ext_ram_op_st;
         -- Seletor de fonte de Write-Back vindo do registrador MEM/WB.
-        i_wb_sel      : in    wb_sel_t;
+        i_wb_sel      : in    wb_sel_st;
         -- O endereço do load pertence à memória FLASH (decodificado no registrador MEM/WB).
         i_is_flash    : in    std_logic;
         -- O endereço do load pertence ao barramento externo de SDRAM (decodificado no registrador MEM/WB).
@@ -38,7 +38,7 @@ entity stage_wb is
         -- O load cruza a palavra e usa a primeira palavra retida (decodificado no registrador MEM/WB).
         i_is_cross    : in    std_logic;
         -- Posição do dado dentro da palavra entregue ao extensor, zero no load que cruza (decodificada no MEM/WB).
-        i_ext_off     : in    byte_offset_t;
+        i_ext_off     : in    byte_offset_st;
         -- Deslocamento do load que cruza, um bit por byte, em zero fora do cruzamento (decodificado no MEM/WB).
         i_cross_sel   : in    std_logic_vector(2 downto 0);
         -- Palavra de dados lida da segunda porta da memória FLASH.
@@ -89,7 +89,7 @@ begin
                 (cross_word2 and (word_t'range => i_cross_sel(1))) or
                 (cross_word3 and (word_t'range => i_cross_sel(2)));
 
-    u_extender_ram : entity work.extender_ram
+    inst_extender_ram : entity work.extender_ram
         port map (
             i_data        => ext_data,
             i_op          => i_ext_ram_op,
@@ -97,7 +97,7 @@ begin
             o_data        => wb_ram_extended
         );
 
-    u_mux_wb : entity work.mux_2x1
+    inst_mux_wb : entity work.mux_2x1
         generic map (
             data_width => word_t'length
         )

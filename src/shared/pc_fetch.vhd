@@ -34,7 +34,7 @@ entity pc_fetch is
         -- Habilita a atualização do registrador PC ('1' = avança, '0' = congela em stall).
         i_pc_we         : in    std_logic;
         -- Seletor de 2 bits da fonte do próximo PC (definido em pc_src_consts).
-        i_pc_src        : in    pc_src_t;
+        i_pc_src        : in    pc_src_st;
         -- Endereço-alvo de desvio condicional ou JAL calculado no estágio EX (PC + imm).
         i_branch_target : in    word_t;
         -- Endereço-alvo de salto indireto JALR calculado no estágio EX ((rs1 + imm) & ~1).
@@ -92,7 +92,7 @@ architecture rtl of pc_fetch is
 begin
 
     -- Somador combinacional para cálculo de PC + 4.
-    u_pc4_adder : entity work.adder
+    inst_pc4_adder : entity work.adder
         generic map (
             data_width => word_t'length
         )
@@ -105,7 +105,7 @@ begin
     seq_next <= i_replay_pc when i_replay = '1' else pc4_wire;
 
     -- Multiplexador 4x1 de seleção do próximo valor do PC.
-    u_pc_mux : entity work.mux_4x1
+    inst_pc_mux : entity work.mux_4x1
         generic map (
             data_width => word_t'length
         )
@@ -133,7 +133,7 @@ begin
     gen_late : if early_addr generate
     begin
 
-        p_late : process (i_clk) is
+        proc_late : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -145,7 +145,7 @@ begin
                 end if;
             end if;
 
-        end process p_late;
+        end process proc_late;
 
     end generate gen_late;
 
@@ -162,7 +162,7 @@ begin
     o_late_q  <= late_q;
 
     -- Registrador estrutural de 32 bits do Program Counter.
-    u_pc_reg : entity work.generic_register
+    inst_pc_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )

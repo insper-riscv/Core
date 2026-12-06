@@ -62,13 +62,13 @@ architecture rtl of reg_if_id is
     -- Valor de PC + 4 armazenado no registrador de estágio.
     signal r_pc4    : word_t       := (others => '0');
     -- Campo opcode da instrução armazenada, o único com limpeza síncrona.
-    signal r_opcode : opcode_t     := (others => '0');
+    signal r_opcode : opcode_st     := (others => '0');
     -- Bits da instrução acima do opcode, armazenados sem limpeza síncrona.
     signal r_inst_hi : std_logic_vector(31 downto 7) := (others => '0');
 
 begin
 
-    p_reg_if_id_ctrl_proc : process (i_clk) is
+    proc_reg_if_id_ctrl_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -81,9 +81,9 @@ begin
             end if;
         end if;
 
-    end process p_reg_if_id_ctrl_proc;
+    end process proc_reg_if_id_ctrl_proc;
 
-    p_reg_if_id_data_proc : process (i_clk) is
+    proc_reg_if_id_data_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -94,7 +94,7 @@ begin
             end if;
         end if;
 
-    end process p_reg_if_id_data_proc;
+    end process proc_reg_if_id_data_proc;
 
     o_valid <= r_valid;
     o_pc    <= r_pc;

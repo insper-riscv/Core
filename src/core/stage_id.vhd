@@ -66,11 +66,11 @@ entity stage_id is
         -- Bit de validade filtrado (anulado em caso de bolha) para o registrador ID/EX.
         o_idex_valid    : out   std_logic;
         -- Índice do registrador fonte rs1 extraído da instrução.
-        o_rs1_idx       : out   reg_field_t;
+        o_rs1_idx       : out   reg_field_st;
         -- Índice do registrador fonte rs2 extraído da instrução.
-        o_rs2_idx       : out   reg_field_t;
+        o_rs2_idx       : out   reg_field_st;
         -- Índice do registrador destino rd extraído da instrução.
-        o_rd_idx        : out   reg_field_t;
+        o_rd_idx        : out   reg_field_st;
         -- Valor de 32 bits lido da porta rs1 do banco de registradores.
         o_rs1_val       : out   word_t;
         -- Valor de 32 bits lido da porta rs2 do banco de registradores.
@@ -80,23 +80,23 @@ entity stage_id is
         -- Seletor entre resultado de execução e PC + 4 no estágio EX.
         o_sel_pc4_alu   : out   std_logic;
         -- Seletor da fonte de Write-Back para o registrador destino.
-        o_wb_sel        : out   wb_sel_t;
+        o_wb_sel        : out   wb_sel_st;
         -- Habilitação de escrita no banco de registradores (filtrada pelo bubble_mux).
         o_we_reg        : out   std_logic;
         -- Modo de extensão de leitura da memória de dados.
-        o_ext_ram_op    : out   ext_ram_op_t;
+        o_ext_ram_op    : out   ext_ram_op_st;
         -- Seletor entre rs2 ('0') e imediato ('1') para o segundo operando da ULA.
         o_sel_rs2_imm   : out   std_logic;
         -- Seletor entre PC ('0') e rs1 ('1') para o primeiro operando da ULA.
         o_sel_pc_rs1    : out   std_logic;
         -- Código de operação da ULA.
-        o_alu_op        : out   alu_op_t;
+        o_alu_op        : out   alu_op_st;
         -- Seleção one-hot do resultado de dados da ULA, decodificada do código de operação.
-        o_alu_sel       : out   alu_sel_t;
+        o_alu_sel       : out   alu_sel_st;
         -- Seletor do adiantamento de rs1 no estágio EX, já resolvido pela prioridade entre as instruções à frente.
-        o_fwd_rs1       : out   fwd_sel_t;
+        o_fwd_rs1       : out   fwd_sel_st;
         -- Seletor do adiantamento de rs2 no estágio EX, já resolvido pela prioridade entre as instruções à frente.
-        o_fwd_rs2       : out   fwd_sel_t;
+        o_fwd_rs2       : out   fwd_sel_st;
         -- Indica que a instrução pertence à extensão M (multiplicação/divisão).
         o_is_muldiv     : out   std_logic;
         -- Indica que a instrução pertence à extensão Zicsr (acesso a registrador CSR).
@@ -111,9 +111,9 @@ entity stage_id is
         -- Habilitação geral da memória de dados (filtrada pelo bubble_mux).
         o_en_ram        : out   std_logic;
         -- Campo opcode (bits [6:0]) da instrução.
-        o_opcode        : out   opcode_t;
+        o_opcode        : out   opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução.
-        o_funct3        : out   funct3_t;
+        o_funct3        : out   funct3_st;
         -- Instrução inexistente em RV32I e fora da extensão M ('1' = ilegal).
         o_illegal       : out   std_logic
     );
@@ -122,10 +122,10 @@ end entity stage_id;
 architecture rtl of stage_id is
 
     -- Alias para o campo opcode (bits [6:0]) da instrução em IF/ID.
-    alias id_opcode  : opcode_t is i_instr(6 downto 0);
+    alias id_opcode  : opcode_st is i_instr(6 downto 0);
     -- Classes da instrução SYSTEM decodificadas em ID (ver o_sysf).
     -- Opcode que o ID entrega ao EX: o da instrução, ou o que o Zimop põe no lugar.
-    signal eff_opcode    : opcode_t;
+    signal eff_opcode    : opcode_st;
     -- Indicador de instrução do opcode SYSTEM.
     signal sys_is_system : std_logic;
     -- Indicador de instrução CSR (SYSTEM com funct3 que não é de privilégio nem reservado).
@@ -145,20 +145,20 @@ architecture rtl of stage_id is
     -- Indicador de instrução SYSTEM ilegal.
     signal sys_illegal   : std_logic;
     -- Alias para o campo do registrador destino rd (bits [11:7]), de 5 bits.
-    alias id_rd_idx  : reg_field_t is i_instr(11 downto 7);
+    alias id_rd_idx  : reg_field_st is i_instr(11 downto 7);
     -- Alias para o campo do registrador fonte rs1 (bits [19:15]), de 5 bits.
-    alias id_rs1_idx : reg_field_t is i_instr(19 downto 15);
+    alias id_rs1_idx : reg_field_st is i_instr(19 downto 15);
     -- Alias para o campo do registrador fonte rs2 (bits [24:20]), de 5 bits.
-    alias id_rs2_idx : reg_field_t is i_instr(24 downto 20);
+    alias id_rs2_idx : reg_field_st is i_instr(24 downto 20);
 
     -- Operação do extensor de imediato gerada pela unidade de controle base.
-    signal   cu_ext_imm_op   : ext_imm_op_t;
+    signal   cu_ext_imm_op   : ext_imm_op_st;
     -- Código de operação da ULA gerado pela unidade de controle.
-    signal   cu_alu_op       : alu_op_t;
+    signal   cu_alu_op       : alu_op_st;
     -- Código de operação da ULA efetivo, com a substituição feita pela extensão Zimop.
-    signal   id_alu_op       : alu_op_t;
+    signal   id_alu_op       : alu_op_st;
     -- Opcode gerado pela unidade de controle, antes da substituição feita pela extensão Zimop.
-    signal   cu_opcode       : opcode_t;
+    signal   cu_opcode       : opcode_st;
     -- Indica uma dica (ntl.* ou pause) decodificada no estágio ID, que executa como nop.
     signal   id_is_hint      : std_logic;
     -- Indica uma dica ntl.* da extensão Zihintntl.
@@ -170,11 +170,11 @@ architecture rtl of stage_id is
     -- Habilitação de escrita em registrador do decodificador Zimop.
     signal   zimop_we_reg    : std_logic;
     -- Operação da ULA sem resultado de dados do decodificador Zimop.
-    signal   zimop_alu_op    : alu_op_t;
+    signal   zimop_alu_op    : alu_op_st;
     -- Opcode que o decodificador Zimop apresenta aos estágios seguintes.
-    signal   zimop_opcode    : opcode_t;
+    signal   zimop_opcode    : opcode_st;
     -- Operação efetiva do extensor de imediato (forçada para EXT_IMM_I em instruções SYSTEM/CSR).
-    signal   id_ext_imm_op   : ext_imm_op_t;
+    signal   id_ext_imm_op   : ext_imm_op_st;
     -- Habilitação de escrita em registrador da unidade de controle base RV32I.
     signal   base_we_reg     : std_logic;
     -- Habilitação de escrita em registrador do decodificador da extensão M.
@@ -192,7 +192,7 @@ architecture rtl of stage_id is
     -- Seletor PC/rs1 do decodificador da extensão Zicond.
     signal   zc_sel_pc_rs1   : std_logic;
     -- Código de operação entregue ao estágio EX pelo decodificador da extensão Zicond.
-    signal   zc_alu_op       : alu_op_t;
+    signal   zc_alu_op       : alu_op_st;
     -- Indica instrução da extensão Zicond decodificada no estágio ID.
     signal   id_is_zicond    : std_logic;
     -- Indica uso de imediato I-type solicitado por csr_decode.
@@ -202,9 +202,9 @@ architecture rtl of stage_id is
     -- Habilitação de leitura na RAM antes do bubble_mux.
     signal   cu_re_ram       : std_logic;
     -- Casamentos de rs1 com as instruções à frente.
-    signal   id_match_rs1    : fwd_match_t;
+    signal   id_match_rs1    : fwd_match_st;
     -- Casamentos de rs2 com as instruções à frente.
-    signal   id_match_rs2    : fwd_match_t;
+    signal   id_match_rs2    : fwd_match_st;
     -- Índice do registrador rs1 no banco de registradores: os reg_t'length bits baixos do campo da instrução.
     signal   rf_rs1_idx      : reg_t;
     -- Índice do registrador rs2 no banco de registradores.
@@ -237,7 +237,7 @@ begin
     o_rs2_idx <= id_rs2_idx;
     o_rd_idx  <= id_rd_idx;
 
-    u_control_unit : entity work.control_unit
+    inst_control_unit : entity work.control_unit
         port map (
             i_inst        => i_instr,
             o_sel_pc4_alu => o_sel_pc4_alu,
@@ -258,7 +258,7 @@ begin
 
     gen_m_decode : if HAS_MULTIPLICATION generate
 
-        u_m_decode : entity work.m_decode
+        inst_m_decode : entity work.m_decode
             port map (
                 i_instr      => i_instr,
                 o_is_muldiv  => id_is_muldiv,
@@ -274,7 +274,7 @@ begin
 
     gen_zicond_decode : if HAS_ZICOND generate
 
-        u_zicond_decode : entity work.zicond_decode
+        inst_zicond_decode : entity work.zicond_decode
             port map (
                 i_instr      => i_instr,
                 o_is_zicond  => id_is_zicond,
@@ -292,7 +292,7 @@ begin
 
     gen_zimop_decode : if HAS_ZIMOP generate
 
-        u_zimop_decode : entity work.zimop_decode
+        inst_zimop_decode : entity work.zimop_decode
             port map (
                 i_instr    => i_instr,
                 o_is_zimop => id_is_zimop,
@@ -310,7 +310,7 @@ begin
 
     gen_zihintntl_decode : if HAS_ZIHINTNTL generate
 
-        u_zihintntl_decode : entity work.zihintntl_decode
+        inst_zihintntl_decode : entity work.zihintntl_decode
             port map (
                 i_instr   => i_instr,
                 o_is_hint => id_is_ntl
@@ -322,7 +322,7 @@ begin
 
     gen_zihintpause_decode : if HAS_ZIHINTPAUSE generate
 
-        u_zihintpause_decode : entity work.zihintpause_decode
+        inst_zihintpause_decode : entity work.zihintpause_decode
             port map (
                 i_instr   => i_instr,
                 o_is_hint => id_is_pause
@@ -336,7 +336,7 @@ begin
 
     gen_csr_decode : if HAS_ZICSR generate
 
-        u_csr_decode : entity work.csr_decode
+        inst_csr_decode : entity work.csr_decode
             port map (
                 i_instr     => i_instr,
                 o_is_csr    => o_is_csr,
@@ -394,14 +394,14 @@ begin
     o_sel_pc_rs1  <= base_sel_pc_rs1 or m_sel_pc_rs1 or zc_sel_pc_rs1;
     id_ext_imm_op <= EXT_IMM_I when csr_use_imm_i = '1' else cu_ext_imm_op;
 
-    u_extender_imm : entity work.extender_imm
+    inst_extender_imm : entity work.extender_imm
         port map (
             i_instr => i_instr(31 downto 7),
             i_op    => id_ext_imm_op,
             o_imm   => o_imm
         );
 
-    u_forwarding_match : entity work.forwarding_match
+    inst_forwarding_match : entity work.forwarding_match
         port map (
             i_rs1       => rf_rs1_idx,
             i_rs2       => rf_rs2_idx,
@@ -415,7 +415,7 @@ begin
             o_match_rs2 => id_match_rs2
         );
 
-    u_forwarding_unit : entity work.forwarding_unit
+    inst_forwarding_unit : entity work.forwarding_unit
         port map (
             i_match_rs1 => id_match_rs1,
             i_match_rs2 => id_match_rs2,
@@ -433,7 +433,7 @@ begin
     rf_rs2_idx <= id_rs2_idx(reg_t'range);
     rf_rd_idx  <= i_wb_rd;
 
-    u_regfile : entity work.reg_file
+    inst_regfile : entity work.reg_file
         generic map (
             data_width => word_t'length,
             addr_width => reg_t'length
@@ -450,7 +450,7 @@ begin
             o_rs2    => o_rs2_val
         );
 
-    u_hdu : entity work.hazard_detection_unit
+    inst_hdu : entity work.hazard_detection_unit
         port map (
             i_ifid_valid   => i_ifid_valid,
             i_ifid_rs1     => rf_rs1_idx,
@@ -466,7 +466,7 @@ begin
             o_bubble_sel   => id_bubble_sel
         );
 
-    u_bubble_mux : entity work.bubble_mux
+    inst_bubble_mux : entity work.bubble_mux
         port map (
             i_sel    => id_bubble_sel,
             i_we_reg => cu_we_reg,

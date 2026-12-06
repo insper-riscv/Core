@@ -8,7 +8,7 @@ One rule shapes the organization: the operation code is already the hardware dec
 
 ## 2. Operation code
 
-The `alu_op_t` code has 5 bits split into three fields.
+The `alu_op_st` code has 5 bits split into three fields.
 
 | Bits | Name | Meaning |
 | :--- | :--- | :--- |

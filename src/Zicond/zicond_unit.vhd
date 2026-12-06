@@ -7,7 +7,7 @@
 --   czero.eqz: rd = 0 se rs2 = 0, senão rs1
 --   czero.nez: rd = 0 se rs2 /= 0, senão rs1
 --
--- O código de operação (alu_op_t) vindo do estágio ID diz qual das duas
+-- O código de operação (alu_op_st) vindo do estágio ID diz qual das duas
 -- instruções está em EX; o_active vale '1' só para elas, e o estágio EX usa
 -- esse sinal para escolher o resultado desta unidade no lugar do da ULA.
 -- =============================================================================
@@ -20,8 +20,8 @@ use work.zicond_consts.all;
 
 entity zicond_unit is
     port (
-        -- Código de operação da instrução em EX (alu_op_t).
-        i_op     : in    alu_op_t;
+        -- Código de operação da instrução em EX (alu_op_st).
+        i_op     : in    alu_op_st;
         -- Valor de rs1, com o adiantamento já aplicado.
         i_rs1    : in    word_t;
         -- Valor de rs2, com o adiantamento já aplicado.

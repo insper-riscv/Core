@@ -28,12 +28,12 @@ package csr_value_consts is
     constant MISA_E_WITH_M : word_t := MISA_MXL or std_logic_vector(to_unsigned(4112, XLEN));
 
     -- Operação de um acesso a CSR, bits [1:0] do funct3 (2 bits).
-    subtype csr_op_t is std_logic_vector(1 downto 0);
+    subtype csr_op_st is std_logic_vector(1 downto 0);
 
     -- Escrita atômica do valor (CSRRW e CSRRWI).
-    constant CSR_OP_WRITE : csr_op_t := "01";
+    constant CSR_OP_WRITE : csr_op_st := "01";
     -- Set de bits atômico (CSRRS e CSRRSI).
-    constant CSR_OP_SET   : csr_op_t := "10";
+    constant CSR_OP_SET   : csr_op_st := "10";
 
     -- Bits [11:10] do endereço que marcam o CSR como somente leitura.
     constant CSR_ADDR_READ_ONLY : std_logic_vector(1 downto 0) := "11";

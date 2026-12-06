@@ -61,13 +61,13 @@ entity trap_unit is
         -- Indica que o pipeline está avançando neste ciclo.
         i_run            : in    std_logic;
         -- Campo opcode (bits [6:0]) da instrução no estágio EX.
-        i_opcode         : in    opcode_t;
+        i_opcode         : in    opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução no estágio EX.
-        i_funct3         : in    funct3_t;
+        i_funct3         : in    funct3_st;
         -- Endereço do registrador destino rd (bits [11:7]) no estágio EX.
-        i_rd_idx         : in    reg_field_t;
+        i_rd_idx         : in    reg_field_st;
         -- Endereço do registrador fonte rs1 (bits [19:15]) no estágio EX.
-        i_rs1_idx        : in    reg_field_t;
+        i_rs1_idx        : in    reg_field_st;
         -- Campo imediato de 12 bits (bits [31:20] da instrução) no estágio EX.
         i_imm12          : in    std_logic_vector(11 downto 0);
         -- Classes SYSTEM já decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal); valem com predecoded.

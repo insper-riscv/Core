@@ -23,7 +23,7 @@ entity extender_imm is
         -- Bits [31:7] da instrução RISC-V contendo os campos de imediato.
         i_instr : in    std_logic_vector(31 downto 7);
         -- Seletor de formato de imediato (EXT_IMM_U, EXT_IMM_I, EXT_IMM_I_SHAMT, EXT_IMM_J, EXT_IMM_S, EXT_IMM_B).
-        i_op    : in    ext_imm_op_t;
+        i_op    : in    ext_imm_op_st;
         -- Imediato de XLEN bits estendido e alinhado.
         o_imm   : out   word_t
     );

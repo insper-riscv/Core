@@ -32,7 +32,7 @@ entity hazard_detection_unit is
         -- Endereço do registrador fonte rs2 da instrução no estágio ID.
         i_ifid_rs2     : in    reg_t;
         -- Campo opcode da instrução no estágio ID (usado para identificar se lê rs1/rs2).
-        i_ifid_opcode  : in    opcode_t;
+        i_ifid_opcode  : in    opcode_st;
         -- Endereço do registrador destino rd da instrução no estágio EX.
         i_idex_rd      : in    reg_t;
         -- A instrução no estágio EX é um load com registrador destino diferente de x0 (registrado em ID/EX).

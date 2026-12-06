@@ -13,7 +13,7 @@ All hardware code in the project is written and validated under the **IEEE 1076-
 | Language standard | VHDL-2008 (`--std=08`) across all `.vhd` files |
 | Permitted IEEE packages | Only `ieee.std_logic_1164.all` and `ieee.numeric_std.all` |
 | Prohibited packages | `std_logic_arith`, `std_logic_unsigned`, and `std_logic_signed` must never be used |
-| Module instantiation | Direct entity instantiation (`u_name : entity work.entity_name`) for all project code, without exception and without a `component` declaration. The only exception is the narrow list of vendor primitives with no entity visible to VHDL, defined in `vendor_primitives.yaml` of `riscv-tools`; `altsyncram` and `sld_virtual_jtag` (they require `library altera_mf;`) and `sdram_platform_pll` (no library) use `component`, because Quartus Lite 25.1 rejects direct instantiation of them (error 10481). A generated and documented PLL goes in `tree.vhdl_style.exclude` of `paths.yaml` |
+| Module instantiation | Direct entity instantiation (`inst_name : entity work.entity_name`) for all project code, without exception and without a `component` declaration. The only exception is the narrow list of vendor primitives with no entity visible to VHDL, defined in `vendor_primitives.yaml` of `riscv-tools`; `altsyncram` and `sld_virtual_jtag` (they require `library altera_mf;`) and `sdram_platform_pll` (no library) use `component`, because Quartus Lite 25.1 rejects direct instantiation of them (error 10481). A generated and documented PLL goes in `tree.vhdl_style.exclude` of `paths.yaml` |
 | Port mapping (`port map`) | Always associate by name (`i_port => signal`) and use intermediate signals for logical expressions or dynamic slices, because GHDL requires globally static expressions in port map actuals |
 | Latch prevention | Every signal assigned in a combinational process or conditional assignment must receive an explicit default value across all branches (`else` / `when others =>`) |
 | Configuration asserts | Every dependency between the extension and memory map constants lives in the `check_isa` function of the `config_pkg`, called once in the `generate` of the `core` (`if check_isa generate`), and every entity generic range has an `assert ... severity failure` at the top of the entity; the message always carries the constant or generic name and the cause (`Zicntr and Zihpm require Zicsr`) |
@@ -88,11 +88,12 @@ All code identifiers must be written in **English**, whereas all comments and fi
 | Output ports (`out`) | Mandatory `o_` prefix + `snake_case` | `o_alu_out`, `o_we_reg`, `o_stall`, `o_wb_data` |
 | Generics | Descriptive `snake_case` | `data_width`, `addr_width`, `tick_cycles`, `hpm_width` |
 | Constants (`constant`) | `UPPER_SNAKE_CASE` | `WORD_WIDTH`, `ALU_ADD`, `OPCODE_JALR`, `REG_ZERO` |
-| Types and subtypes (`type`, `subtype`) | `snake_case` with `_t` suffix | `word_t`, `reg_idx_t`, `alu_op_t`, `ctrl_bus_t` |
+| Types (`type`) | `snake_case` with `_t` suffix | `word_array_t`, `ctrl_bus_t` |
+| Subtypes (`subtype`) | `snake_case` with `_st` suffix | `word_st`, `alu_op_st` |
 | Internal signals and variables | `snake_case` (prefixed by the stage name where applicable) | `ex_alu_result`, `id_imm`, `wb_ram_raw` |
-| Instance labels | `u_` prefix + `snake_case` | `u_alu`, `u_reg_file`, `u_pc_reg` |
+| Instance labels | `inst_` prefix + `snake_case` | `inst_alu`, `inst_reg_file`, `inst_pc_reg` |
 | Generate labels | `gen_` prefix + `snake_case` | `gen_has_m`, `gen_lanes` |
-| Process labels | `p_` prefix + `snake_case`, mandatory on every process and repeated on `end process` | `p_regs`, `p_next_state`, `p_sync_done` |
+| Process labels | `proc_` prefix + `snake_case`, mandatory on every process and repeated on `end process` | `proc_regs`, `proc_next_state`, `proc_sync_done` |
 
 ## 4. VHDL File Headers and Docstrings
 

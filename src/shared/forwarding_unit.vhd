@@ -23,14 +23,14 @@ use work.fwd_consts.all;
 
 entity forwarding_unit is
     port (
-        -- Casamentos de rs1 com EX/MEM, MEM/WB e WB2, nas posições de fwd_match_t.
-        i_match_rs1 : in    fwd_match_t;
-        -- Casamentos de rs2 com EX/MEM, MEM/WB e WB2, nas posições de fwd_match_t.
-        i_match_rs2 : in    fwd_match_t;
+        -- Casamentos de rs1 com EX/MEM, MEM/WB e WB2, nas posições de fwd_match_st.
+        i_match_rs1 : in    fwd_match_st;
+        -- Casamentos de rs2 com EX/MEM, MEM/WB e WB2, nas posições de fwd_match_st.
+        i_match_rs2 : in    fwd_match_st;
         -- Seletor do multiplexador de adiantamento para o operando rs1 no estágio EX.
-        o_fwd_rs1   : out   fwd_sel_t;
+        o_fwd_rs1   : out   fwd_sel_st;
         -- Seletor do multiplexador de adiantamento para o operando rs2 no estágio EX.
-        o_fwd_rs2   : out   fwd_sel_t
+        o_fwd_rs2   : out   fwd_sel_st
     );
 end entity forwarding_unit;
 
@@ -38,7 +38,7 @@ architecture rtl of forwarding_unit is
 
     -- Escolhe a fonte mais nova que casa.
 
-    function select_source (match : fwd_match_t) return fwd_sel_t is
+    function select_source (match : fwd_match_st) return fwd_sel_st is
     begin
 
         if match(FWD_MATCH_EXMEM) = '1' then

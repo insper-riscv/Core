@@ -69,11 +69,11 @@ entity stage_mem is
         -- O store é exceção de endereço se a região não aceitar escrita (com ea_ok_registered).
         i_flag_stf    : in    std_logic := '0';
         -- Campo funct3 do load ou store, vindo do registrador EX/MEM.
-        i_funct3      : in    funct3_t;
+        i_funct3      : in    funct3_st;
         -- Dado alinhado para escrita em memória vindo do registrador EX/MEM.
         i_store_data  : in    word_t;
         -- Máscara de habilitação de bytes vinda do registrador EX/MEM.
-        i_byte_mask   : in    byte_mask_t;
+        i_byte_mask   : in    byte_mask_st;
         -- Habilitação de escrita na memória vinda do registrador EX/MEM.
         i_we_ram      : in    std_logic;
         -- Habilitação de leitura na memória vinda do registrador EX/MEM.
@@ -100,13 +100,13 @@ entity stage_mem is
         -- Habilitação de leitura enviada à memória RAM interna.
         o_ram_rden    : out   std_logic;
         -- Máscara de bytes enviada à memória RAM interna.
-        o_ram_byteena : out   byte_mask_t;
+        o_ram_byteena : out   byte_mask_st;
         -- Endereço de acesso enviado à porta externa.
         o_ext_addr    : out   addr_t;
         -- Dado de escrita enviado à porta externa.
         o_ext_wdata   : out   word_t;
         -- Máscara de bytes enviada à porta externa.
-        o_ext_byteena : out   byte_mask_t;
+        o_ext_byteena : out   byte_mask_st;
         -- Habilitação de leitura enviada à porta externa.
         o_ext_rden    : out   std_logic;
         -- Habilitação de escrita enviada à porta externa.
@@ -133,7 +133,7 @@ architecture rtl of stage_mem is
     -- Indica transação válida endereçada à porta externa.
     signal sdram_access    : std_logic;
     -- Opcode do acesso em MEM (LOAD, STORE ou zero), reconstruído dos sinais de leitura e escrita.
-    signal mem_opcode      : opcode_t;
+    signal mem_opcode      : opcode_st;
     -- Exceção de endereço do acesso, composta dos bits registrados no EX/MEM e da região (com ea_ok_registered).
     signal ea_trap_reg     : std_logic;
     -- Exceção de endereço decidida pelo trap_unit deste estágio; com a decisão registrada no EX/MEM só a causa e o
@@ -156,7 +156,7 @@ begin
                   OPCODE_STORE when i_we_ram = '1' else
                   (others => '0');
 
-    u_ea_trap : entity work.trap_unit
+    inst_ea_trap : entity work.trap_unit
         generic map (
             check_ea          => check_ea,
             ea_flags_external => flags_registered

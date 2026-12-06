@@ -72,7 +72,7 @@ entity core is
         -- Habilitação de leitura na memória RAM interna (estágio MEM).
         o_ram_rden    : out   std_logic;
         -- Máscara de habilitação de escrita por byte na RAM interna (estágio MEM).
-        o_ram_byteena : out   byte_mask_t;
+        o_ram_byteena : out   byte_mask_st;
 
         -- Endereço de acesso à porta externa de dados (estágio MEM): a FLASH e a RAM no barramento e todo endereço fora
         -- da BOOT_MEMORY, da FLASH e da RAM.
@@ -80,7 +80,7 @@ entity core is
         -- Palavra de dados alinhada para escrita na porta externa (estágio MEM).
         o_ext_wdata   : out   word_t;
         -- Máscara de habilitação de bytes na porta externa (estágio MEM).
-        o_ext_byteena : out   byte_mask_t;
+        o_ext_byteena : out   byte_mask_st;
         -- Habilitação de leitura na porta externa (estágio MEM).
         o_ext_rden    : out   std_logic;
         -- Habilitação de escrita na porta externa (estágio MEM).
@@ -197,7 +197,7 @@ architecture rtl of core is
     -- Dado de escrita da etapa corrente do acesso desalinhado.
     signal mis_data       : word_t;
     -- Máscara de bytes da etapa corrente do acesso desalinhado.
-    signal mis_mask       : byte_mask_t;
+    signal mis_mask       : byte_mask_st;
     -- Primeira palavra lida por um load desalinhado, retida para o estágio WB.
     signal mis_first_word : word_t;
     -- Região FLASH do load em WB, decodificada na entrada do registrador MEM/WB.
@@ -215,7 +215,7 @@ architecture rtl of core is
     -- Dado de escrita que o estágio MEM de fato apresenta às memórias.
     signal mem_wdata      : word_t;
     -- Máscara de bytes que o estágio MEM de fato apresenta às memórias.
-    signal mem_mask       : byte_mask_t;
+    signal mem_mask       : byte_mask_st;
 
     -- =========================================================================
     -- Sinais do Estágio IF -> Registrador IF/ID
@@ -253,11 +253,11 @@ architecture rtl of core is
     -- Bit de validade de entrada do registrador ID/EX após filtragem de bolha.
     signal id_valid_out     : std_logic;
     -- Índice do registrador fonte rs1 decodificado no estágio ID.
-    signal id_rs1_idx       : reg_field_t;
+    signal id_rs1_idx       : reg_field_st;
     -- Índice do registrador fonte rs2 decodificado no estágio ID.
-    signal id_rs2_idx       : reg_field_t;
+    signal id_rs2_idx       : reg_field_st;
     -- Índice do registrador destino rd decodificado no estágio ID.
-    signal id_rd_idx        : reg_field_t;
+    signal id_rd_idx        : reg_field_st;
     -- Valor de 32 bits lido de rs1 no estágio ID.
     signal id_rs1_val       : word_t;
     -- Valor de 32 bits lido de rs2 no estágio ID.
@@ -267,23 +267,23 @@ architecture rtl of core is
     -- Seletor entre resultado de execução e PC + 4 gerado no estágio ID.
     signal id_sel_pc4_alu   : std_logic;
     -- Seletor de fonte de Write-Back gerado no estágio ID.
-    signal id_wb_sel        : wb_sel_t;
+    signal id_wb_sel        : wb_sel_st;
     -- Habilitação de escrita no banco de registradores gerada no estágio ID.
     signal id_we_reg        : std_logic;
     -- Modo de extensão de leitura da memória de dados gerado no estágio ID.
-    signal id_ext_ram_op    : ext_ram_op_t;
+    signal id_ext_ram_op    : ext_ram_op_st;
     -- Seletor entre rs2 e imediato gerado no estágio ID.
     signal id_sel_rs2_imm   : std_logic;
     -- Seletor entre PC e rs1 gerado no estágio ID.
     signal id_sel_pc_rs1    : std_logic;
     -- Código de operação da ULA gerado no estágio ID.
-    signal id_alu_op        : alu_op_t;
+    signal id_alu_op        : alu_op_st;
     -- Seleção one-hot do resultado da ULA decodificada no estágio ID.
-    signal id_alu_sel       : alu_sel_t;
+    signal id_alu_sel       : alu_sel_st;
     -- Seletor do adiantamento de rs1 resolvido no estágio ID.
-    signal id_fwd_rs1       : fwd_sel_t;
+    signal id_fwd_rs1       : fwd_sel_st;
     -- Seletor do adiantamento de rs2 resolvido no estágio ID.
-    signal id_fwd_rs2       : fwd_sel_t;
+    signal id_fwd_rs2       : fwd_sel_st;
     -- Indicador de instrução da extensão M gerado no estágio ID.
     signal id_is_muldiv     : std_logic;
     -- Indicador de instrução da extensão Zicsr gerado no estágio ID.
@@ -297,9 +297,9 @@ architecture rtl of core is
     -- Habilitação geral da memória de dados gerada no estágio ID.
     signal id_en_ram        : std_logic;
     -- Campo opcode extraído no estágio ID.
-    signal id_opcode        : opcode_t;
+    signal id_opcode        : opcode_st;
     -- Campo funct3 extraído no estágio ID.
-    signal id_funct3        : funct3_t;
+    signal id_funct3        : funct3_st;
 
     -- =========================================================================
     -- Sinais do Registrador ID/EX -> Estágio EX
@@ -311,9 +311,9 @@ architecture rtl of core is
     -- Endereço PC + 4 registrado em ID/EX.
     signal ex_pc4           : word_t;
     -- Índice do registrador fonte rs1 registrado em ID/EX.
-    signal ex_rs1_idx       : reg_field_t;
+    signal ex_rs1_idx       : reg_field_st;
     -- Índice do registrador destino rd registrado em ID/EX.
-    signal ex_rd_idx        : reg_field_t;
+    signal ex_rd_idx        : reg_field_st;
     -- Valor de rs1 registrado em ID/EX.
     signal ex_rs1_val       : word_t;
     -- Valor de rs2 registrado em ID/EX.
@@ -323,23 +323,23 @@ architecture rtl of core is
     -- Seletor entre execução e PC + 4 registrado em ID/EX.
     signal ex_sel_pc4_alu   : std_logic;
     -- Seletor de fonte de Write-Back registrado em ID/EX.
-    signal ex_wb_sel        : wb_sel_t;
+    signal ex_wb_sel        : wb_sel_st;
     -- Habilitação de escrita em registrador registrada em ID/EX.
     signal ex_we_reg        : std_logic;
     -- Modo de extensão de leitura da memória registrado em ID/EX.
-    signal ex_ext_ram_op    : ext_ram_op_t;
+    signal ex_ext_ram_op    : ext_ram_op_st;
     -- Seletor rs2/imediato registrado em ID/EX.
     signal ex_sel_rs2_imm   : std_logic;
     -- Seletor PC/rs1 registrado em ID/EX.
     signal ex_sel_pc_rs1    : std_logic;
     -- Código de operação da ULA registrado em ID/EX.
-    signal ex_alu_op        : alu_op_t;
+    signal ex_alu_op        : alu_op_st;
     -- Seleção one-hot do resultado da ULA registrada em ID/EX.
-    signal ex_alu_sel       : alu_sel_t;
+    signal ex_alu_sel       : alu_sel_st;
     -- Cópias do seletor do adiantamento de rs1 registradas em ID/EX.
-    signal ex_fwd_rs1       : fwd_sel_bus_t;
+    signal ex_fwd_rs1       : fwd_sel_bus_st;
     -- Cópias do seletor do adiantamento de rs2 registradas em ID/EX.
-    signal ex_fwd_rs2       : fwd_sel_bus_t;
+    signal ex_fwd_rs2       : fwd_sel_bus_st;
     -- Indicador de instrução da extensão M registrado em ID/EX.
     signal ex_is_muldiv     : std_logic;
     -- Indicador de instrução da extensão Zicsr registrado em ID/EX.
@@ -359,9 +359,9 @@ architecture rtl of core is
     -- Habilitação geral da memória registrada em ID/EX.
     signal ex_en_ram        : std_logic;
     -- Campo opcode registrado em ID/EX.
-    signal ex_opcode        : opcode_t;
+    signal ex_opcode        : opcode_st;
     -- Campo funct3 registrado em ID/EX.
-    signal ex_funct3        : funct3_t;
+    signal ex_funct3        : funct3_st;
 
     -- =========================================================================
     -- Sinais do Estágio EX -> Registrador EX/MEM e Realimentação de Controle para IF
@@ -371,7 +371,7 @@ architecture rtl of core is
     -- Dado alinhado para escrita em memória produzido no estágio EX.
     signal ex_store_data     : word_t;
     -- Máscara de bytes para escrita em memória produzida no estágio EX.
-    signal ex_store_byteena  : byte_mask_t;
+    signal ex_store_byteena  : byte_mask_st;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
     signal ex_branch_taken   : std_logic;
     -- Indica salto indireto JALR tomado no estágio EX.
@@ -408,7 +408,7 @@ architecture rtl of core is
     -- PC da instrução em MEM trazido de EX/MEM.
     signal exmem_pc          : word_t;
     -- Campo funct3 da instrução em MEM trazido de EX/MEM.
-    signal exmem_funct3      : funct3_t;
+    signal exmem_funct3      : funct3_st;
     -- O endereço em MEM é atendido pela porta direta da BOOT_MEMORY e da FLASH, classificado em EX e registrado em
     -- EX/MEM.
     signal exmem_is_flash    : std_logic;
@@ -457,7 +457,7 @@ architecture rtl of core is
     -- Dado alinhado para escrita em memória registrado em EX/MEM.
     signal exmem_store_data : word_t;
     -- Máscara de habilitação de bytes registrada em EX/MEM.
-    signal exmem_byteena    : byte_mask_t;
+    signal exmem_byteena    : byte_mask_st;
     -- Índice do registrador destino rd registrado em EX/MEM.
     signal exmem_rd_idx     : reg_t;
     -- Habilitação de escrita em registrador registrada em EX/MEM.
@@ -471,9 +471,9 @@ architecture rtl of core is
     -- Habilitação geral da memória registrada em EX/MEM.
     signal exmem_en_ram     : std_logic;
     -- Modo de extensão de leitura da memória registrado em EX/MEM.
-    signal exmem_ext_ram_op : ext_ram_op_t;
+    signal exmem_ext_ram_op : ext_ram_op_st;
     -- Seletor de fonte de Write-Back registrado em EX/MEM.
-    signal exmem_wb_sel     : wb_sel_t;
+    signal exmem_wb_sel     : wb_sel_st;
 
     -- =========================================================================
     -- Sinais do Registrador MEM/WB -> Estágio WB
@@ -487,9 +487,9 @@ architecture rtl of core is
     -- Habilitação de escrita em registrador registrada em MEM/WB.
     signal memwb_we_reg     : std_logic;
     -- Modo de extensão de leitura da memória registrado em MEM/WB.
-    signal memwb_ext_ram_op : ext_ram_op_t;
+    signal memwb_ext_ram_op : ext_ram_op_st;
     -- Seletor de fonte de Write-Back registrado em MEM/WB.
-    signal memwb_wb_sel     : wb_sel_t;
+    signal memwb_wb_sel     : wb_sel_st;
 
     -- =========================================================================
     -- Sinais do Estágio WB -> Realimentação para ID (RegFile) e EX (Forwarding)
@@ -544,7 +544,7 @@ begin
     -- 9 operação fundida de multiplicação ou divisão.
     load_use_stall <= (not id_pc_we) and (not pipe_stall);
 
-    p_mis_stall_proc : process (i_clk) is
+    proc_mis_stall_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -555,7 +555,7 @@ begin
             end if;
         end if;
 
-    end process p_mis_stall_proc;
+    end process proc_mis_stall_proc;
 
     hpm_events <=
     (
@@ -576,7 +576,7 @@ begin
     -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).
     redirect_now <= (ex_branch_taken or ex_jalr_taken) and pipe_run and (not any_trap_take);
 
-    p_redirect_proc : process (i_clk) is
+    proc_redirect_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -592,7 +592,7 @@ begin
             end if;
         end if;
 
-    end process p_redirect_proc;
+    end process proc_redirect_proc;
 
     -- ---------------------------------------------------------------------------
     -- Checagem da configuração: o check_isa do config_pkg falha na elaboração, antes de gerar hardware,
@@ -623,7 +623,7 @@ begin
     -- =========================================================================
     -- 1. Estágio IF (Instruction Fetch) + Registrador IF/ID
     -- =========================================================================
-    u_stage_if : entity work.stage_if
+    inst_stage_if : entity work.stage_if
         generic map (
             early_addr => early_addr
         )
@@ -660,7 +660,7 @@ begin
             o_replay           => if_replay
         );
 
-    u_reg_if_id : entity work.reg_if_id
+    inst_reg_if_id : entity work.reg_if_id
         port map (
             i_clk   => i_clk,
             i_rst   => i_rst,
@@ -679,7 +679,7 @@ begin
     -- =========================================================================
     -- 2. Estágio ID (Instruction Decode) + Registrador ID/EX
     -- =========================================================================
-    u_stage_id : entity work.stage_id
+    inst_stage_id : entity work.stage_id
         port map (
             i_clk           => i_clk,
             i_rst           => i_rst,
@@ -727,7 +727,7 @@ begin
             o_funct3        => id_funct3
         );
 
-    u_reg_id_ex : entity work.reg_id_ex
+    inst_reg_id_ex : entity work.reg_id_ex
         port map (
             i_clk           => i_clk,
             i_rst           => i_rst,
@@ -793,7 +793,7 @@ begin
     -- =========================================================================
     -- 3. Estágio EX (Execute) + Registrador EX/MEM
     -- =========================================================================
-    u_stage_ex : entity work.stage_ex
+    inst_stage_ex : entity work.stage_ex
         generic map (
             tick_cycles   => tick_cycles,
             hpm_counters  => hpm_counters,
@@ -865,7 +865,7 @@ begin
             o_muldiv_fused    => muldiv_fused
         );
 
-    u_reg_ex_mem : entity work.reg_ex_mem
+    inst_reg_ex_mem : entity work.reg_ex_mem
         port map (
             i_clk         => i_clk,
             i_rst         => i_rst,
@@ -915,7 +915,7 @@ begin
     -- =========================================================================
     -- 4. Estágio MEM (Memory Access) + Registrador MEM/WB
     -- =========================================================================
-    u_misaligned_unit : entity work.misaligned_unit
+    inst_misaligned_unit : entity work.misaligned_unit
         generic map (
             flags_registered => true
         )
@@ -951,7 +951,7 @@ begin
     mem_wdata <= mis_data when mis_cross = '1' else exmem_store_data;
     mem_mask  <= mis_mask when mis_cross = '1' else exmem_byteena;
 
-    u_stage_mem : entity work.stage_mem
+    inst_stage_mem : entity work.stage_mem
         generic map (
             check_ea         => HAS_ZICSR,
             flags_registered => true,
@@ -996,7 +996,7 @@ begin
             o_trap_tval   => mem_trap_tval
         );
 
-    u_reg_mem_wb : entity work.reg_mem_wb
+    inst_reg_mem_wb : entity work.reg_mem_wb
         port map (
             i_clk        => i_clk,
             i_rst        => i_rst,
@@ -1025,7 +1025,7 @@ begin
     -- =========================================================================
     -- 5. Estágio WB (Write-Back)
     -- =========================================================================
-    u_stage_wb : entity work.stage_wb
+    inst_stage_wb : entity work.stage_wb
         port map (
             i_valid       => memwb_valid,
             i_alu_out     => memwb_alu_out,
@@ -1053,7 +1053,7 @@ begin
     -- seguintes repetem o dado do ciclo anterior.
     wb_repeat_nxt <= not base_run;
 
-    u_wb_repeat_ff : entity work.flip_flop
+    inst_wb_repeat_ff : entity work.flip_flop
         port map (
             i_d      => wb_repeat_nxt,
             o_d      => wb_repeat,
@@ -1062,7 +1062,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_wb_data_prev_reg : entity work.generic_register
+    inst_wb_data_prev_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -1078,7 +1078,7 @@ begin
     -- de um load fica pronto em WB e só sai dali para o resto do pipeline registrado, o que tira o alinhamento
     -- do caminho de adiantamento. Um load seguido de uma instrução dependente espera por isso um ciclo a mais.
     -- WB2 avança junto de MEM/WB (base_run), para que uma parada não troque a instrução que o adiantamento vê.
-    u_wb2_we_ff : entity work.flip_flop
+    inst_wb2_we_ff : entity work.flip_flop
         port map (
             i_d      => wb_we,
             o_d      => wb2_we,
@@ -1087,7 +1087,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_wb2_rd_reg : entity work.generic_register
+    inst_wb2_rd_reg : entity work.generic_register
         generic map (
             data_width => reg_t'length
         )
@@ -1099,7 +1099,7 @@ begin
             o_d      => wb2_rd
         );
 
-    u_wb2_data_reg : entity work.generic_register
+    inst_wb2_data_reg : entity work.generic_register
         generic map (
             data_width => word_t'length
         )
@@ -1111,7 +1111,7 @@ begin
             o_d      => wb2_data
         );
 
-    u_mux_wb_data : entity work.mux_2x1
+    inst_mux_wb_data : entity work.mux_2x1
         generic map (
             data_width => word_t'length
         )

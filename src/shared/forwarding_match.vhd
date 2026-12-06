@@ -8,7 +8,7 @@
 -- resultado é registrado em ID/EX, de modo que o EX escolhe a fonte só com
 -- elementos já registrados, sem comparar índices de registrador.
 --
--- Os bits de cada casamento seguem as posições de fwd_match_t (fwd_consts):
+-- Os bits de cada casamento seguem as posições de fwd_match_st (fwd_consts):
 -- FWD_MATCH_EXMEM para a instrução hoje em ID/EX, FWD_MATCH_MEMWB para a de
 -- hoje em EX/MEM e FWD_MATCH_WB2 para a de hoje em MEM/WB.
 --
@@ -43,10 +43,10 @@ entity forwarding_match is
         i_wb_rd     : in    reg_t;
         -- A instrução em MEM/WB escreverá em registrador e continuará válida em WB2.
         i_wb_we     : in    std_logic;
-        -- Casamentos de rs1 com as três instruções à frente, nas posições de fwd_match_t.
-        o_match_rs1 : out   fwd_match_t;
-        -- Casamentos de rs2 com as três instruções à frente, nas posições de fwd_match_t.
-        o_match_rs2 : out   fwd_match_t
+        -- Casamentos de rs1 com as três instruções à frente, nas posições de fwd_match_st.
+        o_match_rs1 : out   fwd_match_st;
+        -- Casamentos de rs2 com as três instruções à frente, nas posições de fwd_match_st.
+        o_match_rs2 : out   fwd_match_st
     );
 end entity forwarding_match;
 

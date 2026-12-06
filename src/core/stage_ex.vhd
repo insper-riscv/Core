@@ -65,9 +65,9 @@ entity stage_ex is
         -- Valor PC + 4 da instrução no estágio EX.
         i_pc4             : in    word_t;
         -- Índice do registrador fonte rs1 no estágio EX.
-        i_rs1_idx         : in    reg_field_t;
+        i_rs1_idx         : in    reg_field_st;
         -- Índice do registrador destino rd no estágio EX.
-        i_rd_idx          : in    reg_field_t;
+        i_rd_idx          : in    reg_field_st;
         -- Valor original de rs1 vindo do registrador ID/EX.
         i_rs1_val         : in    word_t;
         -- Valor original de rs2 vindo do registrador ID/EX.
@@ -81,9 +81,9 @@ entity stage_ex is
         -- Seletor entre PC ('0') e rs1 ('1') para o operando A da ULA.
         i_sel_pc_rs1      : in    std_logic;
         -- Código de operação da ULA.
-        i_alu_op          : in    alu_op_t;
+        i_alu_op          : in    alu_op_st;
         -- Seleção one-hot do resultado da ULA vinda do registrador ID/EX.
-        i_alu_sel         : in    alu_sel_t;
+        i_alu_sel         : in    alu_sel_st;
         -- Indica que a instrução em EX pertence à extensão M (decodificado no ID).
         i_is_muldiv       : in    std_logic;
         -- Indica que a instrução em EX pertence à extensão Zicsr (decodificado no ID).
@@ -93,13 +93,13 @@ entity stage_ex is
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com HAS_ZICSR).
         i_illegal         : in    std_logic;
         -- Campo opcode da instrução no estágio EX.
-        i_opcode          : in    opcode_t;
+        i_opcode          : in    opcode_st;
         -- Campo funct3 da instrução no estágio EX.
-        i_funct3          : in    funct3_t;
+        i_funct3          : in    funct3_st;
         -- Cópias do seletor do adiantamento de rs1, resolvido no estágio ID e registrado em ID/EX.
-        i_fwd_rs1         : in    fwd_sel_bus_t;
+        i_fwd_rs1         : in    fwd_sel_bus_st;
         -- Cópias do seletor do adiantamento de rs2, resolvido no estágio ID e registrado em ID/EX.
-        i_fwd_rs2         : in    fwd_sel_bus_t;
+        i_fwd_rs2         : in    fwd_sel_bus_st;
         -- Valor calculado no estágio EX/MEM para adiantamento (forwarding).
         i_exmem_alu_out   : in    word_t;
         -- Resultado do estágio EX da instrução em MEM/WB (registrado), para adiantamento. Um load nunca é adiantado
@@ -128,7 +128,7 @@ entity stage_ex is
         -- Dado alinhado para escrita em memória (enviado ao registrador EX/MEM).
         o_store_data      : out   word_t;
         -- Máscara de habilitação de bytes para escrita em memória (enviada ao EX/MEM).
-        o_store_byte_mask : out   byte_mask_t;
+        o_store_byte_mask : out   byte_mask_st;
         -- Indica desvio condicional tomado ou salto JAL no estágio EX.
         o_branch_taken    : out   std_logic;
         -- Indica salto indireto JALR tomado no estágio EX.
@@ -316,7 +316,7 @@ begin
         constant SLICE_HI : natural := (((i + 1) * word_t'length) / FWD_COPIES) - 1;
     begin
 
-        u_mux_fwd_rs1 : entity work.mux_4x1
+        inst_mux_fwd_rs1 : entity work.mux_4x1
             generic map (
                 data_width => SLICE_HI - SLICE_LO + 1
             )
@@ -329,7 +329,7 @@ begin
                 o_d   => ex_fwd_rs1_val(SLICE_HI downto SLICE_LO)
             );
 
-        u_mux_fwd_rs2 : entity work.mux_4x1
+        inst_mux_fwd_rs2 : entity work.mux_4x1
             generic map (
                 data_width => SLICE_HI - SLICE_LO + 1
             )
@@ -344,7 +344,7 @@ begin
 
     end generate gen_fwd_slices;
 
-    u_mux_alu_a : entity work.mux_2x1
+    inst_mux_alu_a : entity work.mux_2x1
         generic map (
             data_width => word_t'length
         )
@@ -355,7 +355,7 @@ begin
             o_d   => ex_alu_op_a
         );
 
-    u_mux_alu_b : entity work.mux_2x1
+    inst_mux_alu_b : entity work.mux_2x1
         generic map (
             data_width => word_t'length
         )
@@ -369,7 +369,7 @@ begin
     -- =========================================================================
     -- ULA Principal
     -- =========================================================================
-    u_alu : entity work.alu
+    inst_alu : entity work.alu
         port map (
             i_op      => i_alu_op,
             i_res_sel => i_alu_sel,
@@ -386,7 +386,7 @@ begin
 
     gen_m : if HAS_MULTIPLICATION generate
 
-        u_muldiv : entity work.multdiv
+        inst_muldiv : entity work.multdiv
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,
@@ -414,7 +414,7 @@ begin
 
     gen_zicond : if HAS_ZICOND generate
 
-        u_zicond : entity work.zicond_unit
+        inst_zicond : entity work.zicond_unit
             port map (
                 i_op     => i_alu_op,
                 i_rs1    => ex_fwd_rs1_val,
@@ -434,7 +434,7 @@ begin
 
     gen_fencei : if HAS_ZIFENCEI generate
 
-        u_fencei : entity work.fencei_unit
+        inst_fencei : entity work.fencei_unit
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,
@@ -485,7 +485,7 @@ begin
         br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
         cf_wait  <= br_misal and (not cf_wait_q);
 
-        p_cf_wait_proc : process (i_clk) is
+        proc_cf_wait_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -499,7 +499,7 @@ begin
                 end if;
             end if;
 
-        end process p_cf_wait_proc;
+        end process proc_cf_wait_proc;
 
         cf_trap_taken <= (i_valid and br_cond_q and cf_wait_q) when i_opcode = OPCODE_BRANCH else
                          i_valid when (i_opcode = OPCODE_JAL or i_opcode = OPCODE_JALR) else
@@ -507,7 +507,7 @@ begin
 
         o_csr_wait   <= csr_wait_now or cf_wait;
 
-        p_csr_wait_proc : process (i_clk) is
+        proc_csr_wait_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -518,13 +518,13 @@ begin
                 end if;
             end if;
 
-        end process p_csr_wait_proc;
+        end process proc_csr_wait_proc;
 
         csr_src_zero <= '1' when i_rs1_idx = REG_ZERO else '0';
         csr_wdata    <= ex_fwd_rs1_val when i_funct3(2) = '0' else
                         (XLEN - 1 downto 5 => '0') & i_rs1_idx;
 
-        u_csr_file : entity work.csr_file
+        inst_csr_file : entity work.csr_file
             generic map (
                 tick_cycles         => tick_cycles,
                 hpm_counters        => hpm_counters,
@@ -587,7 +587,7 @@ begin
         -- da ULA.
         fetch_ok <= '1' when (not HAS_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
 
-        u_trap_unit : entity work.trap_unit
+        inst_trap_unit : entity work.trap_unit
             generic map (
                 check_ea    => false,
                 predecoded  => true
@@ -620,7 +620,7 @@ begin
 
     else generate
         -- Sem CSRs o detector só sinaliza: qualquer instrução CSR é ilegal e um desvio desalinhado não é checado.
-        u_trap_detect : entity work.trap_unit
+        inst_trap_detect : entity work.trap_unit
             generic map (
                 check_ea    => true,
                 predecoded  => true
@@ -697,7 +697,7 @@ begin
                     (others => '0');
     o_final_result <= final_other or (ex_alu_result and (word_t'range => final_alu_en));
 
-    u_branch_target_adder : entity work.adder
+    inst_branch_target_adder : entity work.adder
         generic map (
             data_width => word_t'length
         )
@@ -736,7 +736,7 @@ begin
     o_branch_taken  <= branch_taken_int;
     o_jalr_taken    <= jalr_taken_int;
 
-    u_store_manager : entity work.store_manager
+    inst_store_manager : entity work.store_manager
         port map (
             i_opcode      => i_opcode,
             i_funct3      => i_funct3,

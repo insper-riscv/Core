@@ -111,7 +111,7 @@ The datapath construction divides the base RV32I instructions into six progressi
 ![Datapath Stage 5](../../../instructions/5.png)
 
 - **Immediate extender:** `EXT_IMM_B` reconstructs the signed 13-bit branch offset.
-- **ALU and Branch Target:** the ALU compares `rs1` and `rs2` (`ALU_BEQ`..`ALU_BGEU`) driving `o_branch`, while the dedicated adder `u_branch_target_adder` in the EX stage computes $\text{PC} + \text{imm}$.
+- **ALU and Branch Target:** the ALU compares `rs1` and `rs2` (`ALU_BEQ`..`ALU_BGEU`) driving `o_branch`, while the dedicated adder `inst_branch_target_adder` in the EX stage computes $\text{PC} + \text{imm}$.
 
 ### 3.6. Group 6: Memory Access (`LOAD` and `STORE`)
 

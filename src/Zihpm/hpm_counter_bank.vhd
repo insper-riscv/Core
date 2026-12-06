@@ -100,16 +100,16 @@ architecture rtl of hpm_counter_bank is
     constant REAL_COUNTERS : natural := real_count;
 
     -- Uma palavra de leitura por índice de CSR (0 a 31).
-    subtype rows_t is word_array_t(HPM_LAST_INDEX downto 0)(word_t'length - 1 downto 0);
+    subtype rows_st is word_array_t(HPM_LAST_INDEX downto 0)(word_t'length - 1 downto 0);
 
     -- Códigos de evento lidos de cada mhpmeventN, estendidos a uma palavra.
-    signal event_rows   : rows_t;
+    signal event_rows   : rows_st;
     -- Metades baixas lidas de cada mhpmcounterN.
-    signal lo_rows      : rows_t;
+    signal lo_rows      : rows_st;
     -- Metades altas lidas de cada mhpmcounterNh.
-    signal hi_rows      : rows_t;
+    signal hi_rows      : rows_st;
     -- Metades altas lidas de cada mhpmeventNh (os bits OF e MINH).
-    signal eventh_rows  : rows_t;
+    signal eventh_rows  : rows_st;
     -- Pedido de estouro de cada contador: estourou com o OF em '0'.
     signal ovf_req      : std_logic_vector(HPM_LAST_INDEX downto 0);
     -- Palavra lida da faixa das metades altas dos seletores de evento.
@@ -147,7 +147,7 @@ begin
 
     gen_events_registered : if registered_events generate
 
-        u_events : entity work.generic_register
+        inst_events : entity work.generic_register
             generic map (
                 data_width => EVENT_VECTOR_WIDTH
             )
@@ -170,7 +170,7 @@ begin
 
     gen_inhibit : if REAL_COUNTERS > 0 generate
 
-        u_inhibit : entity work.generic_register
+        inst_inhibit : entity work.generic_register
             generic map (
                 data_width => REAL_COUNTERS
             )
@@ -234,7 +234,7 @@ begin
             lo_we    <= i_we and i_sel_lo and hit;
             hi_we    <= i_we and i_sel_hi and hit;
 
-            u_event_code : entity work.generic_register
+            inst_event_code : entity work.generic_register
                 generic map (
                     data_width => EVENT_CODE_WIDTH
                 )
@@ -249,7 +249,7 @@ begin
             -- O bit 0 do vetor válido é sempre zero, então o código 0 nunca conta.
             inc <= events_valid(to_integer(unsigned(code))) and (not inhibit_q(n - HPM_FIRST_INDEX)) and (not minh_q);
 
-            u_counter : entity work.counter64
+            inst_counter : entity work.counter64
                 generic map (
                     width => hpm_width
                 )
@@ -272,7 +272,7 @@ begin
 
                 -- O estouro põe OF em '1' mesmo que o programa escreva '0' no mesmo ciclo; a escrita do programa limpa
                 -- ou põe o OF.
-                u_of : entity work.flip_flop
+                inst_of : entity work.flip_flop
                     port map (
                         i_d      => of_d,
                         o_d      => of_q,
@@ -281,7 +281,7 @@ begin
                         i_rst    => i_rst
                     );
 
-                u_minh : entity work.flip_flop
+                inst_minh : entity work.flip_flop
                     port map (
                         i_d      => i_wdata(30),
                         o_d      => minh_q,
@@ -312,7 +312,7 @@ begin
 
     end generate gen_index;
 
-    u_event_mux : entity work.mux_tree
+    inst_event_mux : entity work.mux_tree
         generic map (
             data_width     => word_t'length,
             selector_width => i_idx'length
@@ -323,7 +323,7 @@ begin
             o_d     => event_word
         );
 
-    u_lo_mux : entity work.mux_tree
+    inst_lo_mux : entity work.mux_tree
         generic map (
             data_width     => word_t'length,
             selector_width => i_idx'length
@@ -336,7 +336,7 @@ begin
 
     -- A leitura de mhpmeventNh só existe com a extensão; sem ela as linhas valem zero e o multiplexador some na
     -- síntese.
-    u_eventh_mux : entity work.mux_tree
+    inst_eventh_mux : entity work.mux_tree
         generic map (
             data_width     => word_t'length,
             selector_width => i_idx'length
@@ -349,7 +349,7 @@ begin
 
     o_ovf_irq <= '1' when ovf_req /= (ovf_req'range => '0') else '0';
 
-    u_hi_mux : entity work.mux_tree
+    inst_hi_mux : entity work.mux_tree
         generic map (
             data_width     => word_t'length,
             selector_width => i_idx'length
@@ -374,7 +374,7 @@ begin
 
         -- Primeiro estágio: as palavras das faixas, escolhidas pelo índice, ficam registradas.
 
-        p_registered_read_proc : process (i_clk) is
+        proc_registered_read_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -384,7 +384,7 @@ begin
                 eventh_q <= eventh_word;
             end if;
 
-        end process p_registered_read_proc;
+        end process proc_registered_read_proc;
 
         -- Segundo estágio: os seletores escolhem a faixa entre as palavras registradas.
         o_rdata <= (event_q   and (word_t'range => i_sel_event)) or

@@ -95,7 +95,7 @@ architecture rtl of stage_if is
     -- Valor atual do PC lido internamente para decodificação de região de memória.
     signal if_pc             : word_t;
     -- Seletor de 2 bits da fonte do próximo PC (PC_SRC_*).
-    signal pc_src            : pc_src_t;
+    signal pc_src            : pc_src_st;
     -- Habilitação efetiva de escrita no registrador PC.
     signal pc_write_en       : std_logic;
     -- Desvio ou salto de EX tomado e liberado pelo pipeline.
@@ -134,7 +134,7 @@ begin
     replay   <= miss_q and i_hdu_pc_we;
     o_replay <= replay;
 
-    p_miss_proc : process (i_clk) is
+    proc_miss_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -145,9 +145,9 @@ begin
             end if;
         end if;
 
-    end process p_miss_proc;
+    end process proc_miss_proc;
 
-    u_pc_fetch : entity work.pc_fetch
+    inst_pc_fetch : entity work.pc_fetch
         generic map (
             early_addr => early_addr
         )
