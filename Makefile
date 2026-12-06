@@ -54,7 +54,7 @@ profile-matrix: check
 # under a minute with bitwuzla. The result of the run is build/formal/result-<engine>.tsv.
 FORMAL_ENGINE ?= bitwuzla
 formal:
-	FORMAL_ENGINE=$(FORMAL_ENGINE) bash formal/run.sh
+	FORMAL_ENGINE=$(FORMAL_ENGINE) uv run --script formal/run.py
 
 # One config_pkg for each variant of formal/configs.yaml, in build/configs/<variant>/config_pkg.vhd, which the
 # entries of tests/python/tests.json list in the place of the default package of src/common.

@@ -59,14 +59,13 @@ check "an engine that lacks a proof leaves it to the others" 0 "$d"
 d="$work/empty"; mkdir "$d"
 check "no result file at all" 1 "$d"
 
-# The guard against warnings (scan_warnings of formal/warnings.sh). Each case is a log line and whether the guard
-# must find a warning in it.
+# The guard against warnings (Formal.scan_warnings of formal/run.py, reached by run.py --scan). Each case is a log
+# line and whether the guard must find a warning in it.
 guard_case() {  # <wanted: warn|clean> <log line> <what the line shows> [engine] [log name] [skipped]
-  local found log="$work/${5:-guard.log}"
+  local found code=0 log="$work/${5:-guard.log}"
   printf '%s\n' "$2" > "$log"
-  : > "$work/warnings.txt"
-  found="$(engine="${4:-bitwuzla}" root="$work" warnings="$work/warnings.txt" bash -c 'source "$1"; scan_warnings "$2" "$3" 2>&1' _ "$here/warnings.sh" "$log" "${6:-}")"
-  if { [ "$1" = warn ] && [ -n "$found" ] && [ -s "$work/warnings.txt" ]; } || { [ "$1" = clean ] && [ -z "$found" ] && [ ! -s "$work/warnings.txt" ]; }; then
+  found="$(FORMAL_ENGINE="${4:-bitwuzla}" uv run --script "$here/run.py" --scan "$log" ${6:+"$6"} 2>&1)" || code=$?
+  if { [ "$1" = warn ] && [ -n "$found" ] && [ "$code" = 1 ]; } || { [ "$1" = clean ] && [ -z "$found" ] && [ "$code" = 0 ]; }; then
     echo "ok    guard: $3"
   else
     echo "WRONG guard: $3 (wanted $1, found '$found')"; failures=$((failures + 1))

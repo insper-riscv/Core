@@ -2,7 +2,7 @@
 # Joins the results of the formal engines and decides, per proof, whether the repository passes. Run from
 # anywhere:  bash formal/aggregate.sh <directory with result-<engine>.tsv files>
 #
-# Every engine writes result-<engine>.tsv (see formal/run.sh): one line per proof with the id, the wanted
+# Every engine writes result-<engine>.tsv (see formal/run.py): one line per proof with the id, the wanted
 # verdict (pass or fail), the verdict the engine reached (pass, fail, error or skip), the sby exit code, the
 # milliseconds and the label. An error (no verdict: timeout, crash) and a skip (a proof the engine does not do)
 # are not answers. For each proof:
