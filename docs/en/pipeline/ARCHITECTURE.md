@@ -8,7 +8,7 @@ This document describes the microarchitectural organization of the processor, th
 
 The processor executes the 32-bit RISC-V instruction set in an in-order 5-stage pipeline synchronized on the rising edge of a single clock (`i_clk`). The structural top level connects exclusively the five stage entities and the four inter-stage barrier registers:
 
-```
+```text
 ┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
 │ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
 └──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
@@ -107,7 +107,7 @@ In the EX stage, the `multdiv` unit internally generates a single start pulse (`
 
 The `o_stall` signal stays active while the operator is busy (`busy = '1'`) and during the completion pulse cycle (`done = '1'`), ensuring that the internal output register captures the final result before releasing the pipeline.
 
-#### Pair fusion
+#### 3.1.1. Pair fusion
 
 The M chapter recommends running `MULH[[S]U]` followed by `MUL`, and `DIV[U]` followed by `REM[U]`, once when they have the same operands. `multdiv` follows it through the `muldiv_fusion` entity, which keeps the last operation that ended in full: both operands, the `funct3` and the complete result (the 64-bit signed product, without the correction of the unsigned modes, or the quotient and remainder pair).
 
