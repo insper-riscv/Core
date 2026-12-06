@@ -15,6 +15,7 @@
 | From the ALU to the `JALR` target, `mtval` and the PC | The `JALR` target comes straight from the adder, with bit 0 cleared | None |
 | From the CSR address comparison, through the trap detector, to the counter writes | The address recognition comes from a register, captured during the CSR wait | None besides the wait of the read |
 | From the adder, through the address classification, to the write permission bit in EX/MEM | Each read-only region registers its own bit, and both are joined after the register | None |
+| From forwarding, through the high-part correction of the product, to the M result register | The correction comes from the operands captured at the start of the operation | None |
 
 The `start_inhibit` registers of the multiplier and of the divider and the registered stall of the misaligned access have a reset, so the core does not depend on any signal initial value.
 
@@ -46,6 +47,8 @@ The `doom` platform of Insper-RISC-V, profile with M, Zicclsm, Zicntr, Zihpm (29
 | DE0-CV | 4 of 6 (worst setup -0.10 ns) | 6 of 6 (worst setup +0.54 ns) |
 
 On the DE0-CV, the DOOM `-timedemo demo1` takes 377.5 s without the step (CPI 2.23) and 390.4 s with it (CPI 2.32), with the same CRC of the last frame.
+
+On Insper-RISC-V with the Platform submodule and the same configuration, without the product correction cut 4 of 6 seeds close on the DE2-115 (worst setup -0.26 ns), and with it 6 of 6 close (worst setup +0.05 ns).
 
 ---
 

@@ -15,6 +15,7 @@
 | Da ULA até o alvo do `JALR`, o `mtval` e o PC | O alvo do `JALR` sai direto do somador, com o bit 0 zerado | Nenhum |
 | Da comparação do endereço de CSR, pelo detector de trap, até a escrita dos contadores | O reconhecimento do endereço sai de um registrador, capturado na espera do CSR | Nenhum além da espera da leitura |
 | Do somador, pela classificação do endereço, até o bit de escrita permitida no EX/MEM | Cada região só de leitura registra o seu bit, e os dois são juntados depois do registrador | Nenhum |
+| Do adiantamento, pela correção da parte alta do produto, até o registrador do resultado do M | A correção sai dos operandos capturados na partida da operação | Nenhum |
 
 Os registradores `start_inhibit` do multiplicador e do divisor e o registro da parada do acesso desalinhado passam a ter reset, para o núcleo não depender de valor inicial de sinal.
 
@@ -46,6 +47,8 @@ Plataforma `doom` do Insper-RISC-V, perfil com M, Zicclsm, Zicntr, Zihpm (29 con
 | DE0-CV | 4 de 6 (pior setup de -0,10 ns) | 6 de 6 (pior setup de +0,54 ns) |
 
 Na DE0-CV, o `-timedemo demo1` do DOOM leva 377,5 s sem o passo (CPI 2,23) e 390,4 s com ele (CPI 2,32), com o mesmo CRC do último quadro.
+
+Sobre o Insper-RISC-V com o submódulo Platform e a mesma configuração, sem o corte da correção do produto fecham 4 de 6 sementes na DE2-115 (pior setup de -0,26 ns), e com ele fecham 6 de 6 (pior setup de +0,05 ns).
 
 ---
 
