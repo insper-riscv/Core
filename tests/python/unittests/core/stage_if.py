@@ -36,7 +36,13 @@ IDLE = {
 
 
 async def start(dut):
-    """Liga o clock e aplica reset, deixando o PC em zero."""
+    """Liga o clock e aplica reset, deixando o PC em zero.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await apply(dut, {"rst": 1})
     await RisingEdge(dut.i_clk)
@@ -44,7 +50,15 @@ async def start(dut):
 
 
 async def apply(dut, values):
-    """Aplica as entradas (sobre IDLE) e espera a propagação."""
+    """Aplica as entradas (sobre IDLE) e espera a propagação.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    values : dict[str, int]
+        Entradas que substituem as de IDLE, sem o prefixo i_.
+    """
     dut.i_rst.value = 0
     for name, value in (IDLE | values).items():
         getattr(dut, f"i_{name}").value = value
@@ -52,7 +66,20 @@ async def apply(dut, values):
 
 
 async def step(dut, values):
-    """Aplica as entradas, avança uma borda e devolve o PC novo."""
+    """Aplica as entradas, avança uma borda e devolve o PC novo.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    values : dict[str, int]
+        Entradas que substituem as de IDLE, sem o prefixo i_.
+
+    Returns
+    -------
+    int
+        Valor de o_pc depois da borda.
+    """
     await apply(dut, values)
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
@@ -60,14 +87,22 @@ async def step(dut, values):
 
 
 async def goto(dut, address):
-    """Leva o PC a um endereço por redirecionamento."""
+    """Leva o PC a um endereço por redirecionamento.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    address : int
+        Endereço de destino do PC.
+    """
     pc = await step(dut, {"trap_take": 1, "redirect_pc": address})
     check_equal(pc, address, "redirecionamento")
 
 
 @cocotb.test()
 async def test_sequential_and_stall(dut):
-    """O PC avança com a HDU liberada e congela sem ela."""
+    """Verifica que o PC avança com a HDU liberada e congela sem ela."""
     await start(dut)
     check_equal(int(dut.o_pc.value), 0, "PC no reset")
     check_equal(int(dut.o_pc4.value), 4, "PC + 4")
@@ -81,7 +116,7 @@ async def test_sequential_and_stall(dut):
 
 @cocotb.test()
 async def test_next_pc_priority(dut):
-    """Redirecionamento, JALR e desvio, nessa ordem de prioridade."""
+    """Verifica a prioridade: redirecionamento, JALR e desvio."""
     await start(dut)
     sources = (
         ({"ex_branch_taken": 1}, 0x1111),
@@ -96,7 +131,7 @@ async def test_next_pc_priority(dut):
 
 @cocotb.test()
 async def test_branch_needs_pipeline_running(dut):
-    """Desvio e JALR só carregam o PC com o pipeline avançando."""
+    """Verifica que desvio e JALR exigem o pipeline ativo."""
     await start(dut)
     for name in ("ex_branch_taken", "ex_jalr_taken"):
         held = await step(dut, {name: 1, "pipe_run": 0})
@@ -106,7 +141,7 @@ async def test_branch_needs_pipeline_running(dut):
 
 @cocotb.test()
 async def test_instruction_source_by_region(dut):
-    """A região do PC escolhe a fonte da instrução."""
+    """Verifica que a região do PC escolhe a fonte da instrução."""
     await start(dut)
     for address, source, sdram in (
         (BOOT, "boot_memory_data", 0),
@@ -124,7 +159,7 @@ async def test_instruction_source_by_region(dut):
 
 @cocotb.test()
 async def test_icache_miss_replays_the_fetch(dut):
-    """Sem a palavra da I-cache o PC segue e volta à instrução."""
+    """Verifica que sem a palavra da I-cache o PC volta à instrução."""
     await start(dut)
     await goto(dut, SDRAM)
     for _ in range(3):
@@ -154,7 +189,7 @@ async def test_icache_miss_replays_the_fetch(dut):
 
 @cocotb.test()
 async def test_replay_waits_for_the_pipeline(dut):
-    """Com a HDU parada a repetição espera e o PC não muda."""
+    """Verifica que, com a HDU parada, a repetição espera."""
     await start(dut)
     await goto(dut, SDRAM)
     await step(dut, {"hdu_pc_we": 1, "ic_ready": 0})
@@ -180,7 +215,7 @@ async def test_replay_waits_for_the_pipeline(dut):
 
 @cocotb.test()
 async def test_icache_invalidation_is_passed_on(dut):
-    """A invalidação da I-cache é repassada."""
+    """Verifica que a invalidação da I-cache é repassada."""
     await start(dut)
     await apply(dut, {"ic_inval": 1})
     check_equal(int(dut.o_ic_inval.value), 1, "invalidação repassada")

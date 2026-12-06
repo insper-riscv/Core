@@ -16,20 +16,45 @@ LO, HI = 0xCAFEF00D, 0xDEADBEEF
 
 
 def expected_hit(recorded, current):
-    """Modelo do acerto para o funct3 registrado e o funct3 atual."""
+    """Modelo do acerto para o funct3 registrado e o funct3 atual.
+
+    Parameters
+    ----------
+    recorded : int
+        funct3 da operação registrada.
+    current : int
+        funct3 da operação atual.
+
+    Returns
+    -------
+    int
+        1 se há acerto, senão 0.
+    """
     if recorded == current or (recorded >> 2) != (current >> 2):
         return 0
     return int(current >> 2 == 0 or (recorded & 1) == (current & 1))
 
 
 async def start(dut):
-    """Liga o clock e aplica reset, sem operação registrada."""
+    """Liga o clock e aplica reset, sem operação registrada.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Unidade de fusão sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await reset(dut)
 
 
 async def reset(dut):
-    """Zera as entradas e aplica reset por dois ciclos."""
+    """Zera as entradas e aplica reset por dois ciclos.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Unidade de fusão sob teste.
+    """
     for name in ("start", "done", "funct3", "done_funct3", "a", "b"):
         getattr(dut, f"i_{name}").value = 0
     dut.i_full_lo.value = 0
@@ -42,13 +67,29 @@ async def reset(dut):
 
 
 async def edge(dut):
-    """Avança uma borda de clock e espera o assentamento."""
+    """Avança uma borda de clock e espera o assentamento.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Unidade de fusão sob teste.
+    """
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
 
 
 async def record(dut, operands, funct3):
-    """Conclui uma operação, gravando operandos, funct3 e resultado."""
+    """Conclui uma operação, gravando operandos, funct3 e resultado.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Unidade de fusão sob teste.
+    operands : tuple[int, int]
+        Operandos A e B.
+    funct3 : int
+        funct3 da operação concluída.
+    """
     dut.i_a.value, dut.i_b.value = operands
     dut.i_done_funct3.value = funct3
     dut.i_full_lo.value = LO
@@ -59,7 +100,22 @@ async def record(dut, operands, funct3):
 
 
 async def probe(dut, operands, funct3):
-    """Inicia uma instrução e devolve (hit antes, hit, fuse, depois)."""
+    """Inicia uma instrução e devolve (hit antes, hit, fuse, depois).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Unidade de fusão sob teste.
+    operands : tuple[int, int]
+        Operandos A e B.
+    funct3 : int
+        funct3 da instrução iniciada.
+
+    Returns
+    -------
+    tuple[int, int, int, int]
+        Hit antes do clock, hit, fuse e fuse um ciclo depois.
+    """
     dut.i_a.value, dut.i_b.value = operands
     dut.i_funct3.value = funct3
     dut.i_start.value = 1

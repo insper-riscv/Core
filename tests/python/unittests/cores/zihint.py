@@ -1,10 +1,10 @@
-"""Testes do modulo.
+"""Testes de Zihintntl e Zihintpause no núcleo.
 
-Zihintntl e Zihintpause no nucleo: as cinco dicas executam como nop.
+As cinco dicas executam como nop.
 
-Cada dica roda com valores nao nulos nos registradores x2 a x5 e em x0,
-e nenhum registrador muda nem ha excecao. O resultado e guardado logo
-depois, e um tratador conta qualquer excecao.
+Cada dica roda com valores não nulos nos registradores x2 a x5 e em x0,
+e nenhum registrador muda nem há exceção. O resultado é guardado logo
+depois, e um tratador conta qualquer exceção.
 """
 
 import cocotb
@@ -41,7 +41,13 @@ CANARY = 0x7B
 
 
 def build():
-    """Build the program: each hint, then every register is stored."""
+    """Monta o programa: cada dica e depois cada registrador guardado.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador de exceção.
+    """
     program = [
         NOP,
         lui(7, RAM_BASE >> 12),
@@ -52,7 +58,7 @@ def build():
     program += [addi(reg, 0, val) for reg, val in VALUES.items()]
     for word in HINTS:
         program.append(word)
-        # Back-to-back use of the registers the hint reads.
+        # Uso em sequência dos registradores que a dica lê.
         program.append(sw(2, 7, RESULT_BASE))
     for reg in (2, 3, 4, 5, 6, 0):
         program.append(sw(reg, 7, RESULT_BASE + 4 * (reg + 1)))
@@ -76,9 +82,10 @@ def build():
 
 @cocotb.test()
 async def test_hints_execute_as_nop(dut):
-    """Verifica hints execute as nop.
+    """Verifica que as dicas executam como nop.
 
-    No register changes, x0 stays zero and no exception is counted.
+    Nenhum registrador muda, x0 continua zero e nenhuma exceção é
+    contada.
     """
     ram = await run_program(dut, build(), max_cycles=3000)
     check_equal(ram.get(RAM_BASE + COUNT_OFFSET), 0, "an exception")

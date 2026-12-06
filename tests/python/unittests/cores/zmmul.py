@@ -1,11 +1,10 @@
-"""Testes do modulo.
+"""Testes do módulo zmmul.
 
-With only the Zmmul extension the four multiplications run and the four
-divisions trap.
+Só com a extensão Zmmul, as quatro multiplicações executam e as quatro
+divisões geram trap.
 
-DIV, DIVU, REM and REMU have no owner, so they are illegal instructions:
-mcause 2, the destination is not written, and the program resumes after
-each one.
+DIV, DIVU, REM e REMU não têm dono, então são instruções ilegais:
+mcause 2, o destino não é escrito e o programa retoma após cada uma.
 """
 
 import cocotb
@@ -52,7 +51,13 @@ UNTOUCHED = 0x55
 
 
 def build():
-    """Executa build."""
+    """Monta o programa de teste.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do programa.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -95,10 +100,10 @@ def build():
 
 @cocotb.test()
 async def test_zmmul_multiplies_and_traps_on_division(dut):
-    """Verifica zmmul multiplies and traps on division.
+    """Verifica que o Zmmul multiplica e gera trap na divisão.
 
-    The products are exact, each division traps once with cause 2 and
-    writes nothing.
+    Os produtos são exatos; cada divisão gera trap uma vez com causa 2
+    e não escreve nada.
     """
     ram = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(DIVISIONS)):

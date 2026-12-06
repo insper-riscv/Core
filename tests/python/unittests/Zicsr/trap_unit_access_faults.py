@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testa as falhas de acesso do trap_unit.
 
 trap_unit com HAS_ACCESS_FAULTS: a busca fora de região executável gera
 a causa 1 (mtval = PC) e o store que o mapa do núcleo não aceita
@@ -29,7 +29,23 @@ async def drive(dut, opcode, funct3=0, **kw):
     """Apresenta uma instrução com as marcas de validade do mapa.
 
     As chaves fetch_ok, pc e wr_ok ajustam as marcas do mapa e
-    as demais seguem para o sonda do trap_unit.
+    as demais seguem para a sonda do trap_unit.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    opcode : int
+        Opcode da instrução.
+    funct3 : int
+        Campo funct3 da instrução.
+    **kw : int
+        Marcas fetch_ok, pc e wr_ok, e os demais argumentos da sonda.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Resultado da sonda do trap_unit.
     """
     dut.i_fetch_ok.value = kw.pop("fetch_ok", 1)
     dut.i_pc.value = kw.pop("pc", 0x1234)
@@ -39,7 +55,7 @@ async def drive(dut, opcode, funct3=0, **kw):
 
 @cocotb.test()
 async def test_fetch_fault_is_cause_1_with_the_pc(dut):
-    """Verifica a busca inválida gera a causa 1 com mtval = PC."""
+    """Verifica que a busca inválida gera a causa 1 com mtval = PC."""
     check_equal(
         await drive(dut, OP_ALU, fetch_ok=0, pc=0x9000_0010),
         (1, 0, 1, 0x9000_0010),
@@ -89,7 +105,7 @@ async def test_priorities(dut):
 
 @cocotb.test()
 async def test_no_fault_keeps_the_behaviour(dut):
-    """Verifica sem falha o acesso desalinhado ainda gera 4 e 6."""
+    """Verifica que sem falha o desalinhado ainda gera 4 e 6."""
     await Timer(1, unit="ns")
     check_equal((await drive(dut, OP_ALU))[0], 0)
     check_equal((await drive(dut, OP_LOAD, LW, ea=0x10))[0], 0)

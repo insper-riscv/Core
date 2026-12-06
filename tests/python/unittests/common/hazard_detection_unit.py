@@ -21,7 +21,22 @@ DEFAULTS = {"ifid_valid": 1, "exmem_rd": 0, "exmem_reram": 0}
 
 
 def set_inputs(dut, ifid_opcode: str = "0110011", **inputs: int) -> None:
-    """Apresenta as entradas da unidade de hazard, mascaradas."""
+    """Apresente as entradas da unidade de hazard, mascaradas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    ifid_opcode : str
+        Opcode da instrução em ID, em binário.
+    **inputs : int
+        Valor de cada entrada de INPUTS, indexada pelo nome.
+
+    Raises
+    ------
+    TypeError
+        Se faltar alguma entrada ou sobrar uma desconhecida.
+    """
     values = DEFAULTS | inputs
     missing = INPUTS.keys() - values.keys()
     unknown = values.keys() - INPUTS.keys()
@@ -39,7 +54,21 @@ def set_inputs(dut, ifid_opcode: str = "0110011", **inputs: int) -> None:
 def check_outputs(
     dut, exp_pc_we: int, exp_ifid_we: int, exp_bubble: int, msg: str = ""
 ) -> None:
-    """Executa check outputs."""
+    """Confira as saídas da unidade de hazard.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    exp_pc_we : int
+        Valor esperado de o_pc_we.
+    exp_ifid_we : int
+        Valor esperado de o_ifid_we.
+    exp_bubble : int
+        Valor esperado de o_bubble_sel.
+    msg : str
+        Prefixo das mensagens de erro.
+    """
     check_equal(
         int(dut.o_pc_we.value),
         exp_pc_we,
@@ -61,7 +90,7 @@ def check_outputs(
 
 @cocotb.test()
 async def test_no_hazard(dut):
-    """Verifica no hazard.
+    """Verifica o caso sem hazard.
 
     Sem hazards: instrucao em EX nao e load ou rd != rs1/rs2 da
     instrucao em ID. Pipeline deve fluir normalmente.
@@ -90,7 +119,7 @@ async def test_load_use_hazard_rs1(dut):
 
 @cocotb.test()
 async def test_load_use_hazard_rs2(dut):
-    """Verifica load use hazard rs2.
+    """Detecta load-use hazard em rs2.
 
     Load-use hazard: load em EX com rd=10, instrucao em ID usa rs2=10.
     """
@@ -104,7 +133,7 @@ async def test_load_use_hazard_rs2(dut):
 
 @cocotb.test()
 async def test_muldiv_busy(dut):
-    """Verifica muldiv busy.
+    """Verifica o congelamento com a unidade de mul/div ocupada.
 
     muldiv_busy='1' deve congelar o pipeline mesmo sem load-use hazard.
     """
@@ -118,7 +147,7 @@ async def test_muldiv_busy(dut):
 
 @cocotb.test()
 async def test_no_hazard_x0_destination(dut):
-    """Verifica no hazard x0 destination.
+    """Verifica que destino x0 não gera hazard.
 
     Mesmo com load em EX e rd coincidindo, se rd=x0 nao deve haver
     hazard (x0 e sempre zero).
@@ -155,7 +184,7 @@ async def test_all_registers(dut):
 
 @cocotb.test()
 async def test_load_in_mem_stage_also_stalls(dut):
-    """Verifica load in mem stage also stalls.
+    """Verifica que um load no estágio MEM também retém o pipeline.
 
     Um load em MEM ainda nao entregou o dado alinhado: o dependente
     espera mais um ciclo.
@@ -188,7 +217,7 @@ async def test_load_in_mem_stage_also_stalls(dut):
 
 @cocotb.test()
 async def test_non_load_in_mem_stage_does_not_stall(dut):
-    """Verifica non load in mem stage does not stall.
+    """Verifica que um não-load no estágio MEM não retém o pipeline.
 
     Um resultado de ULA em MEM ja e adiantado de EX/MEM: sem espera.
     """

@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes da prioridade entre interrupções.
 
 Prioridade entre as interrupções de máquina: com externa, software e
 timer pendentes e habilitadas ao mesmo tempo, o núcleo as toma na ordem

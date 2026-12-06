@@ -38,7 +38,15 @@ IDLE = {
 
 
 async def apply(dut, values):
-    """Aplica as entradas (sobre IDLE) e espera a propagação."""
+    """Aplica as entradas (sobre IDLE) e espera a propagação.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    values : dict[str, int]
+        Entradas a alterar, por nome sem o prefixo ``i_``.
+    """
     dut.i_rst.value = 0
     for name, value in (IDLE | values).items():
         getattr(dut, f"i_{name}").value = value
@@ -48,7 +56,17 @@ async def apply(dut, values):
 async def step(dut, values):
     """Aplica as entradas e avança uma borda.
 
-    Devolve (PC novo, endereço lido na borda).
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    values : dict[str, int]
+        Entradas a alterar, por nome sem o prefixo ``i_``.
+
+    Returns
+    -------
+    tuple[int, int]
+        PC novo e endereço lido na borda.
     """
     await apply(dut, values)
     read = int(dut.o_if_addr_nx.value)
@@ -58,7 +76,13 @@ async def step(dut, values):
 
 
 async def start(dut):
-    """Liga o clock, aplica reset e leva o PC à região da cache."""
+    """Liga o clock, aplica reset e leva o PC à região da cache.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await apply(dut, {"rst": 1})
     await RisingEdge(dut.i_clk)

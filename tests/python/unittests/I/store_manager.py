@@ -13,7 +13,19 @@ FUNCT3_SB = 0b000
 
 
 async def apply_and_check(dut, access, rs2, expected):
-    """Executa apply and check."""
+    """Aplica um store e confere o dado e a máscara de bytes.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    access : tuple[int, int]
+        Par (funct3, deslocamento de byte do endereço efetivo).
+    rs2 : int
+        Valor de rs2 a armazenar.
+    expected : tuple[int, int]
+        Par (dado, máscara de bytes) esperado.
+    """
     funct3, ea = access
     exp_data, exp_mask = expected
     dut.i_opcode.value = OPCODE_STORE

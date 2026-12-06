@@ -19,7 +19,13 @@ FUNCT3_FENCE_I = 0b001
 
 
 async def start(dut):
-    """Liga o clock e aplica reset com a unidade ociosa."""
+    """Liga o clock e aplica reset com a unidade ociosa.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_ex_valid.value = 0
     dut.i_run.value = 0
@@ -36,7 +42,23 @@ async def start(dut):
 async def cycle(dut, valid, run, instr, dc_done=0):
     """Aplica um ciclo e devolve (flush_req, busy, take) antes da borda.
 
-    A instrução vem como (opcode, funct3).
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    valid : int
+        Validade da instrução em EX.
+    run : int
+        Pipeline avançando.
+    instr : tuple[int, int]
+        Instrução como (opcode, funct3).
+    dc_done : int
+        Confirmação da cache de dados.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Valores de (flush_req, busy, take).
     """
     dut.i_ex_valid.value = valid
     dut.i_run.value = run
@@ -55,7 +77,7 @@ async def cycle(dut, valid, run, instr, dc_done=0):
 
 @cocotb.test()
 async def test_take_only_on_fencei(dut):
-    """O pulso sai só com FENCE.I válido e pipeline avançando."""
+    """Verifica que o pulso sai só com FENCE.I válido e em execução."""
     await start(dut)
     for valid, run, opcode, funct3 in itertools.product(
         (0, 1), (0, 1), (OPCODE_MISC_MEM, OPCODE_LOAD, OPCODE_OP), range(8)

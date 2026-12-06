@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do csr_file com time_external.
 
-csr_file com time_external: os CSRs time (0xC01) e timeh (0xC81) são o
+Os CSRs time (0xC01) e timeh (0xC81) são o
 sombreamento somente leitura do mtime que a plataforma entrega em
 i_mtime. Eles seguem o valor da porta a cada ciclo (também quando o
 mtime é reescrito), não aceitam escrita, e o contador próprio e o

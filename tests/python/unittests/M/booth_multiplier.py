@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testa o multiplicador de Booth do RV32.
 
-booth_multiplier_rv32: the signed 64-bit product of two 32-bit operands,
-in 33 cycles.
+booth_multiplier_rv32: o produto de 64 bits com sinal de dois operandos
+de 32 bits, em 33 ciclos.
 """
 
 import cocotb
@@ -30,10 +30,27 @@ def _signed(value):
 
 
 async def multiply(dut, a, b):
-    """Executa multiply.
+    """Executa uma multiplicação.
 
-    Run one multiplication; return (hi, lo, cycles from the start edge
-    to done).
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    a : int
+        Multiplicando.
+    b : int
+        Multiplicador.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Palavra alta, palavra baixa e ciclos da borda de início até o
+        done.
+
+    Raises
+    ------
+    AssertionError
+        Se o done não sobe dentro de TIMEOUT_CYCLES ciclos.
     """
     dut.i_multiplicand.value = a
     dut.i_multiplier.value = b
@@ -49,8 +66,8 @@ async def multiply(dut, a, b):
                 int(dut.o_result_lo.value),
                 cycles,
             )
-            # one idle cycle with start low releases the unit for the
-            # next product
+            # um ciclo ocioso com start em zero libera a unidade para o
+            # próximo produto
             await RisingEdge(dut.i_clk)
             return result
     raise AssertionError(f"no done after {TIMEOUT_CYCLES} cycles")
@@ -82,10 +99,10 @@ async def _check(dut, pairs):
 
 @cocotb.test()
 async def test_edge_operands(dut):
-    """Verifica edge operands.
+    """Verifica operandos de borda.
 
-    Every pair of edge operands (zero, one, the extremes, the sign
-    boundary).
+    Todo par de operandos de borda (zero, um, os extremos, a fronteira
+    do sinal).
     """
     await _reset(dut)
     await _check(dut, [(a, b) for a in EDGES for b in EDGES])
@@ -93,10 +110,9 @@ async def test_edge_operands(dut):
 
 @cocotb.test()
 async def test_random_operands(dut):
-    """Verifica random operands.
+    """Verifica operandos aleatórios.
 
-    Random operands; the high word is the signed product, the low word
-    is the plain MUL.
+    A palavra alta é o produto com sinal e a baixa é o MUL simples.
     """
     await _reset(dut)
     rng = Prng(1)
@@ -107,9 +123,10 @@ async def test_random_operands(dut):
 
 @cocotb.test()
 async def test_latency_is_constant(dut):
-    """Verifica latency is constant.
+    """Verifica que a latência é constante.
 
-    Done rises after the same number of cycles whatever the operands.
+    O done sobe após o mesmo número de ciclos, quaisquer que sejam os
+    operandos.
     """
     await _reset(dut)
     cycles = {

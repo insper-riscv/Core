@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testa a interrupção de timer ao redor do FENCE.I.
 
 Interrupção de timer com FENCE.I no programa (extensão Zifencei): o
 FENCE.I redireciona o pipeline para a instrução seguinte, então a
@@ -24,7 +24,7 @@ EXTRA = (emit_fencei,) * 6
 
 @cocotb.test()
 async def test_timer_around_fence_i(dut):
-    """Verifica a interrupção entre e sobre FENCE.I, sem repeti-lo."""
+    """Verifica a interrupção entre FENCE.I, sem repeti-lo."""
     ram, prog, entries = await run_sweep(dut, 0, 0x5EED, GAPS, extra=EXTRA)
     check_sweep(ram, prog, entries)
     for cause, _, _ in entries:

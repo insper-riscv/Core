@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testes do módulo csr_file_zicntr.
 
-csr_file with Zicntr: the counters mcycle, minstret and time and their
-read-only mirrors.
+csr_file com Zicntr: os contadores mcycle, minstret e time e seus
+espelhos somente leitura.
 """
 
 import cocotb
@@ -43,7 +43,21 @@ async def _reset(dut):
 
 
 def _drive(dut, addr, op, wdata, src_zero):
-    """Present one CSR instruction on the inputs."""
+    """Apresenta uma instrução CSR nas entradas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    addr : int
+        Endereço do CSR.
+    op : int
+        Operação (RW, RS ou RC).
+    wdata : int
+        Dado de escrita.
+    src_zero : int | None
+        Indica fonte zero; se None, deriva de ``wdata``.
+    """
     dut.i_addr.value = addr
     dut.i_op.value = op
     dut.i_wdata.value = wdata
@@ -51,9 +65,23 @@ def _drive(dut, addr, op, wdata, src_zero):
 
 
 async def _step(dut, commit, retire=0):
-    """Clock the presented instruction and return (old value, illegal).
+    """Gera o clock da instrução apresentada e devolve (antigo, ilegal).
 
-    The pair is what the core shows before the write lands.
+    O par é o que o núcleo mostra antes de a escrita acontecer.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    commit : int
+        Valor do sinal i_commit neste clock.
+    retire : int
+        Valor do sinal i_retire neste clock.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valor lido antes da escrita e flag de instrução ilegal.
     """
     dut.i_commit.value = commit
     dut.i_retire.value = retire
@@ -67,19 +95,63 @@ async def _step(dut, commit, retire=0):
 
 
 async def access(dut, addr, op, wdata=0, src_zero=None):
-    """Run one CSR instruction, as committed."""
+    """Executa uma instrução CSR, como efetivada.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    addr : int
+        Endereço do CSR.
+    op : int
+        Operação (RW, RS ou RC).
+    wdata : int
+        Dado de escrita.
+    src_zero : int | None
+        Indica fonte zero; se None, deriva de ``wdata``.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valor lido antes da escrita e flag de instrução ilegal.
+    """
     _drive(dut, addr, op, wdata, src_zero)
     return await _step(dut, 1)
 
 
 async def read(dut, addr, retire=0):
-    """Executa read."""
+    """Lê um CSR com csrrs x0.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    addr : int
+        Endereço do CSR.
+    retire : int
+        Valor do sinal i_retire durante a leitura.
+
+    Returns
+    -------
+    int
+        Valor lido do CSR.
+    """
     _drive(dut, addr, RS, 0, None)
     return (await _step(dut, 1, retire))[0]
 
 
 async def idle(dut, cycles, retire=0):
-    """Executa idle."""
+    """Espera alguns clocks sem instrução CSR efetivada.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    cycles : int
+        Número de clocks a esperar.
+    retire : int
+        Valor do sinal i_retire durante a espera.
+    """
     dut.i_commit.value = 0
     dut.i_retire.value = retire
     for _ in range(cycles):
@@ -90,7 +162,7 @@ async def idle(dut, cycles, retire=0):
 
 @cocotb.test()
 async def test_mcycle_counts_every_clock_cycle(dut):
-    """Verifica mcycle counts every clock cycle."""
+    """Verifica que mcycle conta todo ciclo de clock."""
     await _reset(dut)
     first = await read(dut, MCYCLE)
     await idle(dut, 9)
@@ -104,7 +176,7 @@ async def test_mcycle_counts_every_clock_cycle(dut):
 
 @cocotb.test()
 async def test_cycle_mirrors_mcycle_and_the_halves_agree(dut):
-    """Verifica cycle mirrors mcycle and the halves agree."""
+    """Verifica que cycle espelha mcycle e as metades concordam."""
     await _reset(dut)
     await idle(dut, 5)
     check_true(await read(dut, CYCLEH) == await read(dut, MCYCLEH) == 0)
@@ -115,7 +187,7 @@ async def test_cycle_mirrors_mcycle_and_the_halves_agree(dut):
 
 @cocotb.test()
 async def test_minstret_counts_only_retire_pulses(dut):
-    """Verifica minstret counts only retire pulses."""
+    """Verifica que minstret conta só os pulsos de retire."""
     await _reset(dut)
     check_equal(await read(dut, MINSTRET), 0)
     await idle(dut, 7)
@@ -132,7 +204,7 @@ async def test_minstret_counts_only_retire_pulses(dut):
 
 @cocotb.test()
 async def test_time_advances_one_per_tick(dut):
-    """Verifica time advances one per tick."""
+    """Verifica que time avança um por tick."""
     await _reset(dut)
     period = int(dut.tick_cycles.value)
     first = await read(dut, TIME)
@@ -143,7 +215,7 @@ async def test_time_advances_one_per_tick(dut):
 
 @cocotb.test()
 async def test_mcycle_and_minstret_are_writable_and_keep_counting(dut):
-    """Verifica mcycle and minstret are writable and keep counting."""
+    """Verifica que mcycle e minstret são graváveis e contam."""
     await _reset(dut)
     await access(dut, MCYCLE, RW, 0x1000)
     check_equal(
@@ -158,7 +230,7 @@ async def test_mcycle_and_minstret_are_writable_and_keep_counting(dut):
 
 @cocotb.test()
 async def test_writing_the_halves_sets_the_64_bit_value(dut):
-    """Verifica writing the halves sets the 64 bit value."""
+    """Verifica que escrever as metades define o valor de 64 bits."""
     await _reset(dut)
     await access(dut, MCYCLEH, RW, 0x5)
     await access(dut, MCYCLE, RW, 0xFFFFFFF0)
@@ -171,7 +243,7 @@ async def test_writing_the_halves_sets_the_64_bit_value(dut):
 
 @cocotb.test()
 async def test_the_mirrors_and_time_are_read_only(dut):
-    """Verifica the mirrors and time are read only."""
+    """Verifica que os espelhos e o time são somente leitura."""
     await _reset(dut)
     for addr in (CYCLE, TIME, INSTRET, CYCLEH, TIMEH, INSTRETH):
         check_equal((await access(dut, addr, RS, 0))[1], 0, f"{addr:#x} reads")
@@ -189,7 +261,7 @@ async def test_the_mirrors_and_time_are_read_only(dut):
 
 @cocotb.test()
 async def test_a_trap_does_not_change_the_counters(dut):
-    """Verifica a trap does not change the counters."""
+    """Verifica que um trap não altera os contadores."""
     await _reset(dut)
     await access(dut, MINSTRET, RW, 3)
     dut.i_trap_take.value = 1

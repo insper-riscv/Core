@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes da varredura de interrupção de timer.
 
 Interrupção de timer tomada em instantes variados de um programa de
 linha reta (soma, multiplicação, divisão, acesso desalinhado, CSR,
@@ -33,17 +33,49 @@ FAULTS = (emit_ecall, emit_ebreak, emit_illegal) * 4
 
 
 def sdram_stall(count):
-    """Espera pseudoaleatória (0 a 5 ciclos) do count-ésimo acesso."""
+    """Espera pseudoaleatória (0 a 5 ciclos) do count-ésimo acesso.
+
+    Parameters
+    ----------
+    count : int
+        Índice do acesso.
+
+    Returns
+    -------
+    int
+        Ciclos de espera.
+    """
     return Prng(0xACE0 + count).getrandbits(8) % 6
 
 
 def ic_latency(count):
-    """Espera pseudoaleatória (0 a 4 ciclos) da count-ésima busca."""
+    """Espera pseudoaleatória (0 a 4 ciclos) da count-ésima busca.
+
+    Parameters
+    ----------
+    count : int
+        Índice da busca.
+
+    Returns
+    -------
+    int
+        Ciclos de espera.
+    """
     return Prng(0xFE7C + count).getrandbits(8) % 5
 
 
 def check_run(ram, prog, entries):
-    """Confere a soma e a causa de cada entrada do programa."""
+    """Confere a soma e a causa de cada entrada do programa.
+
+    Parameters
+    ----------
+    ram : dict[int, int]
+        Conteúdo final da RAM.
+    prog : object
+        Programa gerado pela varredura.
+    entries : list[tuple[int, int, int]]
+        Entradas do tratador: causa, mepc e x10.
+    """
     check_sweep(ram, prog, entries)
     for cause, _, _ in entries:
         check_equal(cause, CAUSE_TIMER)

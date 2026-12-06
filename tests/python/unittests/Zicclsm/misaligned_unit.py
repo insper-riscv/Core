@@ -35,21 +35,58 @@ IDLE = {
 
 
 def load_crosses(op, offset):
-    """Diz se o load cruza a palavra."""
+    """Diga se o load cruza a palavra.
+
+    Parameters
+    ----------
+    op : int
+        Operação de load (LW, LH, LHU, LB ou LBU).
+    offset : int
+        Deslocamento do endereço dentro da palavra.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o load cruza a palavra.
+    """
     return (op == LW and offset != 0) or (
         op in (LH, LHU) and offset == LAST_BYTE
     )
 
 
 def store_crosses(mask, offset):
-    """Diz se o store cruza a palavra."""
+    """Diga se o store cruza a palavra.
+
+    Parameters
+    ----------
+    mask : int
+        Máscara de bytes do store.
+    offset : int
+        Deslocamento do endereço dentro da palavra.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o store cruza a palavra.
+    """
     return (mask == MASK_WORD and offset != 0) or (
         mask == MASK_HALF_HIGH and offset == LAST_BYTE
     )
 
 
 def store_beats(values):
-    """Devolve (dado, máscara) das duas passagens de um store."""
+    """Devolva (dado, máscara) das duas passagens de um store.
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Entradas do store, com addr, byte_mask e store_data.
+
+    Returns
+    -------
+    tuple[tuple[int, int], tuple[int, int]]
+        Dado e máscara da primeira e da segunda passagem.
+    """
     offset = values["addr"] & 3
     word = values["byte_mask"] == MASK_WORD
     raw = values["store_data"] if word else values["store_data"] >> 16
@@ -63,13 +100,25 @@ def store_beats(values):
 
 
 async def start(dut):
-    """Liga o clock e aplica reset com as entradas ociosas."""
+    """Ligue o clock e aplique reset com as entradas ociosas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await reset(dut)
 
 
 async def reset(dut):
-    """Aplica reset por dois ciclos."""
+    """Aplique reset por dois ciclos.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    """
     apply(dut, IDLE)
     dut.i_rst.value = 1
     for _ in range(2):
@@ -79,15 +128,33 @@ async def reset(dut):
 
 
 def apply(dut, values):
-    """Aplica as entradas, completando o que falta com IDLE."""
+    """Aplique as entradas, completando o que falta com IDLE.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    values : dict[str, int]
+        Entradas a aplicar, indexadas pelo nome sem o prefixo i_.
+    """
     for name, value in (IDLE | values).items():
         getattr(dut, f"i_{name}").value = value
 
 
 async def cycle(dut, values):
-    """Aplica um ciclo e devolve as saídas antes da borda.
+    """Aplique um ciclo e devolva as saídas antes da borda.
 
-    O resultado é o dicionário de cross, stall, addr, data e mask.
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    values : dict[str, int]
+        Entradas a aplicar neste ciclo.
+
+    Returns
+    -------
+    dict[str, int]
+        Valores de cross, stall, addr, data e mask.
     """
     apply(dut, values)
     await Timer(1, unit="ns")

@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do csr_file com a extensão Sscofpmf.
 
-csr_file com a extensão Sscofpmf: os bits OF e MINH de mhpmeventNh, o
+Cobre os bits OF e MINH de mhpmeventNh, o
 pedido de interrupção de estouro (LCOFI, causa 13), os bits 13 de mip e
 mie e a prioridade da interrupção. As constantes vêm do config_pkg da
 entrada do tests.json: com HAS_SSCOFPMF desligado os endereços de
@@ -30,10 +30,20 @@ WORD_BITS = 32
 
 
 async def _generics(dut):
-    """Return (HAS_SSCOFPMF, hpm_counters, hpm_width) of the DUT.
+    """Devolve (HAS_SSCOFPMF, hpm_counters, hpm_width) do DUT.
 
-    The extension is a constant of the config_pkg, so it is probed:
-    mhpmeventNh is an illegal CSR address without it.
+    A extensão é uma constante do config_pkg, então ela é sondada:
+    mhpmeventNh é um endereço de CSR ilegal sem ela.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[bool, int, int]
+        Presença da extensão, número de contadores e largura deles.
     """
     seen = await access(dut, EVENTH + 3, 0b010, 0)
     return (
@@ -44,13 +54,34 @@ async def _generics(dut):
 
 
 async def _start(dut):
-    """Reset the DUT and return its _generics."""
+    """Reinicia o DUT e devolve os seus _generics.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[bool, int, int]
+        O resultado de ``_generics``.
+    """
     await reset(dut)
     return await _generics(dut)
 
 
 async def _arm(dut, index, remaining):
-    """Select the event, set the counter `remaining` below its wrap."""
+    """Seleciona o evento e põe o contador `remaining` abaixo do giro.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    index : int
+        Índice do contador de eventos.
+    remaining : int
+        Contagens que faltam para o contador dar a volta.
+    """
     _, _, width = await _generics(dut)
     await write(dut, EVENT + index, CODE)
     top = (1 << width) - remaining
@@ -60,7 +91,18 @@ async def _arm(dut, index, remaining):
 
 
 async def _lines(dut):
-    """Return (pending, take, cause) of the interrupt outputs."""
+    """Devolve (pending, take, cause) das saídas de interrupção.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Pendência, aceitação e causa da interrupção.
+    """
     await Timer(1, unit="ns")
     return (
         int(dut.o_irq_pending.value),
@@ -132,22 +174,22 @@ async def test_a_write_never_overflows_and_of_set_asks_nothing(dut):
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), 0, "a write overflowed")
     check_equal(await read(dut, MIP), 0)
-    # Software sets OF (the interrupt is disabled for this counter): the
-    # overflow asks for nothing.
+    # O software põe OF (a interrupção fica desabilitada para este
+    # contador): o estouro não pede nada.
     await write(dut, EVENTH + 3, OF)
     await pulses(dut, CODE, 1)
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), OF)
     check_equal(await read(dut, MIP), 0, "OF = 1 must not ask")
-    # Clearing OF and re-arming asks again.
+    # Limpar OF e rearmar volta a pedir.
     await write(dut, EVENTH + 3, 0)
     await _arm(dut, 3, 1)
     await pulses(dut, CODE, 1)
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), OF)
     check_equal(await read(dut, MIP), LCOFI)
-    # LCOFIP is cleared by a write to mip, and OF is only cleared by its
-    # own write.
+    # LCOFIP é limpo por uma escrita em mip, e OF só pela própria
+    # escrita.
     await write(dut, MIP, 0)
     check_equal(await read(dut, MIP), 0)
     check_equal(await read(dut, EVENTH + 3), OF)

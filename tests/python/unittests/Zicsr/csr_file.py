@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testa o banco de CSRs em modo máquina do Zicsr.
 
-csr_file: Zicsr read/modify/write semantics and the machine-mode CSR
-bank.
+csr_file: semântica de leitura/modificação/escrita do Zicsr e banco de
+CSRs em modo máquina.
 """
 
 import cocotb
@@ -45,7 +45,7 @@ async def _reset(dut):
 
 
 def _drive(dut, addr, op, wdata, src_zero):
-    """Present one CSR instruction on the inputs."""
+    """Apresenta uma instrução CSR nas entradas."""
     dut.i_addr.value = addr
     dut.i_op.value = op
     dut.i_wdata.value = wdata
@@ -53,9 +53,9 @@ def _drive(dut, addr, op, wdata, src_zero):
 
 
 async def _step(dut, commit):
-    """Clock the presented instruction and return (old value, illegal).
+    """Temporiza a instrução apresentada e devolve (antigo, ilegal).
 
-    The pair is what the core shows before the write lands.
+    O par é o que o núcleo mostra antes de a escrita chegar.
     """
     dut.i_commit.value = commit
     await Timer(1, unit="ns")
@@ -67,19 +67,68 @@ async def _step(dut, commit):
 
 
 async def access(dut, addr, op, wdata=0, src_zero=None):
-    """Run one CSR instruction, as committed."""
+    """Executa uma instrução CSR, como confirmada.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    addr : int
+        Endereço do CSR.
+    op : int
+        Operação (RW, RS ou RC).
+    wdata : int
+        Valor de escrita.
+    src_zero : int | None
+        Indica rs1 = x0; se None, vale 1 quando wdata é zero.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valor antigo lido e indicador de instrução ilegal.
+    """
     _drive(dut, addr, op, wdata, src_zero)
     return await _step(dut, 1)
 
 
 async def access_stalled(dut, addr, op, wdata=0):
-    """Run a CSR instruction whose commit is held low."""
+    """Executa uma instrução CSR cujo commit fica em nível baixo.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    addr : int
+        Endereço do CSR.
+    op : int
+        Operação (RW, RS ou RC).
+    wdata : int
+        Valor de escrita.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valor antigo lido e indicador de instrução ilegal.
+    """
     _drive(dut, addr, op, wdata, None)
     return await _step(dut, 0)
 
 
 async def read(dut, addr):
-    """Executa read."""
+    """Lê um CSR sem escrever nele.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    addr : int
+        Endereço do CSR.
+
+    Returns
+    -------
+    int
+        Valor lido do CSR.
+    """
     return (await access(dut, addr, RS, 0))[0]
 
 
@@ -110,7 +159,7 @@ async def test_reset_values(dut):
 
 @cocotb.test()
 async def test_csrrw_swaps(dut):
-    """Verifica csrrw swaps."""
+    """Verifica que o csrrw troca o valor."""
     await _reset(dut)
     check_equal(await access(dut, MSCRATCH, RW, 0xDEADBEEF), (0, 0))
     check_equal(await access(dut, MSCRATCH, RW, 0x12345678), (0xDEADBEEF, 0))
@@ -119,7 +168,7 @@ async def test_csrrw_swaps(dut):
 
 @cocotb.test()
 async def test_csrrs_csrrc_bit_ops(dut):
-    """Verifica csrrs csrrc bit ops."""
+    """Verifica as operações de bit do csrrs e do csrrc."""
     await _reset(dut)
     await access(dut, MSCRATCH, RW, 0x0000FF00)
     check_equal((await access(dut, MSCRATCH, RS, 0x000000F0))[0], 0x0000FF00)
@@ -130,24 +179,24 @@ async def test_csrrs_csrrc_bit_ops(dut):
 
 @cocotb.test()
 async def test_set_clear_with_zero_source_does_not_write(dut):
-    """Verifica set clear with zero source does not write.
+    """Verifica que set/clear com fonte zero não escreve.
 
-    CSRRS/CSRRC with rs1 = x0 read only; a zero value from a register
-    still writes nothing.
+    CSRRS/CSRRC com rs1 = x0 só leem; um valor zero vindo de um
+    registrador também não escreve nada.
     """
     await _reset(dut)
     await access(dut, MSCRATCH, RW, 0xA5A5A5A5)
     await access(dut, MSCRATCH, RS, 0, src_zero=1)
     await access(dut, MSCRATCH, RC, 0, src_zero=1)
     check_equal(await read(dut, MSCRATCH), 0xA5A5A5A5)
-    # CSRRW with a zero source writes zero (RW always writes).
+    # CSRRW com fonte zero escreve zero (RW sempre escreve).
     await access(dut, MSCRATCH, RW, 0, src_zero=1)
     check_equal(await read(dut, MSCRATCH), 0)
 
 
 @cocotb.test()
 async def test_no_commit_no_write(dut):
-    """A stalled instruction (commit = 0) leaves the CSR alone."""
+    """Verifica que instrução parada (commit = 0) não altera o CSR."""
     await _reset(dut)
     await access_stalled(dut, MSCRATCH, RW, 0x1111)
     check_equal(await read(dut, MSCRATCH), 0)
@@ -155,7 +204,7 @@ async def test_no_commit_no_write(dut):
 
 @cocotb.test()
 async def test_field_masks(dut):
-    """Verifica field masks."""
+    """Verifica as máscaras de campo dos CSRs."""
     await _reset(dut)
     await access(dut, MSTATUS, RW, 0xFFFFFFFF)
     check_equal(await read(dut, MSTATUS), 0x1888)
@@ -176,10 +225,10 @@ async def test_field_masks(dut):
 
 @cocotb.test()
 async def test_read_only_csrs(dut):
-    """Verifica read only csrs.
+    """Verifica os CSRs somente leitura.
 
-    An effective write to a read-only CSR is illegal and changes
-    nothing; a read is fine.
+    Uma escrita efetiva num CSR somente leitura é ilegal e não muda
+    nada; uma leitura é válida.
     """
     await _reset(dut)
     for addr in (MISA, MIP, MVENDORID, MARCHID, MIMPID, MHARTID, MCONFIGPTR):
@@ -194,7 +243,7 @@ async def test_read_only_csrs(dut):
 
 @cocotb.test()
 async def test_unknown_csr_is_illegal(dut):
-    """Verifica unknown csr is illegal."""
+    """Verifica que um CSR desconhecido é ilegal."""
     await _reset(dut)
     for addr in (
         0x000,
@@ -221,6 +270,17 @@ async def take_trap(dut, cause, pc, tval):
 
     mepc, mcause e mtval gravam um ciclo depois do trap, e a instrução
     que entra em EX nesse ciclo é uma bolha: sem commit nem leitura.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    cause : int
+        Valor de mcause do trap.
+    pc : int
+        PC da instrução que causou o trap.
+    tval : int
+        Valor de mtval do trap.
     """
     dut.i_trap_cause.value = cause
     dut.i_trap_pc.value = pc
@@ -235,7 +295,13 @@ async def take_trap(dut, cause, pc, tval):
 
 
 async def take_mret(dut):
-    """Executa take mret."""
+    """Executa um mret e espera o ciclo seguinte.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    """
     dut.i_mret_take.value = 1
     await RisingEdge(dut.i_clk)
     dut.i_mret_take.value = 0
@@ -246,7 +312,7 @@ async def take_mret(dut):
 async def test_trap_records_the_exception_and_closes_the_interrupt_enable(dut):
     """Verifica o registro da exceção e o fechamento do enable.
 
-    Verifica trap records the exception and closes the interrupt enable.
+    O trap grava a exceção e fecha o enable de interrupção.
     """
     await _reset(dut)
     await access(dut, MTVEC, RW, 0x00000200)
@@ -263,14 +329,14 @@ async def test_trap_records_the_exception_and_closes_the_interrupt_enable(dut):
 
 @cocotb.test()
 async def test_mret_restores_the_interrupt_enable(dut):
-    """Verifica mret restores the interrupt enable."""
+    """Verifica que o mret restaura o enable de interrupção."""
     await _reset(dut)
     await access(dut, MSTATUS, RS, 0x8)
     await take_trap(dut, cause=3, pc=0x40, tval=0)
     await take_mret(dut)
-    # MIE = old MPIE, MPIE = 1
+    # MIE = MPIE antigo, MPIE = 1
     check_equal(await read(dut, MSTATUS), 0x1888)
-    # trap with MIE clear: MPIE becomes 0, and MRET brings MIE back to 0
+    # trap com MIE limpo: MPIE vira 0, e o MRET leva MIE de volta a 0
     await access(dut, MSTATUS, RC, 0x8)
     await take_trap(dut, cause=2, pc=0x44, tval=0)
     check_equal(await read(dut, MSTATUS), 0x1800)
@@ -280,7 +346,7 @@ async def test_mret_restores_the_interrupt_enable(dut):
 
 @cocotb.test()
 async def test_trap_aligns_mepc(dut):
-    """Verifica trap aligns mepc."""
+    """Verifica que o trap alinha o mepc."""
     await _reset(dut)
     await take_trap(dut, cause=0, pc=0x1003, tval=0x1002)
     check_equal(await read(dut, MEPC), 0x1000)

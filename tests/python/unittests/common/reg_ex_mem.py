@@ -38,7 +38,18 @@ KEEP = {
 
 
 def derived(values):
-    """Devolve we_ok e ld (load com rd diferente de x0)."""
+    """Devolve we_ok e ld (load com rd diferente de x0).
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Valores dos campos do registrador, por nome.
+
+    Returns
+    -------
+    dict[str, int]
+        Campos derivados esperados: ``we_ok`` e ``ld``.
+    """
     return {
         "we_ok": values["we_reg"] & values["valid"],
         "ld": int(values["re_ram"] == 1 and values["rd"] != 0),
@@ -52,7 +63,20 @@ async def test_stage_register(dut):
 
 
 async def classify(dut, address):
-    """Registra um endereço efetivo e devolve (flash, sdram)."""
+    """Registra um endereço efetivo e devolve (flash, sdram).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    address : int
+        Endereço efetivo aplicado em ``i_ea``.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valores de ``o_is_flash`` e ``o_is_sdram`` após a borda.
+    """
     dut.i_ea.value = address
     dut.i_en.value = 1
     dut.i_flush.value = 0
@@ -80,7 +104,26 @@ MASK_WORD, MASK_HALF_HIGH = 0b1111, 0b1100
 
 
 def crossing(re, we, ext_op, mask, offset):
-    """Modelo de referência do cruzamento da palavra."""
+    """Modelo de referência do cruzamento da palavra.
+
+    Parameters
+    ----------
+    re : int
+        Habilita a leitura da RAM.
+    we : int
+        Habilita a escrita da RAM.
+    ext_op : int
+        Código da operação de load (largura e sinal).
+    mask : int
+        Máscara de bytes do store.
+    offset : int
+        Deslocamento do endereço dentro da palavra.
+
+    Returns
+    -------
+    int
+        1 se o acesso cruza a palavra, 0 caso contrário.
+    """
     load = re and is_cross(ext_op, offset)
     store = we and (
         (mask == MASK_WORD and offset != 0)
@@ -90,7 +133,13 @@ def crossing(re, we, ext_op, mask, offset):
 
 
 async def settle(dut):
-    """Espera uma borda de clock e o assentamento das saídas."""
+    """Espera uma borda de clock e o assentamento das saídas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    """
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
 

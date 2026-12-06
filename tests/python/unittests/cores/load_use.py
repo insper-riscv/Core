@@ -1,13 +1,13 @@
-"""Testes do modulo.
+"""Testes de load-use do núcleo.
 
-An instruction right behind a load receives the data aligned and
-extended, and waits two stall cycles for it.
+Uma instrução logo atrás de um load recebe o dado alinhado e estendido,
+e espera dois ciclos de stall por ele.
 
-The load data is registered at the end of WB and the forwarding reads it
-from that register. Each case is a load of one width and offset, the
-instruction that uses it in the next slot and a store of the result.
-The values must be the aligned and extended word plus one, and the
-load-use stall event must count two cycles per case.
+O dado do load é registrado ao fim do WB e o forwarding o lê desse
+registrador. Cada caso é um load de uma largura e deslocamento, a
+instrução que o usa no slot seguinte e um store do resultado. Os valores
+devem ser a palavra alinhada e estendida mais um, e o evento de stall de
+load-use deve contar dois ciclos por caso.
 """
 
 import cocotb
@@ -48,29 +48,59 @@ RESULT_BASE = 0x100
 
 
 def lb(rd, rs1, imm):
-    """Executa lb."""
+    """Monta lb.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _i(0x03, rd, 0b000, rs1, imm)
 
 
 def lbu(rd, rs1, imm):
-    """Executa lbu."""
+    """Monta lbu.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _i(0x03, rd, 0b100, rs1, imm)
 
 
 def _sign(value, bits):
-    """Sign-extend `value` of `bits` bits to 32 bits."""
+    """Estende o sinal de `value` de `bits` bits para 32 bits."""
     if value >> (bits - 1):
         value -= 1 << bits
     return value & 0xFFFFFFFF
 
 
 def _field(offset, bits):
-    """Return the `bits`-bit field of WORD at byte `offset`."""
+    """Devolve o campo de `bits` bits de WORD no byte `offset`."""
     return (WORD >> (8 * offset)) & ((1 << bits) - 1)
 
 
 def _cases():
-    """Return (load builder, offset, expected loaded value) per case."""
+    """Devolve (montador, deslocamento, valor esperado) por caso."""
     cases = [(lb, o, _sign(_field(o, 8), 8)) for o in range(4)]
     cases += [(lbu, o, _field(o, 8)) for o in range(4)]
     cases += [(lh, o, _sign(_field(o, 16), 16)) for o in (0, 2)]
@@ -80,7 +110,7 @@ def _cases():
 
 
 def _program():
-    """Return the program: one load, its user and a store per case."""
+    """Devolve o programa: um load, seu usuário e um store por caso."""
     program = [
         NOP,
         lui(RAM, RAM_BASE >> 12),
@@ -107,7 +137,7 @@ def _program():
 
 @cocotb.test()
 async def test_the_dependent_gets_the_extended_data_and_waits(dut):
-    """Verifica load data forwarded from WB2 and the stall cost."""
+    """Verifica o dado do load adiantado do WB2 e o custo do stall."""
     ram = await run_program(dut, _program(), max_cycles=3000)
     cases = _cases()
     for index, (_, offset, value) in enumerate(cases):

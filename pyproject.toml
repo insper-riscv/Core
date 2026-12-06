@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.13.7"
+version = "0.13.12"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -63,9 +63,8 @@ select = [
     "ARG",  # flake8-arg-names (unused-arguments)
 ]
 
-# PEP 257 rules the numpy convention turns off.
+# PEP 257 rule the numpy convention turns off (D107 stays off: the guide puts the docstring in the class).
 extend-select = [
-    "D107",  # docstring in __init__
     "D402",  # summary line must not repeat the signature
 ]
 

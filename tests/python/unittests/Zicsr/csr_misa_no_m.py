@@ -1,4 +1,4 @@
-"""csr_file with HAS_M = false: misa announces RV32I only."""
+"""csr_file com HAS_M = false: misa anuncia apenas RV32I."""
 
 import cocotb
 
@@ -8,6 +8,6 @@ from tests.python.unittests.Zicsr.csr_file import MISA, _reset, read
 
 @cocotb.test()
 async def test_misa_without_m(dut):
-    """The M bit (12) is clear and the MXL and I bits stay."""
+    """O bit M (12) fica limpo e os bits MXL e I permanecem."""
     await _reset(dut)
     check_equal(await read(dut, MISA), 0x40000100)

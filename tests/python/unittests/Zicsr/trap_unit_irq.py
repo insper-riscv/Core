@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes de interrupção do trap_unit.
 
 trap_unit com uma interrupção a tomar: ela vence qualquer exceção
 síncrona e o MRET da instrução em EX, grava a própria causa com mtval
@@ -26,7 +26,26 @@ OP_MISC_MEM, FUNCT3_FENCE_I = 0b0001111, 0b001
 
 
 async def irq(dut, cause, call, *args, **kw):
-    """Chama a sonda com interrupção a tomar; devolve (saída, o_irq)."""
+    """Chama a sonda com interrupção a tomar; devolve (saída, o_irq).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        trap_unit sob teste.
+    cause : int
+        Causa da interrupção a tomar.
+    call : callable
+        Sonda a chamar.
+    *args : tuple
+        Argumentos posicionais da sonda.
+    **kw : dict
+        Argumentos nomeados da sonda.
+
+    Returns
+    -------
+    tuple
+        Saída da sonda e o valor de o_irq.
+    """
     dut.i_irq_take.value = 1
     dut.i_irq_cause.value = cause
     got = await call(dut, *args, **kw)
@@ -34,7 +53,13 @@ async def irq(dut, cause, call, *args, **kw):
 
 
 async def idle(dut):
-    """Desliga a interrupção a tomar."""
+    """Desliga a interrupção a tomar.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        trap_unit sob teste.
+    """
     dut.i_irq_take.value = 0
     dut.i_irq_cause.value = 0
     await Timer(1, unit="ns")

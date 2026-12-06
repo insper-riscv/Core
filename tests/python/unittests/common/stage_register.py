@@ -17,7 +17,18 @@ from tests.python.unittests.checks import Prng, check_equal
 
 
 def no_derived(_values):
-    """Registrador sem saídas derivadas."""
+    """Devolve as saídas derivadas de um registrador que não tem.
+
+    Parameters
+    ----------
+    _values : dict[str, int]
+        Valores capturados (ignorados).
+
+    Returns
+    -------
+    dict
+        Dicionário vazio.
+    """
     return {}
 
 
@@ -26,14 +37,21 @@ class StageRegister:
 
     Os campos são pares i_<nome> e o_<nome> de mesma largura. As saídas
     derivadas (sem entrada homônima) vêm de uma função das entradas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Registrador de estágio sob teste.
+    fields : dict[str, int]
+        Largura de cada campo, por nome.
+    derived : callable or None
+        Função das entradas que dá as saídas derivadas.
+    keep : dict[str, int] or None
+        Mapa do nome de cada campo de dados à máscara dos bits que
+        flush e reset não limpam.
     """
 
     def __init__(self, dut, fields, derived=None, keep=None):
-        """Guarda o DUT, os campos, as saídas derivadas e os dados.
-
-        `keep` mapeia o nome de cada campo de dados à máscara dos bits
-        que flush e reset não limpam.
-        """
         self.dut = dut
         self.fields = fields
         self.keep = keep or {}
@@ -55,6 +73,13 @@ class StageRegister:
         """Aplica entradas e controles e avança uma borda de clock.
 
         Os controles vêm como (en, flush, rst).
+
+        Parameters
+        ----------
+        values : dict[str, int]
+            Valor de cada entrada de dados.
+        controls : tuple[int, int, int]
+            Controles (en, flush, rst).
         """
         enable, flush, reset = controls
         self.dut.i_en.value = enable
@@ -66,7 +91,15 @@ class StageRegister:
         await Timer(1, unit="ns")
 
     def expect(self, values, message):
-        """Confere todas as saídas contra as entradas capturadas."""
+        """Confere todas as saídas contra as entradas capturadas.
+
+        Parameters
+        ----------
+        values : dict[str, int]
+            Entradas capturadas.
+        message : str
+            Prefixo da mensagem de erro.
+        """
         expected = {**values, **self.derived(values)}
         for name, want in expected.items():
             got = int(getattr(self.dut, f"o_{name}").value)
@@ -78,6 +111,13 @@ class StageRegister:
         `kept` traz os valores que os campos de dados devem ter; sem ele
         os campos de dados não são conferidos (o simulador pode trazer
         o conteúdo de um teste anterior).
+
+        Parameters
+        ----------
+        message : str
+            Prefixo da mensagem de erro.
+        kept : dict[str, int] or None
+            Valores esperados nos campos de dados.
         """
         if kept is not None:
             kept = {**kept, **self.derived(kept)}
@@ -92,7 +132,13 @@ class StageRegister:
 
 
 async def start(reg):
-    """Liga o clock e aplica reset por dois ciclos."""
+    """Liga o clock e aplica reset por dois ciclos.
+
+    Parameters
+    ----------
+    reg : StageRegister
+        Registrador sob teste.
+    """
     cocotb.start_soon(Clock(reg.dut.i_clk, 10, unit="ns").start())
     for _ in range(2):
         await reg.step(reg.zeros(), (0, 0, 1))
@@ -100,7 +146,18 @@ async def start(reg):
 
 
 async def check_capture(reg):
-    """Com i_en alto, cada borda captura o vetor aplicado."""
+    """Confere que, com i_en alto, cada borda captura o vetor aplicado.
+
+    Parameters
+    ----------
+    reg : StageRegister
+        Registrador sob teste.
+
+    Returns
+    -------
+    dict[str, int]
+        Último vetor capturado.
+    """
     values = reg.zeros()
     for index in range(32):
         values = reg.random_inputs()
@@ -110,7 +167,15 @@ async def check_capture(reg):
 
 
 async def check_hold(reg, held):
-    """Com i_en baixo, o registrador mantém o último vetor capturado."""
+    """Confere que, com i_en baixo, o último vetor é mantido.
+
+    Parameters
+    ----------
+    reg : StageRegister
+        Registrador sob teste.
+    held : dict[str, int]
+        Último vetor capturado.
+    """
     for index in range(4):
         await reg.step(reg.random_inputs(), (0, 0, 0))
         reg.expect(held, f"stall {index}")
@@ -121,6 +186,11 @@ async def check_clears(reg):
 
     Os campos de dados só seguem a habilitação: capturam a entrada
     quando i_en está alto, mesmo com flush ou reset, e senão mantêm.
+
+    Parameters
+    ----------
+    reg : StageRegister
+        Registrador sob teste.
     """
     for controls in ((1, 1, 0), (0, 1, 0), (1, 0, 1), (0, 0, 1)):
         before = reg.random_inputs()
@@ -132,7 +202,13 @@ async def check_clears(reg):
 
 
 async def check_stage_register(reg):
-    """Executa o contrato completo do registrador de estágio."""
+    """Executa o contrato completo do registrador de estágio.
+
+    Parameters
+    ----------
+    reg : StageRegister
+        Registrador sob teste.
+    """
     await start(reg)
     held = await check_capture(reg)
     await check_hold(reg, held)

@@ -68,47 +68,180 @@ LINE_PORT = {
 
 
 def csrrsi(rd, csr, imm):
-    """Monta csrrsi."""
+    """Monta csrrsi.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    imm : int
+        Imediato de 5 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (imm << 15) | (6 << 12) | (rd << 7) | 0x73
 
 
 def csrrci(rd, csr, imm):
-    """Monta csrrci."""
+    """Monta csrrci.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    imm : int
+        Imediato de 5 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (imm << 15) | (7 << 12) | (rd << 7) | 0x73
 
 
 def mul(rd, rs1, rs2):
-    """Monta mul."""
+    """Monta mul.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _r(rd, 0, rs1, rs2, 1)
 
 
 def div(rd, rs1, rs2):
-    """Monta div."""
+    """Monta div.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _r(rd, 4, rs1, rs2, 1)
 
 
 def add(rd, rs1, rs2):
-    """Monta add."""
+    """Monta add.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _r(rd, 0, rs1, rs2, 0)
 
 
 def sub(rd, rs1, rs2):
-    """Monta sub."""
+    """Monta sub.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _r(rd, 0, rs1, rs2, 0x20)
 
 
 def or_(rd, rs1, rs2):
-    """Monta or."""
+    """Monta or.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _r(rd, 6, rs1, rs2, 0)
 
 
 def lw(rd, rs1, imm):
-    """Monta lw."""
+    """Monta lw.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _i(0x03, rd, 2, rs1, imm)
 
 
 def jal(rd, imm):
-    """Monta jal."""
+    """Monta jal.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    imm : int
+        Deslocamento do salto.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         (((imm >> 20) & 1) << 31)
         | (((imm >> 1) & 0x3FF) << 21)
@@ -120,22 +253,57 @@ def jal(rd, imm):
 
 
 def jalr(rd, rs1, imm):
-    """Monta jalr."""
+    """Monta jalr.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return _i(0x67, rd, 0, rs1, imm)
 
 
 def load_immediate(rd, value):
-    """Devolve as palavras que carregam um valor de 32 bits em rd."""
+    """Devolve as palavras que carregam um valor de 32 bits em rd.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    value : int
+        Valor de 32 bits a carregar.
+
+    Returns
+    -------
+    list[int]
+        Palavras lui e addi.
+    """
     high = ((value + 0x800) >> 12) & 0xFFFFF
     low = value - (((value + 0x800) >> 12) << 12)
     return [lui(rd, high), addi(rd, rd, low)]
 
 
 class Program:
-    """Programa de linha reta com a soma esperada de cada endereço."""
+    """Programa de linha reta com a soma esperada de cada endereço.
+
+    Começa vazio.
+
+    Parameters
+    ----------
+    base : int
+        Endereço da primeira palavra.
+    """
 
     def __init__(self, base):
-        """Começa vazio; base é o endereço da primeira palavra."""
         self.base = base
         self.words = []
         self.expected = {}
@@ -150,36 +318,76 @@ class Program:
         return self.base + 4 * len(self.words)
 
     def emit(self, word, kind="plain", inc=0):
-        """Anexa uma palavra executada, com o tipo e a soma dela."""
+        """Anexa uma palavra executada, com o tipo e a soma dela.
+
+        Parameters
+        ----------
+        word : int
+            Palavra da instrução.
+        kind : str
+            Tipo do grupo a que a palavra pertence.
+        inc : int
+            Quanto a palavra soma a x10.
+        """
         self.expected[self.pc] = self.count
         self.kinds[self.pc] = kind
         self.words.append(word)
         self.count += inc
 
     def skipped(self, word):
-        """Anexa uma palavra que um desvio pula e nunca executa."""
+        """Anexa uma palavra que um desvio pula e nunca executa.
+
+        Parameters
+        ----------
+        word : int
+            Palavra da instrução.
+        """
         self.words.append(word)
 
 
 def emit_inc(prog):
-    """Soma simples."""
+    """Anexa uma soma simples.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_mul(prog):
-    """Multiplicação que vale 1, somada em seguida."""
+    """Anexa uma multiplicação que vale 1, somada em seguida.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(mul(13, 14, 15), "mul")
     prog.emit(add(10, 10, 13), "inc", 1)
 
 
 def emit_div(prog):
-    """Divisão que vale 1, somada em seguida."""
+    """Anexa uma divisão que vale 1, somada em seguida.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(div(13, 14, 15), "div")
     prog.emit(add(10, 10, 13), "inc", 1)
 
 
 def emit_misaligned(prog):
-    """Store e load desalinhados do mesmo valor; erro vai a x25."""
+    """Anexa store e load desalinhados do mesmo valor; erro vai a x25.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(sw(10, 19, 1), "mis")
     prog.emit(lw(13, 19, 1), "mis")
     prog.emit(sub(13, 13, 10), "mis")
@@ -188,7 +396,13 @@ def emit_misaligned(prog):
 
 
 def emit_memory(prog):
-    """Contador em memória: lê, soma e escreve."""
+    """Anexa um contador em memória: lê, soma e escreve.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(lw(13, 20, 0), "mem")
     prog.emit(addi(13, 13, 1), "mem")
     prog.emit(sw(13, 20, 0), "mem")
@@ -196,7 +410,13 @@ def emit_memory(prog):
 
 
 def emit_csr(prog):
-    """Contador em mscratch: lê, soma e escreve."""
+    """Anexa um contador em mscratch: lê, soma e escreve.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(csrrs(13, MSCRATCH, 0), "csr")
     prog.emit(addi(13, 13, 1), "csr")
     prog.emit(csrrw(0, MSCRATCH, 13), "csr")
@@ -204,14 +424,26 @@ def emit_csr(prog):
 
 
 def emit_branch(prog):
-    """Desvio tomado que pula uma soma de mil."""
+    """Anexa um desvio tomado que pula uma soma de mil.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(_b(0, 0, 0, 8), "br")
     prog.skipped(addi(10, 10, 1000))
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_jumps(prog):
-    """JAL seguido de JALR que pula uma soma de mil."""
+    """Anexa um JAL seguido de JALR que pula uma soma de mil.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(jal(1, 4), "jal")
     prog.emit(jalr(0, 1, 8), "jalr")
     prog.skipped(addi(10, 10, 1000))
@@ -219,37 +451,75 @@ def emit_jumps(prog):
 
 
 def emit_ecall(prog):
-    """ECALL, que o tratador de exceção pula."""
+    """Anexa um ECALL, que o tratador de exceção pula.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(ECALL, "ecall")
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_ebreak(prog):
-    """EBREAK, que o tratador de exceção pula."""
+    """Anexa um EBREAK, que o tratador de exceção pula.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(EBREAK, "ecall")
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_illegal(prog):
-    """Instrução ilegal, que o tratador de exceção pula."""
+    """Anexa uma instrução ilegal, que o tratador de exceção pula.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(ILLEGAL_WORD, "ill")
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_wfi(prog):
-    """WFI, que o núcleo executa como NOP."""
+    """Anexa um WFI, que o núcleo executa como NOP.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(WFI, "wfi")
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_fencei(prog):
-    """FENCE.I, que redireciona o pipeline para a instrução seguinte."""
+    """Anexa um FENCE.I, que redireciona o pipeline.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(FENCE_I, "fencei")
     prog.emit(addi(10, 10, 1), "inc", 1)
 
 
 def emit_masked(prog):
-    """Janela com mstatus.MIE em zero: nada é tomado dentro dela."""
+    """Anexa uma janela com mstatus.MIE em zero.
+
+    Nada é tomado dentro dela.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     prog.emit(csrrci(0, MSTATUS, MIE_BIT), "mstatus")
     for _ in range(6):
         prog.masked.add(prog.pc)
@@ -305,7 +575,26 @@ def handler_words():
 
 
 def header_words(base, mtvec, enable, mie_on, sdram):
-    """Prepara registradores, mtvec, mie e (se pedido) mstatus.MIE."""
+    """Prepara registradores, mtvec, mie e (se pedido) mstatus.MIE.
+
+    Parameters
+    ----------
+    base : int
+        Endereço da primeira palavra do programa.
+    mtvec : int
+        Endereço do tratador.
+    enable : int
+        Bits de mie a habilitar.
+    mie_on : bool
+        Se mstatus.MIE deve ser ligado.
+    sdram : dict or None
+        Presença da SDRAM; escolhe onde ficam os dados.
+
+    Returns
+    -------
+    list[int]
+        Palavras do cabeçalho.
+    """
     data = SDRAM_BASE if sdram else RAM_BASE
     words = [NOP]
     words += load_immediate(5, mtvec)
@@ -325,7 +614,18 @@ def header_words(base, mtvec, enable, mie_on, sdram):
 
 
 def group_choices(options):
-    """Tipos de grupo que o sorteio pode escolher nestas opções."""
+    """Devolve os tipos de grupo que o sorteio pode escolher.
+
+    Parameters
+    ----------
+    options : dict
+        Opções do programa (``no_masked_window`` e ``extra``).
+
+    Returns
+    -------
+    tuple
+        Funções emissoras de grupos.
+    """
     groups = BASE_GROUPS
     if options.get("no_masked_window"):
         groups = tuple(g for g in groups if g is not emit_masked)
@@ -333,7 +633,13 @@ def group_choices(options):
 
 
 def emit_tail(prog):
-    """Guarda os resultados na RAM e sinaliza o fim do programa."""
+    """Guarda os resultados na RAM e sinaliza o fim do programa.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa que recebe as palavras.
+    """
     # Sem interrupções daqui em diante: uma tomada depois da leitura do
     # ponteiro do registro deixaria uma entrada a mais que ele.
     prog.emit(csrrci(0, MSTATUS, MIE_BIT), "mstatus")
@@ -352,6 +658,22 @@ def build_sweep(base, seed, groups=110, **options):
 
     As opções são ``enable`` (bits de mie), ``mie_on``, ``sdram``,
     ``extra`` (grupos a mais), ``no_masked_window`` e ``boot_jump``.
+
+    Parameters
+    ----------
+    base : int
+        Endereço da primeira palavra do programa.
+    seed : int
+        Semente do sorteio dos grupos.
+    groups : int
+        Quantidade de grupos sorteados.
+    **options : dict
+        Opções do programa, listadas acima.
+
+    Returns
+    -------
+    tuple[dict[int, int], Program]
+        Imagem da memória de instruções e o programa montado.
     """
     prog = Program(base)
     head = header_words(
@@ -389,10 +711,20 @@ class Lines:
     programa principal retiradas (para haver progresso, pois uma linha
     que sobe antes disso refaz a mesma entrada sem fim) e o próximo
     intervalo de ``gaps``, em ciclos.
+
+    Parameters
+    ----------
+    held : tuple
+        Linhas que sobem juntas e caem no reconhecimento.
+    gaps : tuple
+        Intervalos entre subidas, em ciclos.
+    masked : tuple
+        Linhas que ficam sempre em 1.
+    main : tuple[int, int]
+        Faixa de endereços do programa principal.
     """
 
     def __init__(self, held, gaps, masked=(), main=(0, HANDLER_OFFSET)):
-        """Guarda as linhas, os intervalos, as fixas e a faixa."""
         self.held = tuple(held)
         self.gaps = tuple(gaps)
         self.masked = tuple(masked)
@@ -406,20 +738,50 @@ class Lines:
         self.raises = 0
 
     def _acknowledged(self, dut, line):
-        """Diz se o store de reconhecimento desta linha ocorreu."""
+        """Diz se o store de reconhecimento desta linha ocorreu.
+
+        Parameters
+        ----------
+        dut : cocotb.handle.SimHandleBase
+            Núcleo sob teste.
+        line : int
+            Linha de interrupção.
+
+        Returns
+        -------
+        bool
+            Verdadeiro se o store ocorreu.
+        """
         if not (int(dut.o_ram_en.value) and int(dut.o_ram_wren.value)):
             return False
         return (int(dut.o_ram_addr.value) & ~3) == LINE_ADDRESS[line]
 
     def _retired_main(self, dut):
-        """Diz se uma instrução do programa principal foi retirada."""
+        """Diz se uma instrução do programa principal foi retirada.
+
+        Parameters
+        ----------
+        dut : cocotb.handle.SimHandleBase
+            Núcleo sob teste.
+
+        Returns
+        -------
+        bool
+            Verdadeiro se houve retirada no programa principal.
+        """
         pc = int(dut.o_if_addr.value)
         return bool(int(dut.o_retire.value)) and (
             self.main[0] <= pc < self.main[1]
         )
 
     def _schedule(self, retired_main):
-        """Faz a máquina de subida andar um ciclo."""
+        """Faz a máquina de subida andar um ciclo.
+
+        Parameters
+        ----------
+        retired_main : bool
+            Se o programa principal retirou uma instrução.
+        """
         if self.raised_at:
             return
         if self.state == "active":
@@ -438,7 +800,13 @@ class Lines:
             self.state = "active"
 
     def __call__(self, dut):
-        """Avança um ciclo: reconhece, sobe e escreve as portas."""
+        """Avança um ciclo: reconhece, sobe e escreve as portas.
+
+        Parameters
+        ----------
+        dut : cocotb.handle.SimHandleBase
+            Núcleo sob teste.
+        """
         self.cycle += 1
         for line in self.held:
             if line in self.raised_at and self._acknowledged(dut, line):
@@ -450,12 +818,31 @@ class Lines:
 
 
 def check_count(entries, minimum):
-    """Confere que houve ao menos `minimum` interrupções."""
+    """Confere que houve ao menos `minimum` interrupções.
+
+    Parameters
+    ----------
+    entries : list
+        Entradas do registro do tratador.
+    minimum : int
+        Quantidade mínima de interrupções.
+    """
     check_true(len(entries) >= minimum, f"só {len(entries)} interrupções")
 
 
 def read_log(ram):
-    """Lê as entradas (mcause, mepc, x10) que o tratador registrou."""
+    """Lê as entradas (mcause, mepc, x10) que o tratador registrou.
+
+    Parameters
+    ----------
+    ram : dict[int, int]
+        Conteúdo da RAM ao fim da execução.
+
+    Returns
+    -------
+    list[tuple[int, int, int]]
+        Entradas (mcause, mepc, x10).
+    """
     entries = []
     address = LOG_BASE
     while address in ram:
@@ -465,7 +852,19 @@ def read_log(ram):
 
 
 def check_sweep(ram, prog, entries, fault_kinds=("ecall", "ill")):
-    """Confere a soma, a precisão de mepc e os efeitos únicos."""
+    """Confere a soma, a precisão de mepc e os efeitos únicos.
+
+    Parameters
+    ----------
+    ram : dict[int, int]
+        Conteúdo da RAM ao fim da execução.
+    prog : Program
+        Programa executado.
+    entries : list
+        Entradas do registro do tratador.
+    fault_kinds : tuple[str, ...]
+        Tipos de grupo que causam exceção síncrona.
+    """
     result = [ram.get(RESULT_BASE + 4 * i) for i in range(RESULT_COUNT)]
     faults = sum(1 for kind in prog.kinds.values() if kind in fault_kinds)
     check_equal(result[0], prog.final, "soma final de x10")
@@ -483,12 +882,45 @@ def check_sweep(ram, prog, entries, fault_kinds=("ecall", "ill")):
 
 
 def covered_kinds(prog, entries):
-    """Tipos de instrução que uma interrupção interrompeu."""
+    """Devolve os tipos de instrução que uma interrupção interrompeu.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa executado.
+    entries : list
+        Entradas do registro do tratador.
+
+    Returns
+    -------
+    set[str]
+        Tipos interrompidos.
+    """
     return {prog.kinds[epc] for _, epc, _ in entries}
 
 
 async def run_sweep(dut, base, seed, gaps, **options):
-    """Roda um programa sorteado e devolve (RAM, Program, registro)."""
+    """Roda um programa sorteado e devolve (RAM, Program, registro).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Núcleo sob teste.
+    base : int
+        Endereço da primeira palavra do programa.
+    seed : int
+        Semente do sorteio dos grupos.
+    gaps : tuple
+        Intervalos entre subidas das linhas, em ciclos.
+    **options : dict
+        Opções de build_sweep, mais ``held``, ``masked``,
+        ``max_cycles``, ``sdram_stall`` e ``ic_latency``.
+
+    Returns
+    -------
+    tuple[dict[int, int], Program, list]
+        RAM final, programa e entradas do registro.
+    """
     imem, prog = build_sweep(base, seed, **options)
     lines = Lines(
         held=options.get("held", (TIMER,)),

@@ -1,8 +1,7 @@
-"""Testes do modulo.
+"""Testes do csr_file sem interrupções.
 
-csr_file without HAS_INTERRUPTS (the default): the interrupt lines
-are ignored, mip and mie read zero and ignore writes, and nothing is
-pending.
+Sem HAS_INTERRUPTS (o padrão), as linhas de interrupção são ignoradas,
+mip e mie leem zero e ignoram escritas, e nada fica pendente.
 """
 
 import cocotb
@@ -36,7 +35,7 @@ async def _reset(dut):
 
 @cocotb.test()
 async def test_lines_and_writes_are_ignored(dut):
-    """Verifica the lines do not reach mip, mie or pending."""
+    """Verifica que as linhas não chegam a mip, mie nem a pendente."""
     await _reset(dut)
     dut.i_irq_software.value = 1
     dut.i_irq_timer.value = 1

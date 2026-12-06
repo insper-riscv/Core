@@ -8,9 +8,9 @@ from tests.python.unittests.checks import check_equal, log_info
 
 @cocotb.test()
 async def test_passthrough(dut):
-    """Verifica passthrough.
+    """Verifica a passagem direta dos sinais.
 
-    i_sel='0': todos os sinais passam direto da entrada para a saida.
+    i_sel='0': todos os sinais passam direto da entrada para a saída.
     """
     dut.i_sel.value = 0
     dut.i_we_reg.value = 1
@@ -46,7 +46,7 @@ async def test_bubble_zeros_all(dut):
 
 @cocotb.test()
 async def test_toggle_sel(dut):
-    """Verifica toggle sel.
+    """Verifica a alternância de i_sel.
 
     Alterna i_sel com entradas constantes em 1: deve seguir o i_sel.
     """

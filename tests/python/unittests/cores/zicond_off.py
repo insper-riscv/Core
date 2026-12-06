@@ -39,7 +39,13 @@ ENCODINGS = [(EQZ, 2, 3), (NEZ, 2, 3), (EQZ, 0, 0), (NEZ, 9, 9)]
 
 
 def build():
-    """Monta o programa e o tratador de excecao."""
+    """Monte o programa e o tratador de excecao.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador em HANDLER_WORD.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),

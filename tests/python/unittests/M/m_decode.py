@@ -1,7 +1,6 @@
-"""Testes do modulo.
+"""Testes do módulo m_decode.
 
-m_decode: the M extension claims R-type instructions with funct7 =
-0000001.
+A extensão M reivindica as instruções do tipo R com funct7 = 0000001.
 """
 
 import cocotb
@@ -16,6 +15,20 @@ OUTPUTS = ("o_is_muldiv", "o_we_reg", "o_sel_pc_rs1")
 
 
 async def _outputs(dut, instr):
+    """Aplica a instrução e devolve as saídas de decodificação.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    instr : int
+        Palavra da instrução aplicada em ``i_instr``.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Valores de ``OUTPUTS``, na mesma ordem.
+    """
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(int(getattr(dut, n).value) for n in OUTPUTS)
@@ -23,9 +36,10 @@ async def _outputs(dut, instr):
 
 @cocotb.test()
 async def test_claims_every_m_instruction(dut):
-    """Verifica claims every m instruction.
+    """Verifica que toda instrução M é reivindicada.
 
-    MUL..REMU (all funct3 of funct7 = 0000001) raise all three outputs.
+    MUL..REMU (todos os funct3 de funct7 = 0000001) levantam as três
+    saídas.
     """
     for funct3 in range(8):
         got = await _outputs(dut, build_instruction(OP_R, funct3, 0b0000001))
@@ -34,9 +48,10 @@ async def test_claims_every_m_instruction(dut):
 
 @cocotb.test()
 async def test_leaves_everything_else_alone(dut):
-    """Verifica leaves everything else alone.
+    """Verifica que o resto das instruções é deixado em paz.
 
-    Base R-type, other funct7, and other opcodes: all outputs zero.
+    R-type base, outros funct7 e outros opcodes: todas as saídas em
+    zero.
     """
     cases = [
         (OP_R, 0b000, 0b0000000),  # add
@@ -46,7 +61,7 @@ async def test_leaves_everything_else_alone(dut):
             OP_IMM,
             0b000,
             0b0000001,
-        ),  # addi whose immediate bits look like funct7 = 1
+        ),  # addi cujos bits do imediato parecem funct7 = 1
         (0b0000011, 0b010, 0b0000001),  # lw
         (0b0100011, 0b010, 0b0000001),  # sw
         (0b1100011, 0b000, 0b0000001),  # beq

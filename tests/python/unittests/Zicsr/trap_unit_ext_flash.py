@@ -1,9 +1,9 @@
-"""Testes do modulo.
+"""Testes do trap_unit com a flash no barramento.
 
-trap_unit with a map where the flash is on the bus: the boot memory in
-[0, 0x1000), the flash in [0x20000000, 0x40000000) and the RAM in
-[0x40000000, 0x60000000). Everything but the boot memory is main
-memory, which the port of the core serves.
+Usa um mapa em que a flash está no barramento: a boot memory em
+[0, 0x1000), a flash em [0x20000000, 0x40000000) e a RAM em
+[0x40000000, 0x60000000). Tudo que não é boot memory é memória
+principal, atendida pela porta do núcleo.
 """
 
 import cocotb
@@ -41,7 +41,7 @@ async def test_halfword_inside_a_word_is_executed_outside_the_boot_memory(
 ):
     """Verifica halfword dentro de uma palavra fora da boot memory.
 
-    The flash on the bus, the RAM and the external window run it.
+    A flash no barramento, a RAM e a janela externa a executam.
     """
     for opcode, funct3, _ in IN_WORD:
         for base in MAIN_MEMORY:
@@ -58,9 +58,9 @@ async def test_halfword_inside_a_word_is_executed_outside_the_boot_memory(
 
 @cocotb.test()
 async def test_halfword_inside_a_word_traps_elsewhere(dut):
-    """Verifica halfword inside a word traps elsewhere.
+    """Verifica que halfword dentro de uma palavra gera trap fora dela.
 
-    The boot memory does not run a misaligned access.
+    A boot memory não executa um acesso desalinhado.
     """
     for opcode, funct3, cause in IN_WORD:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -82,7 +82,7 @@ async def test_access_crossing_a_word_is_executed_outside_the_boot_memory(
 ):
     """Verifica acesso que cruza uma palavra fora da boot memory.
 
-    The flash on the bus, the RAM and the external window run it.
+    A flash no barramento, a RAM e a janela externa a executam.
     """
     for opcode, funct3, offset, _ in CROSSING:
         for base in MAIN_MEMORY:
@@ -95,7 +95,7 @@ async def test_access_crossing_a_word_is_executed_outside_the_boot_memory(
 
 @cocotb.test()
 async def test_access_crossing_a_word_traps_elsewhere(dut):
-    """Verifica access crossing a word traps elsewhere."""
+    """Verifica que acesso que cruza uma palavra gera trap fora dela."""
     for opcode, funct3, offset, cause in CROSSING:
         for base in OUTSIDE_MAIN_MEMORY:
             check_equal(
@@ -112,11 +112,11 @@ async def test_access_crossing_a_word_traps_elsewhere(dut):
 
 @cocotb.test()
 async def test_access_crossing_into_another_region_traps(dut):
-    """Verifica access crossing into another region traps.
+    """Verifica que acesso que cruza para outra região gera trap.
 
-    The external window below the flash into the flash, the flash into
-    the RAM, the RAM into the external window above it, and the end of
-    the address space into its start all trap.
+    Geram trap a janela externa abaixo da flash para dentro da flash, a
+    flash para dentro da RAM, a RAM para a janela externa acima dela e
+    o fim do espaço de endereços para o seu início.
     """
     for opcode, funct3, ea, cause in [
         (OP_LOAD, 0b010, 0x1FFFFFFD, CAUSE_LOAD_MISALIGNED),
@@ -137,8 +137,8 @@ async def test_access_crossing_into_another_region_traps(dut):
                 hex(ea),
             ),
         )
-    # the last word of each region still takes an access that stays
-    # inside it
+    # a última palavra de cada região ainda aceita um acesso que fica
+    # dentro dela
     check_equal((await probe(dut, OP_LOAD, 0b010, ea=0x1FFFFFF9))[0], 0)
     check_equal((await probe(dut, OP_LOAD, 0b010, ea=0x3FFFFFF9))[0], 0)
     check_equal((await probe(dut, OP_STORE, 0b010, ea=0x5FFFFFF9))[0], 0)

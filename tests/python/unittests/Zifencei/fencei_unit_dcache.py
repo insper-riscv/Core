@@ -21,7 +21,7 @@ FENCE = (OPCODE_MISC_MEM, 0)
 
 @cocotb.test()
 async def test_ack_in_pulse_cycle(dut):
-    """Confirmação no ciclo do pulso: retém, pede flush e conclui."""
+    """Verifica a confirmação no ciclo do pulso: retém e conclui."""
     await start(dut)
     check_equal(await cycle(dut, 1, 1, FENCE_I), (0, 1, 0), "chegada")
     check_equal(await cycle(dut, 1, 1, FENCE_I, 1), (1, 0, 1), "pulso")
@@ -30,7 +30,7 @@ async def test_ack_in_pulse_cycle(dut):
 
 @cocotb.test()
 async def test_late_ack(dut):
-    """Confirmação tardia: segue retido até a cache confirmar."""
+    """Verifica a confirmação tardia: segue retido até a cache."""
     await start(dut)
     check_equal(await cycle(dut, 1, 1, FENCE_I), (0, 1, 0), "chegada")
     check_equal(await cycle(dut, 1, 1, FENCE_I), (1, 1, 0), "pulso")
@@ -43,7 +43,7 @@ async def test_late_ack(dut):
 
 @cocotb.test()
 async def test_pipeline_stalled_while_armed(dut):
-    """Com o pipeline parado o pulso espera, e EX segue retido."""
+    """Verifica que, com o pipeline parado, o pulso espera."""
     await start(dut)
     check_equal(await cycle(dut, 1, 1, FENCE_I), (0, 1, 0), "chegada")
     for index in range(2):
@@ -54,7 +54,7 @@ async def test_pipeline_stalled_while_armed(dut):
 
 @cocotb.test()
 async def test_plain_fence_is_nop(dut):
-    """O FENCE comum e as bolhas não retêm nem pedem flush."""
+    """Verifica que o FENCE comum e as bolhas não retêm o estágio."""
     await start(dut)
     check_equal(await cycle(dut, 1, 1, FENCE), (0, 0, 0), "FENCE")
     check_equal(await cycle(dut, 0, 1, FENCE_I), (0, 0, 0), "bolha")

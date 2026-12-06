@@ -1,7 +1,6 @@
-"""Testes do modulo.
+"""Testes do módulo trap_unit.
 
-trap_unit: which exception the instruction in EX raises, and when it is
-taken.
+Qual exceção a instrução em EX levanta e quando ela é tomada.
 """
 
 import cocotb
@@ -46,10 +45,31 @@ DEFAULTS = {
 
 
 async def probe(dut, opcode=OP_ALU, funct3=0, **inputs):
-    """Drive one instruction into the trap unit.
+    """Aplica uma instrução na unidade de exceções.
 
-    Returns (take, mret_take, cause, tval). The other inputs come by
-    name, as in PORTS, and the missing ones keep their DEFAULTS.
+    As demais entradas vêm por nome, como em PORTS, e as que faltam
+    ficam com os valores de DEFAULTS.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    opcode : int
+        Opcode da instrução.
+    funct3 : int
+        Campo funct3 da instrução.
+    **inputs
+        Outras entradas, por nome de PORTS.
+
+    Returns
+    -------
+    tuple[int, int, int, int]
+        ``take``, ``mret_take``, ``cause`` e ``tval``.
+
+    Raises
+    ------
+    TypeError
+        Se alguma entrada não existir em PORTS.
     """
     unknown = inputs.keys() - PORTS.keys()
     if unknown:
@@ -69,7 +89,28 @@ async def probe(dut, opcode=OP_ALU, funct3=0, **inputs):
 
 
 async def system(dut, imm12, funct3=0, rd=0, rs1=0, **kw):
-    """Executa system."""
+    """Aplica uma instrução SYSTEM na unidade de exceções.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    imm12 : int
+        Imediato de 12 bits (código da instrução ou do CSR).
+    funct3 : int
+        Campo funct3 da instrução.
+    rd : int
+        Índice do registrador de destino.
+    rs1 : int
+        Índice do primeiro registrador fonte.
+    **kw
+        Outras entradas de ``probe``.
+
+    Returns
+    -------
+    tuple[int, int, int, int]
+        O mesmo resultado de ``probe``.
+    """
     return await probe(
         dut, OP_SYSTEM, funct3, rd=rd, rs1=rs1, imm12=imm12, **kw
     )
@@ -77,7 +118,7 @@ async def system(dut, imm12, funct3=0, rd=0, rs1=0, **kw):
 
 @cocotb.test()
 async def test_ecall_ebreak_mret(dut):
-    """Verifica ecall ebreak mret."""
+    """Verifica ecall, ebreak e mret."""
     check_equal(await system(dut, 0x000), (1, 0, CAUSE_ECALL, 0))
     check_equal(await system(dut, 0x001), (1, 0, CAUSE_BREAKPOINT, 0))
     take, mret, _, _ = await system(dut, 0x302)
@@ -86,19 +127,19 @@ async def test_ecall_ebreak_mret(dut):
 
 @cocotb.test()
 async def test_wfi_is_a_nop(dut):
-    """Verifica wfi is a nop."""
+    """Verifica que wfi é um nop."""
     take, mret, _, _ = await system(dut, 0x105)
     check_equal((take, mret), (0, 0))
 
 
 @cocotb.test()
 async def test_unsupported_system_is_illegal(dut):
-    """Verifica unsupported system is illegal."""
+    """Verifica que SYSTEM não suportada é ilegal."""
     for imm12, funct3, rd, rs1 in [
         (0x102, 0, 0, 0),  # sret
-        (0x000, 0b100, 0, 0),  # reserved funct3
-        (0x000, 0, 1, 0),  # ecall with rd != x0
-        (0x000, 0, 0, 1),  # ecall with rs1 != x0
+        (0x000, 0b100, 0, 0),  # funct3 reservado
+        (0x000, 0, 1, 0),  # ecall com rd != x0
+        (0x000, 0, 0, 1),  # ecall com rs1 != x0
         (0x120, 0, 0, 0),
     ]:  # sfence.vma
         got = await system(dut, imm12, funct3, rd, rs1)
@@ -109,7 +150,7 @@ async def test_unsupported_system_is_illegal(dut):
 
 @cocotb.test()
 async def test_csr_illegal_only_for_csr_instructions(dut):
-    """Verifica csr illegal only for csr instructions."""
+    """Verifica csr_illegal só vale para instruções CSR."""
     check_equal(
         await system(dut, 0x7C0, funct3=0b001, csr_illegal=1),
         (
@@ -120,13 +161,13 @@ async def test_csr_illegal_only_for_csr_instructions(dut):
         ),
     )
     check_equal((await system(dut, 0x7C0, funct3=0b001, csr_illegal=0))[0], 0)
-    # csr_illegal is junk for a non-CSR instruction
+    # csr_illegal é lixo para uma instrução que não é CSR
     check_equal((await probe(dut, OP_ALU, csr_illegal=1))[0], 0)
 
 
 @cocotb.test()
 async def test_load_store_alignment(dut):
-    """Verifica load store alignment."""
+    """Verifica o alinhamento de load e store."""
     for funct3, ok, bad in [
         (0b010, [0, 4, 8], [1, 2, 3]),  # lw
         (0b001, [0, 2, 6], [1, 3, 7]),  # lh
@@ -183,7 +224,7 @@ async def test_load_store_alignment(dut):
 
 @cocotb.test()
 async def test_misaligned_control_flow_target(dut):
-    """Verifica misaligned control flow target."""
+    """Verifica o alvo desalinhado de desvio e salto."""
     check_equal(
         await probe(dut, cf_taken=1, cf_target=0x8002),
         (
@@ -194,16 +235,16 @@ async def test_misaligned_control_flow_target(dut):
         ),
     )
     check_equal((await probe(dut, cf_taken=1, cf_target=0x8004))[0], 0)
-    # a not-taken branch with a misaligned target does not trap
+    # um desvio não tomado com alvo desalinhado não gera exceção
     check_equal((await probe(dut, cf_taken=0, cf_target=0x8002))[0], 0)
-    # a misaligned target is not in the take without control flow
+    # um alvo desalinhado não entra no take sem fluxo de controle
     await probe(dut, cf_taken=1, cf_target=0x8002)
     check_equal(int(dut.o_take_nocf.value), 0)
 
 
 @cocotb.test()
 async def test_taken_only_when_valid_and_running(dut):
-    """Verifica taken only when valid and running."""
+    """Verifica que só toma com instrução válida e pipeline rodando."""
     check_equal((await system(dut, 0x000, valid=0))[:2], (0, 0))
     check_equal((await system(dut, 0x000, run=0))[:2], (0, 0))
     check_equal((await system(dut, 0x302, valid=0))[:2], (0, 0))
@@ -212,10 +253,10 @@ async def test_taken_only_when_valid_and_running(dut):
 
 @cocotb.test()
 async def test_undefined_encoding_is_illegal(dut):
-    """Verifica undefined encoding is illegal.
+    """Verifica que codificação indefinida é ilegal.
 
-    An encoding the decoder flags traps with cause 2 and a zero mtval,
-    whatever its opcode.
+    Uma codificação que o decodificador sinaliza gera exceção com causa
+    2 e mtval zero, seja qual for o opcode.
     """
     for opcode in (OP_ALU, OP_LOAD, OP_STORE, 0b0000000):
         check_equal(
@@ -227,8 +268,8 @@ async def test_undefined_encoding_is_illegal(dut):
                 0,
             ),
         )
-    # a flagged load or store with a misaligned address is still an
-    # illegal instruction, with mtval zero
+    # um load ou store sinalizado com endereço desalinhado continua
+    # sendo instrução ilegal, com mtval zero
     check_equal(
         await probe(dut, OP_LOAD, funct3=0b010, illegal=1, ea=0x1233),
         (
@@ -251,18 +292,18 @@ async def test_undefined_encoding_is_illegal(dut):
 
 @cocotb.test()
 async def test_undefined_encoding_needs_a_running_valid_instruction(dut):
-    """A bubble, or a stalled pipeline, takes nothing."""
+    """Verifica que bolha ou pipeline parado não toma exceção."""
     check_equal((await probe(dut, illegal=1, valid=0))[0], 0)
     check_equal((await probe(dut, illegal=1, run=0))[0], 0)
 
 
 @cocotb.test()
 async def test_illegal_goes_before_misaligned_target(dut):
-    """Verifica illegal goes before misaligned target.
+    """Verifica que ilegal tem prioridade sobre alvo desalinhado.
 
-    A flagged instruction with a misaligned target traps with cause 2
-    and mtval zero (Table 17 of the privileged manual: illegal
-    instruction over instruction address misaligned).
+    Uma instrução sinalizada com alvo desalinhado gera exceção com
+    causa 2 e mtval zero (Tabela 17 do manual privilegiado: instrução
+    ilegal sobre endereço de instrução desalinhado).
     """
     take, _, cause, tval = await probe(
         dut, illegal=1, cf_taken=1, cf_target=0x102
@@ -294,10 +335,10 @@ CROSSING = [
 
 @cocotb.test()
 async def test_halfword_inside_a_word_is_executed_in_main_memory(dut):
-    """Verifica halfword inside a word is executed in main memory.
+    """Verifica halfword dentro de uma palavra na memória principal.
 
-    LH, LHU and SH at offset 1 do not trap in the RAM or in the external
-    window.
+    LH, LHU e SH no deslocamento 1 não geram exceção na RAM nem na
+    janela externa.
     """
     for opcode, funct3, _ in IN_WORD:
         for base in MAIN_MEMORY:
@@ -314,10 +355,10 @@ async def test_halfword_inside_a_word_is_executed_in_main_memory(dut):
 
 @cocotb.test()
 async def test_halfword_inside_a_word_traps_outside_main_memory(dut):
-    """Verifica halfword inside a word traps outside main memory.
+    """Verifica halfword numa palavra fora da memória principal.
 
-    The boot memory and the direct flash do not run a misaligned access,
-    even inside a word.
+    A memória de boot e a flash direta não executam acesso desalinhado,
+    nem dentro de uma palavra.
     """
     for opcode, funct3, cause in IN_WORD:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -335,10 +376,10 @@ async def test_halfword_inside_a_word_traps_outside_main_memory(dut):
 
 @cocotb.test()
 async def test_access_crossing_a_word_is_executed_in_main_memory(dut):
-    """Verifica access crossing a word is executed in main memory.
+    """Verifica acesso que cruza uma palavra na memória principal.
 
-    An access that spans two words of the RAM or of the external window
-    does not trap.
+    Um acesso que cobre duas palavras da RAM ou da janela externa não
+    gera exceção.
     """
     for opcode, funct3, offset, _ in CROSSING:
         for base in MAIN_MEMORY:
@@ -351,10 +392,10 @@ async def test_access_crossing_a_word_is_executed_in_main_memory(dut):
 
 @cocotb.test()
 async def test_access_crossing_a_word_traps_outside_main_memory(dut):
-    """Verifica access crossing a word traps outside main memory.
+    """Verifica acesso que cruza uma palavra fora da memória principal.
 
-    The boot memory and the direct flash do not run an access that spans
-    two words.
+    A memória de boot e a flash direta não executam um acesso que cobre
+    duas palavras.
     """
     for opcode, funct3, offset, cause in CROSSING:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -372,11 +413,11 @@ async def test_access_crossing_a_word_traps_outside_main_memory(dut):
 
 @cocotb.test()
 async def test_access_crossing_into_another_region_traps(dut):
-    """Verifica access crossing into another region traps.
+    """Verifica acesso que cruza para outra região.
 
-    The two words must lie in the same region: the RAM into the
-    external window, or the end of the address space into its start,
-    traps.
+    As duas palavras devem estar na mesma região: da RAM para a janela
+    externa, ou do fim do espaço de endereços para o início, gera
+    exceção.
     """
     for opcode, funct3, ea, cause in [
         (OP_LOAD, 0b010, 0x3FFFFFFD, CAUSE_LOAD_MISALIGNED),
@@ -395,7 +436,7 @@ async def test_access_crossing_into_another_region_traps(dut):
                 hex(ea),
             ),
         )
-    # the last word of each region still takes an access that stays
-    # inside it
+    # a última palavra de cada região ainda aceita um acesso que fica
+    # dentro dela
     check_equal((await probe(dut, OP_LOAD, 0b010, ea=0x3FFFFFF9))[0], 0)
     check_equal((await probe(dut, OP_STORE, 0b010, ea=0x7FFFFFF9))[0], 0)

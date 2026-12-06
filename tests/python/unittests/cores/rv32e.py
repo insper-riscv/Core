@@ -1,11 +1,11 @@
-"""Testes do modulo.
+"""Testes do núcleo RV32E (IS_BASE_E = true).
 
-With IS_BASE_E = true the core is an RV32E: x0 to x15 work, and an
-instruction that uses x16 to x31 as rd, rs1 or rs2 traps with mcause 2
-and has no effect. The misa register announces the E base (bit 4) in
-place of the I base (bit 8).
+Com IS_BASE_E = true o núcleo é um RV32E: x0 a x15 funcionam, e uma
+instrução que usa x16 a x31 como rd, rs1 ou rs2 gera trap com mcause 2
+e não tem efeito. O registrador misa anuncia a base E (bit 4) no lugar
+da base I (bit 8).
 
-The handler logs mcause of each trap and resumes after the instruction.
+O tratador registra o mcause de cada trap e retoma depois da instrução.
 """
 
 import cocotb
@@ -38,12 +38,42 @@ NOP = addi(0, 0, 0)
 
 
 def csrrw(rd, csr, rs1):
-    """Executa csrrw."""
+    """Monta csrrw.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (1 << 12) | (rd << 7) | SYSTEM
 
 
 def csrrs(rd, csr, rs1):
-    """Executa csrrs."""
+    """Monta csrrs.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (2 << 12) | (rd << 7) | SYSTEM
 
 
@@ -52,14 +82,14 @@ ILLEGAL = [
     addi(1, 16, 1),  # rs1 = x16
     add(1, 2, 31),  # rs2 = x31
     add(20, 2, 3),  # rd = x20
-    _s(0b010, 2, 17, 0),  # sw with rs2 = x17
-    _s(0b010, 18, 2, 0),  # sw with rs1 = x18
-    _i(0x03, 1, 0b010, 19, 0),  # lw with rs1 = x19
-    _b(0b000, 16, 2, 8),  # beq with rs1 = x16
+    _s(0b010, 2, 17, 0),  # sw com rs2 = x17
+    _s(0b010, 18, 2, 0),  # sw com rs1 = x18
+    _i(0x03, 1, 0b010, 19, 0),  # lw com rs1 = x19
+    _b(0b000, 16, 2, 8),  # beq com rs1 = x16
     lui(31, 1),  # rd = x31
 ]
 LEGAL = [
-    addi(15, 0, 3),  # the last register of the RV32E
+    addi(15, 0, 3),  # o último registrador do RV32E
     add(14, 15, 15),
     _r(13, 0b000, 15, 14, 0x00),
     csrrs(12, MCAUSE, 0),
@@ -67,7 +97,13 @@ LEGAL = [
 
 
 def build():
-    """Executa build."""
+    """Monta o programa de teste, com o tratador de trap.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -75,7 +111,7 @@ def build():
         lui(7, RAM_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
-        addi(1, 0, 0x55),  # x1 must survive every illegal instruction
+        addi(1, 0, 0x55),  # x1 deve sobreviver a toda ilegal
         addi(2, 0, 6),
         addi(3, 0, 7),
         addi(10, 0, 0),
@@ -106,10 +142,10 @@ def build():
 
 @cocotb.test()
 async def test_registers_above_x15_trap(dut):
-    """Verifica registers above x15 trap.
+    """Verifica que registradores acima de x15 geram trap.
 
-    Every use of x16 to x31 traps once with cause 2 and resumes after
-    it, and x0 to x15 keep working.
+    Todo uso de x16 a x31 gera trap uma vez com causa 2 e retoma depois
+    dele, e x0 a x15 continuam funcionando.
     """
     ram = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(ILLEGAL)):
@@ -132,10 +168,10 @@ async def test_registers_above_x15_trap(dut):
 
 @cocotb.test()
 async def test_misa_announces_the_e_base(dut):
-    """Verifica misa announces the e base.
+    """Verifica que misa anuncia a base E.
 
-    The E bit is set, the I bit is clear (the E bit is the complement of
-    the I bit) and the M bit is set because the core has M.
+    O bit E está ligado, o bit I desligado (o bit E é o complemento do
+    bit I) e o bit M ligado, porque o núcleo tem M.
     """
     program = [
         NOP,
