@@ -241,7 +241,7 @@ jobs:
 
       - name: pydocstyle
         if: ${{ !cancelled() }}
-        run: pydocstyle --convention=pep257 tests
+        run: pydocstyle --convention=numpy tests
 
       - name: pylint
         if: ${{ !cancelled() }}
