@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Funções comuns dos testes dos fragmentos de boot (tests/boot).
+# Funções do spike.sh (tests/boot). O assemble.py tem as suas próprias.
 
 # Todas as macros que boot_config.h define, na ordem em que o Tools as escreve.
 BOOT_MACROS=(
@@ -8,9 +8,6 @@ BOOT_MACROS=(
     RV32_HAS_ZIHINTNTL RV32_HAS_ZIHINTPAUSE RV32_HAS_INTERRUPTS
     RV32_HAS_SSCOFPMF RV32_HAS_ACCESS_FAULTS RV32_IS_E RV32_TEST_WAIT
 )
-
-# Fragmentos na ordem fixa de inclusão do contrato.
-BOOT_FRAGMENTS=(Zicsr Zicntr Zihpm Sscofpmf Zifencei)
 
 # Raiz do repositório do Core, a partir da pasta deste arquivo.
 CORE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -33,28 +30,8 @@ write_config() {
     } > "$file"
 }
 
-# Escreve em $1 um .S que inclui boot_config.h e os fragmentos $2 em diante.
-write_wrapper() {
-    local file=$1 fragment
-    shift
-    {
-        echo '#include "boot_config.h"'
-        for fragment in "$@"; do echo "#include \"$fragment/boot.inc\""; done
-    } > "$file"
-}
-
 # Monta $1 (.S) em $2 (.o) com o -march $3 e o -mabi $4, procurando boot_config.h em $5.
 assemble() {
     "${CROSS}gcc" -c -x assembler-with-cpp -nostdlib -march="$3" -mabi="$4" \
         -I"$5" -I"$CORE_ROOT/src" "$1" -o "$2"
-}
-
-# Lista as instruções de $1 (.o), só o texto da instrução, sem endereço nem codificação.
-instructions() {
-    "${CROSS}objdump" -d -M numeric "$1" | awk -F'\t' 'NF >= 3 { line = $3; for (i = 4; i <= NF; i++) line = line " " $i; print line }'
-}
-
-# Diz o tamanho em bytes da seção de texto de $1 (.o).
-text_size() {
-    "${CROSS}size" "$1" | awk 'NR == 2 { print $1 }'
 }

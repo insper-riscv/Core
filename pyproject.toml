@@ -70,6 +70,10 @@ extend-select = [
 ]
 
 
+[tool.ruff.lint.per-file-ignores]
+# O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
+"tests/boot/assemble.py" = ["S603"]
+
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 

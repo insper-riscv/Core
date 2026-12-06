@@ -98,7 +98,7 @@ make test-boot
 
 | Script | O que confere |
 | :--- | :--- |
-| `assemble.sh` | Cada fragmento desligado gera zero bytes, mesmo com todas as outras macros ligadas. Ligado, gera a quantidade de instruções da seção 5. Em cada combinação válida das macros das cinco extensões, a saída é a concatenação ordenada dos fragmentos, o `fence.i` é a última instrução quando existe, só `x0` e `x5` a `x7` aparecem, não há dado nem símbolo além de `rv32_boot_trap`. As macros das extensões sem estado e o RV32E não mudam a saída |
+| `assemble.py` | Cada fragmento desligado gera zero bytes, mesmo com todas as outras macros ligadas. Ligado, gera a quantidade de instruções da seção 5. Em cada combinação válida das macros das cinco extensões, a saída é a concatenação ordenada dos fragmentos, o `fence.i` é a última instrução quando existe, só `x0` e `x5` a `x7` aparecem, não há dado nem símbolo além de `rv32_boot_trap`. As macros das extensões sem estado e o RV32E não mudam a saída |
 | `spike.sh` | Suja o estado que cada extensão limpa, executa os fragmentos no Spike com a `--isa` casada e confere o estado depois deles, além de que nenhum outro registrador mudou. Roda também cada fragmento sozinho |
 
 O programa do Spike termina no `tohost` do HTIF, e o código de falha identifica a verificação que falhou.

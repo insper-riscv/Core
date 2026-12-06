@@ -70,7 +70,7 @@ test: configs
 # fragments on Spike over a dirty state. Needs the riscv32-unknown-elf toolchain and Spike of the ci-elf image
 # (SPIKE=/opt/riscv-foundation/spike/bin/spike there), so it is not part of `make test`.
 test-boot:
-	bash tests/boot/assemble.sh
+	uv run --script tests/boot/assemble.py
 	bash tests/boot/spike.sh
 
 # Every path the configuration lists exists, and the tree has the shape the Capstone defines (riscv-tools check-tree).
