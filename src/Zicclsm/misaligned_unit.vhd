@@ -61,9 +61,9 @@ entity misaligned_unit is
         -- O acesso em MEM cruza a palavra, decidido em EX e registrado em EX/MEM (com flags_registered).
         i_cross_flag : in    std_logic := '0';
         -- Endereço efetivo do acesso em MEM.
-        i_addr       : in    word_t;
+        i_addr       : in    word_st;
         -- Dado do store em MEM, como saiu do store_manager.
-        i_store_data : in    word_t;
+        i_store_data : in    word_st;
         -- Sinaliza que o escravo externo SDRAM concluiu a transação atual.
         i_ready      : in    std_logic;
         -- A memória avança neste ciclo (o pipeline não está parado por multdiv nem por espera da SDRAM).
@@ -71,21 +71,21 @@ entity misaligned_unit is
         -- O pipeline avança neste ciclo e a instrução deixa o estágio MEM.
         i_base_run   : in    std_logic;
         -- Palavra lida da RAM interna.
-        i_ram_rdata  : in    word_t;
+        i_ram_rdata  : in    word_st;
         -- Palavra lida da SDRAM.
-        i_ext_rdata  : in    word_t;
+        i_ext_rdata  : in    word_st;
         -- A instrução em MEM cruza a palavra e é executada por esta unidade.
         o_cross      : out   std_logic;
         -- Estamos na etapa 1 de um acesso que cruza: o pipeline deve esperar.
         o_stall      : out   std_logic;
         -- Endereço da etapa corrente (palavra da etapa 1 ou palavra seguinte na etapa 2).
-        o_addr       : out   word_t;
+        o_addr       : out   word_st;
         -- Dado de escrita da etapa corrente.
-        o_data       : out   word_t;
+        o_data       : out   word_st;
         -- Máscara de bytes da etapa corrente (zero em loads).
         o_mask       : out   byte_mask_st;
         -- Palavra lida na etapa 1, retida para o estágio WB.
-        o_first_word : out   word_t
+        o_first_word : out   word_st
     );
 end entity misaligned_unit;
 
@@ -110,7 +110,7 @@ architecture rtl of misaligned_unit is
     -- Primeiro ciclo da etapa 2: o único em que a saída da memória ainda é a palavra da etapa 1.
     signal second_start  : std_logic;
     -- Dado do store ajustado para 32 bits, sem o deslocamento do store_manager.
-    signal raw_data      : word_t;
+    signal raw_data      : word_st;
     -- Máscara de bytes do store sem deslocamento (1111 para SW, 0011 para SH).
     signal raw_mask      : byte_mask_st;
     -- Dado do store posicionado no par de palavras (etapa 2 nos bits [63:32]).
@@ -122,7 +122,7 @@ architecture rtl of misaligned_unit is
     -- Palavra seguinte à do primeiro byte, registrada no ciclo da etapa 1 para a etapa 2 usá-la sem o somador.
     signal next_word_q   : std_logic_vector((XLEN - 3) downto 0);
     -- Palavra lida pela região do acesso, a ser guardada na etapa 2.
-    signal region_rdata  : word_t;
+    signal region_rdata  : word_st;
 
 begin
 
@@ -198,7 +198,7 @@ begin
 
     inst_first_word_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,

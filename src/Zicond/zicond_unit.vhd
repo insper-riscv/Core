@@ -23,13 +23,13 @@ entity zicond_unit is
         -- Código de operação da instrução em EX (alu_op_st).
         i_op     : in    alu_op_st;
         -- Valor de rs1, com o adiantamento já aplicado.
-        i_rs1    : in    word_t;
+        i_rs1    : in    word_st;
         -- Valor de rs2, com o adiantamento já aplicado.
-        i_rs2    : in    word_t;
+        i_rs2    : in    word_st;
         -- Indica que a instrução em EX é czero.eqz ou czero.nez.
         o_active : out   std_logic;
         -- Resultado da instrução: zero ou o valor de rs1.
-        o_result : out   word_t
+        o_result : out   word_st
     );
 end entity zicond_unit;
 

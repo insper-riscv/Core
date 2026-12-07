@@ -27,13 +27,13 @@ entity booth_multiplier_rv32 is
         -- Pulso que interrompe a operação em curso e volta ao repouso, sem produzir o_done (resultado já conhecido).
         i_abort        : in    std_logic := '0';
         -- Multiplicando de 32 bits (operando A / rs1).
-        i_multiplicand : in    word_t;
+        i_multiplicand : in    word_st;
         -- Multiplicador de 32 bits (operando B / rs2).
-        i_multiplier   : in    word_t;
+        i_multiplier   : in    word_st;
         -- Parte baixa do produto (bits [31:0], resultado da instrução MUL).
-        o_result_lo    : out   word_t;
+        o_result_lo    : out   word_st;
         -- Parte alta do produto (bits [63:32], base para MULH/MULHSU/MULHU).
-        o_result_hi    : out   word_t;
+        o_result_hi    : out   word_st;
         -- Pulso de 1 ciclo indicando que o produto de 64 bits está pronto.
         o_done         : out   std_logic;
         -- Indica que o multiplicador está ocupado processando uma operação.

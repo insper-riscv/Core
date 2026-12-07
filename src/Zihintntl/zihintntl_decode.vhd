@@ -21,7 +21,7 @@ use work.zihintntl_consts.all;
 entity zihintntl_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr   : in    word_t;
+        i_instr   : in    word_st;
         -- Indica que a instrução é uma das quatro dicas ntl.*.
         o_is_hint : out   std_logic
     );

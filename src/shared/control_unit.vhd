@@ -33,7 +33,7 @@ use work.wb_sel_consts.all;
 entity control_unit is
     port (
         -- Instrução completa de 32 bits vinda do registrador de pipeline IF/ID.
-        i_inst        : in    word_t;
+        i_inst        : in    word_st;
         -- Indica salto incondicional (JAL / JALR) para a lógica de desvio no estágio EX.
         o_sel_pc4_alu : out   std_logic;
         -- Seletor do formato de imediato para o extensor de imediato (ext_imm_op_st).

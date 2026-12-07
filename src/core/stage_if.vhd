@@ -52,33 +52,33 @@ entity stage_if is
         -- O registrador IF/ID é limpo neste ciclo.
         i_flush_if_id      : in    std_logic;
         -- PC da instrução que está em IF/ID (endereço a repetir se a cache não a tinha).
-        i_ifid_pc          : in    word_t;
+        i_ifid_pc          : in    word_st;
         -- Endereço alvo calculado no estágio EX para branch condicional ou JAL.
-        i_branch_target    : in    word_t;
+        i_branch_target    : in    word_st;
         -- Endereço alvo calculado no estágio EX para salto indireto JALR.
-        i_jalr_target      : in    word_t;
+        i_jalr_target      : in    word_st;
         -- Endereço de redirecionamento prioritário (mtvec, mepc ou PC + 4 pós-FENCE.I).
-        i_redirect_pc      : in    word_t;
+        i_redirect_pc      : in    word_st;
         -- Palavra de instrução retornada pela memória BOOT_MEMORY.
-        i_boot_memory_data : in    word_t;
+        i_boot_memory_data : in    word_st;
         -- Palavra de instrução retornada pela memória FLASH (porta 1).
-        i_flash_data       : in    word_t;
+        i_flash_data       : in    word_st;
         -- Palavra de instrução retornada pela cache de instruções externa (barramento).
-        i_ic_data         : in    word_t;
+        i_ic_data         : in    word_st;
         -- Indica que a cache de instruções externa possui a palavra válida para o PC atual.
         i_ic_ready         : in    std_logic;
         -- Endereço atual do Program Counter (enviado ao registrador IF/ID).
-        o_pc               : out   word_t;
+        o_pc               : out   word_st;
         -- Valor de PC + 4 calculado (enviado ao registrador IF/ID).
-        o_pc4              : out   word_t;
+        o_pc4              : out   word_st;
         -- Instrução de 32 bits selecionada (enviada ao registrador IF/ID).
-        o_instr            : out   word_t;
+        o_instr            : out   word_st;
         -- Indica que a instrução entregue em o_instr é válida (não está em espera de I-cache).
         o_instr_valid      : out   std_logic;
         -- Endereço de busca enviado às memórias de instrução externas.
-        o_if_addr          : out   addr_t;
+        o_if_addr          : out   addr_st;
         -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_addr).
-        o_if_addr_nx       : out   addr_t;
+        o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura das memórias de instrução externas.
         o_if_rden          : out   std_logic;
         -- Indica que o endereço de busca pertence à região atendida pela I-cache (barramento).
@@ -93,7 +93,7 @@ end entity stage_if;
 architecture rtl of stage_if is
 
     -- Valor atual do PC lido internamente para decodificação de região de memória.
-    signal if_pc             : word_t;
+    signal if_pc             : word_st;
     -- Seletor de 2 bits da fonte do próximo PC (PC_SRC_*).
     signal pc_src            : pc_src_st;
     -- Habilitação efetiva de escrita no registrador PC.
@@ -113,7 +113,7 @@ architecture rtl of stage_if is
     -- O PC acaba de ser carregado com um alvo de EX e as memórias leram o endereço sequencial (com early_addr).
     signal late_q            : std_logic;
     -- O endereço adiantado completo do PC.
-    signal addr_nx           : word_t;
+    signal addr_nx           : word_st;
 
 begin
 
@@ -182,8 +182,8 @@ begin
                i_flash_data;
 
     o_pc          <= if_pc;
-    o_if_addr     <= if_pc(addr_t'range);
-    o_if_addr_nx  <= addr_nx(addr_t'range);
+    o_if_addr     <= if_pc(addr_st'range);
+    o_if_addr_nx  <= addr_nx(addr_st'range);
     o_if_rden     <= '1';
     o_instr_valid <= (not if_wait) and (not late_q);
     o_ic_sel      <= if_in_sdram;

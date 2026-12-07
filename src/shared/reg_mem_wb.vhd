@@ -38,9 +38,9 @@ entity reg_mem_wb is
         -- Validade da instrução vinda do estágio MEM.
         i_valid      : in    std_logic;
         -- Resultado calculado no estágio EX (palavra completa para WB e bits [1:0] para o ExtenderRAM).
-        i_alu_out    : in    word_t;
+        i_alu_out    : in    word_st;
         -- Endereço do registrador destino rd.
-        i_rd         : in    reg_t;
+        i_rd         : in    reg_st;
         -- Habilita escrita no banco de registradores no estágio WB.
         i_we_reg     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados para o ExtenderRAM.
@@ -50,9 +50,9 @@ entity reg_mem_wb is
         -- Validade da instrução registrada no estágio WB.
         o_valid      : out   std_logic;
         -- Resultado do estágio EX registrado para o estágio WB.
-        o_alu_out    : out   word_t;
+        o_alu_out    : out   word_st;
         -- Endereço de rd registrado para o estágio WB (banco de registradores e Forwarding Unit).
-        o_rd         : out   reg_t;
+        o_rd         : out   reg_st;
         -- Habilitação de escrita no banco de registradores registrada para o estágio WB.
         o_we_reg     : out   std_logic;
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
@@ -79,9 +79,9 @@ architecture rtl of reg_mem_wb is
     -- Bit de validade armazenado no registrador MEM/WB.
     signal r_valid      : std_logic    := '0';
     -- Resultado do estágio EX armazenado.
-    signal r_alu_out    : word_t       := (others => '0');
+    signal r_alu_out    : word_st       := (others => '0');
     -- Endereço de rd armazenado.
-    signal r_rd         : reg_t  := (others => '0');
+    signal r_rd         : reg_st  := (others => '0');
     -- Habilitação de escrita em registrador armazenada.
     signal r_we_reg     : std_logic    := '0';
     -- Validade e escrita em registrador armazenadas juntas.

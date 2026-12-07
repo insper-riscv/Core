@@ -36,14 +36,14 @@ package irq_consts is
     constant IRQ_COUNT : natural := 3;
 
     -- Bit de interrupção do mcause, o mais significativo da palavra.
-    constant CAUSE_IRQ_FLAG : word_t := std_logic_vector(shift_left(to_unsigned(1, XLEN), XLEN - 1));
+    constant CAUSE_IRQ_FLAG : word_st := std_logic_vector(shift_left(to_unsigned(1, XLEN), XLEN - 1));
     -- Código mcause da interrupção de software de máquina (bit de interrupção e código 3).
-    constant CAUSE_IRQ_SOFTWARE : word_t := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(3, XLEN));
+    constant CAUSE_IRQ_SOFTWARE : word_st := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(3, XLEN));
     -- Código mcause da interrupção de timer de máquina (bit de interrupção e código 7).
-    constant CAUSE_IRQ_TIMER    : word_t := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(7, XLEN));
+    constant CAUSE_IRQ_TIMER    : word_st := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(7, XLEN));
     -- Código mcause da interrupção externa de máquina (bit de interrupção e código 11).
-    constant CAUSE_IRQ_EXTERNAL : word_t := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(11, XLEN));
+    constant CAUSE_IRQ_EXTERNAL : word_st := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(11, XLEN));
     -- Código mcause da interrupção de estouro de contador, LCOFI da Sscofpmf (bit de interrupção e código 13).
-    constant CAUSE_IRQ_LCOFI    : word_t := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(13, XLEN));
+    constant CAUSE_IRQ_LCOFI    : word_st := CAUSE_IRQ_FLAG or std_logic_vector(to_unsigned(13, XLEN));
 
 end package irq_consts;

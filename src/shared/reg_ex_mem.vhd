@@ -43,20 +43,20 @@ entity reg_ex_mem is
         -- Validade da instrução vinda do estágio EX.
         i_valid       : in    std_logic;
         -- PC da instrução vinda do estágio EX (vira o mepc se o acesso à memória gerar exceção).
-        i_pc          : in    word_t;
+        i_pc          : in    word_st;
         -- Campo funct3 da instrução vinda do estágio EX (tamanho e sinal do acesso à memória).
         i_funct3      : in    funct3_st;
         -- Resultado final do estágio EX (endereço de memória ou resultado de operação).
-        i_alu_out     : in    word_t;
+        i_alu_out     : in    word_st;
         -- Resultado da ULA em EX, o endereço efetivo de um load ou store, de onde sai a classificação registrada do
         -- endereço.
-        i_ea          : in    word_t := (others => '0');
+        i_ea          : in    word_st := (others => '0');
         -- Dado alinhado para escrita em memória vindo do StoreManager.
-        i_store_data  : in    word_t;
+        i_store_data  : in    word_st;
         -- Máscara de habilitação de bytes para escrita na RAM vinda do StoreManager.
         i_byte_mask   : in    byte_mask_st;
         -- Endereço do registrador destino rd.
-        i_rd          : in    reg_t;
+        i_rd          : in    reg_st;
         -- Habilita escrita no banco de registradores no estágio WB.
         i_we_reg      : in    std_logic;
         -- Habilita escrita na memória de dados no estágio MEM.
@@ -72,13 +72,13 @@ entity reg_ex_mem is
         -- Validade da instrução registrada no estágio MEM.
         o_valid       : out   std_logic;
         -- Resultado do estágio EX registrado para o estágio MEM (e adiantamento EX/MEM).
-        o_alu_out     : out   word_t;
+        o_alu_out     : out   word_st;
         -- Dado de escrita alinhado registrado para o estágio MEM.
-        o_store_data  : out   word_t;
+        o_store_data  : out   word_st;
         -- Máscara de bytes registrada para o estágio MEM.
         o_byte_mask   : out   byte_mask_st;
         -- Endereço de rd registrado para o estágio MEM (e Forwarding Unit).
-        o_rd          : out   reg_t;
+        o_rd          : out   reg_st;
         -- Habilitação de escrita em registrador registrada para o estágio MEM.
         o_we_reg      : out   std_logic;
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
@@ -96,7 +96,7 @@ entity reg_ex_mem is
         -- Seletor de write-back registrado para o estágio MEM.
         o_wb_sel      : out   wb_sel_st;
         -- PC da instrução registrado para o estágio MEM.
-        o_pc          : out   word_t;
+        o_pc          : out   word_st;
         -- Campo funct3 registrado para o estágio MEM.
         o_funct3      : out   funct3_st;
         -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da FLASH (decodificado em EX,
@@ -134,17 +134,17 @@ architecture rtl of reg_ex_mem is
     -- Bit de validade armazenado no registrador EX/MEM.
     signal r_valid      : std_logic    := '0';
     -- PC da instrução armazenado.
-    signal r_pc         : word_t       := (others => '0');
+    signal r_pc         : word_st       := (others => '0');
     -- Campo funct3 armazenado.
     signal r_funct3     : funct3_st     := (others => '0');
     -- Resultado do estágio EX armazenado.
-    signal r_alu_out    : word_t       := (others => '0');
+    signal r_alu_out    : word_st       := (others => '0');
     -- Dado de escrita em memória armazenado.
-    signal r_store_data : word_t       := (others => '0');
+    signal r_store_data : word_st       := (others => '0');
     -- Máscara de bytes armazenada.
     signal r_byte_mask  : byte_mask_st  := (others => '0');
     -- Endereço de rd armazenado.
-    signal r_rd         : reg_t  := (others => '0');
+    signal r_rd         : reg_st  := (others => '0');
     -- Habilitação de escrita em registrador armazenada.
     signal r_we_reg     : std_logic    := '0';
     -- Validade e escrita em registrador armazenadas juntas.

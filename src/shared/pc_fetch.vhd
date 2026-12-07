@@ -36,28 +36,28 @@ entity pc_fetch is
         -- Seletor de 2 bits da fonte do próximo PC (definido em pc_src_consts).
         i_pc_src        : in    pc_src_st;
         -- Endereço-alvo de desvio condicional ou JAL calculado no estágio EX (PC + imm).
-        i_branch_target : in    word_t;
+        i_branch_target : in    word_st;
         -- Endereço-alvo de salto indireto JALR calculado no estágio EX ((rs1 + imm) & ~1).
-        i_jalr_target   : in    word_t;
+        i_jalr_target   : in    word_st;
         -- Endereço de redirecionamento prioritário para trap, MRET ou FENCE.I.
-        i_redirect_pc   : in    word_t    := (others => '0');
+        i_redirect_pc   : in    word_st    := (others => '0');
         -- Repete a busca de uma instrução que a cache de instruções não tinha: com i_pc_src em PC + 4, o próximo PC é
         -- i_replay_pc.
         i_replay        : in    std_logic := '0';
         -- Endereço da instrução a repetir (o PC da instrução que está em IF/ID).
-        i_replay_pc     : in    word_t    := (others => '0');
+        i_replay_pc     : in    word_st    := (others => '0');
         -- Desvio ou salto decidido no estágio EX e liberado pelo pipeline, a decisão que chega mais tarde no ciclo: carrega o
         -- alvo e liga a escrita do PC, sem passar pela seleção de i_pc_src, e perde para o redirecionamento.
         i_late_take     : in    std_logic := '0';
         -- O alvo de i_late_take é o do JALR (i_jalr_target) em vez do desvio ou JAL (i_branch_target).
         i_late_jalr     : in    std_logic := '0';
         -- Valor atual do PC enviado ao barramento de busca e ao registrador IF/ID.
-        o_pc            : out   word_t;
+        o_pc            : out   word_st;
         -- Valor de PC + 4 enviado ao registrador de estágio IF/ID.
-        o_pc4           : out   word_t;
+        o_pc4           : out   word_st;
         -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_addr), ou o
         -- PC atual (sem ele).
-        o_addr_nx       : out   word_t;
+        o_addr_nx       : out   word_st;
         -- O PC foi carregado com um alvo de EX na borda anterior: as memórias leram o endereço sequencial, a instrução
         -- deste ciclo não vale e o PC fica parado (com early_addr; sempre '0' sem ele).
         o_late_q        : out   std_logic
@@ -67,34 +67,34 @@ end entity pc_fetch;
 architecture rtl of pc_fetch is
 
     -- Valor atual armazenado no registrador de Program Counter.
-    signal pc_reg   : word_t;
+    signal pc_reg   : word_st;
     -- Resultado combinacional da soma PC + 4.
-    signal pc4_wire : word_t;
+    signal pc4_wire : word_st;
     -- Entrada sequencial do multiplexador do PC: PC + 4, ou o endereço da instrução a repetir.
-    signal seq_next : word_t;
+    signal seq_next : word_st;
     -- Próximo endereço selecionado pelo multiplexador de entrada do PC.
-    signal pc_next  : word_t;
+    signal pc_next  : word_st;
     -- Habilitação efetiva de atualização do registrador PC.
     signal pc_en    : std_logic;
     -- Alvo do desvio ou salto decidido tarde em EX.
-    signal late_target : word_t;
+    signal late_target : word_st;
     -- O redirecionamento prioritário está selecionado.
     signal redirect_sel : std_logic;
     -- Próximo PC sem a decisão tardia de EX.
-    signal early_next : word_t;
+    signal early_next : word_st;
     -- O PC foi carregado com um alvo de EX na borda anterior.
     signal late_q     : std_logic := '0';
     -- Habilitação de avanço do PC, sem o ciclo parado depois de um alvo de EX.
     signal pc_we_eff  : std_logic;
     -- Endereço sequencial do ciclo seguinte (PC + 4, a repetição ou o PC parado).
-    signal addr_seq   : word_t;
+    signal addr_seq   : word_st;
 
 begin
 
     -- Somador combinacional para cálculo de PC + 4.
     inst_pc4_adder : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => pc_reg,
@@ -107,7 +107,7 @@ begin
     -- Multiplexador 4x1 de seleção do próximo valor do PC.
     inst_pc_mux : entity work.mux_4x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => seq_next,
@@ -164,7 +164,7 @@ begin
     -- Registrador estrutural de 32 bits do Program Counter.
     inst_pc_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,

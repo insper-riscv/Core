@@ -28,19 +28,19 @@ use work.fwd_consts.all;
 entity forwarding_match is
     port (
         -- Registrador fonte rs1 da instrução em ID.
-        i_rs1       : in    reg_t;
+        i_rs1       : in    reg_st;
         -- Registrador fonte rs2 da instrução em ID.
-        i_rs2       : in    reg_t;
+        i_rs2       : in    reg_st;
         -- Registrador destino rd da instrução em ID/EX.
-        i_ex_rd     : in    reg_t;
+        i_ex_rd     : in    reg_st;
         -- A instrução em ID/EX escreverá em registrador e continuará válida em EX/MEM.
         i_ex_we     : in    std_logic;
         -- Registrador destino rd da instrução em EX/MEM.
-        i_mem_rd    : in    reg_t;
+        i_mem_rd    : in    reg_st;
         -- A instrução em EX/MEM escreverá em registrador e continuará válida em MEM/WB.
         i_mem_we    : in    std_logic;
         -- Registrador destino rd da instrução em MEM/WB.
-        i_wb_rd     : in    reg_t;
+        i_wb_rd     : in    reg_st;
         -- A instrução em MEM/WB escreverá em registrador e continuará válida em WB2.
         i_wb_we     : in    std_logic;
         -- Casamentos de rs1 com as três instruções à frente, nas posições de fwd_match_st.
@@ -54,7 +54,7 @@ architecture rtl of forwarding_match is
 
     -- Indica que a instrução escreve em um registrador que não é x0 e que ele é o operando pedido.
 
-    function writes_operand (we : std_logic; rd : reg_t; rs : reg_t) return std_logic is
+    function writes_operand (we : std_logic; rd : reg_st; rs : reg_st) return std_logic is
     begin
 
         if we = '1' and rd /= REG_IDX_ZERO and rd = rs then

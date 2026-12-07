@@ -23,7 +23,7 @@ use work.zicond_consts.all;
 entity zicond_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr      : in    word_t;
+        i_instr      : in    word_st;
         -- Indica que a instrução é czero.eqz ou czero.nez.
         o_is_zicond  : out   std_logic;
         -- Código de operação entregue ao estágio EX; vale zero fora da extensão.

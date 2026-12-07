@@ -34,25 +34,25 @@ entity stage_id is
         -- Bit de validade da instrução presente no registrador IF/ID.
         i_ifid_valid    : in    std_logic;
         -- Palavra de instrução de 32 bits presente no registrador IF/ID.
-        i_instr         : in    word_t;
+        i_instr         : in    word_st;
         -- Habilitação de escrita no banco de registradores vinda do estágio WB.
         i_wb_we         : in    std_logic;
         -- Endereço do registrador destino rd vindo do estágio WB.
-        i_wb_rd         : in    reg_t;
+        i_wb_rd         : in    reg_st;
         -- Dado de 32 bits a ser escrito no banco de registradores vindo do estágio WB.
-        i_wb_data       : in    word_t;
+        i_wb_data       : in    word_st;
         -- Endereço do registrador destino rd da instrução no estágio MEM (para detecção load-use).
-        i_mem_rd        : in    reg_t;
+        i_mem_rd        : in    reg_st;
         -- A instrução no estágio MEM escreverá em registrador e continuará válida em MEM/WB (para o adiantamento).
         i_mem_we_reg    : in    std_logic;
         -- Registrador destino rd da instrução no estágio WB (para o adiantamento).
-        i_memwb_rd      : in    reg_t;
+        i_memwb_rd      : in    reg_st;
         -- A instrução no estágio WB escreverá em registrador e continuará válida em WB2 (para o adiantamento).
         i_memwb_we_reg  : in    std_logic;
         -- A instrução no estágio MEM é um load com registrador destino diferente de x0 (registrado em EX/MEM).
         i_mem_ld        : in    std_logic;
         -- Endereço do registrador destino rd da instrução no estágio EX (para detecção load-use).
-        i_ex_rd         : in    reg_t;
+        i_ex_rd         : in    reg_st;
         -- A instrução no estágio EX escreverá em registrador e continuará válida em EX/MEM (para o adiantamento).
         i_ex_we_reg     : in    std_logic;
         -- A instrução no estágio EX é um load com registrador destino diferente de x0 (registrado em ID/EX).
@@ -72,11 +72,11 @@ entity stage_id is
         -- Índice do registrador destino rd extraído da instrução.
         o_rd_idx        : out   reg_field_st;
         -- Valor de 32 bits lido da porta rs1 do banco de registradores.
-        o_rs1_val       : out   word_t;
+        o_rs1_val       : out   word_st;
         -- Valor de 32 bits lido da porta rs2 do banco de registradores.
-        o_rs2_val       : out   word_t;
+        o_rs2_val       : out   word_st;
         -- Imediato estendido para 32 bits.
-        o_imm           : out   word_t;
+        o_imm           : out   word_st;
         -- Seletor entre resultado de execução e PC + 4 no estágio EX.
         o_sel_pc4_alu   : out   std_logic;
         -- Seletor da fonte de Write-Back para o registrador destino.
@@ -205,12 +205,12 @@ architecture rtl of stage_id is
     signal   id_match_rs1    : fwd_match_st;
     -- Casamentos de rs2 com as instruções à frente.
     signal   id_match_rs2    : fwd_match_st;
-    -- Índice do registrador rs1 no banco de registradores: os reg_t'length bits baixos do campo da instrução.
-    signal   rf_rs1_idx      : reg_t;
+    -- Índice do registrador rs1 no banco de registradores: os reg_st'length bits baixos do campo da instrução.
+    signal   rf_rs1_idx      : reg_st;
     -- Índice do registrador rs2 no banco de registradores.
-    signal   rf_rs2_idx      : reg_t;
+    signal   rf_rs2_idx      : reg_st;
     -- Índice do registrador rd de escrita no banco de registradores.
-    signal   rf_rd_idx       : reg_t;
+    signal   rf_rd_idx       : reg_st;
 
     -- Habilitação geral da RAM antes do bubble_mux.
     signal cu_en_ram     : std_logic;
@@ -429,14 +429,14 @@ begin
     o_alu_op  <= zc_alu_op when id_is_zicond = '1' else id_alu_op;
     o_alu_sel <= alu_result_select(id_alu_op);
 
-    rf_rs1_idx <= id_rs1_idx(reg_t'range);
-    rf_rs2_idx <= id_rs2_idx(reg_t'range);
+    rf_rs1_idx <= id_rs1_idx(reg_st'range);
+    rf_rs2_idx <= id_rs2_idx(reg_st'range);
     rf_rd_idx  <= i_wb_rd;
 
     inst_regfile : entity work.reg_file
         generic map (
-            data_width => word_t'length,
-            addr_width => reg_t'length
+            data_width => word_st'length,
+            addr_width => reg_st'length
         )
         port map (
             i_clk    => i_clk,

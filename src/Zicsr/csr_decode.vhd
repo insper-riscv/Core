@@ -19,7 +19,7 @@ use work.funct3_consts.all;
 entity csr_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr     : in    word_t;
+        i_instr     : in    word_st;
         -- Indica que a instrução realiza leitura/escrita em registrador CSR.
         o_is_csr    : out   std_logic;
         -- Habilita a escrita do valor antigo do CSR no registrador destino rd.

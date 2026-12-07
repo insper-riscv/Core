@@ -57,11 +57,11 @@ entity multdiv is
         -- Código funct3 que seleciona a operação (MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU).
         i_funct3    : in    funct3_st;
         -- Primeiro operando de 32 bits (rs1).
-        i_a         : in    word_t;
+        i_a         : in    word_st;
         -- Segundo operando de 32 bits (rs2).
-        i_b         : in    word_t;
+        i_b         : in    word_st;
         -- Resultado final de 32 bits registrado ao término da operação.
-        o_result    : out   word_t;
+        o_result    : out   word_st;
         -- Indica que o estágio EX deve permanecer em stall aguardando o resultado da extensão M.
         o_stall     : out   std_logic;
         -- Indica que o multiplicador ou o divisor está em execução.
@@ -110,18 +110,18 @@ architecture rtl of multdiv is
     signal signed_mode    : signed_mode_st;
 
     -- Parte baixa (bits [31:0]) produzida pelo multiplicador de Booth.
-    signal mul_lo     : word_t;
+    signal mul_lo     : word_st;
     -- Parte alta (bits [63:32]) produzida pelo multiplicador de Booth (interpretação signed).
-    signal mul_hi     : word_t;
+    signal mul_hi     : word_st;
     -- Resultado selecionado da multiplicação (parte baixa ou alta corrigida).
-    signal mul_result : word_t;
+    signal mul_result : word_st;
 
     -- Quociente de 32 bits produzido pelo divisor não-restaurador.
-    signal div_quotient  : word_t;
+    signal div_quotient  : word_st;
     -- Resto de 32 bits produzido pelo divisor não-restaurador.
-    signal div_remainder : word_t;
+    signal div_remainder : word_st;
     -- Resultado selecionado da divisão (quociente ou resto).
-    signal div_result    : word_t;
+    signal div_result    : word_st;
 
     -- Sinais de estado do multiplicador de Booth.
     signal mult_busy : std_logic;
@@ -137,41 +137,41 @@ architecture rtl of multdiv is
     signal done_int  : std_logic;
 
     -- Operando A capturado na partida, de onde saem os termos de correção da parte alta.
-    signal a_latched      : word_t;
+    signal a_latched      : word_st;
     -- Operando B capturado na partida, para o mesmo uso.
-    signal b_latched      : word_t;
+    signal b_latched      : word_st;
     -- Termo de correção unsigned para o operando A quando interpretado como sem sinal (MULHU).
-    signal corr_a         : word_t;
+    signal corr_a         : word_st;
     -- Termo de correção unsigned para o operando B quando interpretado como sem sinal (MULHSU e MULHU).
-    signal corr_b         : word_t;
+    signal corr_b         : word_st;
     -- Soma intermediária da parte alta com o termo de correção A.
-    signal high_plus_a    : word_t;
+    signal high_plus_a    : word_st;
     -- Parte alta do produto corrigida para modos sem sinal (MULHSU / MULHU).
-    signal high_corrected : word_t;
+    signal high_corrected : word_st;
 
     -- Resultado combinacional selecionado no ciclo em que done_int pulsa.
-    signal result_mux : word_t;
+    signal result_mux : word_st;
 
     -- Metade baixa do resultado completo da última operação (MUL baixo ou quociente), guardada na fusão.
-    signal rec_lo     : word_t;
+    signal rec_lo     : word_st;
     -- Metade alta do resultado completo da última operação (produto alto sem correção ou resto).
-    signal rec_hi     : word_t;
+    signal rec_hi     : word_st;
     -- Metade baixa do resultado completo da operação que termina, a gravar no registro.
-    signal full_lo    : word_t;
+    signal full_lo    : word_st;
     -- Metade alta do resultado completo da operação que termina, a gravar no registro.
-    signal full_hi    : word_t;
+    signal full_hi    : word_st;
     -- Acerto registrado da fusão: '1' no ciclo de término da operação fundida.
     signal fuse_q     : std_logic;
     -- Próximo valor do flip-flop de ocupado (o acerto zera o ocupado do ciclo de término).
     signal active_nxt : std_logic;
     -- Parte baixa do produto escolhida entre o multiplicador e o registro.
-    signal mul_lo_src : word_t;
+    signal mul_lo_src : word_st;
     -- Parte alta do produto escolhida entre o multiplicador e o registro.
-    signal mul_hi_src : word_t;
+    signal mul_hi_src : word_st;
     -- Quociente escolhido entre o divisor e o registro.
-    signal div_q_src  : word_t;
+    signal div_q_src  : word_st;
     -- Resto escolhido entre o divisor e o registro.
-    signal div_r_src  : word_t;
+    signal div_r_src  : word_st;
     -- Habilita a gravação do resultado: término normal ou término fundido.
     signal result_we  : std_logic;
 
@@ -314,7 +314,7 @@ begin
     -- a correção não passa pelo caminho do adiantamento até o registrador do resultado.
     inst_a_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -326,7 +326,7 @@ begin
 
     inst_b_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -342,7 +342,7 @@ begin
 
     inst_adder_corr_a : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => mul_hi_src,
@@ -352,7 +352,7 @@ begin
 
     inst_adder_corr_b : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => high_plus_a,
@@ -362,7 +362,7 @@ begin
 
     inst_mux_mul_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_lo_src,
@@ -373,7 +373,7 @@ begin
 
     inst_mux_div_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_q_src,
@@ -384,7 +384,7 @@ begin
 
     inst_mux_final_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_result,
@@ -396,7 +396,7 @@ begin
     -- Registrador de captura do resultado final no pulso done_int.
     inst_result_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -415,7 +415,7 @@ begin
     -- Resultado completo da operação que termina: produto de 64 bits ou o par resto e quociente.
     inst_mux_full_lo : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_quotient,
@@ -426,7 +426,7 @@ begin
 
     inst_mux_full_hi : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_remainder,
@@ -456,7 +456,7 @@ begin
     -- No término fundido o resultado completo vem do registro, no lugar das unidades interrompidas.
     inst_mux_mul_lo_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_lo,
@@ -467,7 +467,7 @@ begin
 
     inst_mux_mul_hi_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_hi,
@@ -478,7 +478,7 @@ begin
 
     inst_mux_div_q_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_quotient,
@@ -489,7 +489,7 @@ begin
 
     inst_mux_div_r_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_remainder,

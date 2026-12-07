@@ -25,7 +25,7 @@ entity extender_imm is
         -- Seletor de formato de imediato (EXT_IMM_U, EXT_IMM_I, EXT_IMM_I_SHAMT, EXT_IMM_J, EXT_IMM_S, EXT_IMM_B).
         i_op    : in    ext_imm_op_st;
         -- Imediato de XLEN bits estendido e alinhado.
-        o_imm   : out   word_t
+        o_imm   : out   word_st
     );
 end entity extender_imm;
 

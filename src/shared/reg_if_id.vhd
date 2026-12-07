@@ -37,19 +37,19 @@ entity reg_if_id is
         -- Indica que a instrução entregue pelo barramento de busca é válida.
         i_valid : in    std_logic := '1';
         -- Endereço PC da instrução buscada no estágio IF.
-        i_pc    : in    word_t;
+        i_pc    : in    word_st;
         -- Valor de PC + 4 calculado no estágio IF.
-        i_pc4   : in    word_t;
+        i_pc4   : in    word_st;
         -- Palavra de instrução de 32 bits vinda da memória de instruções.
-        i_inst  : in    word_t;
+        i_inst  : in    word_st;
         -- Indica ao estágio ID se o pacote armazenado contém uma instrução válida.
         o_valid : out   std_logic;
         -- Endereço PC registrado para o estágio ID.
-        o_pc    : out   word_t;
+        o_pc    : out   word_st;
         -- Valor de PC + 4 registrado para o estágio ID.
-        o_pc4   : out   word_t;
+        o_pc4   : out   word_st;
         -- Palavra de instrução registrada para o estágio ID.
-        o_inst  : out   word_t
+        o_inst  : out   word_st
     );
 end entity reg_if_id;
 
@@ -58,9 +58,9 @@ architecture rtl of reg_if_id is
     -- Bit de validade armazenado no registrador de estágio.
     signal r_valid  : std_logic    := '0';
     -- Endereço PC armazenado no registrador de estágio.
-    signal r_pc     : word_t       := (others => '0');
+    signal r_pc     : word_st       := (others => '0');
     -- Valor de PC + 4 armazenado no registrador de estágio.
-    signal r_pc4    : word_t       := (others => '0');
+    signal r_pc4    : word_st       := (others => '0');
     -- Campo opcode da instrução armazenada, o único com limpeza síncrona.
     signal r_opcode : opcode_st     := (others => '0');
     -- Bits da instrução acima do opcode, armazenados sem limpeza síncrona.

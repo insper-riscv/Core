@@ -30,13 +30,13 @@ entity dsp_multiplier_rv32 is
         -- Pulso que interrompe a operação em curso e volta ao repouso, sem produzir o_done (resultado já conhecido).
         i_abort        : in    std_logic := '0';
         -- Multiplicando de 32 bits (operando A / rs1).
-        i_multiplicand : in    word_t;
+        i_multiplicand : in    word_st;
         -- Multiplicador de 32 bits (operando B / rs2).
-        i_multiplier   : in    word_t;
+        i_multiplier   : in    word_st;
         -- Parte baixa do produto (bits [31:0], resultado da instrução MUL).
-        o_result_lo    : out   word_t;
+        o_result_lo    : out   word_st;
         -- Parte alta do produto (bits [63:32], base para MULH/MULHSU/MULHU).
-        o_result_hi    : out   word_t;
+        o_result_hi    : out   word_st;
         -- Pulso de 1 ciclo indicando que o produto de 64 bits está pronto.
         o_done         : out   std_logic;
         -- Indica que o multiplicador está ocupado processando uma operação.
@@ -69,9 +69,9 @@ architecture rtl of dsp_multiplier_rv32 is
     -- Próximo valor de done_q.
     signal done_d      : std_logic;
     -- Operandos registrados.
-    signal a_q         : word_t;
+    signal a_q         : word_st;
     -- Segundo operando registrado.
-    signal b_q         : word_t;
+    signal b_q         : word_st;
     -- Produto de 64 bits antes do primeiro registrador.
     signal product     : std_logic_vector(2 * XLEN - 1 downto 0);
     -- Produto de 64 bits do primeiro registrador e do registrador de saída.

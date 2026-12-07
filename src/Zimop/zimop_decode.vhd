@@ -26,7 +26,7 @@ use work.zimop_consts.all;
 entity zimop_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr    : in    word_t;
+        i_instr    : in    word_st;
         -- Indica que a instrução é um mop.r.n ou um mop.rr.n.
         o_is_zimop : out   std_logic;
         -- Habilita a escrita de zero no registrador destino rd.

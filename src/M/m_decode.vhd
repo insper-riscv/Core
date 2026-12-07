@@ -21,7 +21,7 @@ use work.funct7_consts.all;
 entity m_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr      : in    word_t;
+        i_instr      : in    word_st;
         -- Indica que a instrução pertence à extensão M (multiplicação ou divisão).
         o_is_muldiv  : out   std_logic;
         -- Habilita a escrita no banco de registradores para a instrução M.

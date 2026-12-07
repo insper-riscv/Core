@@ -45,19 +45,19 @@ entity reg_id_ex is
         -- Validade da instrução vinda do estágio ID.
         i_valid         : in    std_logic;
         -- Endereço PC da instrução no estágio ID.
-        i_pc            : in    word_t;
+        i_pc            : in    word_st;
         -- Valor de PC + 4 da instrução no estágio ID.
-        i_pc4           : in    word_t;
+        i_pc4           : in    word_st;
         -- Endereço do registrador fonte rs1.
         i_rs1           : in    reg_field_st;
         -- Endereço do registrador destino rd.
         i_rd            : in    reg_field_st;
         -- Valor lido da porta rs1 do banco de registradores.
-        i_rs1_val       : in    word_t;
+        i_rs1_val       : in    word_st;
         -- Valor lido da porta rs2 do banco de registradores.
-        i_rs2_val       : in    word_t;
+        i_rs2_val       : in    word_st;
         -- Imediato de 32 bits estendido no estágio ID.
-        i_imm           : in    word_t;
+        i_imm           : in    word_st;
         -- Indica salto incondicional (JAL / JALR) vindo da unidade de controle.
         i_sel_pc4_alu   : in    std_logic;
         -- Seletor da fonte de escrita no estágio WB.
@@ -99,19 +99,19 @@ entity reg_id_ex is
         -- Validade da instrução registrada no estágio EX.
         o_valid         : out   std_logic;
         -- Endereço PC registrado para o estágio EX.
-        o_pc            : out   word_t;
+        o_pc            : out   word_st;
         -- Valor de PC + 4 registrado para o estágio EX.
-        o_pc4           : out   word_t;
+        o_pc4           : out   word_st;
         -- Endereço de rs1 registrado para o estágio EX (usado pela Forwarding Unit).
         o_rs1           : out   reg_field_st;
         -- Endereço de rd registrado para o estágio EX (usado pela HDU e estágios seguintes).
         o_rd            : out   reg_field_st;
         -- Valor de rs1 registrado para o estágio EX.
-        o_rs1_val       : out   word_t;
+        o_rs1_val       : out   word_st;
         -- Valor de rs2 registrado para o estágio EX.
-        o_rs2_val       : out   word_t;
+        o_rs2_val       : out   word_st;
         -- Imediato estendido registrado para o estágio EX.
-        o_imm           : out   word_t;
+        o_imm           : out   word_st;
         -- Sinal de salto incondicional registrado para o estágio EX.
         o_sel_pc4_alu   : out   std_logic;
         -- Seletor de write-back registrado para o estágio EX.
@@ -163,19 +163,19 @@ architecture rtl of reg_id_ex is
     -- Bit de validade armazenado no registrador ID/EX.
     signal r_valid         : std_logic    := '0';
     -- Endereço PC armazenado.
-    signal r_pc            : word_t       := (others => '0');
+    signal r_pc            : word_st       := (others => '0');
     -- Valor de PC + 4 armazenado.
-    signal r_pc4           : word_t       := (others => '0');
+    signal r_pc4           : word_st       := (others => '0');
     -- Endereço de rs1 armazenado.
     signal r_rs1           : reg_field_st  := (others => '0');
     -- Endereço de rd armazenado.
     signal r_rd            : reg_field_st  := (others => '0');
     -- Valor de rs1 armazenado.
-    signal r_rs1_val       : word_t       := (others => '0');
+    signal r_rs1_val       : word_st       := (others => '0');
     -- Valor de rs2 armazenado.
-    signal r_rs2_val       : word_t       := (others => '0');
+    signal r_rs2_val       : word_st       := (others => '0');
     -- Imediato estendido armazenado.
-    signal r_imm           : word_t       := (others => '0');
+    signal r_imm           : word_st       := (others => '0');
     -- Sinal de salto incondicional armazenado.
     signal r_sel_pc4_alu   : std_logic    := '0';
     -- Seletor de write-back armazenado.
@@ -225,7 +225,7 @@ architecture rtl of reg_id_ex is
 
 begin
 
-    in_rd_nz <= '1' when i_rd(reg_t'range) /= REG_IDX_ZERO else '0';
+    in_rd_nz <= '1' when i_rd(reg_st'range) /= REG_IDX_ZERO else '0';
 
     proc_reg_id_ex_ctrl_proc : process (i_clk) is
     begin

@@ -42,29 +42,29 @@ entity core is
         i_rst : in    std_logic;
 
         -- Endereço de busca de instrução (PC atual no estágio IF).
-        o_if_addr          : out   addr_t;
+        o_if_addr          : out   addr_st;
         -- Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte, com early_addr).
-        o_if_addr_nx       : out   addr_t;
+        o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura da memória de instruções no estágio IF.
         o_if_rden          : out   std_logic;
         -- Palavra de instrução retornada pela BOOT_MEMORY.
-        i_boot_memory_data : in    word_t;
+        i_boot_memory_data : in    word_st;
         -- Palavra de instrução retornada pela memória FLASH (porta 1).
-        i_flash_data       : in    word_t;
+        i_flash_data       : in    word_st;
 
         -- Endereço de leitura de dados na segunda porta da memória FLASH (estágio MEM).
-        o_flash_addr2 : out   addr_t;
+        o_flash_addr2 : out   addr_st;
         -- Habilitação de leitura de dados na segunda porta da memória FLASH (estágio MEM).
         o_flash_rden2 : out   std_logic;
         -- Palavra de dados lida da segunda porta da memória FLASH (recebida no estágio WB).
-        i_flash_data2 : in    word_t;
+        i_flash_data2 : in    word_st;
 
         -- Endereço de acesso à memória RAM interna de dados (estágio MEM).
-        o_ram_addr    : out   addr_t;
+        o_ram_addr    : out   addr_st;
         -- Palavra de dados alinhada para escrita na RAM interna (estágio MEM).
-        o_ram_wdata   : out   word_t;
+        o_ram_wdata   : out   word_st;
         -- Palavra de dados lida da RAM interna (recebida no estágio WB).
-        i_ram_rdata   : in    word_t;
+        i_ram_rdata   : in    word_st;
         -- Habilitação geral da memória RAM interna (estágio MEM).
         o_ram_en      : out   std_logic;
         -- Habilitação de escrita na memória RAM interna (estágio MEM).
@@ -76,9 +76,9 @@ entity core is
 
         -- Endereço de acesso à porta externa de dados (estágio MEM): a FLASH e a RAM no barramento e todo endereço fora
         -- da BOOT_MEMORY, da FLASH e da RAM.
-        o_ext_addr    : out   addr_t;
+        o_ext_addr    : out   addr_st;
         -- Palavra de dados alinhada para escrita na porta externa (estágio MEM).
-        o_ext_wdata   : out   word_t;
+        o_ext_wdata   : out   word_st;
         -- Máscara de habilitação de bytes na porta externa (estágio MEM).
         o_ext_byteena : out   byte_mask_st;
         -- Habilitação de leitura na porta externa (estágio MEM).
@@ -90,7 +90,7 @@ entity core is
         o_ext_is_mem  : out   std_logic;
         -- Endereço efetivo do acesso que está no estágio EX (a saída do somador da ULA), que chega a MEM no próximo avanço
         -- do pipeline. Uma cache atrás da porta externa pode ler as suas RAMs com ele um ciclo antes do acesso.
-        o_ex_ea       : out   addr_t;
+        o_ex_ea       : out   addr_st;
         -- O acesso em MEM cruza o limite de uma palavra e usa dois endereços de memória; só o primeiro é o de EX, então uma
         -- cache que leu adiantado com o_ex_ea não pode usar essa leitura para ele.
         o_ext_cross   : out   std_logic;
@@ -98,7 +98,7 @@ entity core is
         -- esperar a decisão do trap, que bloqueia só o pedido de escrita.
         o_ext_store   : out   std_logic;
         -- Palavra de dados lida da porta externa.
-        i_ext_rdata   : in    word_t    := (others => '0');
+        i_ext_rdata   : in    word_st    := (others => '0');
         -- Sinaliza que o escravo externo concluiu a transação atual.
         i_ext_ready   : in    std_logic := '1';
         -- Sinaliza, junto de i_ext_ready, que a transação atual terminou em erro porque nenhum escravo atende o
@@ -108,7 +108,7 @@ entity core is
         o_mem_advance : out   std_logic;
 
         -- Palavra de instrução fornecida pela cache de instruções externa (região atendida pelo barramento).
-        i_ic_data  : in    word_t    := (others => '0');
+        i_ic_data  : in    word_st    := (others => '0');
         -- Indica que a cache de instruções externa possui a instrução válida para o PC atual.
         i_ic_ready : in    std_logic := '1';
         -- Indica que o endereço de busca atual (o_if_addr) é atendido pelo barramento (cache de instruções).
@@ -125,9 +125,9 @@ entity core is
         -- Zicsr).
         o_trap           : out   std_logic;
         -- Código de causa da exceção sinalizada, no formato do mcause (zero com Zicsr).
-        o_trap_cause     : out   word_t;
+        o_trap_cause     : out   word_st;
         -- PC da instrução que gerou a exceção sinalizada (zero com Zicsr).
-        o_trap_pc        : out   word_t;
+        o_trap_pc        : out   word_st;
         -- Pulso de um ciclo: o núcleo toma uma exceção síncrona, tratada em mtvec com Zicsr ou apenas sinalizada em
         -- o_trap sem ele.
         o_trap_take      : out   std_logic;
@@ -193,13 +193,13 @@ architecture rtl of core is
     -- Etapa 1 de um acesso desalinhado em andamento: o pipeline espera.
     signal mis_stall      : std_logic;
     -- Endereço da etapa corrente do acesso desalinhado.
-    signal mis_addr       : word_t;
+    signal mis_addr       : word_st;
     -- Dado de escrita da etapa corrente do acesso desalinhado.
-    signal mis_data       : word_t;
+    signal mis_data       : word_st;
     -- Máscara de bytes da etapa corrente do acesso desalinhado.
     signal mis_mask       : byte_mask_st;
     -- Primeira palavra lida por um load desalinhado, retida para o estágio WB.
-    signal mis_first_word : word_t;
+    signal mis_first_word : word_st;
     -- Região FLASH do load em WB, decodificada na entrada do registrador MEM/WB.
     signal memwb_is_flash : std_logic;
     -- Região da porta externa do load em WB, decodificada na entrada do registrador MEM/WB.
@@ -211,9 +211,9 @@ architecture rtl of core is
     -- Deslocamento do load que cruza em WB, um bit por byte, decodificado na entrada do registrador MEM/WB.
     signal memwb_cross_sel : std_logic_vector(2 downto 0);
     -- Endereço que o estágio MEM de fato apresenta às memórias.
-    signal mem_addr       : word_t;
+    signal mem_addr       : word_st;
     -- Dado de escrita que o estágio MEM de fato apresenta às memórias.
-    signal mem_wdata      : word_t;
+    signal mem_wdata      : word_st;
     -- Máscara de bytes que o estágio MEM de fato apresenta às memórias.
     signal mem_mask       : byte_mask_st;
 
@@ -221,11 +221,11 @@ architecture rtl of core is
     -- Sinais do Estágio IF -> Registrador IF/ID
     -- =========================================================================
     -- Endereço PC atual gerado no estágio IF.
-    signal if_pc          : word_t;
+    signal if_pc          : word_st;
     -- Endereço PC + 4 gerado no estágio IF.
-    signal if_pc4         : word_t;
+    signal if_pc4         : word_st;
     -- Instrução de 32 bits buscada no estágio IF.
-    signal if_instr       : word_t;
+    signal if_instr       : word_st;
     -- Validade da instrução buscada no estágio IF.
     signal if_instr_valid : std_logic;
 
@@ -235,11 +235,11 @@ architecture rtl of core is
     -- Bit de validade registrado em IF/ID.
     signal ifid_valid : std_logic;
     -- Endereço PC registrado em IF/ID.
-    signal ifid_pc    : word_t;
+    signal ifid_pc    : word_st;
     -- Endereço PC + 4 registrado em IF/ID.
-    signal ifid_pc4   : word_t;
+    signal ifid_pc4   : word_st;
     -- Instrução de 32 bits registrada em IF/ID.
-    signal ifid_instr : word_t;
+    signal ifid_instr : word_st;
 
     -- =========================================================================
     -- Sinais do Estágio ID -> Registrador ID/EX (e HDU)
@@ -259,11 +259,11 @@ architecture rtl of core is
     -- Índice do registrador destino rd decodificado no estágio ID.
     signal id_rd_idx        : reg_field_st;
     -- Valor de 32 bits lido de rs1 no estágio ID.
-    signal id_rs1_val       : word_t;
+    signal id_rs1_val       : word_st;
     -- Valor de 32 bits lido de rs2 no estágio ID.
-    signal id_rs2_val       : word_t;
+    signal id_rs2_val       : word_st;
     -- Imediato estendido de 32 bits gerado no estágio ID.
-    signal id_imm           : word_t;
+    signal id_imm           : word_st;
     -- Seletor entre resultado de execução e PC + 4 gerado no estágio ID.
     signal id_sel_pc4_alu   : std_logic;
     -- Seletor de fonte de Write-Back gerado no estágio ID.
@@ -307,19 +307,19 @@ architecture rtl of core is
     -- Bit de validade registrado em ID/EX.
     signal ex_valid         : std_logic;
     -- Endereço PC registrado em ID/EX.
-    signal ex_pc            : word_t;
+    signal ex_pc            : word_st;
     -- Endereço PC + 4 registrado em ID/EX.
-    signal ex_pc4           : word_t;
+    signal ex_pc4           : word_st;
     -- Índice do registrador fonte rs1 registrado em ID/EX.
     signal ex_rs1_idx       : reg_field_st;
     -- Índice do registrador destino rd registrado em ID/EX.
     signal ex_rd_idx        : reg_field_st;
     -- Valor de rs1 registrado em ID/EX.
-    signal ex_rs1_val       : word_t;
+    signal ex_rs1_val       : word_st;
     -- Valor de rs2 registrado em ID/EX.
-    signal ex_rs2_val       : word_t;
+    signal ex_rs2_val       : word_st;
     -- Imediato estendido registrado em ID/EX.
-    signal ex_imm           : word_t;
+    signal ex_imm           : word_st;
     -- Seletor entre execução e PC + 4 registrado em ID/EX.
     signal ex_sel_pc4_alu   : std_logic;
     -- Seletor de fonte de Write-Back registrado em ID/EX.
@@ -367,9 +367,9 @@ architecture rtl of core is
     -- Sinais do Estágio EX -> Registrador EX/MEM e Realimentação de Controle para IF
     -- =========================================================================
     -- Resultado final de 32 bits produzido no estágio EX.
-    signal ex_final_result   : word_t;
+    signal ex_final_result   : word_st;
     -- Dado alinhado para escrita em memória produzido no estágio EX.
-    signal ex_store_data     : word_t;
+    signal ex_store_data     : word_st;
     -- Máscara de bytes para escrita em memória produzida no estágio EX.
     signal ex_store_byteena  : byte_mask_st;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
@@ -377,20 +377,20 @@ architecture rtl of core is
     -- Indica salto indireto JALR tomado no estágio EX.
     signal ex_jalr_taken     : std_logic;
     -- Endereço alvo de branch condicional ou JAL calculado no estágio EX.
-    signal ex_branch_target  : word_t;
+    signal ex_branch_target  : word_st;
     -- Endereço alvo de JALR calculado no estágio EX.
-    signal ex_jalr_target    : word_t;
+    signal ex_jalr_target    : word_st;
     -- Endereço de redirecionamento prioritário (mepc, PC + 4 ou mtvec) do estágio EX.
-    signal ex_redirect_pc    : word_t;
+    signal ex_redirect_pc    : word_st;
     -- Pulso de tomada de exceção síncrona gerado no estágio EX.
     signal trap_take         : std_logic;
     -- Exceção do acesso à memória no estágio MEM, de endereço ou de falha de acesso por erro da porta externa
     -- (instrução mais antiga que a de EX).
     signal mem_trap_take     : std_logic;
     -- Causa (mcause) da exceção de MEM.
-    signal mem_trap_cause    : word_t;
+    signal mem_trap_cause    : word_st;
     -- Valor de mtval da exceção de MEM.
-    signal mem_trap_tval     : word_t;
+    signal mem_trap_tval     : word_st;
     -- Validade da instrução em EX descontada a exceção de MEM, que a descarta.
     signal ex_valid_live     : std_logic;
     -- Exceção síncrona em EX ou em MEM: redireciona o PC para o vetor de traps.
@@ -400,22 +400,22 @@ architecture rtl of core is
     -- Redirecionamento registrado: vale no ciclo seguinte ao desvio, e a instrução em EX é do caminho errado.
     signal redirect_q        : std_logic := '0';
     -- Alvo do redirecionamento registrado (dado, qualificado por redirect_q).
-    signal redirect_target_q : word_t    := (others => '0');
+    signal redirect_target_q : word_st    := (others => '0');
     -- Instrução em EX válida e do caminho certo, sem o cancelamento por trap de MEM.
     signal ex_valid_path     : std_logic;
     -- Instrução em MEM válida e sem exceção de endereço, liberada para a unidade de acesso desalinhado.
     signal mis_valid         : std_logic;
     -- PC da instrução em MEM trazido de EX/MEM.
-    signal exmem_pc          : word_t;
+    signal exmem_pc          : word_st;
     -- Campo funct3 da instrução em MEM trazido de EX/MEM.
     signal exmem_funct3      : funct3_st;
     -- O endereço em MEM é atendido pela porta direta da BOOT_MEMORY e da FLASH, classificado em EX e registrado em
     -- EX/MEM.
     signal exmem_is_flash    : std_logic;
     -- Resultado da ULA em EX (o endereço efetivo de um load ou store).
-    signal ex_alu_result     : word_t;
+    signal ex_alu_result     : word_st;
     -- Endereço efetivo de um load ou store em EX, direto do somador da ULA.
-    signal ex_ea             : word_t;
+    signal ex_ea             : word_st;
     -- O endereço em MEM sai pela porta externa, registrado em EX/MEM.
     signal exmem_is_sdram    : std_logic;
     -- O endereço de MEM cai numa memória do barramento com ready próprio.
@@ -453,13 +453,13 @@ architecture rtl of core is
     -- Bit de validade registrado em EX/MEM.
     signal exmem_valid      : std_logic;
     -- Resultado do estágio EX (endereço de memória ou dado) registrado em EX/MEM.
-    signal exmem_alu_out    : word_t;
+    signal exmem_alu_out    : word_st;
     -- Dado alinhado para escrita em memória registrado em EX/MEM.
-    signal exmem_store_data : word_t;
+    signal exmem_store_data : word_st;
     -- Máscara de habilitação de bytes registrada em EX/MEM.
     signal exmem_byteena    : byte_mask_st;
     -- Índice do registrador destino rd registrado em EX/MEM.
-    signal exmem_rd_idx     : reg_t;
+    signal exmem_rd_idx     : reg_st;
     -- Habilitação de escrita em registrador registrada em EX/MEM.
     signal exmem_we_reg     : std_logic;
     -- Habilitação de escrita na memória registrada em EX/MEM.
@@ -481,9 +481,9 @@ architecture rtl of core is
     -- Bit de validade registrado em MEM/WB.
     signal memwb_valid      : std_logic;
     -- Resultado da ULA/execução registrado em MEM/WB.
-    signal memwb_alu_out    : word_t;
+    signal memwb_alu_out    : word_st;
     -- Índice do registrador destino rd registrado em MEM/WB.
-    signal memwb_rd_idx     : reg_t;
+    signal memwb_rd_idx     : reg_st;
     -- Habilitação de escrita em registrador registrada em MEM/WB.
     signal memwb_we_reg     : std_logic;
     -- Modo de extensão de leitura da memória registrado em MEM/WB.
@@ -497,23 +497,23 @@ architecture rtl of core is
     -- Habilitação final de escrita no banco de registradores.
     signal wb_we         : std_logic;
     -- Índice final do registrador destino rd para escrita no RegFile.
-    signal wb_rd         : reg_t;
+    signal wb_rd         : reg_st;
     -- Dado de 32 bits selecionado no estágio WB, como a memória o entrega neste ciclo.
-    signal wb_data_raw   : word_t;
+    signal wb_data_raw   : word_st;
     -- Próximo valor de wb_repeat: o ciclo atual é um stall de EX/MEM (base_run = '0').
     signal wb_repeat_nxt : std_logic;
     -- Indica que o ciclo anterior foi um stall de EX/MEM (base_run = '0'): WB repete a instrução.
     signal wb_repeat     : std_logic;
     -- Dado entregue por WB no ciclo anterior (o que a instrução em WB escreveu primeiro).
-    signal wb_data_prev  : word_t;
+    signal wb_data_prev  : word_st;
     -- Dado final de 32 bits do estágio WB: o primeiro ciclo da instrução, repetido enquanto ela é segurada.
-    signal wb_data       : word_t;
+    signal wb_data       : word_st;
     -- Escrita no banco de registradores da instrução que saiu de WB no ciclo anterior (registrador WB2).
     signal wb2_we        : std_logic;
     -- Registrador destino rd da instrução em WB2.
-    signal wb2_rd        : reg_t;
+    signal wb2_rd        : reg_st;
     -- Dado final de write-back da instrução em WB2.
-    signal wb2_data      : word_t;
+    signal wb2_data      : word_st;
 
 begin
 
@@ -524,7 +524,7 @@ begin
     pipe_run      <= base_run and (not fencei_busy);
     o_mem_advance <= mem_run;
     o_ext_is_mem  <= exmem_is_bus_mem;
-    o_ex_ea       <= ex_ea(addr_t'range);
+    o_ex_ea       <= ex_ea(addr_st'range);
     o_ext_cross   <= mis_cross;
     o_ext_store   <= exmem_we_ram;
     -- Com CSRs, a exceção de endereço do load ou store é tomada em MEM (mem_trap_take): é de uma instrução mais
@@ -693,7 +693,7 @@ begin
             i_memwb_rd      => memwb_rd_idx,
             i_memwb_we_reg  => wb_we,
             i_mem_ld        => exmem_ld,
-            i_ex_rd         => ex_rd_idx(reg_t'range),
+            i_ex_rd         => ex_rd_idx(reg_st'range),
             i_ex_we_reg     => fwd_ex_ok,
             i_ex_ld         => ex_ld,
             i_pipe_stall    => pipe_stall,
@@ -878,7 +878,7 @@ begin
             i_ea          => ex_ea,
             i_store_data  => ex_store_data,
             i_byte_mask   => ex_store_byteena,
-            i_rd          => ex_rd_idx(reg_t'range),
+            i_rd          => ex_rd_idx(reg_st'range),
             i_we_reg      => ex_we_reg,
             i_we_ram      => ex_we_ram,
             i_re_ram      => ex_re_ram,
@@ -1064,7 +1064,7 @@ begin
 
     inst_wb_data_prev_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -1089,7 +1089,7 @@ begin
 
     inst_wb2_rd_reg : entity work.generic_register
         generic map (
-            data_width => reg_t'length
+            data_width => reg_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -1101,7 +1101,7 @@ begin
 
     inst_wb2_data_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -1113,7 +1113,7 @@ begin
 
     inst_mux_wb_data : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => wb_data_raw,
