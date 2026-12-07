@@ -175,7 +175,7 @@ jobs:
           if-no-files-found: ignore
 
   formal:
-    # Decides from the results of every engine (formal/aggregate.sh): it passes when each proof was answered
+    # Decides from the results of every engine (formal/aggregate.py): it passes when each proof was answered
     # and the engines that answered agree with each other and with what is wanted. The condition is what makes
     # it run when an engine job failed; without it the job would be skipped, and a skipped job counts as a
     # success for a required check. `!cancelled()` and not `always()`, so that a run cancelled by a newer commit
@@ -186,9 +186,15 @@ jobs:
     if: ${{ !cancelled() && needs.reuse.outputs.skip != 'true' && fromJSON(needs.reuse.outputs.gates)['formal'].skip != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
+    # uv of insper-riscv/Infra, which runs the aggregator (PEP 723, standard library only).
+    container:
+      image: ${{ fromJSON(needs.reuse.outputs.images)['ci-vhdl'] }}
 
     steps:
       - uses: actions/checkout@v7
+
+      - name: Test the aggregation
+        run: uv run --script formal/check_aggregate.py
 
       - name: Download the results of the engines
         uses: actions/download-artifact@v8
@@ -197,7 +203,7 @@ jobs:
           path: formal-results
 
       - name: Decide
-        run: bash formal/aggregate.sh formal-results
+        run: uv run --script formal/aggregate.py formal-results
 
       - name: Record the pass of these inputs
         # Only reached when every step above passed: a later run with the same key skips this gate.
