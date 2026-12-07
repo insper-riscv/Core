@@ -31,7 +31,7 @@ O endereço da segunda palavra de um acesso que cruza fica na mesma região do p
 
 ## 4. Medição
 
-Compilação da `de0-cv` (perfil completo) no Quartus Prime 25.1 Lite, modo `HIGH PERFORMANCE EFFORT`, semente 1, modelo lento a 85 °C, relógios de busca e núcleo a 83,333 MHz com a fase do núcleo em 6000 ps. Os valores completos estão em [docs/pt-br/platform/timing/FRENTE-F-ONDA2.md do Insper-RISC-V](../../../../docs/pt-br/platform/timing/FRENTE-F-ONDA2.md).
+Compilação da `de0-cv` (perfil completo) no Quartus Prime 25.1 Lite, modo `HIGH PERFORMANCE EFFORT`, semente 1, modelo lento a 85 °C, relógios de busca e núcleo a 83,333 MHz com a fase do núcleo em 6000 ps. Os valores completos estão em `docs/pt-br/platform/timing/FRENTE-F-ONDA2.md` do repositório Insper-RISC-V.
 
 | Par de relógios | Antes (ns) | Depois (ns) |
 | :--- | ---: | ---: |
