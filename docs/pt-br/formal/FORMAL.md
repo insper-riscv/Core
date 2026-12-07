@@ -23,7 +23,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
 | `core` com Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
 
-Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e esse resultado esperado é `fail`. Uma prova de indução ou de BMC espera `pass`, e um cover espera `pass` quando o objetivo é alcançável.
+Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e esse resultado esperado é `fail`. Uma prova de indução ou de BMC espera `pass`, e um cover espera `pass` quando o objetivo é alcançável. Os mutantes estão em `formal/mutants.json`, um por entrada, com a expressão `sed` que aplica o defeito a uma cópia do arquivo.
 
 ## 2. Engines
 
@@ -47,7 +47,7 @@ make formal FORMAL_ENGINE=yices      # outro engine
 FORMAL_TIMEOUT=300 make formal       # limita cada prova a 300 s (900 s por padrão)
 ```
 
-O script `formal/run.sh` classifica o código de saída do `sby` por prova.
+O script `formal/run.py` classifica o código de saída do `sby` por prova.
 
 | Código do `sby` | Veredito | Significado |
 | :---: | :--- | :--- |
@@ -58,7 +58,7 @@ O script `formal/run.sh` classifica o código de saída do `sby` por prova.
 
 Um `error` reprova a execução do engine, mesmo quando o veredito esperado é `fail`, para que um engine quebrado não passe por um mutante pego.
 
-O mapa de memória vem do `config_pkg`. A variável `CONFIG_FILE` do `formal/run.sh` troca, na lista de fontes de uma prova, o `src/common/src/config_pkg.vhd` por outro pacote de mesmo nome de unidade. As variantes estão em `formal/configs.yaml`, e `formal/config_variant.sh <nome> <arquivo>` escreve o pacote de uma delas a partir do padrão do Common-Components. O `make test` gera as mesmas variantes em `build/configs/<nome>/config_pkg.vhd` (alvo `make configs`), que as entradas de `tests/python/tests.json` listam no lugar do padrão. Os blocos do Common-Components, como o `counter64`, são provados no repositório deles.
+O mapa de memória vem do `config_pkg`. A variável `CONFIG_FILE` do `formal/run.py` troca, na lista de fontes de uma prova, o `src/common/src/config_pkg.vhd` por outro pacote de mesmo nome de unidade. As variantes estão em `formal/configs.yaml`, e `formal/config_variant.sh <nome> <arquivo>` escreve o pacote de uma delas a partir do padrão do Common-Components. O `make test` gera as mesmas variantes em `build/configs/<nome>/config_pkg.vhd` (alvo `make configs`), que as entradas de `tests/python/tests.json` listam no lugar do padrão. Os blocos do Common-Components, como o `counter64`, são provados no repositório deles.
 
 ## 4. Arquivo de resultado
 
@@ -96,17 +96,17 @@ Os três jobs `formal - <engine>` rodam por padrão nos runners self-hosted com 
 
 ## 7. Aviso é erro
 
-Qualquer aviso do GHDL, do Yosys ou do SymbiYosys faz o `formal/run.sh` falhar, nas provas e nos mutantes. A guarda fica em `formal/warnings.sh`: o script varre a saída de cada ferramenta depois que ela termina e, para cada linha com a palavra `warning` (sem diferenciar maiúsculas, palavra inteira ou no plural), imprime `formal: WARNING treated as error: <arquivo>:<linha>:<texto>` e reprova a execução ao final. Nomes como `warning_count` e o resumo `Warnings: 0` do Yosys não contam.
+Qualquer aviso do GHDL, do Yosys ou do SymbiYosys faz o `formal/run.py` falhar, nas provas e nos mutantes. A guarda é o método `Formal.scan_warnings` do `formal/run.py`: o script varre a saída de cada ferramenta depois que ela termina e, para cada linha com a palavra `warning` (sem diferenciar maiúsculas, palavra inteira ou no plural), imprime `formal: WARNING treated as error: <arquivo>:<linha>:<texto>` e reprova a execução ao final. Nomes como `warning_count` e o resumo `Warnings: 0` do Yosys não contam.
 
 Um aviso indica código fora da norma ou no limite, então a correção é no VHDL ou nas propriedades, nunca em uma opção que esconda o aviso (`-Wno-*`). Cada mutante é analisado no lugar da unidade que substitui, de modo que nenhuma entidade é definida em dois arquivos.
 
 O engine `abc-bmc3` tem uma exceção exata, só para as mensagens que o próprio ABC imprime ao ler o arquivo AIGER recebido (a contagem de saídas lidas como restrições, que são as suposições e o clock do passo `clk2ff`, e `The network has no constraints.`), e só no log desse engine. Os avisos de que o clock é um bit sem driver não são aceitos: o script da prova achata o projeto e elimina os apelidos do clock antes de o arquivo AIGER ser escrito. Uma mensagem a mais, `The network is combinational.`, é aceita apenas na prova que o engine recusa por ser combinacional e que o script registra como `skip`. O `yices` e o `bitwuzla` não têm exceção, e qualquer outro aviso do `abc-bmc3` continua falhando.
 
-Os testes da guarda rodam junto com os do agregador, em `bash formal/aggregate_test.sh`.
+Os testes da guarda rodam junto com os do agregador, em `bash formal/aggregate_test.sh`, que chama `uv run --script formal/run.py --scan <log>`.
 
 ## 8. Provas de interrupção por indução
 
-Uma propriedade que guarda um modelo de um registrador da unidade fora dela não se prova por indução sozinha, porque a indução parte de qualquer estado da unidade e o modelo é livre. A correção é uma invariante que diz que o modelo é o registrador. O `formal/run.sh` liga fios de `props` a redes da netlist achatada (`PROBES`, comando `connect` do Yosys), sem alterar o VHDL, e a prova afirma, a cada ciclo sem reset, que o modelo é o registrador.
+Uma propriedade que guarda um modelo de um registrador da unidade fora dela não se prova por indução sozinha, porque a indução parte de qualquer estado da unidade e o modelo é livre. A correção é uma invariante que diz que o modelo é o registrador. O `formal/run.py` liga fios de `props` a redes da netlist achatada (`PROBES`, comando `connect` do Yosys), sem alterar o VHDL, e a prova afirma, a cada ciclo sem reset, que o modelo é o registrador.
 
 | Prova | Registradores ligados | Propriedade por indução |
 | :--- | :--- | :--- |

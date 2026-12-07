@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.13.9"
+version = "0.13.10"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -71,8 +71,8 @@ extend-select = [
 
 
 [tool.ruff.lint.per-file-ignores]
-# O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
-"tests/boot/assemble.py" = ["S603"]
+# O runner chama ghdl, sby, sed, bash e timeout, com argumentos montados aqui.
+"formal/run.py" = ["S603", "S607"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -99,7 +99,7 @@ indent-style = "space"
 docstring-code-line-length = 72
 
 [tool.complexipy]
-paths = ["tests"]
+paths = ["tests", "formal"]
 max-complexity-allowed = 10
 
 [tool.pyright]
@@ -107,11 +107,12 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.14"
 typeCheckingMode = "standard"
-include = ["tests"]
+include = ["tests", "formal"]
+strict = ["formal"]
 
 [tool.pyrefly]
 preset = "basic"
-project-includes = ["tests"]
+project-includes = ["tests", "formal"]
 search-path = ["."]
 python-version = "3.14"
 
@@ -129,6 +130,10 @@ module-naming-style = "any"
 # The simulation models keep their whole state in one object.
 max-attributes = 15
 min-public-methods = 1
+
+[tool.pylint.format]
+# formal/run.py lists every proof of the formal verification, one call each.
+max-module-lines = 1500
 
 [tool.pylint.messages_control]
 # Duplication is gated by codeclone (baseline + --fail-on-new), as the
