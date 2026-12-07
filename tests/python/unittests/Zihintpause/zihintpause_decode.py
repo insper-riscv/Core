@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do zihintpause_decode.
 
-zihintpause_decode: a extensao Zihintpause reivindica a palavra de pause
+A extensao Zihintpause reivindica a palavra de pause
 (FENCE com pred = W, succ = 0, rs1 = rd = x0) e nenhuma outra.
 """
 
@@ -22,19 +22,19 @@ async def _is_hint(dut, instr):
 
 @cocotb.test()
 async def test_manual_reference_encoding(dut):
-    """Verifica manual reference encoding.
+    """Verifica a codificação de referência do manual.
 
-    pause is the word 0x0100000F.
+    pause é a palavra 0x0100000F.
     """
     check_equal(await _is_hint(dut, PAUSE), 1, "pause")
 
 
 @cocotb.test()
 async def test_leaves_everything_else_alone(dut):
-    """Verifica leaves everything else alone.
+    """Verifica que todo o resto é deixado em paz.
 
-    Flipping any bit of the pause word drops the claim, and the other
-    FENCE forms are not hints.
+    Inverter qualquer bit da palavra pause desfaz a reivindicação, e as
+    outras formas de FENCE não são dicas.
     """
     for bit in range(32):
         got = await _is_hint(dut, PAUSE ^ (1 << bit))

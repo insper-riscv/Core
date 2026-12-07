@@ -43,7 +43,21 @@ WORDS = [
 
 
 class Map(NamedTuple):
-    """Mapa de memória do teste."""
+    """Descreve o mapa de memória do teste.
+
+    Attributes
+    ----------
+    main_base : int
+        Endereço inicial da memória principal.
+    write_base : int
+        Endereço inicial da região que aceita escrita.
+    last_words : set[int]
+        Última palavra de cada região de caminho próprio.
+    words : list[int]
+        Palavras testadas, em cada região e fronteira.
+    bus_mem : tuple[tuple[int, int], ...]
+        Janelas (início, fim) de memória no barramento.
+    """
 
     main_base: int
     write_base: int
@@ -53,7 +67,22 @@ class Map(NamedTuple):
 
 
 def is_unaligned(address, funct3, controls):
-    """Diz se o load ou store é desalinhado."""
+    """Diz se o load ou store é desalinhado.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o acesso é desalinhado.
+    """
     low = address & OFFSET_3
     re_ram, we_ram = controls
     is_load, is_store = bool(re_ram), bool(we_ram and not re_ram)
@@ -68,7 +97,22 @@ def is_unaligned(address, funct3, controls):
 
 
 def is_executed(address, funct3, memory):
-    """Diz se o hardware executa o acesso desalinhado."""
+    """Diz se o hardware executa o acesso desalinhado.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o hardware executa o acesso.
+    """
     low = address & OFFSET_3
     word = funct3 == FUNCT3_WORD
     half = funct3 in FUNCT3_HALF
@@ -80,7 +124,24 @@ def is_executed(address, funct3, memory):
 
 
 def expected_ok(address, funct3, controls, memory):
-    """Modelo da decisão de endereço de um load ou store em MEM."""
+    """Modela a decisão de endereço de um load ou store em MEM.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    int
+        1 se o acesso não gera exceção, 0 caso contrário.
+    """
     is_store = bool(controls[1] and not controls[0])
     executed = is_executed(address, funct3, memory)
     misaligned = is_unaligned(address, funct3, controls) and not executed
@@ -89,7 +150,18 @@ def expected_ok(address, funct3, controls, memory):
 
 
 def registered_ok(dut):
-    """Compõe a exceção de endereço dos bits registrados e da região."""
+    """Compõe a exceção de endereço dos bits registrados e da região.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+
+    Returns
+    -------
+    int
+        1 se o acesso não gera exceção, 0 caso contrário.
+    """
     main = int(dut.o_in_main.value)
     same = int(dut.o_same_region.value)
     at_last = main and not same and int(dut.o_ea_xlast.value)
@@ -99,13 +171,38 @@ def registered_ok(dut):
 
 
 def expected_bus_mem(address, memory):
-    """Modelo da classificação de memória do barramento."""
+    """Modela a classificação de memória do barramento.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    int
+        1 se o endereço cai numa janela do barramento, 0 se não.
+    """
     # as janelas da FLASH e da RAM que estão no barramento
     return int(any(low <= address < high for low, high in memory.bus_mem))
 
 
 async def apply(dut, address, funct3, controls):
-    """Aplica um acesso e espera o registrador capturá-lo."""
+    """Aplica um acesso e espera o registrador capturá-lo.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+    """
     dut.i_ea.value = address
     dut.i_funct3.value = funct3
     dut.i_re_ram.value, dut.i_we_ram.value = controls
@@ -114,7 +211,15 @@ async def apply(dut, address, funct3, controls):
 
 
 async def check_map(dut, memory):
-    """Confere os bits registrados contra o modelo do trap_unit."""
+    """Confere os bits registrados contra o modelo do trap_unit.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    memory : Map
+        Mapa de memória do teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0
     dut.i_en.value = 1

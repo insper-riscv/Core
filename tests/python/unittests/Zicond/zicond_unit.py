@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testes do módulo zicond_unit.
 
-zicond_unit: czero.eqz zera o resultado quando rs2 vale zero e czero.nez
-quando rs2 e diferente de zero; nos demais casos o resultado e rs1.
+czero.eqz zera o resultado quando rs2 vale zero e czero.nez quando rs2
+é diferente de zero; nos demais casos o resultado é rs1.
 """
 
 import cocotb
@@ -21,7 +21,24 @@ OTHER_OPS = (
 
 
 async def _run(dut, op, rs1, rs2):
-    """Aplica os operandos e devolve (ativa, resultado)."""
+    """Aplica os operandos e devolve (ativa, resultado).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    op : int
+        Código de operação da ULA.
+    rs1 : int
+        Valor do primeiro operando.
+    rs2 : int
+        Valor do segundo operando (condição).
+
+    Returns
+    -------
+    tuple[int, int]
+        Valores de ``o_active`` e ``o_result``.
+    """
     dut.i_op.value = op
     dut.i_rs1.value = rs1
     dut.i_rs2.value = rs2
@@ -30,7 +47,22 @@ async def _run(dut, op, rs1, rs2):
 
 
 def _model(op, rs1, rs2):
-    """Modelo de referencia da secao 10.1.1 do manual."""
+    """Modelo de referência da seção 10.1.1 do manual.
+
+    Parameters
+    ----------
+    op : int
+        Código de operação da ULA (czero.eqz ou czero.nez).
+    rs1 : int
+        Valor do primeiro operando.
+    rs2 : int
+        Valor do segundo operando (condição).
+
+    Returns
+    -------
+    int
+        Resultado esperado de 32 bits.
+    """
     if op == ALU_CZERO_EQZ:
         return 0 if rs2 == 0 else rs1
     return 0 if rs2 != 0 else rs1

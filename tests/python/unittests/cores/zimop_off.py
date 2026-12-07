@@ -44,7 +44,13 @@ ENCODINGS = [
 
 
 def build():
-    """Monta o programa e o tratador de excecao."""
+    """Monta o programa e o tratador de exceção.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador em ``HANDLER_WORD``.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),

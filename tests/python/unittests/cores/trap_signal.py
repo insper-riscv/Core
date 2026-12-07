@@ -1,13 +1,13 @@
-"""Testes do modulo.
+"""Testes da sinalização de exceção sem Zicsr.
 
-Without Zicsr the core has no CSRs: a trap is signalled on o_trap and
-the instruction has no effect.
+Sem Zicsr o núcleo não tem CSRs: a exceção é sinalizada em o_trap e a
+instrução não tem efeito.
 
-ECALL, EBREAK, an undefined encoding and a misaligned load and store to
-the direct flash each raise o_trap for one cycle each, with the
-mcause code on o_trap_cause and the instruction's PC on o_trap_pc. The
-core does not redirect the PC, writes no register and starts no memory
-access.
+ECALL, EBREAK, uma codificação indefinida e um load e um store
+desalinhados na flash direta levantam o_trap por um ciclo cada, com o
+código de mcause em o_trap_cause e o PC da instrução em o_trap_pc. O
+núcleo não redireciona o PC, não escreve registrador e não inicia
+acesso à memória.
 """
 
 import cocotb
@@ -32,7 +32,13 @@ FLASH_PAGE = 0x2
 
 
 def build():
-    """Executa build."""
+    """Monta o programa com as cinco instruções que geram exceção.
+
+    Returns
+    -------
+    list[int]
+        O programa codificado.
+    """
     return [
         NOP,
         addi(24, 0, SENTINEL),
@@ -55,17 +61,23 @@ EXPECTED = [(4 * 4, 11), (5 * 4, 3), (6 * 4, 2), (7 * 4, 4), (8 * 4, 6)]
 
 @cocotb.test()
 async def test_trap_is_signalled_without_effect(dut):
-    """Verifica trap is signalled without effect.
+    """Verifica que a exceção é sinalizada sem efeito.
 
-    Each of the five instructions raises o_trap once, with its own cause
-    and PC, and changes nothing.
+    Cada uma das cinco instruções levanta o_trap uma vez, com a sua
+    causa e o seu PC, e não altera nada.
     """
     seen = []
 
     cycles = [0]
 
     def watch(dut):
-        """Executa watch."""
+        """Confere o ciclo atual e registra as exceções sinalizadas.
+
+        Parameters
+        ----------
+        dut
+            Entidade sob teste.
+        """
         trap = int(dut.o_trap.value)
         cycles[0] += 1
         check_equal(
@@ -73,8 +85,8 @@ async def test_trap_is_signalled_without_effect(dut):
             trap,
             "o_trap_take differs from o_trap without Zicsr",
         )
-        # The first fetch answers with an empty word before the program
-        # memory has been read.
+        # A primeira busca responde com uma palavra vazia antes de a
+        # memória de programa ser lida.
         if trap and cycles[0] > MIN_TRAP_CYCLE:
             seen.append(
                 (int(dut.o_trap_pc.value), int(dut.o_trap_cause.value))

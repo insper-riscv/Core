@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testes do csr_decode.
 
-csr_decode: Zicsr claims the SYSTEM class; funct3 other than 000 and 100
-are CSR accesses.
+O Zicsr reivindica a classe SYSTEM; funct3 diferente de 000 e 100 são
+acessos a CSR.
 """
 
 import cocotb
@@ -25,9 +25,10 @@ async def _outputs(dut, instr):
 
 @cocotb.test()
 async def test_claims_every_csr_instruction(dut):
-    """Verifica claims every csr instruction.
+    """Verifica que toda instrução CSR é reivindicada.
 
-    CSRRW, CSRRS, CSRRC and the three immediate forms raise all outputs.
+    CSRRW, CSRRS, CSRRC e as três formas imediatas sobem todas as
+    saídas.
     """
     for funct3 in (0b001, 0b010, 0b011, 0b101, 0b110, 0b111):
         got = await _outputs(dut, _instr(OP_SYSTEM, funct3))
@@ -36,10 +37,10 @@ async def test_claims_every_csr_instruction(dut):
 
 @cocotb.test()
 async def test_other_system_instructions_only_fetch_the_csr_field(dut):
-    """Verifica other system instructions only fetch the csr field.
+    """Verifica que outras instruções SYSTEM só buscam o campo CSR.
 
-    ECALL, EBREAK, MRET, WFI (funct3 = 000) and the reserved funct3 =
-    100 raise only useImmI.
+    ECALL, EBREAK, MRET, WFI (funct3 = 000) e o funct3 = 100 reservado
+    sobem apenas useImmI.
     """
     cases = [
         _instr(OP_SYSTEM, 0b000, csr=0x000, rd=0, rs1=0),  # ecall
@@ -55,7 +56,7 @@ async def test_other_system_instructions_only_fetch_the_csr_field(dut):
 
 @cocotb.test()
 async def test_leaves_everything_else_alone(dut):
-    """Other opcodes: all outputs zero."""
+    """Verifica que os outros opcodes deixam todas as saídas em zero."""
     cases = [
         _instr(0b0110011, 0b001),  # sll
         _instr(0b0010011, 0b001),  # slli

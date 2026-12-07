@@ -37,30 +37,101 @@ CONTROLS = ("we_reg", "we_ram", "re_ram", "en_ram")
 
 
 def sext(value, width):
-    """Estende o sinal de um valor de width bits."""
+    """Estende o sinal de um valor de width bits.
+
+    Parameters
+    ----------
+    value : int
+        Valor a estender.
+    width : int
+        Largura do valor, em bits.
+
+    Returns
+    -------
+    int
+        Valor com sinal.
+    """
     value &= (1 << width) - 1
     return value - (1 << width) if value >> (width - 1) else value
 
 
 def field(value, high, low):
-    """Extrai os bits [high:low] de um valor."""
+    """Extrai os bits [high:low] de um valor.
+
+    Parameters
+    ----------
+    value : int
+        Valor de origem.
+    high : int
+        Bit mais significativo do campo.
+    low : int
+        Bit menos significativo do campo.
+
+    Returns
+    -------
+    int
+        Campo extraído.
+    """
     return (value >> low) & ((1 << (high - low + 1)) - 1)
 
 
 def encode_i(opcode, fields):
-    """Codifica o formato I (rd, funct3, rs1, imm12)."""
+    """Codifica o formato I (rd, funct3, rs1, imm12).
+
+    Parameters
+    ----------
+    opcode : int
+        Opcode da instrução.
+    fields : tuple[int, int, int, int]
+        Campos rd, funct3, rs1 e imm.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     rd, funct3, rs1, imm = fields
     return (imm & 0xFFF) << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
 def encode_r(opcode, fields):
-    """Codifica o formato R (rd, funct3, rs1, rs2)."""
+    """Codifica o formato R (rd, funct3, rs1, rs2).
+
+    Parameters
+    ----------
+    opcode : int
+        Opcode da instrução.
+    fields : tuple[int, int, int, int]
+        Campos rd, funct3, rs1 e rs2.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     rd, funct3, rs1, rs2 = fields
     return rs2 << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
 def encode_s(funct3, rs1, rs2, imm):
-    """Codifica o formato S (store)."""
+    """Codifica o formato S (store).
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador de base.
+    rs2 : int
+        Registrador com o dado.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 11, 5) << 25
         | rs2 << 20
@@ -72,7 +143,24 @@ def encode_s(funct3, rs1, rs2, imm):
 
 
 def encode_b(funct3, rs1, rs2, imm):
-    """Codifica o formato B (desvio), com imm par."""
+    """Codifica o formato B (desvio), com imm par.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    rs1 : int
+        Primeiro registrador comparado.
+    rs2 : int
+        Segundo registrador comparado.
+    imm : int
+        Deslocamento do desvio.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 12, 12) << 31
         | field(imm, 10, 5) << 25
@@ -86,7 +174,20 @@ def encode_b(funct3, rs1, rs2, imm):
 
 
 def encode_j(rd, imm):
-    """Codifica o formato J (JAL), com imm par."""
+    """Codifica o formato J (JAL), com imm par.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    imm : int
+        Deslocamento do salto.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 20, 20) << 31
         | field(imm, 10, 1) << 21
@@ -98,7 +199,13 @@ def encode_j(rd, imm):
 
 
 async def start(dut):
-    """Liga o clock e aplica reset."""
+    """Liga o clock e aplica reset.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Estágio ID sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await apply(dut, 0, {"rst": 1})
     await RisingEdge(dut.i_clk)
@@ -106,7 +213,17 @@ async def start(dut):
 
 
 async def apply(dut, instr, values):
-    """Aplica instrução e entradas (sobre IDLE) e propaga."""
+    """Aplica instrução e entradas (sobre IDLE) e propaga.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Estágio ID sob teste.
+    instr : int
+        Palavra da instrução.
+    values : dict[str, int]
+        Entradas que substituem as de IDLE.
+    """
     dut.i_rst.value = 0
     dut.i_instr.value = instr
     for name, value in (IDLE | values).items():
@@ -115,7 +232,20 @@ async def apply(dut, instr, values):
 
 
 def read(dut, names):
-    """Lê as saídas pedidas como inteiros."""
+    """Lê as saídas pedidas como inteiros.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Estágio ID sob teste.
+    names : tuple[str, ...]
+        Nomes das saídas, sem o prefixo ``o_``.
+
+    Returns
+    -------
+    dict[str, int]
+        Valor de cada saída.
+    """
     return {name: int(getattr(dut, f"o_{name}").value) for name in names}
 
 

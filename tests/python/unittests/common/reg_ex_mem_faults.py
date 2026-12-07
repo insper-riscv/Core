@@ -35,7 +35,15 @@ CASES = [
 
 
 async def check_cases(dut, cases):
-    """Confere a escrita aceita por endereço e a bolha."""
+    """Confere a escrita aceita por endereço e a bolha.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    cases : list[tuple[int, int]]
+        Pares (endereço, escrita aceita esperada).
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0
     dut.i_en.value = 1

@@ -1,11 +1,11 @@
-"""Testes do modulo.
+"""Testes do módulo rom_after_boot.
 
-The core with an external ROM right after the BOOT_MEMORY,
-[0x1000, 0x8000), and the internal RAM at 0x8000.
+O núcleo com uma ROM externa logo depois da BOOT_MEMORY,
+[0x1000, 0x8000), e a RAM interna em 0x8000.
 
-Code in the ROM is fetched through the instruction cache port, a load
-from the ROM region goes to the external port, and the internal RAM
-keeps answering at its own base.
+O código na ROM é buscado pela porta da cache de instruções, um load
+da região da ROM vai para a porta externa, e a RAM interna segue
+respondendo na sua própria base.
 """
 
 import cocotb
@@ -33,14 +33,14 @@ def _jalr(rd, rs1, imm):
 BOOT = [
     addi(0, 0, 0),
     lui(1, ROM_BASE >> 12),  # x1 = 0x1000
-    _jalr(0, 1, 0),  # jump to the ROM
+    _jalr(0, 1, 0),  # salta para a ROM
 ]
 ROM_CODE = [
     lui(7, RAM_BASE >> 12),
     addi(2, 0, 0x55),
-    sw(2, 7, 0),  # RAM[0x8000] = 0x55, the internal RAM
+    sw(2, 7, 0),  # RAM[0x8000] = 0x55, a RAM interna
     lui(3, ROM_DATA >> 12),
-    lw(4, 3, 0),  # x4 = ROM[0x2000], through the external port
+    lw(4, 3, 0),  # x4 = ROM[0x2000], pela porta externa
     sw(4, 7, 4),  # RAM[0x8004]
     addi(10, 0, 1),
     sw(10, 7, DONE_ADDR - RAM_BASE),
@@ -52,8 +52,8 @@ ROM_CODE = [
 async def test_rom_after_the_boot_memory(dut):
     """Verifica a ROM externa logo depois da BOOT_MEMORY.
 
-    The code runs from 0x1000, the ROM data comes from the external port
-    and the RAM at 0x8000 stays internal.
+    O código roda a partir de 0x1000, o dado da ROM vem da porta
+    externa e a RAM em 0x8000 continua interna.
     """
     imem = {4 * i: w for i, w in enumerate(BOOT)}
     imem.update({ROM_BASE + 4 * i: w for i, w in enumerate(ROM_CODE)})

@@ -11,7 +11,13 @@ PC4, BRANCH, JALR, REDIRECT = 0, 1, 2, 3
 
 
 async def start(dut):
-    """Liga o clock e aplica reset, deixando o PC em zero."""
+    """Liga o clock e aplica reset, deixando o PC em zero.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_pc_we.value = 0
     dut.i_pc_src.value = PC4
@@ -29,6 +35,22 @@ async def step(dut, enable, source, targets):
     """Aplica uma borda e devolve (pc, pc4) depois dela.
 
     Os alvos vêm como (branch, jalr, redirect).
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    enable : int
+        Habilitação de escrita do PC.
+    source : int
+        Fonte do próximo PC (PC4, BRANCH, JALR ou REDIRECT).
+    targets : tuple[int, int, int]
+        Alvos de desvio, de jalr e de redirecionamento.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valores de o_pc e o_pc4 depois da borda.
     """
     dut.i_pc_we.value = enable
     dut.i_pc_src.value = source

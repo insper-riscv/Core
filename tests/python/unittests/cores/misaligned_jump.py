@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes de salto para alvo desalinhado.
 
 Um salto tomado para um alvo desalinhado dispara a exceção de endereço
 de instrução (mcause 0).
@@ -51,10 +51,12 @@ HEADER_WORDS = 10
 
 
 def build_program():
-    """Executa build program.
+    """Monta o programa e as exceções esperadas.
 
-    Monta o programa e devolve também as exceções esperadas como
-    (mcause, mtval).
+    Returns
+    -------
+    tuple[list[int], list[tuple[int, int]]]
+        O programa e as exceções esperadas como (mcause, mtval).
     """
     program = [
         NOP,

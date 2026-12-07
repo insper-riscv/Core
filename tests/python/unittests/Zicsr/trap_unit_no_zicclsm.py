@@ -1,7 +1,6 @@
-"""Testes do modulo.
+"""Testes do trap_unit sem a extensão Zicclsm.
 
-trap_unit without the Zicclsm extension: every misaligned load and store
-traps.
+Sem Zicclsm, todo load e store desalinhado gera trap.
 """
 
 import cocotb
@@ -27,10 +26,10 @@ CASES = [
 
 @cocotb.test()
 async def test_every_misaligned_access_traps(dut):
-    """Verifica every misaligned access traps.
+    """Verifica que todo acesso desalinhado gera trap.
 
-    The halfword at offset 1 traps in the main memory too, with the
-    address in mtval.
+    O halfword no deslocamento 1 também gera trap na memória principal,
+    com o endereço em mtval.
     """
     for opcode, funct3, offsets, cause in CASES:
         for base in MAIN_MEMORY:
@@ -49,7 +48,7 @@ async def test_every_misaligned_access_traps(dut):
 
 @cocotb.test()
 async def test_aligned_accesses_do_not_trap(dut):
-    """The accesses that were already aligned stay legal."""
+    """Verifica que os acessos já alinhados continuam legais."""
     for base in MAIN_MEMORY:
         for opcode, funct3, offset in [
             (OP_LOAD, 0b010, 4),

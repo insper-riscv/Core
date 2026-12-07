@@ -27,7 +27,22 @@ OUTPUTS = (
 
 
 async def run(dut, address, fields):
-    """Aplica um acesso e devolve as saídas de habilitação."""
+    """Aplica um acesso e devolve as saídas de habilitação.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    address : int
+        Endereço do acesso.
+    fields : dict[str, int]
+        Entradas que substituem os valores padrão do acesso.
+
+    Returns
+    -------
+    dict[str, int]
+        O valor de cada saída de ``OUTPUTS``.
+    """
     values = {
         "valid": 1,
         "alu_out": address,
@@ -47,7 +62,20 @@ async def run(dut, address, fields):
 
 
 def expected(region, fields):
-    """Modelo das habilitações de um acesso alinhado e válido."""
+    """Modela as habilitações de um acesso alinhado e válido.
+
+    Parameters
+    ----------
+    region : int
+        Endereço base da região acessada.
+    fields : dict[str, int]
+        Entradas do acesso.
+
+    Returns
+    -------
+    dict[str, int]
+        O valor esperado de cada saída de ``OUTPUTS``.
+    """
     valid = fields["valid"]
     reads, writes = fields["re_ram"] & valid, fields["we_ram"] & valid
     enabled = fields["en_ram"] & valid

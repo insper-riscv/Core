@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes da forwarding_match.
 
-Testes da forwarding_match: casamento dos operandos de ID com os
+Cobre o casamento dos operandos de ID com os
 destinos das três instruções à frente.
 """
 
@@ -14,10 +14,21 @@ EXMEM, MEMWB, WB2 = 0, 1, 2
 
 
 def expected(rs: int, ahead: list[tuple[int, int]]) -> int:
-    """Executa expected.
+    """Modela o casamento esperado de um operando.
 
-    Modelo de referência: um bit por instrução à frente que escreve em
-    rs, exceto x0.
+    Há um bit por instrução à frente que escreve em rs, exceto x0.
+
+    Parameters
+    ----------
+    rs : int
+        Registrador de origem de ID.
+    ahead : list[tuple[int, int]]
+        Pares (destino, escrita) das três instruções à frente.
+
+    Returns
+    -------
+    int
+        O vetor de casamento esperado.
     """
     bits = 0
     for position, (rd, we) in enumerate(ahead):
@@ -27,10 +38,20 @@ def expected(rs: int, ahead: list[tuple[int, int]]) -> int:
 
 
 async def apply(dut, sources, ex, mem, wb):
-    """Executa apply.
+    """Aplica as entradas e espera a propagação.
 
-    Aplica as entradas (destino e escrita de ID/EX, EX/MEM e MEM/WB) e
-    espera a propagação.
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    sources : tuple[int, int]
+        Registradores de origem rs1 e rs2.
+    ex : tuple[int, int]
+        Destino e escrita de ID/EX.
+    mem : tuple[int, int]
+        Destino e escrita de EX/MEM.
+    wb : tuple[int, int]
+        Destino e escrita de MEM/WB.
     """
     rs1, rs2 = sources
     dut.i_rs1.value = rs1
@@ -42,7 +63,21 @@ async def apply(dut, sources, ex, mem, wb):
 
 
 async def check(dut, sources, ex, mem, wb):
-    """Aplica as entradas e compara as duas saídas com o modelo."""
+    """Aplica as entradas e compara as duas saídas com o modelo.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    sources : tuple[int, int]
+        Registradores de origem rs1 e rs2.
+    ex : tuple[int, int]
+        Destino e escrita de ID/EX.
+    mem : tuple[int, int]
+        Destino e escrita de EX/MEM.
+    wb : tuple[int, int]
+        Destino e escrita de MEM/WB.
+    """
     rs1, rs2 = sources
     await apply(dut, sources, ex, mem, wb)
     ahead = [ex, mem, wb]

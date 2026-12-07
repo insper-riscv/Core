@@ -1,4 +1,4 @@
-"""Testes de ExtenderRAM."""
+"""Testa o ExtenderRAM."""
 
 import cocotb
 from cocotb.triggers import Timer
@@ -17,7 +17,21 @@ OPEXRAM_LBU = 0b100
 
 
 async def apply_and_check(dut, select, sig_in, expected, desc=""):
-    """Executa apply and check."""
+    """Aplica uma operação de load e confere o dado estendido.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    select : tuple[int, int]
+        Operação de load e deslocamento de byte (op, byte_offset).
+    sig_in : int
+        Palavra lida da RAM.
+    expected : int
+        Valor esperado na saída.
+    desc : str
+        Descrição usada na mensagem de falha.
+    """
     op_ex_ram, byte_offset = select
     dut.i_data.value = sig_in
     dut.i_op.value = op_ex_ram
@@ -40,7 +54,7 @@ async def apply_and_check(dut, select, sig_in, expected, desc=""):
 
 @cocotb.test()
 async def lw(dut):
-    """Testa LW: deve retornar a word inteira."""
+    """Testa LW, que deve retornar a palavra inteira."""
     sig_in = 0xAABBCCDD
     await apply_and_check(dut, (OPEXRAM_LW, 0b00), sig_in, 0xAABBCCDD, "LW")
 
@@ -50,14 +64,14 @@ async def lh_lhu(dut):
     """Testa LH e LHU com EA=0 e EA=2."""
     sig_in = 0xAABBCCDD  # b0=DD, b1=CC, b2=BB, b3=AA
 
-    # LH EA=0 -> 0xCCDD sign-extend
+    # LH EA=0 -> 0xCCDD com extensão de sinal
     half0 = 0xCCDD
     signed_half0 = half0 if half0 < HALF_SIGN else half0 - 0x10000
     await apply_and_check(
         dut, (OPEXRAM_LH, 0b00), sig_in, signed_half0, "LH EA=0"
     )
 
-    # LH EA=2 -> 0xAABB sign-extend
+    # LH EA=2 -> 0xAABB com extensão de sinal
     half2 = 0xAABB
     signed_half2 = half2 if half2 < HALF_SIGN else half2 - 0x10000
     await apply_and_check(

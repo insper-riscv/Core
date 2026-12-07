@@ -46,12 +46,42 @@ CAUSE_ILLEGAL = 2
 
 
 def csrrc(rd, csr, rs1):
-    """Monta csrrc."""
+    """Monte a instrução csrrc.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador de origem.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (3 << 12) | (rd << 7) | 0x73
 
 
 def csrrwi(rd, csr, imm):
-    """Monta csrrwi."""
+    """Monte a instrução csrrwi.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    imm : int
+        Imediato de 5 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (imm << 15) | (5 << 12) | (rd << 7) | 0x73
 
 
@@ -109,7 +139,13 @@ CASES = [
 
 
 def build():
-    """Monta o programa."""
+    """Monte o programa.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador na posição HANDLER_WORD.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),

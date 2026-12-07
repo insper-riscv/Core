@@ -45,12 +45,34 @@ COPIES = 4
 
 
 def replicate(code):
-    """Repete o código do seletor em cada cópia (bits 2i+1:2i)."""
+    """Repete o código do seletor em cada cópia (bits 2i+1:2i).
+
+    Parameters
+    ----------
+    code : int
+        Código do seletor de adiantamento de 2 bits.
+
+    Returns
+    -------
+    int
+        Código replicado em ``COPIES`` cópias.
+    """
     return sum(code << (2 * copy) for copy in range(COPIES))
 
 
 def derived(values):
-    """Devolve os seletores replicados e o bit ld do load."""
+    """Devolve os seletores replicados e o bit ld do load.
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Valores dos campos do registrador, por nome.
+
+    Returns
+    -------
+    dict[str, int]
+        Campos derivados esperados: ``ld``, ``fwd_rs1`` e ``fwd_rs2``.
+    """
     return {
         "ld": int(values["re_ram"] == 1 and values["rd"] != 0),
         "fwd_rs1": replicate(values["fwd_rs1"]),

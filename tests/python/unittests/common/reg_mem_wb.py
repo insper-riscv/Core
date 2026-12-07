@@ -28,7 +28,20 @@ KEEP = {"alu_out": 0xFFFFFFFF}
 
 
 def is_cross(op, address):
-    """Diz se o load cruza a palavra (LW desalinhado, LH no byte 3)."""
+    """Diz se o load cruza a palavra (LW desalinhado, LH no byte 3).
+
+    Parameters
+    ----------
+    op : int
+        Código da operação de load.
+    address : int
+        Endereço do acesso.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o load cruza a palavra.
+    """
     offset = address & 3
     return (op == EXT_RAM_LW and offset != 0) or (
         op in (EXT_RAM_LH, EXT_RAM_LHU) and offset == LAST_BYTE
@@ -36,7 +49,18 @@ def is_cross(op, address):
 
 
 def derived(values):
-    """Devolve we_ok, a região, o cruzamento e o deslocamento."""
+    """Devolve we_ok, a região, o cruzamento e o deslocamento.
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Valores dos campos do registrador.
+
+    Returns
+    -------
+    dict[str, int]
+        As saídas derivadas esperadas.
+    """
     address = values["alu_out"]
     cross = is_cross(values["ext_ram_op"], address)
     return {

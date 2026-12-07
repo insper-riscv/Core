@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do zicond_decode.
 
-zicond_decode: a extensao Zicond reivindica as duas instrucoes R-type
+A extensao Zicond reivindica as duas instrucoes R-type
 com funct7 = 0000111 e funct3 = 101 (czero.eqz) ou 111 (czero.nez).
 """
 
@@ -19,7 +19,20 @@ OUTPUTS = ("o_is_zicond", "o_alu_op", "o_we_reg", "o_sel_pc_rs1")
 
 
 async def _outputs(dut, instr):
-    """Aplica a instrucao e devolve as saidas do decodificador."""
+    """Aplica a instrucao e devolve as saidas do decodificador.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    instr : int
+        Instrucao codificada.
+
+    Returns
+    -------
+    tuple[int, ...]
+        O valor de cada saida de ``OUTPUTS``.
+    """
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(int(getattr(dut, n).value) for n in OUTPUTS)

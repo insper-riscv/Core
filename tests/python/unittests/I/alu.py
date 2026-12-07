@@ -28,10 +28,19 @@ OPCODES = {
 
 
 def result_select(op_bits):
-    """Executa result select.
+    """Calcula a seleção one-hot do resultado.
 
-    Seleção one-hot do resultado, como o estágio ID decodifica
-    (alu_result_select).
+    É a seleção que o estágio ID decodifica (alu_result_select).
+
+    Parameters
+    ----------
+    op_bits : str
+        Código da operação, em bits.
+
+    Returns
+    -------
+    int
+        Seleção one-hot do resultado.
     """
     op = int(op_bits, 2)
     if op & 0b10000:
@@ -45,13 +54,39 @@ def result_select(op_bits):
 
 
 def to_bits(val, width=32):
-    """Executa to bits."""
+    """Trunca um valor para a largura em bits dada.
+
+    Parameters
+    ----------
+    val : int
+        Valor a truncar.
+    width : int
+        Largura em bits.
+
+    Returns
+    -------
+    int
+        Valor sem sinal de ``width`` bits.
+    """
     mask = (1 << width) - 1
     return val & mask
 
 
 def to_signed(val, width=32):
-    """Executa to signed."""
+    """Interpreta um valor de ``width`` bits como inteiro com sinal.
+
+    Parameters
+    ----------
+    val : int
+        Valor a interpretar.
+    width : int
+        Largura em bits.
+
+    Returns
+    -------
+    int
+        Valor com sinal.
+    """
     mask = (1 << width) - 1
     val &= mask
     if val & (1 << (width - 1)):
@@ -60,7 +95,19 @@ def to_signed(val, width=32):
 
 
 async def apply_and_check(dut, op_name, operands, expected):
-    """Executa apply and check."""
+    """Aplica uma operação na ALU e confere as saídas.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        ALU sob teste.
+    op_name : str
+        Nome da operação, chave de OPCODES.
+    operands : tuple[int, int]
+        Operandos A e B.
+    expected : tuple[int, int]
+        Resultado de dados e condição de desvio esperados.
+    """
     a, b = operands
     expected_data, expected_branch = expected
     dut.i_op.value = int(OPCODES[op_name], 2)
@@ -106,8 +153,10 @@ async def apply_and_check(dut, op_name, operands, expected):
 
 @cocotb.test()
 async def lui(dut):
-    # LUI carrega o imediato de B, qualquer que seja o operando A
-    """Executa lui."""
+    """Executa lui.
+
+    LUI carrega o imediato de B, qualquer que seja o operando A.
+    """
     for a, b in ((10, 20), (0xFFFFFFFF, 0x12345000), (0x80000000, 0)):
         await apply_and_check(dut, "LUI", (a, b), (b, 0))
 
@@ -252,9 +301,23 @@ async def jalr(dut):
 
 
 def reference(op_name, a, b):
-    """Executa reference.
+    """Calcula o resultado esperado de uma operação.
 
-    Resultado de dados e condição de desvio esperados para a operação.
+    Devolve o resultado de dados e a condição de desvio esperados.
+
+    Parameters
+    ----------
+    op_name : str
+        Nome da operação, chave de OPCODES.
+    a : int
+        Operando A.
+    b : int
+        Operando B.
+
+    Returns
+    -------
+    tuple[int, int]
+        Resultado de dados e condição de desvio.
     """
     sa, sb = to_signed(a), to_signed(b)
     sh = b & 0x1F
@@ -287,7 +350,7 @@ def reference(op_name, a, b):
 
 @cocotb.test()
 async def every_operation_against_the_reference(dut):
-    """Executa every operation against the reference.
+    """Confere toda operação contra a referência.
 
     Cada operação confere com o modelo em valores de borda e aleatórios.
     """

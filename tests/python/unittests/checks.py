@@ -1,4 +1,4 @@
-"""Shared helpers for the cocotb tests."""
+"""Auxiliares compartilhados pelos testes cocotb."""
 
 import logging
 
@@ -6,33 +6,81 @@ _LOG = logging.getLogger("cocotb.tests")
 
 
 def log_info(message: str) -> None:
-    """Log an informational message through the cocotb logger tree."""
+    """Registra uma mensagem informativa na árvore de logs do cocotb.
+
+    Parameters
+    ----------
+    message : str
+        Texto a registrar.
+    """
     _LOG.info("%s", message)
 
 
 def check_equal(
     actual: object, expected: object, message: object = ""
 ) -> None:
-    """Raise AssertionError when actual differs from expected.
+    """Levanta AssertionError quando actual difere de expected.
 
-    The message may be any value (a tuple of the inputs, for example);
-    it is only formatted into the failure text.
+    A mensagem pode ser qualquer valor (uma tupla das entradas, por
+    exemplo); ela só é formatada no texto da falha.
+
+    Parameters
+    ----------
+    actual : object
+        Valor obtido.
+    expected : object
+        Valor esperado.
+    message : object
+        Contexto exibido na falha.
+
+    Raises
+    ------
+    AssertionError
+        Se ``actual`` for diferente de ``expected``.
     """
     if actual != expected:
         raise AssertionError(f"{actual!r} != {expected!r}: {message}")
 
 
 def check_true(condition: object, message: object = "") -> None:
-    """Raise AssertionError when condition is false."""
+    """Levanta AssertionError quando a condição é falsa.
+
+    Parameters
+    ----------
+    condition : object
+        Condição que deve ser verdadeira.
+    message : object
+        Contexto exibido na falha.
+
+    Raises
+    ------
+    AssertionError
+        Se ``condition`` for falsa.
+    """
     if not condition:
         raise AssertionError(message)
 
 
 def pseudo_random(seed, count, bits):
-    """Return count deterministic integers of the given bit width.
+    """Devolve count inteiros determinísticos da largura dada.
 
-    A xorshift64 generator, so the vectors are reproducible without
-    pulling in a cryptographically unsuitable `random` generator.
+    Usa um gerador xorshift64, de modo que os vetores são
+    reproduzíveis sem recorrer ao gerador `random`, inadequado
+    criptograficamente.
+
+    Parameters
+    ----------
+    seed : int
+        Semente inicial; zero vira 1.
+    count : int
+        Quantidade de valores gerados.
+    bits : int
+        Largura em bits de cada valor.
+
+    Returns
+    -------
+    list[int]
+        Valores gerados.
     """
     state = seed or 1
     mask64 = (1 << 64) - 1
@@ -46,14 +94,30 @@ def pseudo_random(seed, count, bits):
 
 
 class Prng:
-    """Deterministic xorshift64 generator for reproducible stimuli."""
+    """Gerador xorshift64 determinístico para estímulos reproduzíveis.
+
+    Parameters
+    ----------
+    seed : int
+        Semente que inicia a sequência.
+    """
 
     def __init__(self, seed):
-        """Start the sequence from a seed."""
         self.state = (seed & ((1 << 64) - 1)) or 1
 
     def getrandbits(self, bits):
-        """Return an integer of the given bit width."""
+        """Devolve um inteiro da largura em bits dada.
+
+        Parameters
+        ----------
+        bits : int
+            Largura em bits do valor.
+
+        Returns
+        -------
+        int
+            Valor pseudoaleatório.
+        """
         mask64 = (1 << 64) - 1
         self.state ^= (self.state << 13) & mask64
         self.state ^= self.state >> 7
@@ -61,15 +125,52 @@ class Prng:
         return (self.state >> (64 - bits)) if bits else 0
 
     def randrange(self, start, stop=None):
-        """Return an integer in [start, stop), or [0, start)."""
+        """Devolve um inteiro em [start, stop), ou em [0, start).
+
+        Parameters
+        ----------
+        start : int
+            Início do intervalo, ou o limite se ``stop`` for None.
+        stop : int | None
+            Fim exclusivo do intervalo.
+
+        Returns
+        -------
+        int
+            Valor pseudoaleatório no intervalo.
+        """
         if stop is None:
             start, stop = 0, start
         return start + self.getrandbits(32) % (stop - start)
 
     def randint(self, low, high):
-        """Return an integer in [low, high]."""
+        """Devolve um inteiro em [low, high].
+
+        Parameters
+        ----------
+        low : int
+            Limite inferior, inclusivo.
+        high : int
+            Limite superior, inclusivo.
+
+        Returns
+        -------
+        int
+            Valor pseudoaleatório no intervalo.
+        """
         return self.randrange(low, high + 1)
 
     def choice(self, sequence):
-        """Return one element of the sequence."""
+        """Devolve um elemento da sequência.
+
+        Parameters
+        ----------
+        sequence : Sequence
+            Sequência não vazia da qual sortear.
+
+        Returns
+        -------
+        object
+            Elemento sorteado.
+        """
         return sequence[self.randrange(len(sequence))]

@@ -18,7 +18,22 @@ OPEXIMM_B = 0b101
 
 # === Helpers ===
 def sext(val, bits, width=32):
-    """Sign-extend de 'bits' para 'width' bits."""
+    """Estenda o sinal de 'bits' para 'width' bits.
+
+    Parameters
+    ----------
+    val : int
+        Valor a estender.
+    bits : int
+        Largura de origem em bits.
+    width : int
+        Largura de destino em bits.
+
+    Returns
+    -------
+    int
+        Valor com o sinal estendido, sem sinal em 'width' bits.
+    """
     mask = (1 << bits) - 1
     val &= mask
     if val & (1 << (bits - 1)):
@@ -27,13 +42,42 @@ def sext(val, bits, width=32):
 
 
 def zext(val, bits, _width=32):
-    """Zero-extend de 'bits' para 'width' bits."""
+    """Estenda com zeros de 'bits' para 'width' bits.
+
+    Parameters
+    ----------
+    val : int
+        Valor a estender.
+    bits : int
+        Largura de origem em bits.
+    _width : int
+        Largura de destino em bits (não usada).
+
+    Returns
+    -------
+    int
+        Valor com os 'bits' baixos de val.
+    """
     mask = (1 << bits) - 1
     return val & mask
 
 
 async def apply_and_check(dut, op, inp, expected, name):
-    """Executa apply and check."""
+    """Aplique a entrada e confira o imediato estendido.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Dispositivo sob teste.
+    op : int
+        Código do tipo de imediato.
+    inp : int
+        Campos da instrução aplicados na entrada.
+    expected : int
+        Imediato esperado.
+    name : str
+        Nome do caso, usado nas mensagens.
+    """
     dut.i_instr.value = inp & ((1 << len(dut.i_instr)) - 1)
     dut.i_op.value = op
     await Timer(1, "ns")

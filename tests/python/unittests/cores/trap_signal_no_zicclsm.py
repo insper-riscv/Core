@@ -1,13 +1,13 @@
-"""Testes do modulo.
+"""Testes do sinal de trap sem Zicsr e sem Zicclsm.
 
-Without Zicsr and without Zicclsm the core has no CSRs and does not run
-a misaligned access.
+Sem Zicsr e sem Zicclsm, o núcleo não tem CSRs e não executa um acesso
+desalinhado.
 
-Every misaligned load and store to the main memory raises o_trap for one
-cycle with the cause of the access (4 for a load, 6 for a store) and the
-PC of the instruction, like ECALL does with cause 11. The instruction
-has no effect: no register is written and nothing reaches the memory. An
-aligned access in the same program still works.
+Todo load e store desalinhado à memória principal levanta o_trap por um
+ciclo com a causa do acesso (4 para load, 6 para store) e o PC da
+instrução, como o ECALL faz com a causa 11. A instrução não tem efeito:
+nenhum registrador é escrito e nada chega à memória. Um acesso alinhado
+no mesmo programa continua funcionando.
 """
 
 import cocotb
@@ -30,14 +30,44 @@ LOAD, STORE = 0x03, 0x23
 
 
 def lh(rd, rs1, imm):
-    """Executa lh."""
+    """Monte a instrução lh.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         ((imm & 0xFFF) << 20) | (rs1 << 15) | (0b001 << 12) | (rd << 7) | LOAD
     )
 
 
 def sh(rs2, rs1, imm):
-    """Executa sh."""
+    """Monte a instrução sh.
+
+    Parameters
+    ----------
+    rs2 : int
+        Registrador com o dado.
+    rs1 : int
+        Registrador de base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         ((imm >> 5 & 0x7F) << 25)
         | (rs2 << 20)
@@ -49,7 +79,13 @@ def sh(rs2, rs1, imm):
 
 
 def build():
-    """Executa build."""
+    """Monte o programa de teste.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa.
+    """
     return [
         NOP,
         addi(24, 0, SENTINEL),
@@ -71,16 +107,22 @@ EXPECTED = [(3 * 4, 4), (4 * 4, 6), (5 * 4, 4), (6 * 4, 6), (7 * 4, 11)]
 
 @cocotb.test()
 async def test_misaligned_access_in_ram_traps_without_effect(dut):
-    """Verifica misaligned access in ram traps without effect.
+    """Verifica que acesso desalinhado na RAM gera trap sem efeito.
 
-    Each misaligned access and the ECALL raise o_trap once with the
-    right cause, and change nothing.
+    Cada acesso desalinhado e o ECALL levantam o_trap uma vez com a
+    causa certa e não mudam nada.
     """
     seen = []
     cycles = [0]
 
     def watch(dut):
-        """Executa watch."""
+        """Observe o_trap e registre o PC e a causa de cada trap.
+
+        Parameters
+        ----------
+        dut : cocotb.handle.SimHandleBase
+            Dispositivo sob teste.
+        """
         trap = int(dut.o_trap.value)
         cycles[0] += 1
         if trap and cycles[0] > MIN_TRAP_CYCLE:

@@ -1,12 +1,11 @@
-"""Testes do modulo.
+"""Testes da extensão Zimop no núcleo.
 
-Zimop on the core: the 32 mop.r.n and the 8 mop.rr.n write zero to rd
-and never trap.
+Os 32 mop.r.n e os 8 mop.rr.n escrevem zero em rd e nunca geram trap.
 
-Each encoding runs with a destination that holds a nonzero value, a
-source that is nonzero, rd = rs1 on some and rd = x0 on others. The
-result is stored right after the instruction (forwarding from the
-instruction), and a handler counts any exception.
+Cada codificação roda com um destino que guarda um valor não nulo, uma
+fonte não nula, rd = rs1 em algumas e rd = x0 em outras. O resultado é
+gravado logo após a instrução (encaminhamento da própria instrução), e
+um tratador conta qualquer exceção.
 """
 
 import cocotb
@@ -47,7 +46,18 @@ MOP_R_COUNT = 32
 
 
 def _case(i):
-    """Return rd and rs1 of the i-th encoding."""
+    """Devolva rd e rs1 da i-ésima codificação.
+
+    Parameters
+    ----------
+    i : int
+        Índice da codificação.
+
+    Returns
+    -------
+    tuple[int, int]
+        Registrador de destino e de origem.
+    """
     rd = FIRST_DEST + (i % 6)
     rs1 = 5
     if i % 4 == 1:
@@ -58,7 +68,13 @@ def _case(i):
 
 
 def _prologue():
-    """Return the setup: trap vector, source value and RAM pointer."""
+    """Devolva a preparação: vetor de trap, fonte e ponteiro da RAM.
+
+    Returns
+    -------
+    list[int]
+        Palavras do prólogo.
+    """
     return [
         NOP,
         lui(7, RAM_BASE >> 12),
@@ -70,7 +86,18 @@ def _prologue():
 
 
 def _encoding(i):
-    """Return the instructions that run the i-th encoding."""
+    """Devolva as instruções que executam a i-ésima codificação.
+
+    Parameters
+    ----------
+    i : int
+        Índice da codificação.
+
+    Returns
+    -------
+    list[int]
+        Palavras das instruções.
+    """
     rd, rs1 = _case(i)
     code = []
     if rd:
@@ -89,7 +116,13 @@ def _encoding(i):
 
 
 def _handler():
-    """Return the handler: count the exception and skip the word."""
+    """Devolva o handler: conta a exceção e pula a palavra.
+
+    Returns
+    -------
+    list[int]
+        Palavras do handler.
+    """
     return [
         addi(12, 12, 1),
         csrrs(10, MEPC, 0),
@@ -100,7 +133,13 @@ def _handler():
 
 
 def build():
-    """Build the program that runs the 40 encodings."""
+    """Monte o programa que executa as 40 codificações.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa.
+    """
     program = _prologue()
     for i in range(ENCODINGS):
         program += _encoding(i)
@@ -117,10 +156,10 @@ def build():
 
 @cocotb.test()
 async def test_zimop_writes_zero_without_trapping(dut):
-    """Verifica zimop writes zero without trapping.
+    """Verifica que o Zimop escreve zero sem gerar trap.
 
-    Every destination reads zero, x0 stays zero and forwards zero, and
-    the exception count stays zero.
+    Todo destino lê zero, x0 continua zero e encaminha zero, e a
+    contagem de exceções continua zero.
     """
     ram = await run_program(dut, build(), max_cycles=6000)
     check_equal(ram.get(RAM_BASE + COUNT_OFFSET), 0, "an exception")

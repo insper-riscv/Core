@@ -1,7 +1,6 @@
-"""Testes do modulo.
+"""Testes do módulo non_restoring_divider_rv32.
 
-non_restoring_divider_rv32: DIV, DIVU, REM and REMU as the RISC-V ISA
-defines them.
+DIV, DIVU, REM e REMU como a ISA RISC-V os define.
 """
 
 import cocotb
@@ -30,7 +29,22 @@ def _signed(value):
 
 
 def expected(dividend, divisor, unsigned):
-    """Quotient and remainder of the ISA, as 32-bit patterns."""
+    """Calcula quociente e resto da ISA, como padrões de 32 bits.
+
+    Parameters
+    ----------
+    dividend : int
+        Dividendo, como padrão de 32 bits.
+    divisor : int
+        Divisor, como padrão de 32 bits.
+    unsigned : bool
+        Verdadeiro para DIVU/REMU, falso para DIV/REM.
+
+    Returns
+    -------
+    tuple[int, int]
+        Quociente e resto esperados.
+    """
     if divisor == 0:
         return MASK, dividend
     if unsigned:
@@ -45,9 +59,30 @@ def expected(dividend, divisor, unsigned):
 
 
 async def divide(dut, dividend, divisor, unsigned):
-    """Executa divide.
+    """Executa uma divisão e espera o fim.
 
-    Run one division and return (quotient, remainder) when done rises.
+    Devolve (quociente, resto) quando ``o_done`` sobe.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Módulo sob teste.
+    dividend : int
+        Dividendo aplicado em ``i_dividend``.
+    divisor : int
+        Divisor aplicado em ``i_divisor``.
+    unsigned : bool
+        Verdadeiro para divisão sem sinal.
+
+    Returns
+    -------
+    tuple[int, int]
+        Quociente e resto lidos das saídas.
+
+    Raises
+    ------
+    AssertionError
+        Se ``o_done`` não subir em ``TIMEOUT_CYCLES`` ciclos.
     """
     dut.i_dividend.value = dividend
     dut.i_divisor.value = divisor
@@ -60,8 +95,8 @@ async def divide(dut, dividend, divisor, unsigned):
         await Timer(1, unit="ns")
         if int(dut.o_done.value):
             result = int(dut.o_quotient.value), int(dut.o_remainder.value)
-            # one idle cycle with start low releases the unit for the
-            # next division
+            # um ciclo ocioso com start em zero libera a unidade para
+            # a próxima divisão
             await RisingEdge(dut.i_clk)
             return result
     raise AssertionError(f"no done after {TIMEOUT_CYCLES} cycles")
@@ -96,10 +131,10 @@ async def _check(dut, pairs, unsigned):
 
 @cocotb.test()
 async def test_unsigned_edges(dut):
-    """Verifica unsigned edges.
+    """Verifica os valores de borda sem sinal.
 
-    DIVU and REMU on every pair of edge values, including divisors above
-    2**31.
+    DIVU e REMU em todo par de valores de borda, incluindo divisores
+    acima de 2**31.
     """
     await _reset(dut)
     await _check(dut, [(a, b) for a in EDGES for b in EDGES], unsigned=True)
@@ -107,9 +142,9 @@ async def test_unsigned_edges(dut):
 
 @cocotb.test()
 async def test_signed_edges(dut):
-    """Verifica signed edges.
+    """Verifica os valores de borda com sinal.
 
-    DIV and REM on every pair of edge values, including -2**31 / -1 and
+    DIV e REM em todo par de valores de borda, incluindo -2**31 / -1 e
     x / 0.
     """
     await _reset(dut)
@@ -118,7 +153,7 @@ async def test_signed_edges(dut):
 
 @cocotb.test()
 async def test_random(dut):
-    """Random operands, in both modes."""
+    """Verifica operandos aleatórios, nos dois modos."""
     await _reset(dut)
     rng = Prng(20261023)
     pairs = [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(60)]

@@ -1,13 +1,13 @@
-"""Testes do modulo.
+"""Testes de loads e stores que cruzam o limite de palavra.
 
-Word-crossing loads and stores run in the RAM and in the SDRAM, whatever
-the latency of the slave.
+Os acessos rodam na RAM e na SDRAM, qualquer que seja a latência do
+escravo.
 
-LW and LH, LHU, SW and SH at every offset of the first and of the second
-word of a buffer run on the core and the result is compared with a byte-
-level model: the loads against the value the model reads, the stores
-against the three words of the buffer after the access. The core has no
-Zicsr, so a trap would show on o_trap and the test fails.
+LW e LH, LHU, SW e SH em cada deslocamento da primeira e da segunda
+palavra de um buffer rodam no núcleo, e o resultado é comparado com um
+modelo em nível de byte: os loads contra o valor que o modelo lê, os
+stores contra as três palavras do buffer depois do acesso. O núcleo não
+tem Zicsr, então um trap apareceria em o_trap e o teste falharia.
 """
 
 import cocotb
@@ -57,12 +57,19 @@ def _read(memory, address, size, signed):
 
 
 class _Builder:
-    """Assemble the program and the result expected in each slot."""
+    """Monta o programa e o resultado esperado em cada slot.
+
+    Inicia o programa, com o buffer na região dada.
+
+    Parameters
+    ----------
+    region : str
+        Região do buffer, ``"ram"`` ou ``"sdram"``.
+    """
 
     base_reg = 8
 
     def __init__(self, region):
-        """Start the program, with the buffer in the given region."""
         self.program = [NOP, lui(7, RAM_BASE >> 12)]
         if region == "ram":
             self.program += [addi(self.base_reg, 7, BUFFER_OFFSET)]
@@ -73,14 +80,25 @@ class _Builder:
         self.slots = 0
 
     def result_slot(self, value):
-        """Reserve the next result slot and return its offset."""
+        """Reserva o próximo slot de resultado e devolve o deslocamento.
+
+        Parameters
+        ----------
+        value : int
+            Valor esperado no slot.
+
+        Returns
+        -------
+        int
+            Deslocamento do slot a partir de RAM_BASE.
+        """
         address = RAM_BASE + SLOT_BASE + 4 * self.slots
         self.expected[address] = value
         self.slots += 1
         return SLOT_BASE + 4 * (self.slots - 1)
 
     def reset_buffer(self):
-        """Store the initial words of the buffer."""
+        """Grava as palavras iniciais do buffer."""
         for i, word in enumerate(WORDS):
             self.program += [
                 *load_constant(12, word),
@@ -88,7 +106,7 @@ class _Builder:
             ]
 
     def loads(self):
-        """Read every misaligned address with LW, LH and LHU."""
+        """Lê cada endereço desalinhado com LW, LH e LHU."""
         memory = _bytes(WORDS)
         for encode, size, signed in (
             (lw, 4, True),
@@ -105,7 +123,7 @@ class _Builder:
                     ]
 
     def stores(self):
-        """Store at every misaligned address with SW and SH."""
+        """Grava em cada endereço desalinhado com SW e SH."""
         for encode, size in ((sw, 4), (sh, 2)):
             for base in BASES:
                 for offset in OFFSETS:
@@ -129,7 +147,18 @@ class _Builder:
 
 
 def _build(region):
-    """Return the program and the expected result of every slot."""
+    """Devolve o programa e o resultado esperado de cada slot.
+
+    Parameters
+    ----------
+    region : str
+        Região do buffer, ``"ram"`` ou ``"sdram"``.
+
+    Returns
+    -------
+    tuple[list[int], dict[int, int]]
+        Palavras do programa e valor esperado por endereço.
+    """
     builder = _Builder(region)
     builder.reset_buffer()
     builder.loads()
@@ -147,10 +176,10 @@ async def _run(dut, region, stall_for=None):
     trapped, cycles = [], [0]
 
     def watch(d):
-        """Executa watch."""
+        """Conta ciclos e registra um trap depois dos primeiros."""
         cycles[0] += 1
-        # The first fetch answers with an empty word before the program
-        # memory has been read.
+        # A primeira busca responde com uma palavra vazia antes de a
+        # memória de programa ser lida.
         if cycles[0] > MIN_TRAP_CYCLE and int(d.o_trap.value):
             trapped.append(cycles[0])
 
@@ -173,21 +202,21 @@ async def _run(dut, region, stall_for=None):
 
 @cocotb.test()
 async def test_ram(dut):
-    """Every case in the internal RAM."""
+    """Todos os casos na RAM interna."""
     await _run(dut, "ram")
 
 
 @cocotb.test()
 async def test_sdram_without_stall(dut):
-    """Every case in the SDRAM, the slave ready in the same cycle."""
+    """Todos os casos na SDRAM, com o escravo pronto no mesmo ciclo."""
     await _run(dut, "sdram", lambda _n: 0)
 
 
 @cocotb.test()
 async def test_sdram_with_stalls(dut):
-    """Verifica sdram with stalls.
+    """Verifica a SDRAM com stalls.
 
-    Every case in the SDRAM with one to five stall cycles per access.
+    Todos os casos na SDRAM com um a cinco ciclos de stall por acesso.
     """
     generator = Prng(7)
     await _run(dut, "sdram", lambda _n: generator.randint(1, 5))

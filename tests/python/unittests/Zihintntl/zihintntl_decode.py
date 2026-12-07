@@ -1,8 +1,8 @@
-"""Testes do modulo.
+"""Testes do zihintntl_decode.
 
-zihintntl_decode: a extensao Zihintntl reivindica as quatro dicas
-ntl.p1, ntl.pall, ntl.s1 e ntl.all (ADD com rd = rs1 = x0 e rs2 de x2
-a x5) e nenhuma outra palavra.
+A extensão Zihintntl reivindica as quatro dicas ntl.p1, ntl.pall,
+ntl.s1 e ntl.all (ADD com rd = rs1 = x0 e rs2 de x2 a x5) e nenhuma
+outra palavra.
 """
 
 import cocotb
@@ -22,7 +22,22 @@ NTL_WORDS = {
 
 
 def add_word(rd, rs1, rs2):
-    """Encode an ADD word."""
+    """Codifica uma palavra ADD.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (rs2 << 20) | (rs1 << 15) | (rd << 7) | OP
 
 
@@ -34,9 +49,9 @@ async def _is_hint(dut, instr):
 
 @cocotb.test()
 async def test_manual_reference_encodings(dut):
-    """Verifica manual reference encodings.
+    """Verifica as codificações de referência do manual.
 
-    The four hints have the words the manual gives.
+    As quatro dicas têm as palavras que o manual dá.
     """
     for name, word in NTL_WORDS.items():
         check_equal(add_word(0, 0, (word >> 20) & 31), word, name)
@@ -45,9 +60,9 @@ async def test_manual_reference_encodings(dut):
 
 @cocotb.test()
 async def test_claims_only_rs2_two_to_five(dut):
-    """Verifica claims only rs2 two to five.
+    """Verifica que só rs2 de dois a cinco é reivindicado.
 
-    Every other rs2 leaves the ADD alone.
+    Todo outro rs2 deixa o ADD em paz.
     """
     for rs2 in range(32):
         want = 1 if FIRST_RS2 <= rs2 <= LAST_RS2 else 0
@@ -57,10 +72,10 @@ async def test_claims_only_rs2_two_to_five(dut):
 
 @cocotb.test()
 async def test_leaves_everything_else_alone(dut):
-    """Verifica leaves everything else alone.
+    """Verifica que todo o resto é deixado em paz.
 
-    A nonzero rd or rs1, another funct3 or funct7, or another opcode
-    drops the claim.
+    Um rd ou rs1 não nulo, outro funct3 ou funct7, ou outro opcode
+    desfaz a reivindicação.
     """
     base = NTL_WORDS["ntl.p1"]
     for bit in (*range(7, 20), *range(25, 32), *range(0, 7)):

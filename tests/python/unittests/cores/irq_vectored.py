@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes do módulo irq_vectored.
 
 mtvec no modo vetorado: a interrupção de causa c vai a BASE + 4 x c
 (software em 12, timer em 28, externa em 44), e toda exceção síncrona
@@ -57,7 +57,20 @@ IRQ_ORDER = [11, 3, 7]
 
 
 def irq_handler(ident, ack):
-    """Entrada de interrupção: registra, reconhece a linha e retorna."""
+    """Monta a entrada de interrupção: registra, reconhece e retorna.
+
+    Parameters
+    ----------
+    ident : int
+        Identificador gravado no log para esta interrupção.
+    ack : int
+        Deslocamento do registrador de reconhecimento da linha.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ident),
         sw(29, 28, 0),
@@ -71,7 +84,13 @@ def irq_handler(ident, ack):
 
 
 def exception_handler():
-    """Entrada de exceção: registra, pula a instrução e retorna."""
+    """Monta a entrada de exceção: registra, pula a instrução e retorna.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ID_EXCEPTION),
         sw(29, 28, 0),
@@ -86,7 +105,13 @@ def exception_handler():
 
 
 def bad_handler():
-    """Entrada que nenhum trap deve alcançar."""
+    """Monta a entrada que nenhum trap deve alcançar.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ID_BAD),
         sw(29, 28, 0),
@@ -99,7 +124,20 @@ def bad_handler():
 
 
 def build(seed, groups=90):
-    """Monta o programa, a tabela de vetores e os tratadores."""
+    """Monta o programa de teste.
+
+    Parameters
+    ----------
+    seed : int
+        Semente do gerador pseudoaleatório que sorteia os grupos.
+    groups : int
+        Número de grupos de instruções emitidos.
+
+    Returns
+    -------
+    Program
+        Programa montado.
+    """
     prog = Program(0)
     prog.emit(NOP)
     for word in load_immediate(5, TABLE | 1):
@@ -127,7 +165,18 @@ def build(seed, groups=90):
 
 
 def memory_image(prog):
-    """Imagem de memória: programa, tabela de vetores e tratadores."""
+    """Monta a imagem de memória: programa, vetores e tratadores.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa de teste já montado.
+
+    Returns
+    -------
+    dict[int, int]
+        Mapa de endereço para palavra de instrução.
+    """
     imem = {4 * i: word for i, word in enumerate(prog.words)}
     entries: dict[int | str, list[int]] = {0: exception_handler()}
     entries.update({c: irq_handler(c, ACK_OFFSET[c]) for c in SLOTS})

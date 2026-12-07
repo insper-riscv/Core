@@ -1,9 +1,9 @@
-"""Testes do modulo.
+"""Testes do módulo hpm_counter_bank.
 
-hpm_counter_bank: the event counters of Zihpm, for any number of real
-counters (hpm_counters) and any counter width (hpm_width). The generics
-come from the entry of tests.json, so the same checks run on every
-configuration.
+Cobre os contadores de eventos do Zihpm, para qualquer número de
+contadores reais (hpm_counters) e qualquer largura de contador
+(hpm_width). Os generics vêm da entrada do tests.json, de modo que as
+mesmas checagens rodam em toda configuração.
 """
 
 from typing import NamedTuple
@@ -23,7 +23,19 @@ PAIR = 2
 
 
 class Access(NamedTuple):
-    """One CSR access presented to the bank."""
+    """Acesso a CSR apresentado ao banco.
+
+    Parameters
+    ----------
+    kind : str | None
+        Registrador acessado: "event", "lo", "hi" ou "inhibit".
+    idx : int
+        Índice do contador acessado.
+    we : int
+        Habilitação de escrita (1 escreve, 0 só lê).
+    wdata : int
+        Dado a escrever quando ``we`` vale 1.
+    """
 
     kind: str | None = None
     idx: int = 0
@@ -31,7 +43,13 @@ class Access(NamedTuple):
     wdata: int = 0
 
     def address(self):
-        """Return the index of the access (mcountinhibit is index 0)."""
+        """Devolve o índice do acesso (mcountinhibit é o índice 0).
+
+        Returns
+        -------
+        int
+            Índice do contador, ou 0 no acesso a mcountinhibit.
+        """
         return 0 if self.kind == "inhibit" else self.idx
 
 
@@ -39,10 +57,17 @@ IDLE = Access()
 
 
 class Model:
-    """Reference model of the bank: what a program must read."""
+    """Modelo de referência do banco: o que um programa deve ler.
+
+    Parameters
+    ----------
+    counters : int
+        Número de contadores reais do banco (hpm_counters).
+    width : int
+        Largura de cada contador em bits (hpm_width).
+    """
 
     def __init__(self, counters, width):
-        """Start every register at its reset value."""
         self.real = counters if width else 0
         self.lo_mask = (1 << min(width, WIDE)) - 1
         self.hi_mask = (1 << max(width - WIDE, 0)) - 1
@@ -52,11 +77,35 @@ class Model:
         self.hi = [0] * 32
 
     def is_real(self, idx):
-        """Tell whether the index has a counter."""
+        """Diz se o índice tem um contador.
+
+        Parameters
+        ----------
+        idx : int
+            Índice a consultar.
+
+        Returns
+        -------
+        bool
+            Verdadeiro se o índice corresponde a um contador real.
+        """
         return FIRST <= idx < FIRST + self.real
 
     def read(self, kind, idx):
-        """Return the word the bank must show."""
+        """Devolve a palavra que o banco deve mostrar.
+
+        Parameters
+        ----------
+        kind : str
+            Registrador lido: "event", "lo", "hi" ou "inhibit".
+        idx : int
+            Índice do contador lido.
+
+        Returns
+        -------
+        int
+            Valor esperado na saída de leitura.
+        """
         if kind == "inhibit":
             word = 0
             for index in range(FIRST, FIRST + self.real):
@@ -71,7 +120,15 @@ class Model:
         }[kind][idx]
 
     def clock(self, events, access):
-        """Advance one clock edge with the inputs given."""
+        """Avança uma borda de clock com as entradas dadas.
+
+        Parameters
+        ----------
+        events : int
+            Vetor de eventos apresentado nesta borda.
+        access : Access
+            Acesso a CSR apresentado nesta borda.
+        """
         valid = events & TABLE_MASK
         for index in range(FIRST, FIRST + self.real):
             inc = (valid >> self.code[index]) & 1 and not self.inhibit[index]
@@ -81,7 +138,7 @@ class Model:
                 self.inhibit[index] = (access.wdata >> index) & 1
 
     def _step(self, index, inc, access):
-        """Advance one counter; a write beats the increment."""
+        """Avança um contador; a escrita vence o incremento."""
         kind, wdata = access.kind, access.wdata
         hit = access.we and access.address() == index
         lo, hi = self.lo[index], self.hi[index]
@@ -100,7 +157,7 @@ class Model:
 
 
 def _generics(dut):
-    """Return (hpm_counters, hpm_width) of the instance under test."""
+    """Devolve (hpm_counters, hpm_width) da instância sob teste."""
     return int(dut.hpm_counters.value), int(dut.hpm_width.value)
 
 
@@ -115,7 +172,7 @@ async def _reset(dut):
 
 
 async def _drive(dut, access, events):
-    """Present one access and the events, without clocking."""
+    """Apresenta um acesso e os eventos, sem gerar clock."""
     kind = access.kind
     dut.i_idx.value = access.address()
     dut.i_sel_inhibit.value = int(kind == "inhibit")
@@ -129,7 +186,22 @@ async def _drive(dut, access, events):
 
 
 async def cycle(dut, access=IDLE, events=0):
-    """Run one clock with an access; return the word read before it."""
+    """Roda um clock com um acesso e devolve a palavra lida antes dele.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    access : Access
+        Acesso a CSR apresentado neste clock.
+    events : int
+        Vetor de eventos apresentado neste clock.
+
+    Returns
+    -------
+    int
+        Valor de o_rdata antes da borda de subida.
+    """
     await _drive(dut, access, events)
     seen = int(dut.o_rdata.value)
     await RisingEdge(dut.i_clk)
@@ -138,17 +210,54 @@ async def cycle(dut, access=IDLE, events=0):
 
 
 async def read(dut, kind, idx):
-    """Read one register."""
+    """Lê um registrador.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    kind : str
+        Registrador lido: "event", "lo", "hi" ou "inhibit".
+    idx : int
+        Índice do contador lido.
+
+    Returns
+    -------
+    int
+        Palavra lida.
+    """
     return await cycle(dut, Access(kind, idx))
 
 
 async def write(dut, kind, idx, value):
-    """Write one register."""
+    """Escreve um registrador.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    kind : str
+        Registrador escrito: "event", "lo", "hi" ou "inhibit".
+    idx : int
+        Índice do contador escrito.
+    value : int
+        Valor escrito.
+    """
     await cycle(dut, Access(kind, idx, 1, value))
 
 
 async def wait_clocks(dut, count, events=0):
-    """Hold the events for a number of clocks."""
+    """Mantém os eventos por alguns clocks.
+
+    Parameters
+    ----------
+    dut : cocotb.handle.SimHandleBase
+        Instância sob teste.
+    count : int
+        Número de clocks.
+    events : int
+        Vetor de eventos mantido durante a espera.
+    """
     for _ in range(count):
         await cycle(dut, events=events)
 
@@ -160,7 +269,7 @@ def _real_indices(dut):
 
 @cocotb.test()
 async def test_reset_state_reads_zero_everywhere(dut):
-    """Verifica reset state reads zero everywhere."""
+    """Verifica que o estado de reset lê zero em todo lugar."""
     await _reset(dut)
     for idx in range(32):
         for kind in ("event", "lo", "hi"):
@@ -170,7 +279,7 @@ async def test_reset_state_reads_zero_everywhere(dut):
 
 @cocotb.test()
 async def test_each_real_index_counts_the_event_it_selects(dut):
-    """Verifica each real index counts the event it selects."""
+    """Verifica que cada índice real conta o evento que seleciona."""
     await _reset(dut)
     real = list(_real_indices(dut))
     for position, idx in enumerate(real):
@@ -181,13 +290,13 @@ async def test_each_real_index_counts_the_event_it_selects(dut):
     _, width = _generics(dut)
     mask = (1 << min(width, WIDE)) - 1
     for idx in real:
-        # every counter saw three pulses of its own code and no others
+        # cada contador viu três pulsos do próprio código e mais nenhum
         check_equal(await read(dut, "lo", idx), 3 & mask, idx)
 
 
 @cocotb.test()
 async def test_a_counter_ignores_the_other_events(dut):
-    """Verifica a counter ignores the other events."""
+    """Verifica que um contador ignora os outros eventos."""
     await _reset(dut)
     real = list(_real_indices(dut))
     if not real:
@@ -204,7 +313,7 @@ async def test_a_counter_ignores_the_other_events(dut):
 
 @cocotb.test()
 async def test_codes_outside_the_table_and_code_zero_count_nothing(dut):
-    """Verifica codes outside the table and code zero count nothing."""
+    """Verifica que códigos fora da tabela e zero não contam."""
     await _reset(dut)
     real = list(_real_indices(dut))
     for code in (0, 10, 11, 15):
@@ -217,7 +326,7 @@ async def test_codes_outside_the_table_and_code_zero_count_nothing(dut):
 
 @cocotb.test()
 async def test_indices_without_a_counter_read_zero_and_ignore_writes(dut):
-    """Verifica indices without a counter read zero, ignore writes."""
+    """Verifica que índices sem contador leem zero e ignoram escrita."""
     await _reset(dut)
     real = set(_real_indices(dut))
     absent = [idx for idx in range(32) if idx not in real]
@@ -234,7 +343,7 @@ async def test_indices_without_a_counter_read_zero_and_ignore_writes(dut):
 
 @cocotb.test()
 async def test_inhibit_bit_stops_only_its_counter(dut):
-    """Verifica inhibit bit stops only its counter."""
+    """Verifica que o bit de inibição para só o seu contador."""
     await _reset(dut)
     real = list(_real_indices(dut))
     if len(real) < PAIR:
@@ -254,7 +363,7 @@ async def test_inhibit_bit_stops_only_its_counter(dut):
 
 @cocotb.test()
 async def test_an_explicit_write_beats_the_increment(dut):
-    """Verifica an explicit write beats the increment."""
+    """Verifica que uma escrita explícita vence o incremento."""
     await _reset(dut)
     real = list(_real_indices(dut))
     if not real:
@@ -271,7 +380,7 @@ async def test_an_explicit_write_beats_the_increment(dut):
 
 @cocotb.test()
 async def test_the_high_half_advances_on_the_carry(dut):
-    """Verifica the high half advances on the carry."""
+    """Verifica que a metade alta avança com o vai-um."""
     await _reset(dut)
     real = list(_real_indices(dut))
     if not real:
@@ -283,14 +392,14 @@ async def test_the_high_half_advances_on_the_carry(dut):
     await write(dut, "event", idx, 2)
     await write(dut, "lo", idx, lo_mask - 1)
     await wait_clocks(dut, 3, events=1 << 2)
-    # the carry lands one clock later, the read already shows it
+    # o vai-um chega um clock depois, mas a leitura já o mostra
     check_equal(await read(dut, "lo", idx), 1 & lo_mask)
     check_equal(await read(dut, "hi", idx), 1 & hi_mask)
 
 
 @cocotb.test()
 async def test_the_width_truncates_what_is_written(dut):
-    """Verifica the width truncates what is written."""
+    """Verifica que a largura trunca o que é escrito."""
     await _reset(dut)
     _, width = _generics(dut)
     for idx in _real_indices(dut):
@@ -306,7 +415,7 @@ async def test_the_width_truncates_what_is_written(dut):
 
 @cocotb.test()
 async def test_the_event_selector_keeps_four_bits(dut):
-    """Verifica the event selector keeps four bits."""
+    """Verifica que o seletor de evento guarda quatro bits."""
     await _reset(dut)
     for idx in _real_indices(dut):
         await write(dut, "event", idx, 0xFFFFFFF9)
@@ -315,7 +424,7 @@ async def test_the_event_selector_keeps_four_bits(dut):
 
 @cocotb.test()
 async def test_random_traffic_matches_the_model(dut):
-    """Verifica random traffic matches the model."""
+    """Verifica que o tráfego aleatório bate com o modelo."""
     await _reset(dut)
     counters, width = _generics(dut)
     model = Model(counters, width)
