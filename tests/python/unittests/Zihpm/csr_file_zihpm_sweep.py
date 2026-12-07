@@ -1,15 +1,15 @@
-"""Testes do modulo.
+"""Testes do csr_file com Zihpm sobre os 29 índices.
 
-csr_file with Zihpm over the 29 indices: every address of the five
-ranges exists, the real counters count the event they select, the
-indices past hpm_counters read zero and ignore writes, mcountinhibit
-has one bit per real counter, and the width truncates the counters. The
-generics come from the entry of tests.json.
+Todo endereço das cinco faixas existe, os contadores reais contam o
+evento que selecionam, os índices além de hpm_counters leem zero e
+ignoram escritas, mcountinhibit tem um bit por contador real e a
+largura trunca os contadores. Os generics vêm da entrada do tests.json.
 """
 
 import cocotb
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicntr.csr_file_zihpm import (
     access,
     pulses,
@@ -26,19 +26,32 @@ INDICES = range(3, 32)
 MASK32 = 0xFFFFFFFF
 
 
-def _generics(dut):
-    """Return (hpm_counters, hpm_width) of the instance under test."""
+def _generics(dut: Dut) -> tuple[int, int]:
+    """Devolve (hpm_counters, hpm_width) da instância sob teste.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[int, int]
+        Número de contadores e largura de cada um.
+    """
     return int(dut.hpm_counters.value), int(dut.hpm_width.value)
 
 
-def _real(dut):
+def _real(dut: Dut):
     counters, width = _generics(dut)
     return range(3, 3 + (counters if width else 0))
 
 
 @cocotb.test()
-async def test_every_address_of_the_five_ranges_is_legal_to_read(dut):
-    """Verifica every address of the five ranges is legal to read."""
+async def test_every_address_of_the_five_ranges_is_legal_to_read(
+    dut: Dut,
+) -> None:
+    """Verifica que cada endereço das cinco faixas é legal de ler."""
     await reset(dut)
     for index in INDICES:
         for base in (EVENT, MLO, MHI, LO, HI):
@@ -47,8 +60,10 @@ async def test_every_address_of_the_five_ranges_is_legal_to_read(dut):
 
 
 @cocotb.test()
-async def test_a_write_to_a_mirror_is_illegal_at_every_index(dut):
-    """Verifica a write to a mirror is illegal at every index."""
+async def test_a_write_to_a_mirror_is_illegal_at_every_index(
+    dut: Dut,
+) -> None:
+    """Verifica que escrever num espelho é ilegal em todo índice."""
     await reset(dut)
     for index in INDICES:
         for base in (LO, HI):
@@ -60,16 +75,20 @@ async def test_a_write_to_a_mirror_is_illegal_at_every_index(dut):
 
 
 @cocotb.test()
-async def test_the_addresses_the_chapter_does_not_define_are_illegal(dut):
-    """Verifica addresses not defined by the chapter are illegal."""
+async def test_the_addresses_the_chapter_does_not_define_are_illegal(
+    dut: Dut,
+) -> None:
+    """Verifica que endereços não definidos são ilegais."""
     await reset(dut)
     for addr in (0x321, 0x322, 0xB01, 0xB81, 0x3A0):
         check_equal((await access(dut, addr, RS, 0))[1], 1, hex(addr))
 
 
 @cocotb.test()
-async def test_each_real_counter_counts_its_event_in_every_mirror(dut):
-    """Verifica each real counter counts its event in every mirror."""
+async def test_each_real_counter_counts_its_event_in_every_mirror(
+    dut: Dut,
+) -> None:
+    """Verifica que cada contador real conta o seu evento."""
     await reset(dut)
     _, width = _generics(dut)
     lo_mask = (1 << min(width, WIDE)) - 1
@@ -86,8 +105,13 @@ async def test_each_real_counter_counts_its_event_in_every_mirror(dut):
 
 
 @cocotb.test()
-async def test_a_high_index_counts_the_fused_operation_event(dut):
-    """Verifica a high index counts the fused operation event."""
+async def test_a_high_index_counts_the_fused_operation_event(
+    dut: Dut,
+) -> None:
+    """Verifica que um índice alto conta o evento de operação fundida.
+
+    O contador mais alto seleciona o evento 9.
+    """
     await reset(dut)
     real = list(_real(dut))
     if not real:
@@ -103,9 +127,12 @@ async def test_a_high_index_counts_the_fused_operation_event(dut):
 
 @cocotb.test()
 async def test_indices_past_the_real_counters_read_zero_and_ignore_writes(
-    dut,
-):
-    """Verifica indices past the counters read zero, ignore writes."""
+    dut: Dut,
+) -> None:
+    """Verifica que índices além dos contadores leem zero.
+
+    Eles também ignoram a escrita.
+    """
     await reset(dut)
     real = set(_real(dut))
     for index in INDICES:
@@ -121,8 +148,8 @@ async def test_indices_past_the_real_counters_read_zero_and_ignore_writes(
 
 
 @cocotb.test()
-async def test_one_inhibit_bit_per_real_counter(dut):
-    """Verifica one inhibit bit per real counter."""
+async def test_one_inhibit_bit_per_real_counter(dut: Dut) -> None:
+    """Verifica que há um bit de inibição por contador real."""
     await reset(dut)
     _, width = _generics(dut)
     lo_mask = (1 << min(width, WIDE)) - 1
@@ -140,8 +167,10 @@ async def test_one_inhibit_bit_per_real_counter(dut):
 
 
 @cocotb.test()
-async def test_the_width_truncates_every_real_counter(dut):
-    """Verifica the width truncates every real counter."""
+async def test_the_width_truncates_every_real_counter(
+    dut: Dut,
+) -> None:
+    """Verifica que a largura trunca todo contador real."""
     await reset(dut)
     _, width = _generics(dut)
     for index in _real(dut):
@@ -156,8 +185,10 @@ async def test_the_width_truncates_every_real_counter(dut):
 
 
 @cocotb.test()
-async def test_the_64_bit_read_is_coherent_across_the_carry(dut):
-    """Verifica the 64-bit read is coherent across the carry."""
+async def test_the_64_bit_read_is_coherent_across_the_carry(
+    dut: Dut,
+) -> None:
+    """Verifica que a leitura de 64 bits é coerente no vai-um."""
     await reset(dut)
     _, width = _generics(dut)
     if width <= WIDE:

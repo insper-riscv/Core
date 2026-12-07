@@ -1,14 +1,17 @@
-"""Testes do modulo.
+"""Testa o multiplicador de Booth do RV32.
 
-booth_multiplier_rv32: the signed 64-bit product of two 32-bit operands,
-in 33 cycles.
+booth_multiplier_rv32: o produto de 64 bits com sinal de dois operandos
+de 32 bits, em 33 ciclos.
 """
+
+from collections.abc import Sequence
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK = 0xFFFFFFFF
 EDGES = (
@@ -25,15 +28,32 @@ EDGES = (
 TIMEOUT_CYCLES = 100
 
 
-def _signed(value):
+def _signed(value: int):
     return value - (1 << 32) if value >> 31 else value
 
 
-async def multiply(dut, a, b):
-    """Executa multiply.
+async def multiply(dut: Dut, a: int, b: int) -> tuple[int, int, int]:
+    """Executa uma multiplicação.
 
-    Run one multiplication; return (hi, lo, cycles from the start edge
-    to done).
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    a : int
+        Multiplicando.
+    b : int
+        Multiplicador.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Palavra alta, palavra baixa e ciclos da borda de início até o
+        done.
+
+    Raises
+    ------
+    AssertionError
+        Se o done não sobe dentro de TIMEOUT_CYCLES ciclos.
     """
     dut.i_multiplicand.value = a
     dut.i_multiplier.value = b
@@ -49,14 +69,21 @@ async def multiply(dut, a, b):
                 int(dut.o_result_lo.value),
                 cycles,
             )
-            # one idle cycle with start low releases the unit for the
-            # next product
+            # um ciclo ocioso com start em zero libera a unidade para o
+            # próximo produto
             await RisingEdge(dut.i_clk)
             return result
     raise AssertionError(f"no done after {TIMEOUT_CYCLES} cycles")
 
 
-async def _reset(dut):
+async def reset(dut: Dut) -> None:
+    """Inicia o clock e leva as entradas ao estado de reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
     dut.i_start.value = 0
@@ -68,7 +95,16 @@ async def _reset(dut):
     await RisingEdge(dut.i_clk)
 
 
-async def _check(dut, pairs):
+async def check(dut: Dut, pairs: Sequence[tuple[int, int]]) -> None:
+    """Confere o produto de cada par contra o modelo.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    pairs : Sequence[tuple[int, int]]
+        Pares de operandos.
+    """
     for a, b in pairs:
         hi, lo, _ = await multiply(dut, a, b)
         product = (_signed(a) * _signed(b)) & ((1 << 64) - 1)
@@ -81,37 +117,37 @@ async def _check(dut, pairs):
 
 
 @cocotb.test()
-async def test_edge_operands(dut):
-    """Verifica edge operands.
+async def test_edge_operands(dut: Dut) -> None:
+    """Verifica operandos de borda.
 
-    Every pair of edge operands (zero, one, the extremes, the sign
-    boundary).
+    Todo par de operandos de borda (zero, um, os extremos, a fronteira
+    do sinal).
     """
-    await _reset(dut)
-    await _check(dut, [(a, b) for a in EDGES for b in EDGES])
+    await reset(dut)
+    await check(dut, [(a, b) for a in EDGES for b in EDGES])
 
 
 @cocotb.test()
-async def test_random_operands(dut):
-    """Verifica random operands.
+async def test_random_operands(dut: Dut) -> None:
+    """Verifica operandos aleatórios.
 
-    Random operands; the high word is the signed product, the low word
-    is the plain MUL.
+    A palavra alta é o produto com sinal e a baixa é o MUL simples.
     """
-    await _reset(dut)
+    await reset(dut)
     rng = Prng(1)
-    await _check(
+    await check(
         dut, [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(300)]
     )
 
 
 @cocotb.test()
-async def test_latency_is_constant(dut):
-    """Verifica latency is constant.
+async def test_latency_is_constant(dut: Dut) -> None:
+    """Verifica que a latência é constante.
 
-    Done rises after the same number of cycles whatever the operands.
+    O done sobe após o mesmo número de ciclos, quaisquer que sejam os
+    operandos.
     """
-    await _reset(dut)
+    await reset(dut)
     cycles = {
         (await multiply(dut, a, b))[2]
         for a, b in ((0, 0), (MASK, MASK), (0x80000000, 3), (5, 7))

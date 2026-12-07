@@ -2,46 +2,53 @@
   "meta": {
     "generator": {
       "name": "codeclone",
-      "version": "2.0.2"
+      "version": "2.0.3"
     },
     "schema_version": "2.1",
     "fingerprint_version": "1",
     "python_tag": "cp314",
-    "created_at": "2026-11-08T10:04:24Z",
-    "payload_sha256": "65230b3d1cee02e6b36d0078874eb7146b81e880c882a983e375c873d72f1b04",
-    "metrics_payload_sha256": "abeaa93d0018e226da5b08f6926de218f449b1a5554b0344cb092fbd019eb742"
+    "created_at": "2026-12-07T12:46:24Z",
+    "payload_sha256": "6f3b542f17e7de38b17d30b02ebefb96efcfdde4a045ccab95971ed93c2ce3c9",
+    "metrics_payload_sha256": "8c84a7d38918786233d9e66b1a2bc6322c92cb0be6e92fa9f60da81bfdf66301"
   },
   "clones": {
     "functions": [
+      "0219a58e16377fd593b27cb8d0b2ef0697da1351|0-19",
       "28facf09f29e27cfdcb6ad5208beaedc10bd88fc|0-19",
-      "9ceae27f1121103e641943101d370529f1aabb55|0-19",
       "f51136e59ae6d0e8ffb1a888e5c2cea66bce934e|0-19"
     ],
     "blocks": [
       "08cc9fe0f0c9c9a5bdca48c0528c03ea4fe1015e|e0d4f08cf7ea4c609e2e983138c4e3a115110010|d4fd34748ec486b4e90ddb05a03aa0b97d1be598|3900ed2e65dc1e3642228c521ff5aa068a1a0b1b",
       "28d0f12c705c6f2de92c278948a90425f972c4db|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|ac9b3e2141a6e25065edf3496721802b5a5bb3b2|ac9b3e2141a6e25065edf3496721802b5a5bb3b2",
+      "2d4f50b20f001632c1ffc52b6388343a58dd7792|01d5c22792a03bdef2ec8876988c67ad456792c8|bfb459f34ebdea4861775bafdd29f347a9fae76e|6d03479693de15c6beb4c4ce40d6eba020c3d882",
+      "397ba9f14ed434f2b299b8627134065056002016|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882",
+      "397ba9f14ed434f2b299b8627134065056002016|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7",
+      "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|07dc677c24007c8681cf7ff08cf0cb8b65bd3472|6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882",
+      "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|2d4f50b20f001632c1ffc52b6388343a58dd7792|01d5c22792a03bdef2ec8876988c67ad456792c8|bfb459f34ebdea4861775bafdd29f347a9fae76e",
+      "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|397ba9f14ed434f2b299b8627134065056002016|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|6d03479693de15c6beb4c4ce40d6eba020c3d882",
       "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|397ba9f14ed434f2b299b8627134065056002016|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7",
-      "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|88fc249230f4de91887c3b798d5f57145e4097cf|ec9698591ac903f40cb5e6ef192377237131c037|f83eb918790911c90fd3b1ce622cc78824bf0344",
       "67a3c08aaeb95fd665055d20575b6ef35a2dc89a|f9fb6c04b9fc2972d65c4d0bfb0b90ed78559d19|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|28d0f12c705c6f2de92c278948a90425f972c4db",
-      "6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882",
+      "6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882|6d03479693de15c6beb4c4ce40d6eba020c3d882|28d0f12c705c6f2de92c278948a90425f972c4db",
+      "6d03479693de15c6beb4c4ce40d6eba020c3d882|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7",
+      "d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7",
       "f9fb6c04b9fc2972d65c4d0bfb0b90ed78559d19|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7|28d0f12c705c6f2de92c278948a90425f972c4db|d212c948f28f7f1d26c93a7ab5de0e3fdc350ca7"
     ]
   },
   "metrics": {
     "max_complexity": 9,
     "high_risk_functions": [],
-    "max_coupling": 0,
+    "max_coupling": 10,
     "high_coupling_classes": [],
-    "max_cohesion": 1,
+    "max_cohesion": 2,
     "low_cohesion_classes": [],
     "dependency_cycles": [],
     "dependency_max_depth": 7,
     "dead_code_items": [],
-    "health_score": 93,
-    "health_grade": "A",
-    "typing_param_permille": 84,
-    "typing_return_permille": 79,
-    "docstring_permille": 1000,
-    "typing_any_count": 4
+    "health_score": 87,
+    "health_grade": "B",
+    "typing_param_permille": 1000,
+    "typing_return_permille": 984,
+    "docstring_permille": 991,
+    "typing_any_count": 11
   }
 }

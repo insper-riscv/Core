@@ -1,28 +1,29 @@
-"""Testes do modulo.
+"""Testa o multiplicador DSP do RV32.
 
-dsp_multiplier_rv32: the signed 64-bit product of two 32-bit operands,
-in 3 cycles from the start pulse to done.
+dsp_multiplier_rv32: o produto de 64 bits com sinal de dois operandos
+de 32 bits, em 3 ciclos do pulso de início até o done.
 
-The operand sweeps and the constant-latency test are the ones of the
-Booth multiplier, which has the same ports and the same contract; they
-are imported so that both units run them.
+As varreduras de operandos e o teste de latência constante são os do
+multiplicador de Booth, que tem as mesmas portas e o mesmo contrato;
+são importados para que as duas unidades os executem.
 """
 
 import cocotb
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.M.booth_multiplier import (
     MASK,
-    _check,
-    _reset,
+    check,
     multiply,
+    reset,
     test_edge_operands,
     test_latency_is_constant,
     test_random_operands,
 )
 
-# The imported tests are collected from this module by cocotb.
+# Os testes importados são coletados deste módulo pelo cocotb.
 SHARED_TESTS = (
     test_edge_operands,
     test_latency_is_constant,
@@ -31,25 +32,25 @@ SHARED_TESTS = (
 
 
 @cocotb.test()
-async def test_latency_is_three_cycles(dut):
-    """Verifica latency is three cycles.
+async def test_latency_is_three_cycles(dut: Dut) -> None:
+    """Verifica que a latência é de três ciclos.
 
-    Done rises three cycles after the start pulse (two clock edges after
-    the one that samples i_start, as the helper counts them).
+    O done sobe três ciclos após o pulso de início (duas bordas depois
+    da que amostra i_start, como o auxiliar as conta).
     """
-    await _reset(dut)
+    await reset(dut)
     for a, b in ((0, 0), (MASK, MASK), (0x80000000, 3), (5, 7)):
         check_equal((await multiply(dut, a, b))[2], 2, f"{a:#x} * {b:#x}")
 
 
 @cocotb.test()
-async def test_abort_cancels_the_product(dut):
-    """Verifica abort cancels the product.
+async def test_abort_cancels_the_product(dut: Dut) -> None:
+    """Verifica que o abort cancela o produto.
 
-    A pulse on i_abort during the calculation stops it: no done follows,
-    and the next product is right.
+    Um pulso em i_abort durante o cálculo o interrompe: nenhum done
+    segue, e o produto seguinte sai certo.
     """
-    await _reset(dut)
+    await reset(dut)
     dut.i_multiplicand.value = 6
     dut.i_multiplier.value = 7
     dut.i_start.value = 1
@@ -62,4 +63,4 @@ async def test_abort_cancels_the_product(dut):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         check_equal(int(dut.o_done.value), 0, "done after an abort")
-    await _check(dut, [(3, 5), (MASK, 2)])
+    await check(dut, [(3, 5), (MASK, 2)])

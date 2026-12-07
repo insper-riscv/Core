@@ -1,18 +1,20 @@
-"""Testes do modulo.
+"""Testa as oito operações RV32M atrás do stall usado pelo núcleo.
 
-multdiv: the eight RV32M operations behind the stall the core uses.
+multdiv: as oito operações RV32M atrás do stall que o núcleo usa.
 
-The test holds the operands and the funct3 the way EX does: the
-instruction stays asserted while the stall is up and for the one cycle
-in which the stall is already down, and the next instruction replaces it
-on the following edge.
+O teste mantém os operandos e o funct3 como o EX faz: a instrução
+fica afirmada enquanto o stall está alto e por um ciclo em que o stall
+já caiu, e a próxima instrução a substitui na borda seguinte.
 """
+
+from collections.abc import Sequence
 
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
+from tests.python.unittests.dut import Dut
 
 FIRST_DIV_FUNCT3 = 4
 SIGNED_DIV_FUNCT3 = (4, 6)
@@ -26,15 +28,15 @@ OPS = ("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu")
 EDGES = (0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF)
 
 
-def _signed(value):
+def _signed(value: int) -> int:
     return value - (1 << 32) if value >> 31 else value
 
 
 MULTIPLY_OPS = ("mul", "mulh", "mulhsu", "mulhu")
 
 
-def _multiply(op, a, b):
-    """Return the multiply result of the operation, as 32 bits."""
+def _multiply(op: str, a: int, b: int) -> int:
+    """Devolve o resultado da multiplicação, em 32 bits."""
     sa, sb = _signed(a), _signed(b)
     product = {
         "mul": a * b,
@@ -45,8 +47,8 @@ def _multiply(op, a, b):
     return product & MASK
 
 
-def _divide(op, a, b):
-    """Return the divide result of the operation, as 32 bits."""
+def _divide(op: str, a: int, b: int) -> int:
+    """Devolve o resultado da divisão, em 32 bits."""
     if b == 0:
         return MASK if op in ("div", "divu") else a
     if op in ("divu", "remu"):
@@ -54,8 +56,8 @@ def _divide(op, a, b):
     return _divide_signed(op, _signed(a), _signed(b))
 
 
-def _divide_signed(op, sa, sb):
-    """Return the result of a signed divide by a non-zero divisor."""
+def _divide_signed(op: str, sa: int, sb: int) -> int:
+    """Devolve a divisão com sinal por um divisor não nulo."""
     if sa == -(1 << 31) and sb == -1:
         return 0x80000000 if op == "div" else 0
     quotient = abs(sa) // abs(sb)
@@ -64,8 +66,23 @@ def _divide_signed(op, sa, sb):
     return (quotient if op == "div" else sa - quotient * sb) & MASK
 
 
-def model(funct3, a, b):
-    """Return the RV32M result of the operation, as a 32-bit pattern."""
+def model(funct3: int, a: int, b: int) -> int:
+    """Calcula o resultado RV32M da operação, como padrão de 32 bits.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3 que escolhe a operação.
+    a : int
+        Primeiro operando, sem sinal, em 32 bits.
+    b : int
+        Segundo operando, sem sinal, em 32 bits.
+
+    Returns
+    -------
+    int
+        Resultado esperado, em 32 bits.
+    """
     op = OPS[funct3]
     if op in MULTIPLY_OPS:
         return _multiply(op, a, b)
@@ -75,7 +92,7 @@ def model(funct3, a, b):
 RECORD: list[tuple[int, int, int] | None] = [None]
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     RECORD[0] = None
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
@@ -91,15 +108,28 @@ async def _reset(dut):
     await Timer(1, unit="ns")
 
 
-async def execute(dut, funct3, a, b):
-    """Executa execute.
+async def execute(dut: Dut, funct3: int, a: int, b: int) -> tuple[int, int]:
+    """Apresenta uma instrução no EX até o stall cair.
 
-    Present one instruction in EX; return (result, stalled cycles) once
-    the stall is down.
+    Na volta, a instrução ainda está no EX no ciclo em que o stall
+    caiu, como no núcleo, e o relógio ainda não chegou à borda que a
+    move adiante.
 
-    On return the instruction is still in EX for the cycle in which the
-    stall fell, as in the core, and the clock has not yet reached the
-    edge that moves it on.
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    funct3 : int
+        Campo funct3 da operação.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    tuple[int, int]
+        Resultado e número de ciclos de stall.
     """
     dut.i_valid.value = 1
     dut.i_is_muldiv.value = 1
@@ -119,11 +149,17 @@ async def execute(dut, funct3, a, b):
     return int(dut.o_result.value), stalled
 
 
-async def retire(dut, gap):
-    """Executa retire.
+async def retire(dut: Dut, gap: int) -> None:
+    """Passa à borda que move a instrução adiante.
 
-    The edge that moves the instruction on; gap cycles of bubble follow
-    it.
+    Depois dela seguem gap ciclos de bolha.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    gap : int
+        Número de ciclos de bolha após a borda.
     """
     await RisingEdge(dut.i_clk)
     dut.i_valid.value = 0
@@ -133,7 +169,9 @@ async def retire(dut, gap):
     await Timer(1, unit="ns")
 
 
-async def _check(dut, funct3, pairs, gap):
+async def _check(
+    dut: Dut, funct3: int, pairs: Sequence[tuple[int, int]], gap: int
+) -> None:
     for a, b in pairs:
         got, _ = await execute(dut, funct3, a, b)
         want = model(funct3, a, b)
@@ -147,11 +185,11 @@ async def _check(dut, funct3, pairs, gap):
 
 
 @cocotb.test()
-async def test_every_operation_on_edge_operands(dut):
-    """Verifica every operation on edge operands.
+async def test_every_operation_on_edge_operands(dut: Dut) -> None:
+    """Verifica toda operação em operandos de borda.
 
-    The eight operations on every pair of edge operands, with a bubble
-    between instructions.
+    As oito operações em todo par de operandos de borda, com uma bolha
+    entre as instruções.
     """
     await _reset(dut)
     for funct3 in range(8):
@@ -161,11 +199,11 @@ async def test_every_operation_on_edge_operands(dut):
 
 
 @cocotb.test()
-async def test_back_to_back(dut):
-    """Verifica back to back.
+async def test_back_to_back(dut: Dut) -> None:
+    """Verifica instruções consecutivas.
 
-    The next instruction starts on the edge after the previous one, with
-    no bubble.
+    A próxima instrução começa na borda seguinte à anterior, sem
+    bolha.
     """
     await _reset(dut)
     rng = Prng(7)
@@ -177,12 +215,12 @@ async def test_back_to_back(dut):
 
 
 @cocotb.test()
-async def test_stall_length(dut):
-    """Verifica stall length.
+async def test_stall_length(dut: Dut) -> None:
+    """Verifica a duração do stall.
 
-    The stall is 4 cycles for a multiplication (3 cycles of the DSP
-    multiplier plus the capture) and 37 for a division
-    (operands never repeat).
+    O stall dura 4 ciclos numa multiplicação (3 ciclos do multiplicador
+    DSP mais a captura) e 37 numa divisão (os operandos nunca se
+    repetem).
     """
     await _reset(dut)
     for i, (funct3, want) in enumerate(((0, 4), (3, 4), (4, 37), (7, 37))):
@@ -196,8 +234,10 @@ async def test_stall_length(dut):
 
 
 @cocotb.test()
-async def test_no_stall_without_a_valid_m_instruction(dut):
-    """A bubble, or an instruction that is not M, never stalls."""
+async def test_no_stall_without_a_valid_m_instruction(
+    dut: Dut,
+) -> None:
+    """Verifica que uma bolha ou instrução não M nunca gera stall."""
     await _reset(dut)
     for valid, is_muldiv in ((0, 1), (1, 0), (0, 0)):
         dut.i_valid.value = valid
@@ -211,16 +251,40 @@ async def test_no_stall_without_a_valid_m_instruction(dut):
 FUSED_STALL = 3
 
 
-def is_mult(funct3):
-    """Executa is mult."""
+def is_mult(funct3: int) -> bool:
+    """Indica se o funct3 é de uma multiplicação.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3 da operação.
+
+    Returns
+    -------
+    bool
+        Verdadeiro para mul, mulh, mulhsu e mulhu.
+    """
     return funct3 < FIRST_DIV_FUNCT3
 
 
-def full_stall(funct3, a, b):
-    """Executa full stall.
+def full_stall(funct3: int, a: int, b: int) -> int:
+    """Calcula o stall de uma operação executada por inteiro.
 
-    Stall cycles of an operation that runs in full: a division by zero
-    or an overflow is short.
+    Uma divisão por zero ou um overflow é curto.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3 da operação.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    int
+        Número de ciclos de stall esperado.
     """
     if is_mult(funct3):
         return 4
@@ -230,11 +294,28 @@ def full_stall(funct3, a, b):
     return 4 if special else 37
 
 
-def fuses(record, funct3, a, b):
-    """Executa fuses.
+def fuses(
+    record: tuple[int, int, int] | None, funct3: int, a: int, b: int
+) -> bool:
+    """Modela a regra de fusão.
 
-    The model of the fusion rule: same values, same family, another
-    operation.
+    Fundem-se os mesmos valores, da mesma família, em outra operação.
+
+    Parameters
+    ----------
+    record : tuple[int, int, int] | None
+        Última operação completa, como (a, b, funct3), ou None.
+    funct3 : int
+        Campo funct3 da nova operação.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se a operação deve fundir com a anterior.
     """
     if record is None:
         return False
@@ -246,11 +327,24 @@ def fuses(record, funct3, a, b):
     return is_mult(funct3) or (funct3 & 1) == (rf & 1)
 
 
-async def run_sequence(dut, ops, gap):
-    """Executa run sequence.
+async def run_sequence(
+    dut: Dut, ops: list[tuple[int, int, int]], gap: int
+) -> int:
+    """Executa (funct3, a, b) em ordem, conferindo valor e stall.
 
-    Run (funct3, a, b) in order, checking the value and the length of
-    every stall.
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    ops : list[tuple[int, int, int]]
+        Operações (funct3, a, b) a executar.
+    gap : int
+        Ciclos de bolha entre as instruções.
+
+    Returns
+    -------
+    int
+        Quantidade de operações que fundiram com a anterior.
     """
     fused_count = 0
     for funct3, a, b in ops:
@@ -308,11 +402,11 @@ VALUES = (
 
 
 @cocotb.test()
-async def test_every_recommended_pair_fuses(dut):
-    """Verifica every recommended pair fuses.
+async def test_every_recommended_pair_fuses(dut: Dut) -> None:
+    """Verifica que todo par recomendado funde.
 
-    Each pair of a family, in both orders, runs once: the second costs 3
-    stall cycles.
+    Cada par de uma família, nas duas ordens, roda uma vez: o segundo
+    custa 3 ciclos de stall.
     """
     await _reset(dut)
     for gap in (0, 1):
@@ -331,11 +425,11 @@ async def test_every_recommended_pair_fuses(dut):
 
 
 @cocotb.test()
-async def test_what_does_not_fuse(dut):
-    """Verifica what does not fuse.
+async def test_what_does_not_fuse(dut: Dut) -> None:
+    """Verifica o que não funde.
 
-    A repeat of the same operation, other values, another family or
-    another sign mode runs in full.
+    A repetição da mesma operação, outros valores, outra família ou
+    outro modo de sinal rodam por inteiro.
     """
     await _reset(dut)
     a, b = 0xFFFFFFF1, 7
@@ -351,19 +445,21 @@ async def test_what_does_not_fuse(dut):
         [(1, a, b), (6, a, b)],
     ]
     for ops in cases:
-        # an unrelated operation first, so that the record of the
-        # previous case is gone
+        # uma operação sem relação primeiro, para que o registro do
+        # caso anterior se perca
         await run_sequence(dut, [(0, 0x1111, 0x2222)], 1)
         check_equal(await run_sequence(dut, ops, 1), 0, ops)
         await retire(dut, 0)
 
 
 @cocotb.test()
-async def test_another_operation_in_between_breaks_the_pair(dut):
-    """Verifica another operation in between breaks the pair.
+async def test_another_operation_in_between_breaks_the_pair(
+    dut: Dut,
+) -> None:
+    """Verifica que outra operação no meio quebra o par.
 
-    The record holds the last operation only: DIV, MUL, REM with the
-    same values runs the REM in full.
+    O registro guarda só a última operação: DIV, MUL, REM com os mesmos
+    valores roda o REM por inteiro.
     """
     await _reset(dut)
     ops = [(4, 1000, 7), (0, 1000, 7), (6, 1000, 7)]
@@ -373,11 +469,11 @@ async def test_another_operation_in_between_breaks_the_pair(dut):
 
 
 @cocotb.test()
-async def test_fused_operation_keeps_the_record(dut):
-    """Verifica fused operation keeps the record.
+async def test_fused_operation_keeps_the_record(dut: Dut) -> None:
+    """Verifica que a operação fundida mantém o registro.
 
-    After a fused pair the record still holds the first operation: three
-    operations fuse twice.
+    Depois de um par fundido o registro ainda guarda a primeira
+    operação: três operações fundem duas vezes.
     """
     await _reset(dut)
     ops = [
@@ -389,11 +485,11 @@ async def test_fused_operation_keeps_the_record(dut):
 
 
 @cocotb.test()
-async def test_random_sequences_repeat_values(dut):
-    """Verifica random sequences repeat values.
+async def test_random_sequences_repeat_values(dut: Dut) -> None:
+    """Verifica sequências aleatórias que repetem valores.
 
-    Random operations over a few repeated values match the model, in
-    value and in stall length.
+    Operações aleatórias sobre poucos valores repetidos batem com o
+    modelo, em valor e em duração do stall.
     """
     await _reset(dut)
     rng = Prng(11)
@@ -403,7 +499,7 @@ async def test_random_sequences_repeat_values(dut):
     ]
     fused = 0
     for _ in range(100):
-        ops = []
+        ops: list[tuple[int, int, int]] = []
         for _ in range(8):
             a, b = rng.choice(pool)
             ops.append((rng.randrange(8), a, b))

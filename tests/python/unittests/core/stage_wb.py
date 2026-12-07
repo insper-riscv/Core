@@ -9,18 +9,47 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK32 = 0xFFFFFFFF
 LW, LH, LHU, LB, LBU = range(5)
 
 
-def sign(value, bits):
-    """Estende o sinal de um valor de bits de largura."""
+def sign(value: int, bits: int) -> int:
+    """Estende o sinal de um valor de bits de largura.
+
+    Parameters
+    ----------
+    value : int
+        Valor a estender.
+    bits : int
+        Largura do valor, em bits.
+
+    Returns
+    -------
+    int
+        Valor estendido para 32 bits.
+    """
     return value | (MASK32 << bits) & MASK32 if value >> (bits - 1) else value
 
 
-def extend(op, data, offset):
-    """Modelo do extensor de loads (extender_ram)."""
+def extend(op: int, data: int, offset: int) -> int:
+    """Modelo do extensor de loads (extender_ram).
+
+    Parameters
+    ----------
+    op : int
+        Operação do load (LW, LH, LHU, LB ou LBU).
+    data : int
+        Palavra lida.
+    offset : int
+        Deslocamento do endereço dentro da palavra.
+
+    Returns
+    -------
+    int
+        Dado carregado e estendido.
+    """
     half = (data >> (8 * min(offset, 2))) & 0xFFFF
     byte = (data >> (8 * offset)) & 0xFF
     return {
@@ -32,8 +61,19 @@ def extend(op, data, offset):
     }.get(op, 0)
 
 
-def expected_data(fields):
-    """Modelo do dado final de write-back."""
+def expected_data(fields: dict[str, int]) -> int:
+    """Modelo do dado final de write-back.
+
+    Parameters
+    ----------
+    fields : dict[str, int]
+        Entradas do estágio.
+
+    Returns
+    -------
+    int
+        Dado esperado no write-back.
+    """
     if fields["is_flash"]:
         raw = fields["flash_data2"]
     elif fields["is_sdram"]:
@@ -48,8 +88,19 @@ def expected_data(fields):
     return loaded if fields["wb_sel"] else fields["alu_out"]
 
 
-def random_fields(prng):
-    """Sorteia um vetor de entradas do estágio."""
+def random_fields(prng: Prng) -> dict[str, int]:
+    """Sorteia um vetor de entradas do estágio.
+
+    Parameters
+    ----------
+    prng : Prng
+        Gerador pseudoaleatório reprodutível.
+
+    Returns
+    -------
+    dict[str, int]
+        Valor de cada entrada.
+    """
     fields = {
         name: prng.getrandbits(32)
         for name in (
@@ -71,8 +122,19 @@ def random_fields(prng):
     return fields
 
 
-def decoded(fields):
-    """Devolve as entradas que o MEM/WB decodifica do endereço."""
+def decoded(fields: dict[str, int]) -> dict[str, int]:
+    """Devolve as entradas que o MEM/WB decodifica do endereço.
+
+    Parameters
+    ----------
+    fields : dict[str, int]
+        Entradas do estágio.
+
+    Returns
+    -------
+    dict[str, int]
+        Entradas ext_off e cross_sel.
+    """
     offset = fields["alu_out"] & 3
     cross = fields["is_cross"]
     return {
@@ -82,7 +144,7 @@ def decoded(fields):
 
 
 @cocotb.test()
-async def test_write_back(dut):
+async def test_write_back(dut: Dut) -> None:
     """Região, junção, extensão e seleção batem com o modelo."""
     prng = Prng(0xBACC)
     for index in range(600):

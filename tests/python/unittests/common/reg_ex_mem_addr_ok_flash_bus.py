@@ -9,6 +9,7 @@ região da memória principal.
 import cocotb
 
 from tests.python.unittests.common.reg_ex_mem_addr_ok import Map, check_map
+from tests.python.unittests.dut import Dut
 
 WORDS = [
     0x00000100,
@@ -24,7 +25,9 @@ LAST_WORDS = {0x0FFC, 0x7FFC, 0x3FFFFFFC, 0xFFFFFFFC}
 
 
 @cocotb.test()
-async def test_address_exception_with_the_flash_on_the_bus(dut):
-    """Confere a exceção de endereço com a FLASH só de leitura."""
+async def test_address_exception_with_the_flash_on_the_bus(
+    dut: Dut,
+) -> None:
+    """Verifica a exceção de endereço com a FLASH só de leitura."""
     memory = Map(0x1000, 0x8000, LAST_WORDS, WORDS, ((0x1000, 0x8000),))
     await check_map(dut, memory)

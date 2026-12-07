@@ -1,13 +1,16 @@
-"""Testes do modulo.
+"""Executa um programa no núcleo contra modelos síncronos das memórias.
 
-Run a program on the core against synchronous models of the instruction
-memory, the internal RAM and flash port 2.
+Os modelos são a memória de instruções, a RAM interna e a porta 2 da
+flash.
 
-The data memories answer in the cycle after the address and keep their
-output while the read enable is down, the way the block RAMs of the
-board do. The instruction memory answers in the same cycle (it is
-clocked ahead of the core on the board).
+As memórias de dados respondem no ciclo seguinte ao endereço e mantêm a
+saída enquanto o habilitador de leitura está baixo, como as block RAMs
+da placa. A memória de instruções responde no mesmo ciclo (na placa ela
+é clocada antes do núcleo).
 """
+
+from collections.abc import Callable
+from typing import TypedDict, Unpack
 
 import cocotb
 from cocotb.clock import Clock
@@ -15,12 +18,30 @@ from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.sdram_stall import (
-    _bytes_merge,
-    _SdramSlave,
+    SdramSlave,
+    bytes_merge,
 )
+from tests.python.unittests.dut import Dut
 
 RAM_BASE = 0x8000
 DONE_ADDR = RAM_BASE + 0x7FC
+
+type Monitor = Callable[[Dut], object]
+type Latency = Callable[[int], int]
+type Words = dict[int, int]
+
+
+class RunOptions(TypedDict, total=False):
+    """Opções por nome de ``run_program``."""
+
+    flash: Words | None
+    monitor: Monitor | None
+    sdram: Words | None
+    sdram_stall: Latency | None
+    imem: Words
+    flash_port_value: int | None
+    ic_latency: Latency | None
+    sdram_error: Callable[[int], bool] | None
 
 
 OPTIONS = {
@@ -43,17 +64,30 @@ DATA_PORTS = (
 
 
 class _DataMemories:
-    """Synchronous models of the internal RAM and flash port 2."""
+    """Modelos síncronos da RAM interna e da porta 2 da flash.
 
-    def __init__(self, flash):
-        """Start empty, with the flash contents given."""
-        self.ram = {}
+    Parameters
+    ----------
+    flash : dict[int, int]
+        Conteúdo da flash, como {endereço: palavra}. A RAM começa
+        vazia.
+    """
+
+    def __init__(self, flash: Words) -> None:
+        self.ram: Words = {}
         self.flash = flash
         self.ram_q = self.flash_q = 0
-        self.ram_next = self.flash_next = None
+        self.ram_next: int | None = None
+        self.flash_next: int | None = None
 
-    def present(self, dut):
-        """Show the data latched in the previous cycle."""
+    def present(self, dut: Dut) -> None:
+        """Mostra os dados capturados no ciclo anterior.
+
+        Parameters
+        ----------
+        dut : Dut
+            Módulo sob teste.
+        """
         if self.ram_next is not None:
             self.ram_q = self.ram_next
         if self.flash_next is not None:
@@ -62,12 +96,18 @@ class _DataMemories:
         dut.i_ram_rdata.value = self.ram_q
         dut.i_flash_data2.value = self.flash_q
 
-    def capture(self, dut):
-        """Apply the writes and latch the reads of this cycle."""
+    def capture(self, dut: Dut) -> None:
+        """Aplica as escritas e captura as leituras deste ciclo.
+
+        Parameters
+        ----------
+        dut : Dut
+            Módulo sob teste.
+        """
         if int(dut.o_ram_en.value):
             addr = int(dut.o_ram_addr.value) & ~3
             if int(dut.o_ram_wren.value):
-                self.ram[addr] = _bytes_merge(
+                self.ram[addr] = bytes_merge(
                     self.ram.get(addr, 0),
                     int(dut.o_ram_wdata.value),
                     int(dut.o_ram_byteena.value),
@@ -85,19 +125,30 @@ class _IcWait:
     A espera de um endereço corre mesmo que o núcleo mude de endereço
     enquanto isso (o PC segue e volta à instrução sem resposta): o
     endereço pronto responde quando o PC volta a ele.
+
+    Parameters
+    ----------
+    latency_for : callable
+        Função que dá, para o n-ésimo endereço novo, os ciclos de
+        espera ``latency_for(n)``.
     """
 
-    def __init__(self, latency_for):
-        """Espera latency_for(n) ciclos no n-ésimo endereço novo."""
+    def __init__(self, latency_for: Latency) -> None:
         self.latency_for = latency_for
-        self.last_addr = None
-        self.pending = None
+        self.last_addr: int | None = None
+        self.pending: int | None = None
         self.wait = 0
-        self.done = None
+        self.done: int | None = None
         self.fetches = 0
 
-    def drive(self, dut):
-        """Responde i_ic_ready desta busca, segurando-o na espera."""
+    def drive(self, dut: Dut) -> None:
+        """Responde i_ic_ready desta busca, segurando-o na espera.
+
+        Parameters
+        ----------
+        dut : Dut
+            Módulo sob teste.
+        """
         if int(dut.o_ic_sel.value) != 1:
             self.last_addr = None
             dut.i_ic_ready.value = 1
@@ -117,8 +168,31 @@ class _IcWait:
         dut.i_ic_ready.value = int(addr == self.done)
 
 
-def _models(dut, program, options):
-    """Build the memory models that the options ask for."""
+def _models(
+    dut: Dut, program: list[int], options: RunOptions
+) -> tuple[Words, _DataMemories, SdramSlave | None]:
+    """Monta os modelos de memória que as opções pedem.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    program : list[int]
+        Palavras do programa, a partir do endereço 0.
+    options : RunOptions
+        Opções de ``run_program``.
+
+    Returns
+    -------
+    tuple
+        Memória de instruções, modelos de dados e escravo da SDRAM
+        (``None`` sem SDRAM).
+
+    Raises
+    ------
+    TypeError
+        Se houver opção desconhecida.
+    """
     unknown = options.keys() - OPTIONS
     if unknown:
         raise TypeError(f"unknown run_program options: {sorted(unknown)}")
@@ -128,14 +202,25 @@ def _models(dut, program, options):
     sdram = options.get("sdram")
     slave = None
     if sdram is not None:
-        slave = _SdramSlave(
-            dut, sdram, options.get("sdram_stall"), options.get("sdram_error")
+        slave = SdramSlave(
+            dut,
+            sdram,
+            options.get("sdram_stall"),
+            options.get("sdram_error"),
         )
     return imem, memories, slave
 
 
-async def _start(dut, with_sdram):
-    """Reset the core with the clock running and zeroed data ports."""
+async def _start(dut: Dut, with_sdram: bool) -> None:
+    """Reseta o núcleo com o clock rodando e as portas de dados zeradas.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    with_sdram : bool
+        Verdadeiro se há escravo da SDRAM (``i_ext_ready`` começa em 0).
+    """
     dut.i_rst.value = 1
     for port in DATA_PORTS:
         getattr(dut, port).value = 0
@@ -147,8 +232,20 @@ async def _start(dut, with_sdram):
     dut.i_rst.value = 0
 
 
-def _drive_fetch(dut, imem, flash_port_value):
-    """Answer the instruction fetch of this cycle."""
+def _drive_fetch(
+    dut: Dut, imem: dict[int, int], flash_port_value: int | None
+) -> None:
+    """Responde a busca de instrução deste ciclo.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    imem : dict[int, int]
+        Memória de instruções, como {endereço: palavra}.
+    flash_port_value : int or None
+        Valor forçado em ``i_flash_data``; ``None`` usa a instrução.
+    """
     word = imem.get(int(dut.o_if_addr.value) & ~3, 0)
     dut.i_boot_memory_data.value = word
     dut.i_flash_data.value = (
@@ -157,26 +254,47 @@ def _drive_fetch(dut, imem, flash_port_value):
     dut.i_ic_data.value = word
 
 
-async def run_program(dut, program, max_cycles=4000, **options):
-    """Run until the program stores 1 at DONE_ADDR; return the RAM.
+async def run_program(
+    dut: Dut,
+    program: list[int],
+    max_cycles: int = 4000,
+    **options: Unpack[RunOptions],
+) -> dict[int, int]:
+    """Roda até o programa gravar 1 em DONE_ADDR e devolve a RAM.
 
-    The RAM comes back as {address: word}. The options come by name:
+    A RAM volta como {endereço: palavra}. As opções vêm por nome.
 
-    ``monitor``, when given, is called once per cycle after the memory
-    models have settled. ``imem`` (a dict {address: word}) replaces the
-    instruction memory built from ``program``, so code can sit at any
-    address; the word also goes to the instruction cache port
-    (``i_ic_data``). ``flash`` (a dict {address: word}) is the flash
-    behind port 2. ``flash_port_value``, when given, is driven on
-    ``i_flash_data`` instead of the instruction, to show that a fetch
-    does not use it. ``sdram`` (a dict {address: word}) turns on a slave
-    for the SDRAM window; ``sdram_stall(n)`` gives the stall cycles of
-    its n-th access, and ``sdram_error(address)`` makes an access to
-    that address end with ready and error together. The slave holds
-    ``i_ext_ready`` until the core advances and commits the read data
-    after that, the way the bridge of the board does. ``ic_latency(n)``
-    dá os ciclos de espera do n-ésimo endereço novo buscado pela porta
-    da cache de instruções (``i_ic_ready``).
+    ``monitor``, quando dado, é chamado uma vez por ciclo depois que os
+    modelos de memória assentaram. ``imem`` (um dict {endereço:
+    palavra}) substitui a memória de instruções montada a partir de
+    ``program``, para o código ficar em qualquer endereço; a palavra
+    também vai à porta da cache de instruções (``i_ic_data``).
+    ``flash`` (um dict {endereço: palavra}) é a flash atrás da porta 2.
+    ``flash_port_value``, quando dado, é aplicado em ``i_flash_data`` no
+    lugar da instrução, para mostrar que a busca não o usa. ``sdram``
+    (um dict {endereço: palavra}) liga um escravo para a janela da
+    SDRAM; ``sdram_stall(n)`` dá os ciclos de parada do n-ésimo acesso e
+    ``sdram_error(endereço)`` faz o acesso a esse endereço terminar com
+    ready e erro juntos. O escravo segura ``i_ext_ready`` até o núcleo
+    avançar e confirma o dado lido depois disso, como a ponte da placa.
+    ``ic_latency(n)`` dá os ciclos de espera do n-ésimo endereço novo
+    buscado pela porta da cache de instruções (``i_ic_ready``).
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    program : list[int]
+        Palavras do programa, a partir do endereço 0.
+    max_cycles : int
+        Limite de ciclos antes de declarar que o programa não terminou.
+    **options
+        Opções descritas acima.
+
+    Returns
+    -------
+    dict[int, int]
+        Conteúdo da RAM ao final, como {endereço: palavra}.
     """
     imem, memories, slave = _models(dut, program, options)
     monitor = options.get("monitor")
@@ -188,7 +306,11 @@ async def run_program(dut, program, max_cycles=4000, **options):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         memories.present(dut)
-        _drive_fetch(dut, imem, options.get("flash_port_value"))
+        _drive_fetch(
+            dut,
+            imem,
+            options.get("flash_port_value"),
+        )
         if ic_wait is not None:
             ic_wait.drive(dut)
         memories.capture(dut)

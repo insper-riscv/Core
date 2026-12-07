@@ -27,13 +27,13 @@ entity booth_multiplier_rv32 is
         -- Pulso que interrompe a operação em curso e volta ao repouso, sem produzir o_done (resultado já conhecido).
         i_abort        : in    std_logic := '0';
         -- Multiplicando de 32 bits (operando A / rs1).
-        i_multiplicand : in    word_t;
+        i_multiplicand : in    word_st;
         -- Multiplicador de 32 bits (operando B / rs2).
-        i_multiplier   : in    word_t;
+        i_multiplier   : in    word_st;
         -- Parte baixa do produto (bits [31:0], resultado da instrução MUL).
-        o_result_lo    : out   word_t;
+        o_result_lo    : out   word_st;
         -- Parte alta do produto (bits [63:32], base para MULH/MULHSU/MULHU).
-        o_result_hi    : out   word_t;
+        o_result_hi    : out   word_st;
         -- Pulso de 1 ciclo indicando que o produto de 64 bits está pronto.
         o_done         : out   std_logic;
         -- Indica que o multiplicador está ocupado processando uma operação.
@@ -70,7 +70,7 @@ begin
     -- Sinal o_busy sobe combinacionalmente no mesmo ciclo de i_start em S_IDLE (eager stall).
     o_busy <= '1' when (state = S_IDLE and i_start = '1' and start_inhibit = '0') else busy_reg;
 
-    p_booth_proc : process (i_clk) is
+    proc_booth_proc : process (i_clk) is
 
         -- Acumulador do próximo ciclo (33 bits: soma ou subtração do multiplicando com o acumulador atual).
         variable acc_next   : signed(32 downto 0);
@@ -153,7 +153,7 @@ begin
             end if;
         end if;
 
-    end process p_booth_proc;
+    end process proc_booth_proc;
 
     o_result_hi <= std_logic_vector(acc_reg(31 downto 0));
     o_result_lo <= std_logic_vector(q_reg);

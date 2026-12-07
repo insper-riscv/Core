@@ -1,13 +1,14 @@
-"""Testes do modulo.
+"""Testa o acesso de meia palavra desalinhado no núcleo.
 
-A halfword access at offset 1 runs in the RAM; a misaligned access
-outside the main memory traps.
+Um acesso de meia palavra no deslocamento 1 roda na RAM; um acesso
+desalinhado fora da memória principal causa trap.
 
-LH, LHU and SH at offset 1 stay inside one word, so the core executes
-them. Any misaligned access outside the main memory (the boot
-memory and the direct flash), even inside a word, traps with mcause 4
-or 6 and has no effect. The accesses that cross a word run in the
-two-step unit, which the CoreMisaligned test covers.
+LH, LHU e SH no deslocamento 1 ficam dentro de uma palavra, então o
+núcleo os executa. Qualquer acesso desalinhado fora da memória
+principal (a memória de boot e a flash direta), mesmo dentro de uma
+palavra, causa trap com mcause 4 ou 6 e não tem efeito. Os acessos que
+cruzam uma palavra rodam na unidade de dois passos, que o teste
+CoreMisaligned cobre.
 """
 
 import cocotb
@@ -30,46 +31,120 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _i,
-    _s,
     addi,
+    i_type,
     jal_self,
     lui,
+    s_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 BUFFER = RAM_BASE + 0x200
 WORD0, WORD1, HALFWORD = 0x44F6A577, 0x00112233, 0xBEEF
 UNTOUCHED = 0x55
 
 
-def lw(rd, rs1, imm):
-    """Executa lw."""
-    return _i(0x03, rd, 0b010, rs1, imm)
+def lw(rd: int, rs1: int, imm: int) -> int:
+    """Codifica a instrução lw.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento imediato.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return i_type(0x03, rd, 0b010, rs1, imm)
 
 
-def lh(rd, rs1, imm):
-    """Executa lh."""
-    return _i(0x03, rd, 0b001, rs1, imm)
+def lh(rd: int, rs1: int, imm: int) -> int:
+    """Codifica a instrução lh.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento imediato.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return i_type(0x03, rd, 0b001, rs1, imm)
 
 
-def lhu(rd, rs1, imm):
-    """Executa lhu."""
-    return _i(0x03, rd, 0b101, rs1, imm)
+def lhu(rd: int, rs1: int, imm: int) -> int:
+    """Codifica a instrução lhu.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento imediato.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return i_type(0x03, rd, 0b101, rs1, imm)
 
 
-def sh(rs2, rs1, imm):
-    """Executa sh."""
-    return _s(0b001, rs1, rs2, imm)
+def sh(rs2: int, rs1: int, imm: int) -> int:
+    """Codifica a instrução sh.
+
+    Parameters
+    ----------
+    rs2 : int
+        Registrador com o dado a gravar.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento imediato.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return s_type(0b001, rs1, rs2, imm)
 
 
-def load_constant(rd, value):
-    """Executa load constant."""
+def load_constant(rd: int, value: int) -> list[int]:
+    """Gera as instruções que carregam uma constante num registrador.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    value : int
+        Constante de 32 bits.
+
+    Returns
+    -------
+    list[int]
+        Palavras lui e addi que formam a constante.
+    """
     upper = (value + 0x800) >> 12
     return [lui(rd, upper & 0xFFFFF), addi(rd, rd, value - (upper << 12))]
 
 
-TRAPPING = [  # (instruction, expected mcause)
+TRAPPING = [  # (instrução, mcause esperado)
     (lh(24, 15, 1), 4),
     (lh(24, 16, 1), 4),
     (sh(24, 16, 1), 6),
@@ -86,13 +161,30 @@ RESULT = {
 }
 
 
-def slot(name):
-    """Executa slot."""
+def slot(name: str) -> int:
+    """Calcula o deslocamento em bytes de um resultado na RAM.
+
+    Parameters
+    ----------
+    name : str
+        Nome do resultado em RESULT.
+
+    Returns
+    -------
+    int
+        Deslocamento em bytes a partir de RAM_BASE.
+    """
     return 4 * RESULT[name]
 
 
-def build():
-    """Executa build."""
+def build() -> list[int]:
+    """Monta o programa de teste, com o tratador de trap no fim.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -148,11 +240,13 @@ def build():
 
 
 @cocotb.test()
-async def test_halfword_at_offset_one_runs_and_the_rest_traps(dut):
-    """Verifica halfword at offset one runs and the rest traps.
+async def test_halfword_at_offset_one_runs_and_the_rest_traps(
+    dut: Dut,
+) -> None:
+    """Verifica que meia palavra no offset 1 roda e o resto dá trap.
 
-    The three accesses run with the right bytes; each of the three
-    outside the main memory traps once and changes nothing.
+    Os três acessos rodam com os bytes certos; cada um dos três fora
+    da memória principal causa um trap e não muda nada.
     """
     ram = await run_program(dut, build(), max_cycles=6000)
     check_equal(

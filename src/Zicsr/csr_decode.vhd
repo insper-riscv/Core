@@ -19,7 +19,7 @@ use work.funct3_consts.all;
 entity csr_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr     : in    word_t;
+        i_instr     : in    word_st;
         -- Indica que a instrução realiza leitura/escrita em registrador CSR.
         o_is_csr    : out   std_logic;
         -- Habilita a escrita do valor antigo do CSR no registrador destino rd.
@@ -32,9 +32,9 @@ end entity csr_decode;
 architecture rtl of csr_decode is
 
     -- Alias para o campo opcode (bits [6:0]) da instrução.
-    alias opcode : opcode_t is i_instr(6 downto 0);
+    alias opcode : opcode_st is i_instr(6 downto 0);
     -- Alias para o campo funct3 (bits [14:12]) da instrução.
-    alias funct3 : funct3_t is i_instr(14 downto 12);
+    alias funct3 : funct3_st is i_instr(14 downto 12);
 
     -- Indica que a instrução pertence à classe SYSTEM (opcode 1110011).
     signal is_system : std_logic;

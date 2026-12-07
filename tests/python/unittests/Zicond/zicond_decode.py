@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do zicond_decode.
 
-zicond_decode: a extensao Zicond reivindica as duas instrucoes R-type
+A extensao Zicond reivindica as duas instrucoes R-type
 com funct7 = 0000111 e funct3 = 101 (czero.eqz) ou 111 (czero.nez).
 """
 
@@ -9,6 +9,7 @@ from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.common.control_unit import build_instruction
+from tests.python.unittests.dut import Dut
 
 OP_R = 0b0110011
 OP_IMM = 0b0010011
@@ -18,15 +19,28 @@ ALU_CZERO_NEZ = 0b01110
 OUTPUTS = ("o_is_zicond", "o_alu_op", "o_we_reg", "o_sel_pc_rs1")
 
 
-async def _outputs(dut, instr):
-    """Aplica a instrucao e devolve as saidas do decodificador."""
+async def _outputs(dut: Dut, instr: int) -> tuple[int, ...]:
+    """Aplica a instrucao e devolve as saidas do decodificador.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    instr : int
+        Instrucao codificada.
+
+    Returns
+    -------
+    tuple[int, ...]
+        O valor de cada saida de ``OUTPUTS``.
+    """
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(int(getattr(dut, n).value) for n in OUTPUTS)
 
 
 @cocotb.test()
-async def test_claims_the_two_instructions(dut):
+async def test_claims_the_two_instructions(dut: Dut) -> None:
     """Verifica que czero.eqz e czero.nez sao reivindicadas.
 
     Cada uma levanta os tres sinais de controle e entrega o seu codigo.
@@ -38,7 +52,7 @@ async def test_claims_the_two_instructions(dut):
 
 
 @cocotb.test()
-async def test_ignores_the_register_fields(dut):
+async def test_ignores_the_register_fields(dut: Dut) -> None:
     """Verifica que rd, rs1 e rs2 nao mudam a decisao.
 
     Os registradores variam em todos os bits, inclusive x0.
@@ -52,7 +66,7 @@ async def test_ignores_the_register_fields(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
     """Verifica que o resto do espaco de codificacao nao e reivindicado.
 
     Os outros funct3 do mesmo funct7, os funct7 vizinhos com os mesmos

@@ -91,3 +91,7 @@ Verificação funcional:
 | Sinais novos | nenhum no contrato do módulo; o stall continua sendo a saída `o_stall` |
 
 A mudança não eleva a frequência do core por si só: ela retira o M da lista de caminhos que violam o tempo. O limite passa a ser o caminho da leitura da RAM e o cruzamento entre os três clocks defasados do pipeline.
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).

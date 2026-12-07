@@ -5,13 +5,20 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK32 = 0xFFFFFFFF
 PC4, BRANCH, JALR, REDIRECT = 0, 1, 2, 3
 
 
-async def start(dut):
-    """Liga o clock e aplica reset, deixando o PC em zero."""
+async def start(dut: Dut) -> None:
+    """Liga o clock e aplica reset, deixando o PC em zero.
+
+    Parameters
+    ----------
+    dut : Dut
+        Instância sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_pc_we.value = 0
     dut.i_pc_src.value = PC4
@@ -25,10 +32,28 @@ async def start(dut):
     dut.i_rst.value = 0
 
 
-async def step(dut, enable, source, targets):
+async def step(
+    dut: Dut, enable: int, source: int, targets: tuple[int, int, int]
+) -> tuple[int, int]:
     """Aplica uma borda e devolve (pc, pc4) depois dela.
 
     Os alvos vêm como (branch, jalr, redirect).
+
+    Parameters
+    ----------
+    dut : Dut
+        Instância sob teste.
+    enable : int
+        Habilitação de escrita do PC.
+    source : int
+        Fonte do próximo PC (PC4, BRANCH, JALR ou REDIRECT).
+    targets : tuple[int, int, int]
+        Alvos de desvio, de jalr e de redirecionamento.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valores de o_pc e o_pc4 depois da borda.
     """
     dut.i_pc_we.value = enable
     dut.i_pc_src.value = source
@@ -41,7 +66,7 @@ async def step(dut, enable, source, targets):
 
 
 @cocotb.test()
-async def test_reset_and_sequential(dut):
+async def test_reset_and_sequential(dut: Dut) -> None:
     """Depois do reset o PC é zero e avança de 4 em 4 com a escrita."""
     await start(dut)
     check_equal(int(dut.o_pc.value), 0, "PC no reset")
@@ -52,12 +77,16 @@ async def test_reset_and_sequential(dut):
 
 
 @cocotb.test()
-async def test_source_selection(dut):
+async def test_source_selection(dut: Dut) -> None:
     """Cada fonte carrega o seu alvo; PC + 4 acompanha o novo PC."""
     await start(dut)
     prng = Prng(0xFE7C)
     for index in range(32):
-        targets = tuple(prng.getrandbits(32) for _ in range(3))
+        targets = (
+            prng.getrandbits(32),
+            prng.getrandbits(32),
+            prng.getrandbits(32),
+        )
         for source in (BRANCH, JALR, REDIRECT):
             pc, pc4 = await step(dut, 1, source, targets)
             check_equal(pc, targets[source - 1], (index, source))
@@ -65,7 +94,7 @@ async def test_source_selection(dut):
 
 
 @cocotb.test()
-async def test_stall_and_redirect_priority(dut):
+async def test_stall_and_redirect_priority(dut: Dut) -> None:
     """Sem escrita o PC congela; o redirecionamento ignora o stall."""
     await start(dut)
     pc, _ = await step(dut, 1, BRANCH, (0x1000, 0x2000, 0x3000))
@@ -78,12 +107,16 @@ async def test_stall_and_redirect_priority(dut):
 
 
 @cocotb.test()
-async def test_late_take(dut):
+async def test_late_take(dut: Dut) -> None:
     """A decisão tardia de EX carrega o alvo e liga a escrita do PC."""
     await start(dut)
     prng = Prng(0x1A7E)
     for index in range(32):
-        targets = tuple(prng.getrandbits(32) for _ in range(3))
+        targets = (
+            prng.getrandbits(32),
+            prng.getrandbits(32),
+            prng.getrandbits(32),
+        )
         for jalr in (0, 1):
             dut.i_late_take.value = 1
             dut.i_late_jalr.value = jalr

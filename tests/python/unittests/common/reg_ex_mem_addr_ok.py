@@ -18,6 +18,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 FUNCT3_HALF = (0b001, 0b101)
 FUNCT3_WORD = 0b010
@@ -43,7 +44,21 @@ WORDS = [
 
 
 class Map(NamedTuple):
-    """Mapa de memória do teste."""
+    """Descreve o mapa de memória do teste.
+
+    Attributes
+    ----------
+    main_base : int
+        Endereço inicial da memória principal.
+    write_base : int
+        Endereço inicial da região que aceita escrita.
+    last_words : set[int]
+        Última palavra de cada região de caminho próprio.
+    words : list[int]
+        Palavras testadas, em cada região e fronteira.
+    bus_mem : tuple[tuple[int, int], ...]
+        Janelas (início, fim) de memória no barramento.
+    """
 
     main_base: int
     write_base: int
@@ -52,8 +67,23 @@ class Map(NamedTuple):
     bus_mem: tuple[tuple[int, int], ...] = ()
 
 
-def is_unaligned(address, funct3, controls):
-    """Diz se o load ou store é desalinhado."""
+def is_unaligned(address: int, funct3: int, controls: tuple[int, int]) -> bool:
+    """Diz se o load ou store é desalinhado.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o acesso é desalinhado.
+    """
     low = address & OFFSET_3
     re_ram, we_ram = controls
     is_load, is_store = bool(re_ram), bool(we_ram and not re_ram)
@@ -67,8 +97,23 @@ def is_unaligned(address, funct3, controls):
     )
 
 
-def is_executed(address, funct3, memory):
-    """Diz se o hardware executa o acesso desalinhado."""
+def is_executed(address: int, funct3: int, memory: Map) -> bool:
+    """Diz se o hardware executa o acesso desalinhado.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o hardware executa o acesso.
+    """
     low = address & OFFSET_3
     word = funct3 == FUNCT3_WORD
     half = funct3 in FUNCT3_HALF
@@ -79,8 +124,27 @@ def is_executed(address, funct3, memory):
     return address >= memory.main_base and (in_word or (not last and crossing))
 
 
-def expected_ok(address, funct3, controls, memory):
-    """Modelo da decisão de endereço de um load ou store em MEM."""
+def expected_ok(
+    address: int, funct3: int, controls: tuple[int, int], memory: Map
+) -> int:
+    """Modela a decisão de endereço de um load ou store em MEM.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    int
+        1 se o acesso não gera exceção, 0 caso contrário.
+    """
     is_store = bool(controls[1] and not controls[0])
     executed = is_executed(address, funct3, memory)
     misaligned = is_unaligned(address, funct3, controls) and not executed
@@ -88,8 +152,19 @@ def expected_ok(address, funct3, controls, memory):
     return int(not (misaligned or refused))
 
 
-def registered_ok(dut):
-    """Compõe a exceção de endereço dos bits registrados e da região."""
+def registered_ok(dut: Dut) -> int:
+    """Compõe a exceção de endereço dos bits registrados e da região.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+
+    Returns
+    -------
+    int
+        1 se o acesso não gera exceção, 0 caso contrário.
+    """
     main = int(dut.o_in_main.value)
     same = int(dut.o_same_region.value)
     at_last = main and not same and int(dut.o_ea_xlast.value)
@@ -98,14 +173,41 @@ def registered_ok(dut):
     return int(not (at_last or outside or read_only))
 
 
-def expected_bus_mem(address, memory):
-    """Modelo da classificação de memória do barramento."""
+def expected_bus_mem(address: int, memory: Map) -> int:
+    """Modela a classificação de memória do barramento.
+
+    Parameters
+    ----------
+    address : int
+        Endereço do acesso.
+    memory : Map
+        Mapa de memória do teste.
+
+    Returns
+    -------
+    int
+        1 se o endereço cai numa janela do barramento, 0 se não.
+    """
     # as janelas da FLASH e da RAM que estão no barramento
     return int(any(low <= address < high for low, high in memory.bus_mem))
 
 
-async def apply(dut, address, funct3, controls):
-    """Aplica um acesso e espera o registrador capturá-lo."""
+async def apply(
+    dut: Dut, address: int, funct3: int, controls: tuple[int, int]
+) -> None:
+    """Aplica um acesso e espera o registrador capturá-lo.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    address : int
+        Endereço do acesso.
+    funct3 : int
+        Campo funct3 da instrução.
+    controls : tuple[int, int]
+        Controles (re_ram, we_ram).
+    """
     dut.i_ea.value = address
     dut.i_funct3.value = funct3
     dut.i_re_ram.value, dut.i_we_ram.value = controls
@@ -113,8 +215,16 @@ async def apply(dut, address, funct3, controls):
     await Timer(1, unit="ns")
 
 
-async def check_map(dut, memory):
-    """Confere os bits registrados contra o modelo do trap_unit."""
+async def check_map(dut: Dut, memory: Map) -> None:
+    """Confere os bits registrados contra o modelo do trap_unit.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    memory : Map
+        Mapa de memória do teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0
     dut.i_en.value = 1
@@ -147,6 +257,8 @@ async def check_map(dut, memory):
 
 
 @cocotb.test()
-async def test_address_exception_matches_the_trap_unit(dut):
+async def test_address_exception_matches_the_trap_unit(
+    dut: Dut,
+) -> None:
     """Confere a exceção de endereço com a FLASH pela porta direta."""
     await check_map(dut, Map(0x1800, 0x1800, LAST_WORDS, WORDS))

@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testa as falhas de acesso do trap_unit.
 
 trap_unit com HAS_ACCESS_FAULTS: a busca fora de região executável gera
 a causa 1 (mtval = PC) e o store que o mapa do núcleo não aceita
@@ -15,6 +15,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.trap_unit import (
     OP_ALU,
     OP_LOAD,
@@ -25,11 +26,29 @@ from tests.python.unittests.Zicsr.trap_unit import (
 LW, SW, SH = 0b010, 0b010, 0b001
 
 
-async def drive(dut, opcode, funct3=0, **kw):
+async def drive(
+    dut: Dut, opcode: int, funct3: int = 0, **kw: int
+) -> tuple[int, ...]:
     """Apresenta uma instrução com as marcas de validade do mapa.
 
     As chaves fetch_ok, pc e wr_ok ajustam as marcas do mapa e
-    as demais seguem para o sonda do trap_unit.
+    as demais seguem para a sonda do trap_unit.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    opcode : int
+        Opcode da instrução.
+    funct3 : int
+        Campo funct3 da instrução.
+    **kw : int
+        Marcas fetch_ok, pc e wr_ok, e os demais argumentos da sonda.
+
+    Returns
+    -------
+    tuple[int, ...]
+        Resultado da sonda do trap_unit.
     """
     dut.i_fetch_ok.value = kw.pop("fetch_ok", 1)
     dut.i_pc.value = kw.pop("pc", 0x1234)
@@ -38,8 +57,10 @@ async def drive(dut, opcode, funct3=0, **kw):
 
 
 @cocotb.test()
-async def test_fetch_fault_is_cause_1_with_the_pc(dut):
-    """Verifica a busca inválida gera a causa 1 com mtval = PC."""
+async def test_fetch_fault_is_cause_1_with_the_pc(
+    dut: Dut,
+) -> None:
+    """Verifica que a busca inválida gera a causa 1 com mtval = PC."""
     check_equal(
         await drive(dut, OP_ALU, fetch_ok=0, pc=0x9000_0010),
         (1, 0, 1, 0x9000_0010),
@@ -50,7 +71,7 @@ async def test_fetch_fault_is_cause_1_with_the_pc(dut):
 
 
 @cocotb.test()
-async def test_store_fault_and_no_load_fault(dut):
+async def test_store_fault_and_no_load_fault(dut: Dut) -> None:
     """Verifica a causa 7 no store e nenhuma falha de load."""
     check_equal(
         await drive(dut, OP_STORE, SW, wr_ok=0, ea=0x10), (1, 0, 7, 0x10)
@@ -61,7 +82,7 @@ async def test_store_fault_and_no_load_fault(dut):
 
 
 @cocotb.test()
-async def test_priorities(dut):
+async def test_priorities(dut: Dut) -> None:
     """Verifica a ordem fetch, ilegal, dados e desalinhamento."""
     # falha de busca vence a instrução ilegal e o alvo desalinhado
     check_equal((await drive(dut, OP_ALU, fetch_ok=0, illegal=1))[2], 1)
@@ -88,8 +109,8 @@ async def test_priorities(dut):
 
 
 @cocotb.test()
-async def test_no_fault_keeps_the_behaviour(dut):
-    """Verifica sem falha o acesso desalinhado ainda gera 4 e 6."""
+async def test_no_fault_keeps_the_behaviour(dut: Dut) -> None:
+    """Verifica que sem falha o desalinhado ainda gera 4 e 6."""
     await Timer(1, unit="ns")
     check_equal((await drive(dut, OP_ALU))[0], 0)
     check_equal((await drive(dut, OP_LOAD, LW, ea=0x10))[0], 0)

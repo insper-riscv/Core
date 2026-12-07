@@ -26,11 +26,11 @@ O processador é dividido em cinco entidades de estágio localizadas em `core/` 
 
 ![Estágio IF](../../figuras/if.svg)
 
-O estágio IF seleciona o próximo endereço de instrução por meio do código `pc_src` (`pc_src_t`) definido em `src/shared/pc_src_consts.vhd`:
+O estágio IF seleciona o próximo endereço de instrução por meio do código `pc_src` (`pc_src_st`) definido em `src/shared/pc_src_consts.vhd`:
 
 | Constante | Código | Fonte selecionada no `mux_4x1` de `pc_fetch` |
 | :--- | :--- | :--- |
-| `PC_SRC_PC4` | `"00"` | $\text{PC} + 4$ calculado pelo somador `u_pc4_adder` |
+| `PC_SRC_PC4` | `"00"` | $\text{PC} + 4$ calculado pelo somador `inst_pc4_adder` |
 | `PC_SRC_BRANCH` | `"01"` | `i_branch_target` ($\text{PC} + \text{imm}$, para `BRANCH` tomado ou `JAL`) |
 | `PC_SRC_JALR` | `"10"` | `i_jalr_target` ($((\text{rs1} + \text{imm}) \land \texttt{0xFFFFFFFE})$, para `JALR`) |
 | `PC_SRC_REDIRECT` | `"11"` | `i_redirect_pc` (`mepc` em `MRET`, $\text{PC} + 4$ em `FENCE.I` ou `mtvec` em exceção) |
@@ -65,7 +65,7 @@ O estágio ID reúne sete subblocos:
 
 5. **Banco de registradores (`reg_file`):** 32 registradores de 32 bits (`x0` fixo em zero e `x1`..`x31` instanciados com `generic_register`), decodificação de escrita via `onehot_decoder`, leitura combinacional dupla via `mux_tree` e bypass write-through via `mux_2x1` quando `i_enable = '1'` e o endereço lido coincide com `i_rd /= x0`.
 6. **Detecção de hazards (`hazard_detection_unit`) e inserção de bolha (`bubble_mux`):** congela PC e IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) e zera `o_we_reg`, `o_we_ram`, `o_re_ram` e `o_en_ram` (`o_bubble_sel = '1'`) durante conflitos load-use ou stalls multiciclo (`i_pipe_stall = '1'`).
-7. **Comparação do adiantamento (`forwarding_match`):** compara `rs1` e `rs2` da instrução em ID com o destino `rd` das três instruções à frente (ID/EX, EX/MEM e MEM/WB), que no ciclo seguinte estarão em EX/MEM, MEM/WB e WB2. Um destino `x0` ou sem escrita válida nunca casa, e a validade de cada instrução à frente já considera o descarte que ela sofre na mesma borda de clock. Os três bits de casamento de cada operando (`fwd_match_t`, posições `FWD_MATCH_EXMEM`, `FWD_MATCH_MEMWB` e `FWD_MATCH_WB2` de `src/shared/fwd_consts.vhd`) passam pela `forwarding_unit`, que escolhe a fonte mais nova que casa, e o seletor de 2 bits resultante é registrado em ID/EX em `FWD_COPIES` cópias por operando.
+7. **Comparação do adiantamento (`forwarding_match`):** compara `rs1` e `rs2` da instrução em ID com o destino `rd` das três instruções à frente (ID/EX, EX/MEM e MEM/WB), que no ciclo seguinte estarão em EX/MEM, MEM/WB e WB2. Um destino `x0` ou sem escrita válida nunca casa, e a validade de cada instrução à frente já considera o descarte que ela sofre na mesma borda de clock. Os três bits de casamento de cada operando (`fwd_match_st`, posições `FWD_MATCH_EXMEM`, `FWD_MATCH_MEMWB` e `FWD_MATCH_WB2` de `src/shared/fwd_consts.vhd`) passam pela `forwarding_unit`, que escolhe a fonte mais nova que casa, e o seletor de 2 bits resultante é registrado em ID/EX em `FWD_COPIES` cópias por operando.
 
 ### 2.3. Estágio 3: Execução (`stage_ex`)
 
@@ -131,7 +131,7 @@ No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_d
 | `EXT_RAM_LB` | `"011"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão de sinal |
 | `EXT_RAM_LBU` | `"100"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão por zero |
 
-Por fim, o multiplexador `u_mux_wb` (`mux_2x1`) seleciona `o_wb_data` de acordo com `src/shared/wb_sel_consts.vhd`:
+Por fim, o multiplexador `inst_mux_wb` (`mux_2x1`) seleciona `o_wb_data` de acordo com `src/shared/wb_sel_consts.vhd`:
 
 | Constante | Código (`i_wb_sel`) | Dado selecionado para escrita no banco de registradores |
 | :--- | :--- | :--- |

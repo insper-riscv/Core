@@ -9,6 +9,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK32 = 0xFFFFFFFF
 OP_BRANCH, OP_JAL, OP_JALR = 0b1100011, 0b1101111, 0b1100111
@@ -77,20 +78,57 @@ OUTPUTS = (
 )
 
 
-def result_select(op):
-    """Seleção one-hot do resultado da ULA (alu_result_select)."""
+def result_select(op: int) -> int:
+    """Calcula a seleção one-hot do resultado da ULA.
+
+    Parameters
+    ----------
+    op : int
+        Código da operação da ULA.
+
+    Returns
+    -------
+    int
+        Valor de alu_result_select para a operação.
+    """
     if op & 0b10000:
         return 0 if op & 0b01000 else 1
     return 1 << (op & 0b111)
 
 
-def signed(value):
-    """Interpreta uma palavra de 32 bits com sinal."""
+def signed(value: int) -> int:
+    """Interpreta uma palavra de 32 bits com sinal.
+
+    Parameters
+    ----------
+    value : int
+        Palavra de 32 bits sem sinal.
+
+    Returns
+    -------
+    int
+        Valor com sinal em complemento de dois.
+    """
     return value - (1 << 32) if value >> 31 else value
 
 
-def alu_model(op, a, b):
-    """Modelo de referência da ULA para as operações exercitadas."""
+def alu_model(op: int, a: int, b: int) -> int:
+    """Calcula o modelo de referência da ULA nas operações exercitadas.
+
+    Parameters
+    ----------
+    op : int
+        Código da operação da ULA.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    int
+        Resultado esperado, em 32 bits.
+    """
     results = {
         ALU["ADD"]: a + b,
         ALU["SUB"]: a - b,
@@ -103,8 +141,23 @@ def alu_model(op, a, b):
     return results[op] & MASK32
 
 
-def branch_model(op, a, b):
-    """Modelo da condição de desvio da ULA."""
+def branch_model(op: int, a: int, b: int) -> int:
+    """Calcula o modelo da condição de desvio da ULA.
+
+    Parameters
+    ----------
+    op : int
+        Código da operação de desvio.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    int
+        1 se o desvio é tomado, 0 caso contrário.
+    """
     return int(
         {
             BRANCH["BEQ"]: a == b,
@@ -121,12 +174,24 @@ COPIES = 4
 SLICE = 32 // COPIES
 
 
-def forward_model(sel_bus, sources):
-    """Fonte que cada cópia do seletor escolhe para a sua fatia.
+def forward_model(sel_bus: int, sources: tuple[int, int, int, int]) -> int:
+    """Monta a fonte que cada cópia do seletor escolhe para a sua fatia.
 
     As fontes vêm como (rs, memwb, exmem, wb2), indexadas pelo código do
     seletor, e a primeira é o valor do banco de registradores. A cópia i
     do seletor ocupa os bits (2i + 1 downto 2i) e comanda a fatia i.
+
+    Parameters
+    ----------
+    sel_bus : int
+        Barramento com as cópias do seletor de forwarding.
+    sources : tuple[int, int, int, int]
+        Valores das fontes, indexados pelo código do seletor.
+
+    Returns
+    -------
+    int
+        Operando de 32 bits depois do forwarding.
     """
     mask = (1 << SLICE) - 1
     value = 0
@@ -136,8 +201,21 @@ def forward_model(sel_bus, sources):
     return value
 
 
-async def run(dut, values):
-    """Aplica as entradas (sobre IDLE) e devolve as saídas."""
+async def run(dut: Dut, values: dict[str, int]) -> dict[str, int]:
+    """Aplica as entradas (sobre IDLE) e devolve as saídas.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    values : dict[str, int]
+        Entradas que substituem as de IDLE, sem o prefixo i_.
+
+    Returns
+    -------
+    dict[str, int]
+        Saídas listadas em OUTPUTS, sem o prefixo o_.
+    """
     for name, value in (IDLE | values).items():
         getattr(dut, f"i_{name}").value = value
     dut.i_rst.value = 0
@@ -146,8 +224,19 @@ async def run(dut, values):
     return {name: int(getattr(dut, f"o_{name}").value) for name in OUTPUTS}
 
 
-def random_operands(prng):
-    """Sorteia as entradas do teste de forwarding e dos muxes."""
+def random_operands(prng: Prng) -> dict[str, int]:
+    """Sorteia as entradas do teste de forwarding e dos muxes.
+
+    Parameters
+    ----------
+    prng : Prng
+        Gerador pseudoaleatório.
+
+    Returns
+    -------
+    dict[str, int]
+        Entradas sorteadas, indexadas pelo nome sem o prefixo i_.
+    """
     values = {
         name: prng.getrandbits(32)
         for name in (
@@ -169,8 +258,19 @@ def random_operands(prng):
     return values
 
 
-def operand_model(values):
-    """Devolve os operandos A e B da ULA depois de forwarding e mux."""
+def operand_model(values: dict[str, int]) -> tuple[int, int]:
+    """Devolve os operandos A e B da ULA depois de forwarding e mux.
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Entradas do estágio, como em random_operands.
+
+    Returns
+    -------
+    tuple[int, int]
+        Operandos A e B da ULA.
+    """
     sources = (values["memwb_alu_out"], values["exmem_alu_out"])
     sources += (values["wb2_data"],)
     fwd_a = forward_model(values["fwd_rs1"], (values["rs1_val"], *sources))
@@ -181,8 +281,8 @@ def operand_model(values):
 
 
 @cocotb.test()
-async def test_forwarding_and_operand_muxes(dut):
-    """Forwarding e multiplexadores alimentam a ULA com os operandos."""
+async def test_forwarding_and_operand_muxes(dut: Dut) -> None:
+    """Verifica que forwarding e muxes alimentam a ULA."""
     prng = Prng(0xE1)
     for index in range(300):
         values = random_operands(prng)
@@ -193,8 +293,8 @@ async def test_forwarding_and_operand_muxes(dut):
 
 
 @cocotb.test()
-async def test_final_result_selects_pc4(dut):
-    """JAL e JALR gravam PC + 4 no lugar do resultado da ULA."""
+async def test_final_result_selects_pc4(dut: Dut) -> None:
+    """Verifica que JAL e JALR gravam PC + 4 no lugar da ULA."""
     seen = await run(dut, {"rs1_val": 5, "imm": 7, "sel_pc4_alu": 1})
     check_equal(seen["final_result"], 0x104, "PC + 4")
     seen = await run(dut, {"rs1_val": 5, "imm": 7, "sel_rs2_imm": 1})
@@ -202,8 +302,8 @@ async def test_final_result_selects_pc4(dut):
 
 
 @cocotb.test()
-async def test_branch_decisions_and_targets(dut):
-    """Desvios, JAL e JALR: decisão, alvos e efeito da validade."""
+async def test_branch_decisions_and_targets(dut: Dut) -> None:
+    """Verifica decisão, alvos e validade em desvios e saltos."""
     prng = Prng(0xB4)
     for index in range(200):
         a, b, imm, pc = (prng.getrandbits(32) for _ in range(4))
@@ -230,8 +330,8 @@ async def test_branch_decisions_and_targets(dut):
 
 
 @cocotb.test()
-async def test_store_data_uses_forwarded_rs2(dut):
-    """O dado e a máscara do store vêm do rs2 depois do forwarding."""
+async def test_store_data_uses_forwarded_rs2(dut: Dut) -> None:
+    """Verifica que o dado do store vem do rs2 com forwarding."""
     base = {"opcode": OP_STORE, "sel_rs2_imm": 1, "imm": 0}
     base |= {"rs1_val": 0x1000, "rs2_val": 0x11223344}
     seen = await run(dut, base | {"funct3": 0b010})
@@ -251,8 +351,10 @@ async def test_store_data_uses_forwarded_rs2(dut):
 
 
 @cocotb.test()
-async def test_synchronous_exception_without_zicsr(dut):
-    """Sem Zicsr a exceção sai pelo sinal de trap do estágio."""
+async def test_synchronous_exception_without_zicsr(
+    dut: Dut,
+) -> None:
+    """Verifica que sem Zicsr a exceção sai pelo sinal de trap."""
     seen = await run(dut, {"illegal": 1})
     check_equal((seen["trap_sig"], seen["trap_sig_cause"]), (1, 2), "ilegal")
     check_equal(seen["trap_sig_pc"], 0x100, "PC da exceção")

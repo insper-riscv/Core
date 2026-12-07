@@ -32,7 +32,7 @@ The IF stage (`src/core/stage_if.vhd`) presents the current PC address on `o_if_
 
 | `core` top-level port | Direction | Address region | Description |
 | :--- | :--- | :--- | :--- |
-| `o_if_addr` | `out` (`addr_t`) | All | Byte address of the current Program Counter |
+| `o_if_addr` | `out` (`addr_st`) | All | Byte address of the current Program Counter |
 | `o_if_rden` | `out` | All | Instruction read enable (fixed at `'1'`) |
 | `i_boot_memory_data` | `in` | Boot memory | 32-bit instruction word returned by the Boot memory |
 | `i_flash_data` | `in` | FLASH with `FLASH_ON_BUS` false | 32-bit instruction word returned by port 1 of the Flash memory |
@@ -51,7 +51,7 @@ Used to read constants (`.rodata`) and to copy the `.data` section at start-up, 
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
-| `o_flash_addr2` | `out` (`addr_t`) | MEM | Byte address of the Flash read |
+| `o_flash_addr2` | `out` (`addr_st`) | MEM | Byte address of the Flash read |
 | `o_flash_rden2` | `out` | MEM | Read enable (`exmem_re_ram and exmem_valid and is_flash_data`) |
 | `i_flash_data2` | `in` | WB | 32-bit word returned in the next cycle |
 
@@ -61,7 +61,7 @@ Synchronous data memory with 1-cycle latency and writes controlled by a byte mas
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
-| `o_ram_addr` | `out` (`addr_t`) | MEM | Byte address of the access |
+| `o_ram_addr` | `out` (`addr_st`) | MEM | Byte address of the access |
 | `o_ram_wdata` | `out` | MEM | 32-bit word with the write bytes positioned by the `store_manager` |
 | `o_ram_byteena` | `out` | MEM | 4-bit mask telling which bytes of `o_ram_wdata` must be written |
 | `o_ram_en` | `out` | MEM | General enable of the direct RAM |
@@ -75,7 +75,7 @@ Every read or write that the two direct ports do not serve uses the external mas
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
-| `o_ext_addr` | `out` (`addr_t`) | MEM | Byte address of the external access |
+| `o_ext_addr` | `out` (`addr_st`) | MEM | Byte address of the external access |
 | `o_ext_wdata` | `out` | MEM | Aligned 32-bit write data |
 | `o_ext_byteena` | `out` | MEM | Byte enable mask (4 bits) |
 | `o_ext_rden` | `out` | MEM | Read request active while the valid access is in MEM |

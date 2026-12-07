@@ -1,10 +1,9 @@
-"""Testes do modulo.
+"""Testes da control_unit base diante da extensão M.
 
-The base control_unit does not know the M extension: an M instruction is
-a NOP.
+A control_unit base não conhece a extensão M: uma instrução M é um NOP.
 
-The M extension claims it in M/m_decode (tested in m_decode.py); without
-it (the rv32i profile) the instruction passes with no effect.
+A extensão M a reivindica em M/m_decode (testado em m_decode.py); sem
+ela (o perfil rv32i) a instrução passa sem efeito.
 """
 
 import cocotb
@@ -12,6 +11,7 @@ from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.common.control_unit import build_instruction
+from tests.python.unittests.dut import Dut
 
 OP_R = 0b0110011
 CONTROL_OUTPUTS = (
@@ -30,10 +30,11 @@ CONTROL_OUTPUTS = (
 
 
 @cocotb.test()
-async def test_m_instructions_are_nops(dut):
-    """Verifica m instructions are nops.
+async def test_m_instructions_are_nops(dut: Dut) -> None:
+    """Verifica que as instruções M são NOPs.
 
-    Every funct3 of funct7 = 0000001 leaves all control outputs at zero.
+    Todo funct3 com funct7 = 0000001 deixa as saídas de controle em
+    zero.
     """
     for funct3 in range(8):
         dut.i_inst.value = build_instruction(OP_R, funct3, 0b0000001)
@@ -46,10 +47,11 @@ async def test_m_instructions_are_nops(dut):
 
 
 @cocotb.test()
-async def test_base_r_type_still_decodes(dut):
-    """Verifica base r type still decodes.
+async def test_base_r_type_still_decodes(dut: Dut) -> None:
+    """Verifica que o tipo R base ainda decodifica.
 
-    Add and sub (funct7 = 0000000 / 0100000) still write a register.
+    Add e sub (funct7 = 0000000 / 0100000) ainda escrevem um
+    registrador.
     """
     for funct7 in (0b0000000, 0b0100000):
         dut.i_inst.value = build_instruction(OP_R, 0b000, funct7)

@@ -1,12 +1,14 @@
-"""Pipeline stall on a variable-latency data memory (SDRAM region).
+"""Stall do pipeline numa memória de dados de latência variável (SDRAM).
 
-The core runs a short program against Python models of the instruction
-memory, the internal RAM and an SDRAM slave. The slave answers after a
-chosen number of stall cycles, holds ``ext_ready`` high until the core
-advances (it learns that from ``mem_advance``), and only then commits
-the read data, the way the real bridge does. Every latency must give the
-same architectural result.
+O núcleo executa um programa curto contra modelos em Python da memória
+de instruções, da RAM interna e de um escravo SDRAM. O escravo responde
+após um número escolhido de ciclos de stall, mantém ``ext_ready`` alto
+até o núcleo avançar (ele sabe disso por ``mem_advance``) e só então
+efetiva o dado lido, como faz a ponte real. Toda latência deve dar o
+mesmo resultado arquitetural.
 """
+
+from collections.abc import Callable
 
 import cocotb
 from cocotb.clock import Clock
@@ -18,6 +20,7 @@ from tests.python.unittests.checks import (
     check_true,
     log_info,
 )
+from tests.python.unittests.dut import Dut
 
 SDRAM_BASE = 0x40000000
 RAM_BASE = 0x00008000
@@ -31,20 +34,77 @@ DATA_PORTS = (
 )
 
 
-# --- a tiny RV32I encoder: just what the program needs
+# --- um codificador RV32I mínimo: só o que o programa precisa
 # ----------------------
-def _r(rd, f3, rs1, rs2, f7):
-    """Encode an OP (register-register) instruction."""
+def r_type(rd: int, f3: int, rs1: int, rs2: int, f7: int) -> int:
+    """Codifica uma instrução OP (registrador-registrador).
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Primeiro registrador de origem.
+    rs2 : int
+        Segundo registrador de origem.
+    f7 : int
+        Campo funct7.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (
         (f7 << 25) | (rs2 << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | 0x33
     )
 
 
-def _i(op, rd, f3, rs1, imm):
+def i_type(op: int, rd: int, f3: int, rs1: int, imm: int) -> int:
+    """Codifica uma instrução do formato I.
+
+    Parameters
+    ----------
+    op : int
+        Opcode.
+    rd : int
+        Registrador de destino.
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador de origem.
+    imm : int
+        Imediato de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return ((imm & 0xFFF) << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | op
 
 
-def _s(f3, rs1, rs2, imm):
+def s_type(f3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica uma instrução do formato S.
+
+    Parameters
+    ----------
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador base.
+    rs2 : int
+        Registrador com o dado.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (
         (((imm >> 5) & 0x7F) << 25)
         | (rs2 << 20)
@@ -55,7 +115,25 @@ def _s(f3, rs1, rs2, imm):
     )
 
 
-def _b(f3, rs1, rs2, imm):
+def b_type(f3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica uma instrução do formato B.
+
+    Parameters
+    ----------
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Primeiro registrador de comparação.
+    rs2 : int
+        Segundo registrador de comparação.
+    imm : int
+        Deslocamento do desvio.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (
         (((imm >> 12) & 1) << 31)
         | (((imm >> 5) & 0x3F) << 25)
@@ -68,86 +146,210 @@ def _b(f3, rs1, rs2, imm):
     )
 
 
-def lui(rd, imm20):
-    """Executa lui."""
+def lui(rd: int, imm20: int) -> int:
+    """Codifica lui.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    imm20 : int
+        Imediato de 20 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (imm20 << 12) | (rd << 7) | 0x37
 
 
-def addi(rd, rs1, imm):
-    """Executa addi."""
-    return _i(0x13, rd, 0, rs1, imm)
+def addi(rd: int, rs1: int, imm: int) -> int:
+    """Codifica addi.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de origem.
+    imm : int
+        Imediato de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return i_type(0x13, rd, 0, rs1, imm)
 
 
-def add(rd, rs1, rs2):
-    """Executa add."""
-    return _r(rd, 0, rs1, rs2, 0)
+def add(rd: int, rs1: int, rs2: int) -> int:
+    """Codifica add.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador de origem.
+    rs2 : int
+        Segundo registrador de origem.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return r_type(rd, 0, rs1, rs2, 0)
 
 
-def lw(rd, rs1, imm):
-    """Executa lw."""
-    return _i(0x03, rd, 2, rs1, imm)
+def lw(rd: int, rs1: int, imm: int) -> int:
+    """Codifica lw.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return i_type(0x03, rd, 2, rs1, imm)
 
 
-def lbu(rd, rs1, imm):
-    """Executa lbu."""
-    return _i(0x03, rd, 4, rs1, imm)
+def lbu(rd: int, rs1: int, imm: int) -> int:
+    """Codifica lbu.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return i_type(0x03, rd, 4, rs1, imm)
 
 
-def sw(rs2, rs1, imm):
-    """Executa sw."""
-    return _s(2, rs1, rs2, imm)
+def sw(rs2: int, rs1: int, imm: int) -> int:
+    """Codifica sw.
+
+    Parameters
+    ----------
+    rs2 : int
+        Registrador com o dado.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return s_type(2, rs1, rs2, imm)
 
 
-def sb(rs2, rs1, imm):
-    """Executa sb."""
-    return _s(0, rs1, rs2, imm)
+def sb(rs2: int, rs1: int, imm: int) -> int:
+    """Codifica sb.
+
+    Parameters
+    ----------
+    rs2 : int
+        Registrador com o dado.
+    rs1 : int
+        Registrador base.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return s_type(0, rs1, rs2, imm)
 
 
-def beq(rs1, rs2, imm):
-    """Executa beq."""
-    return _b(0, rs1, rs2, imm)
+def beq(rs1: int, rs2: int, imm: int) -> int:
+    """Codifica beq.
+
+    Parameters
+    ----------
+    rs1 : int
+        Primeiro registrador de comparação.
+    rs2 : int
+        Segundo registrador de comparação.
+    imm : int
+        Deslocamento do desvio.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return b_type(0, rs1, rs2, imm)
 
 
-def jal_self():
-    """Executa jal self."""
+def jal_self() -> int:
+    """Codifica um jal para si mesmo (laço infinito).
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return 0x0000006F
 
 
 PROGRAM = [
-    addi(0, 0, 0),  # nop: the first word after reset is not executed
-    lui(1, SDRAM_BASE >> 12),  # x1 = SDRAM base
-    lui(7, RAM_BASE >> 12),  # x7 = internal RAM base
+    addi(0, 0, 0),  # nop: a primeira palavra após o reset não executa
+    lui(1, SDRAM_BASE >> 12),  # x1 = base da SDRAM
+    lui(7, RAM_BASE >> 12),  # x7 = base da RAM interna
     addi(2, 0, 0x11),
     sw(2, 1, 0),  # SDRAM[0] = 0x11
     addi(3, 0, 0x22),
-    sw(3, 1, 4),  # SDRAM[4] = 0x22 (back-to-back SDRAM stores)
+    sw(3, 1, 4),  # SDRAM[4] = 0x22 (stores seguidos na SDRAM)
     lw(4, 1, 0),  # x4 = 0x11
-    lw(5, 1, 4),  # x5 = 0x22 (back-to-back SDRAM loads)
-    add(6, 4, 5),  # load-use on x5: x6 = 0x33
+    lw(5, 1, 4),  # x5 = 0x22 (loads seguidos na SDRAM)
+    add(6, 4, 5),  # load-use em x5: x6 = 0x33
     sw(6, 7, 0),  # RAM[0x8000] = 0x33
     sw(4, 7, 4),  # RAM[0x8004] = 0x11
-    lw(8, 1, 8),  # x8 = SDRAM[8] (preloaded 0xAA)
-    beq(0, 0, 16),  # taken while the load above is still in MEM
-    addi(9, 0, 0x7F),  # skipped: must never execute
-    addi(9, 9, 0x7F),  # skipped
-    addi(9, 9, 0x7F),  # skipped (the PC is already past the first two
-    # when the branch is in EX, so a lost redirect
-    # would run these instead of reaching the target)
-    addi(9, 9, 1),  # target: x9 = 1
+    lw(8, 1, 8),  # x8 = SDRAM[8] (pré-carregada com 0xAA)
+    beq(0, 0, 16),  # tomado com o load acima ainda em MEM
+    addi(9, 0, 0x7F),  # pulada: nunca pode executar
+    addi(9, 9, 0x7F),  # pulada
+    addi(9, 9, 0x7F),  # pulada (o PC já passou das duas primeiras
+    # quando o desvio está em EX, então um redirecionamento perdido
+    # executaria estas em vez de chegar ao alvo)
+    addi(9, 9, 1),  # alvo: x9 = 1
     sw(8, 7, 8),  # RAM[0x8008] = 0xAA
     sw(9, 7, 12),  # RAM[0x800C] = 1
-    sb(2, 1, 1),  # SDRAM byte 1 of word 0 = 0x11 (byteena)
+    sb(2, 1, 1),  # byte 1 da palavra 0 da SDRAM = 0x11 (byteena)
     lw(10, 1, 0),  # x10 = 0x1111
     sw(10, 7, 16),  # RAM[0x8010] = 0x1111
     lbu(11, 1, 1),  # x11 = 0x11
     sw(11, 7, 20),  # RAM[0x8014] = 0x11
-    # x13 = 0xC0000000: the peripheral window, same port
+    # x13 = 0xC0000000: a janela de periféricos, mesma porta
     lui(13, 0xC0000),
     sw(2, 13, 0),  # [0xC0000000] = 0x11
     lw(14, 13, 0),  # x14 = 0x11
     sw(14, 7, 24),  # RAM[0x8018] = 0x11
     addi(12, 0, 1),
-    sw(12, 7, 0x7C),  # RAM[0x807C] = 1: the program finished
+    sw(12, 7, 0x7C),  # RAM[0x807C] = 1: o programa terminou
     jal_self(),
 ]
 
@@ -164,7 +366,23 @@ EXPECTED_RAM = {
 EXPECTED_SDRAM = {0x40000000: 0x1111, 0x40000004: 0x22, 0x40000008: 0xAA}
 
 
-def _bytes_merge(old, new, byteena):
+def bytes_merge(old: int, new: int, byteena: int) -> int:
+    """Mescla em ``old`` os bytes de ``new`` habilitados em ``byteena``.
+
+    Parameters
+    ----------
+    old : int
+        Palavra antiga.
+    new : int
+        Palavra nova.
+    byteena : int
+        Máscara de bytes habilitados.
+
+    Returns
+    -------
+    int
+        A palavra mesclada.
+    """
     out = old
     for i in range(4):
         if (byteena >> i) & 1:
@@ -172,16 +390,34 @@ def _bytes_merge(old, new, byteena):
     return out
 
 
-class _SdramSlave:
-    """Slave of the SDRAM window, as the bridge of the board answers."""
+class SdramSlave:
+    """Escravo da janela da SDRAM, como a ponte da placa responde.
 
-    def __init__(self, dut, memory, stall_for, error_for=None):
-        """Serve the dict memory, stalling access n by stall_for(n).
+    Atende o dicionário de memória, atrasando o acesso n em
+    ``stall_for(n)`` ciclos. Um acesso a um endereço para o qual
+    ``error_for(address)`` é verdadeiro termina com ready e error
+    juntos e deixa a memória intacta, como o interconector responde a
+    um endereço que nenhum escravo atende.
 
-        An access to an address for which error_for(address) is true
-        ends with ready and error together and leaves the memory alone,
-        the way the interconnect answers an address no slave takes.
-        """
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    memory : dict[int, int]
+        Memória da SDRAM, indexada pelo endereço da palavra.
+    stall_for : callable
+        Recebe o índice do acesso e devolve os ciclos de stall.
+    error_for : callable, optional
+        Recebe o endereço e diz se o acesso termina em erro.
+    """
+
+    def __init__(
+        self,
+        dut: Dut,
+        memory: dict[int, int],
+        stall_for: Callable[[int], int] | None,
+        error_for: Callable[[int], bool] | None = None,
+    ) -> None:
         self.dut = dut
         self.memory = memory
         self.stall_for = stall_for
@@ -189,12 +425,12 @@ class _SdramSlave:
         self.fails = False
         self.state = "idle"
         self.countdown = self.accesses = self.pending_read = 0
-        self.held_addr = None
+        self.held_addr: int | None = None
         self.access: dict[str, int] | None = None
         self.advance_seen = False
 
-    def _accept(self):
-        """Take the access that just appeared on the bus."""
+    def _accept(self) -> None:
+        """Aceita o acesso que acabou de aparecer no barramento."""
         dut = self.dut
         self.access = {
             "addr": int(dut.o_ext_addr.value) & ~3,
@@ -211,8 +447,19 @@ class _SdramSlave:
         self.accesses += 1
         self.state = "wait"
 
-    def _wait(self, active):
-        """Hold the bus stalled, then commit the access."""
+    def _wait(self, active: int) -> None:
+        """Mantém o barramento em stall e depois efetiva o acesso.
+
+        Parameters
+        ----------
+        active : int
+            Indica se o acesso ainda está no barramento.
+
+        Raises
+        ------
+        AssertionError
+            Se a espera começou sem um acesso aceito.
+        """
         dut = self.dut
         check_true(active, "the access left the bus before it completed")
         check_equal(
@@ -234,7 +481,7 @@ class _SdramSlave:
         if self.fails:
             dut.i_ext_error.value = 1
         elif access["we"]:
-            self.memory[access["addr"]] = _bytes_merge(
+            self.memory[access["addr"]] = bytes_merge(
                 self.memory.get(access["addr"], 0),
                 access["wdata"],
                 access["be"],
@@ -244,8 +491,8 @@ class _SdramSlave:
         dut.i_ext_ready.value = 1
         self.state = "done"
 
-    async def step(self):
-        """Advance the slave by one cycle."""
+    async def step(self) -> None:
+        """Avança o escravo em um ciclo."""
         dut = self.dut
         if self.state == "done" and self.advance_seen:
             dut.i_ext_ready.value = 0
@@ -265,11 +512,11 @@ class _SdramSlave:
                 self.advance_seen = True
 
 
-def _serve_fetch(dut, imem):
-    """Answer the fetch in the cycle of its address.
+def _serve_fetch(dut: Dut, imem: dict[int, int]) -> None:
+    """Responde a busca no ciclo do seu endereço.
 
-    On the board the instruction memory is clocked 120 degrees ahead of
-    the core, so the word is there in the same cycle.
+    Na placa a memória de instruções tem clock 120 graus adiantado em
+    relação ao núcleo, então a palavra chega no mesmo ciclo.
     """
     if dut.o_if_addr.value.is_resolvable:
         word = imem.get(int(dut.o_if_addr.value) & ~3, 0)
@@ -277,25 +524,27 @@ def _serve_fetch(dut, imem):
         dut.i_flash_data.value = word
 
 
-def _record_store(dut, ram):
-    """Record the store that the internal RAM sees in this cycle."""
+def _record_store(dut: Dut, ram: dict[int, int]) -> None:
+    """Registra o store que a RAM interna vê neste ciclo."""
     if (
         dut.o_ram_en.value.is_resolvable
         and int(dut.o_ram_en.value)
         and int(dut.o_ram_wren.value)
     ):
         addr = int(dut.o_ram_addr.value) & ~3
-        ram[addr] = _bytes_merge(
+        ram[addr] = bytes_merge(
             ram.get(addr, 0),
             int(dut.o_ram_wdata.value),
             int(dut.o_ram_byteena.value),
         )
 
 
-async def _run(dut, stall_for):
-    """Run the program; stall_for(n) is the stall of the n-th access."""
+async def _run(
+    dut: Dut, stall_for: Callable[[int], int]
+) -> tuple[dict[int, int], dict[int, int], int]:
+    """Executa o programa; stall_for(n) é o stall do n-ésimo acesso."""
     imem = {4 * i: w for i, w in enumerate(PROGRAM)}
-    ram = {}
+    ram: dict[int, int] = {}
     sdram = {0x40000008: 0xAA}
 
     dut.i_rst.value = 1
@@ -307,10 +556,10 @@ async def _run(dut, stall_for):
         await RisingEdge(dut.i_clk)
     dut.i_rst.value = 0
 
-    slave = _SdramSlave(dut, sdram, stall_for)
+    slave = SdramSlave(dut, sdram, stall_for)
     for _ in range(4000):
         await RisingEdge(dut.i_clk)
-        await Timer(1, unit="ns")  # outputs of this cycle have settled
+        await Timer(1, unit="ns")  # as saídas deste ciclo assentaram
         _serve_fetch(dut, imem)
         _record_store(dut, ram)
         await slave.step()
@@ -320,7 +569,7 @@ async def _run(dut, stall_for):
     return ram, sdram, slave.accesses
 
 
-def _check(ram, sdram, accesses):
+def _check(ram: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
     for addr, want in EXPECTED_RAM.items():
         check_equal(
             ram.get(addr),
@@ -346,28 +595,28 @@ def _check(ram, sdram, accesses):
 
 
 @cocotb.test()
-async def test_no_wait(dut):
-    """Verifica no wait.
+async def test_no_wait(dut: Dut) -> None:
+    """Verifica sem espera.
 
-    Zero stall cycles: ready is high in the first cycle of every access.
+    Zero ciclos de stall: ready sobe no primeiro ciclo de todo acesso.
     """
     _check(*await _run(dut, lambda _n: 0))
 
 
 @cocotb.test()
-async def test_fixed_latencies(dut):
-    """The same result for 1, 2, 3 and 7 stall cycles per access."""
+async def test_fixed_latencies(dut: Dut) -> None:
+    """Verifica o mesmo resultado com 1, 2, 3 e 7 stalls por acesso."""
     for s in (1, 2, 3, 7):
         log_info(f"stall cycles per access = {s}")
         _check(*await _run(dut, lambda _n, s=s: s))
 
 
 @cocotb.test()
-async def test_random_latencies(dut):
-    """Verifica random latencies.
+async def test_random_latencies(dut: Dut) -> None:
+    """Verifica latências aleatórias.
 
-    The same result for random stall cycles (0 to 9) per access, several
-    seeds.
+    O mesmo resultado com stalls aleatórios (0 a 9) por acesso, com
+    várias sementes.
     """
     for seed in range(8):
         rng = Prng(seed)

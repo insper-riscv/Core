@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.13.7"
+version = "0.13.8"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -63,12 +63,19 @@ select = [
     "ARG",  # flake8-arg-names (unused-arguments)
 ]
 
-# PEP 257 rules the numpy convention turns off.
+# PEP 257 rule the numpy convention turns off (D107 stays off: the guide puts the docstring in the class).
 extend-select = [
-    "D107",  # docstring in __init__
     "D402",  # summary line must not repeat the signature
 ]
 
+
+[tool.ruff.lint.per-file-ignores]
+# O runner chama ghdl, sby, sed, bash e timeout, com argumentos montados aqui.
+"formal/run.py" = ["S603", "S607"]
+# O teste roda o agregador e o run.py (uv run --script), scripts do repositório, com argumentos fixos.
+"formal/check_aggregate.py" = ["S603", "S607"]
+# O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
+"tests/boot/assemble.py" = ["S603"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -95,19 +102,19 @@ indent-style = "space"
 docstring-code-line-length = 72
 
 [tool.complexipy]
-paths = ["tests"]
+paths = ["tests", "formal"]
 max-complexity-allowed = 10
 
 [tool.pyright]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.14"
-typeCheckingMode = "standard"
-include = ["tests"]
+typeCheckingMode = "strict"
+include = ["tests", "formal"]
 
 [tool.pyrefly]
-preset = "basic"
-project-includes = ["tests"]
+preset = "strict"
+project-includes = ["tests", "formal"]
 search-path = ["."]
 python-version = "3.14"
 
@@ -125,6 +132,10 @@ module-naming-style = "any"
 # The simulation models keep their whole state in one object.
 max-attributes = 15
 min-public-methods = 1
+
+[tool.pylint.format]
+# formal/run.py lists every proof of the formal verification, one call each.
+max-module-lines = 1500
 
 [tool.pylint.messages_control]
 # Duplication is gated by codeclone (baseline + --fail-on-new), as the

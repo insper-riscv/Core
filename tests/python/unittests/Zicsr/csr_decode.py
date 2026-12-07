@@ -1,33 +1,37 @@
-"""Testes do modulo.
+"""Testes do csr_decode.
 
-csr_decode: Zicsr claims the SYSTEM class; funct3 other than 000 and 100
-are CSR accesses.
+O Zicsr reivindica a classe SYSTEM; funct3 diferente de 000 e 100 são
+acessos a CSR.
 """
 
 import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 OP_SYSTEM = 0b1110011
 OUTPUTS = ("o_is_csr", "o_we_reg", "o_use_imm_i")
 
 
-def _instr(opcode, funct3, csr=0x300, rd=1, rs1=2):
+def _instr(
+    opcode: int, funct3: int, csr: int = 0x300, rd: int = 1, rs1: int = 2
+):
     return (csr << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | opcode
 
 
-async def _outputs(dut, instr):
+async def _outputs(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(int(getattr(dut, n).value) for n in OUTPUTS)
 
 
 @cocotb.test()
-async def test_claims_every_csr_instruction(dut):
-    """Verifica claims every csr instruction.
+async def test_claims_every_csr_instruction(dut: Dut) -> None:
+    """Verifica que toda instrução CSR é reivindicada.
 
-    CSRRW, CSRRS, CSRRC and the three immediate forms raise all outputs.
+    CSRRW, CSRRS, CSRRC e as três formas imediatas sobem todas as
+    saídas.
     """
     for funct3 in (0b001, 0b010, 0b011, 0b101, 0b110, 0b111):
         got = await _outputs(dut, _instr(OP_SYSTEM, funct3))
@@ -35,11 +39,13 @@ async def test_claims_every_csr_instruction(dut):
 
 
 @cocotb.test()
-async def test_other_system_instructions_only_fetch_the_csr_field(dut):
-    """Verifica other system instructions only fetch the csr field.
+async def test_other_system_instructions_only_fetch_the_csr_field(
+    dut: Dut,
+) -> None:
+    """Verifica que outras instruções SYSTEM só buscam o campo CSR.
 
-    ECALL, EBREAK, MRET, WFI (funct3 = 000) and the reserved funct3 =
-    100 raise only useImmI.
+    ECALL, EBREAK, MRET, WFI (funct3 = 000) e o funct3 = 100 reservado
+    sobem apenas useImmI.
     """
     cases = [
         _instr(OP_SYSTEM, 0b000, csr=0x000, rd=0, rs1=0),  # ecall
@@ -54,8 +60,8 @@ async def test_other_system_instructions_only_fetch_the_csr_field(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
-    """Other opcodes: all outputs zero."""
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
+    """Verifica que os outros opcodes deixam todas as saídas em zero."""
     cases = [
         _instr(0b0110011, 0b001),  # sll
         _instr(0b0010011, 0b001),  # slli

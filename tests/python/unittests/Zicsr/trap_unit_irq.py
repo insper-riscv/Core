@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes de interrupção do trap_unit.
 
 trap_unit com uma interrupção a tomar: ela vence qualquer exceção
 síncrona e o MRET da instrução em EX, grava a própria causa com mtval
@@ -6,10 +6,13 @@ zero, só vale com instrução válida e pipeline andando, e não aborta
 FENCE.I, que redireciona o pipeline para a instrução seguinte.
 """
 
+from collections.abc import Awaitable, Callable
+
 import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.trap_unit import (
     CAUSE_BREAKPOINT,
     CAUSE_ECALL,
@@ -24,24 +27,53 @@ from tests.python.unittests.Zicsr.trap_unit import (
 CAUSES = (0x80000003, 0x80000007, 0x8000000B)
 OP_MISC_MEM, FUNCT3_FENCE_I = 0b0001111, 0b001
 
+type Probe = Callable[..., Awaitable[tuple[int, int, int, int]]]
 
-async def irq(dut, cause, call, *args, **kw):
-    """Chama a sonda com interrupção a tomar; devolve (saída, o_irq)."""
+
+async def irq(
+    dut: Dut, cause: int, call: Probe, *args: int, **kw: int
+) -> tuple[tuple[int, int, int, int], int]:
+    """Chama a sonda com interrupção a tomar; devolve (saída, o_irq).
+
+    Parameters
+    ----------
+    dut : Dut
+        trap_unit sob teste.
+    cause : int
+        Causa da interrupção a tomar.
+    call : callable
+        Sonda a chamar.
+    *args : tuple
+        Argumentos posicionais da sonda.
+    **kw : dict
+        Argumentos nomeados da sonda.
+
+    Returns
+    -------
+    tuple
+        Saída da sonda e o valor de o_irq.
+    """
     dut.i_irq_take.value = 1
     dut.i_irq_cause.value = cause
     got = await call(dut, *args, **kw)
     return got, int(dut.o_irq.value)
 
 
-async def idle(dut):
-    """Desliga a interrupção a tomar."""
+async def idle(dut: Dut) -> None:
+    """Desliga a interrupção a tomar.
+
+    Parameters
+    ----------
+    dut : Dut
+        trap_unit sob teste.
+    """
     dut.i_irq_take.value = 0
     dut.i_irq_cause.value = 0
     await Timer(1, unit="ns")
 
 
 @cocotb.test()
-async def test_irq_on_a_plain_instruction(dut):
+async def test_irq_on_a_plain_instruction(dut: Dut) -> None:
     """Verifica a tomada sobre uma instrução comum, com a causa dada."""
     for cause in CAUSES:
         got, flag = await irq(dut, cause, probe, OP_ALU)
@@ -52,10 +84,12 @@ async def test_irq_on_a_plain_instruction(dut):
 
 
 @cocotb.test()
-async def test_irq_wins_over_every_synchronous_exception(dut):
+async def test_irq_wins_over_every_synchronous_exception(
+    dut: Dut,
+) -> None:
     """Verifica a interrupção sobre ecall, ebreak, ilegal e acessos."""
     cause = CAUSES[1]
-    cases = (
+    cases: tuple[tuple[Probe, tuple[int, ...], dict[str, int]], ...] = (
         (system, (0x000,), {}),
         (system, (0x001,), {}),
         (system, (0x102,), {}),
@@ -70,7 +104,7 @@ async def test_irq_wins_over_every_synchronous_exception(dut):
 
 
 @cocotb.test()
-async def test_irq_aborts_mret(dut):
+async def test_irq_aborts_mret(dut: Dut) -> None:
     """Verifica que o MRET em EX não retorna quando há interrupção."""
     got, flag = await irq(dut, CAUSES[2], system, 0x302)
     check_equal((got, flag), ((1, 0, CAUSES[2], 0), 1))
@@ -80,7 +114,9 @@ async def test_irq_aborts_mret(dut):
 
 
 @cocotb.test()
-async def test_irq_needs_a_valid_instruction_and_a_running_pipeline(dut):
+async def test_irq_needs_a_valid_instruction_and_a_running_pipeline(
+    dut: Dut,
+) -> None:
     """Verifica que sem instrução válida ou sem avanço nada é tomado."""
     for kw in ({"valid": 0}, {"run": 0}):
         got, flag = await irq(dut, CAUSES[1], probe, OP_ALU, **kw)
@@ -88,7 +124,7 @@ async def test_irq_needs_a_valid_instruction_and_a_running_pipeline(dut):
 
 
 @cocotb.test()
-async def test_irq_does_not_abort_fence_i(dut):
+async def test_irq_does_not_abort_fence_i(dut: Dut) -> None:
     """Verifica que FENCE.I espera um ciclo e não é abortado."""
     got, flag = await irq(dut, CAUSES[1], probe, OP_MISC_MEM, FUNCT3_FENCE_I)
     check_equal((got[:2], flag), ((0, 0), 0))
@@ -97,7 +133,9 @@ async def test_irq_does_not_abort_fence_i(dut):
 
 
 @cocotb.test()
-async def test_synchronous_exceptions_are_unchanged_without_irq(dut):
+async def test_synchronous_exceptions_are_unchanged_without_irq(
+    dut: Dut,
+) -> None:
     """Verifica as causas síncronas intactas sem interrupção."""
     await idle(dut)
     check_equal(await system(dut, 0x000), (1, 0, CAUSE_ECALL, 0))

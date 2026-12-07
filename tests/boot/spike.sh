@@ -1,51 +1,99 @@
-#!/usr/bin/env bash
-# Roda os fragmentos de boot no Spike com o estado sujo e confere o estado que deixam.
+#!/bin/bash
+#
+# Roda os fragmentos de boot no Spike com o estado sujo e confere o estado que
+# deixam. Precisa do toolchain riscv32-unknown-elf e do Spike (variável SPIKE,
+# padrão "spike").
+#
+# Uso: bash tests/boot/spike.sh
+# Saídas: um resumo em stdout; cada falha, com o fim do log, em stderr.
 set -euo pipefail
+
+# shellcheck source=tests/boot/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-SPIKE=${SPIKE:-spike}
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+readonly SPIKE=${SPIKE:-spike}
+# ISA completa do Spike, para os testes de um fragmento sozinho.
+readonly FULL_ISA=rv32i_zicsr_zicntr_zihpm_sscofpmf_zifencei
+
+# Pasta de trabalho e contadores; globais porque o trap EXIT usa work.
+work=""
 failures=0
 runs=0
 
-# Monta e roda uma configuração; $1 é o nome, $2 o -march do montador, $3 o -mabi,
-# $4 o --isa do Spike e $5 em diante as macros "NOME=valor" de boot_config.h.
+#######################################
+# Monta e roda uma configuração no Spike, e conta a falha se ele sair com
+# código diferente de 0.
+# Globais:
+#   CORE_ROOT, CROSS, SPIKE, work, failures, runs
+# Argumentos:
+#   $1: nome da configuração
+#   $2: -march do montador
+#   $3: -mabi
+#   $4: --isa do Spike
+#   $5...: macros "NOME=valor" de boot_config.h
+# Saídas:
+#   stderr: a falha, com o fim do log do Spike
+#######################################
 run_case() {
-    local name=$1 march=$2 abi=$3 isa=$4 status=0
-    shift 4
-    runs=$((runs + 1))
-    mkdir -p "$work/$name"
-    write_config "$work/$name/boot_config.h" "$@"
-    assemble "$CORE_ROOT/tests/boot/check.S" "$work/$name/check.o" "$march" "$abi" "$work/$name"
-    "${CROSS}ld" -m elf32lriscv -T "$CORE_ROOT/tests/boot/link.ld" "$work/$name/check.o" -o "$work/$name/check.elf"
-    timeout 120 "$SPIKE" --isa="$isa" --disable-dtb -m0x80000000:0x100000 "$work/$name/check.elf" \
-        > "$work/$name/spike.log" 2>&1 || status=$?
-    if [ "$status" -ne 0 ]; then
-        echo "FALHA: $name (--isa=$isa), código de saída $status (ver a tabela de códigos do contrato de boot)"
-        tail -n 5 "$work/$name/spike.log"
-        failures=$((failures + 1))
-    fi
+  local name=$1 march=$2 abi=$3 isa=$4 status=0
+  local dir="$work/$name" tests="$CORE_ROOT/tests/boot"
+  shift 4
+  runs=$((runs + 1))
+  mkdir -p "$dir"
+  write_config "$dir/boot_config.h" "$@"
+  assemble "$tests/check.S" "$dir/check.o" "$march" "$abi" "$dir"
+  "${CROSS}ld" -m elf32lriscv -T "$tests/link.ld" "$dir/check.o" \
+    -o "$dir/check.elf"
+  timeout 120 "$SPIKE" --isa="$isa" --disable-dtb -m0x80000000:0x100000 \
+    "$dir/check.elf" >"$dir/spike.log" 2>&1 || status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "FALHA: $name (--isa=$isa), código de saída $status" \
+      "(ver a tabela de códigos do contrato de boot)" >&2
+    tail -n 5 "$dir/spike.log" >&2
+    failures=$((failures + 1))
+  fi
 }
 
-run_case nenhuma rv32i_zicsr_zifencei ilp32 rv32i_zicsr_zifencei
-run_case zicsr rv32i_zicsr_zifencei ilp32 rv32i_zicsr RV32_HAS_ZICSR=1
-run_case zicsr_irq rv32i_zicsr_zifencei ilp32 rv32i_zicsr RV32_HAS_ZICSR=1 RV32_HAS_INTERRUPTS=1
-run_case zicsr_af rv32i_zicsr_zifencei ilp32 rv32i_zicsr RV32_HAS_ZICSR=1 RV32_HAS_ACCESS_FAULTS=1
-run_case zicntr_fencei rv32i_zicsr_zifencei ilp32 rv32i_zicsr_zicntr_zifencei \
-    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIFENCEI=1
-run_case zihpm rv32i_zicsr_zifencei ilp32 rv32i_zicsr_zihpm RV32_HAS_ZICSR=1 RV32_HAS_ZIHPM=1
-run_case completo rv32i_zicsr_zifencei ilp32 rv32i_zicsr_zicntr_zihpm_sscofpmf_zifencei \
-    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIHPM=1 RV32_HAS_SSCOFPMF=1 RV32_HAS_INTERRUPTS=1 RV32_HAS_ZIFENCEI=1 \
-    RV32_HAS_M=1 RV32_HAS_ZICCLSM=1 RV32_HAS_ZICOND=1 RV32_HAS_ZIMOP=1
-# Cada fragmento sozinho, sem o Zicsr limpar o mip antes, com a ISA completa no Spike.
-full_isa=rv32i_zicsr_zicntr_zihpm_sscofpmf_zifencei
-run_case so_sscofpmf rv32i_zicsr_zifencei ilp32 "$full_isa" RV32_HAS_SSCOFPMF=1
-run_case so_zihpm rv32i_zicsr_zifencei ilp32 "$full_isa" RV32_HAS_ZIHPM=1
-run_case so_zicntr rv32i_zicsr_zifencei ilp32 "$full_isa" RV32_HAS_ZICNTR=1
-run_case so_zifencei rv32i_zicsr_zifencei ilp32 "$full_isa" RV32_HAS_ZIFENCEI=1
-run_case rv32e rv32e_zicsr_zifencei ilp32e rv32e_zicsr_zicntr_zihpm_zifencei \
-    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIHPM=1 RV32_HAS_ZIFENCEI=1 RV32_IS_E=1
+#######################################
+# Roda todas as configurações e diz o resumo.
+# Globais:
+#   FULL_ISA, work, failures, runs
+# Saídas:
+#   stdout: o resumo
+# Retorno:
+#   0 se nenhuma configuração falhou, 1 no contrário
+#######################################
+main() {
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
 
-echo "spike: $runs configurações, $failures falhas"
-[ "$failures" -eq 0 ]
+  local base_march=rv32i_zicsr_zifencei
+  run_case nenhuma "$base_march" ilp32 rv32i_zicsr_zifencei
+  run_case zicsr "$base_march" ilp32 rv32i_zicsr RV32_HAS_ZICSR=1
+  run_case zicsr_irq "$base_march" ilp32 rv32i_zicsr \
+    RV32_HAS_ZICSR=1 RV32_HAS_INTERRUPTS=1
+  run_case zicsr_af "$base_march" ilp32 rv32i_zicsr \
+    RV32_HAS_ZICSR=1 RV32_HAS_ACCESS_FAULTS=1
+  run_case zicntr_fencei "$base_march" ilp32 rv32i_zicsr_zicntr_zifencei \
+    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIFENCEI=1
+  run_case zihpm "$base_march" ilp32 rv32i_zicsr_zihpm \
+    RV32_HAS_ZICSR=1 RV32_HAS_ZIHPM=1
+  run_case completo "$base_march" ilp32 "$FULL_ISA" \
+    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIHPM=1 RV32_HAS_SSCOFPMF=1 \
+    RV32_HAS_INTERRUPTS=1 RV32_HAS_ZIFENCEI=1 \
+    RV32_HAS_M=1 RV32_HAS_ZICCLSM=1 RV32_HAS_ZICOND=1 RV32_HAS_ZIMOP=1
+  # Cada fragmento sozinho, sem o Zicsr limpar o mip antes, com a ISA completa
+  # no Spike.
+  run_case so_sscofpmf "$base_march" ilp32 "$FULL_ISA" RV32_HAS_SSCOFPMF=1
+  run_case so_zihpm "$base_march" ilp32 "$FULL_ISA" RV32_HAS_ZIHPM=1
+  run_case so_zicntr "$base_march" ilp32 "$FULL_ISA" RV32_HAS_ZICNTR=1
+  run_case so_zifencei "$base_march" ilp32 "$FULL_ISA" RV32_HAS_ZIFENCEI=1
+  run_case rv32e rv32e_zicsr_zifencei ilp32e rv32e_zicsr_zicntr_zihpm_zifencei \
+    RV32_HAS_ZICSR=1 RV32_HAS_ZICNTR=1 RV32_HAS_ZIHPM=1 RV32_HAS_ZIFENCEI=1 \
+    RV32_IS_E=1
+
+  echo "spike: $runs configurações, $failures falhas"
+  [[ "$failures" -eq 0 ]]
+}
+
+main "$@"

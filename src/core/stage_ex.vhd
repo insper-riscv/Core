@@ -61,19 +61,19 @@ entity stage_ex is
         -- Pulso de um ciclo: uma instrução foi retirada em EX (incrementa minstret com Zicntr).
         i_retire          : in    std_logic                     := '0';
         -- Endereço PC da instrução no estágio EX.
-        i_pc              : in    word_t;
+        i_pc              : in    word_st;
         -- Valor PC + 4 da instrução no estágio EX.
-        i_pc4             : in    word_t;
+        i_pc4             : in    word_st;
         -- Índice do registrador fonte rs1 no estágio EX.
-        i_rs1_idx         : in    reg_field_t;
+        i_rs1_idx         : in    reg_field_st;
         -- Índice do registrador destino rd no estágio EX.
-        i_rd_idx          : in    reg_field_t;
+        i_rd_idx          : in    reg_field_st;
         -- Valor original de rs1 vindo do registrador ID/EX.
-        i_rs1_val         : in    word_t;
+        i_rs1_val         : in    word_st;
         -- Valor original de rs2 vindo do registrador ID/EX.
-        i_rs2_val         : in    word_t;
+        i_rs2_val         : in    word_st;
         -- Imediato estendido de 32 bits vindo do registrador ID/EX.
-        i_imm             : in    word_t;
+        i_imm             : in    word_st;
         -- Seletor entre resultado de execução ('0') e PC + 4 ('1').
         i_sel_pc4_alu     : in    std_logic;
         -- Seletor entre rs2 ('0') e imediato ('1') para o operando B da ULA.
@@ -81,9 +81,9 @@ entity stage_ex is
         -- Seletor entre PC ('0') e rs1 ('1') para o operando A da ULA.
         i_sel_pc_rs1      : in    std_logic;
         -- Código de operação da ULA.
-        i_alu_op          : in    alu_op_t;
+        i_alu_op          : in    alu_op_st;
         -- Seleção one-hot do resultado da ULA vinda do registrador ID/EX.
-        i_alu_sel         : in    alu_sel_t;
+        i_alu_sel         : in    alu_sel_st;
         -- Indica que a instrução em EX pertence à extensão M (decodificado no ID).
         i_is_muldiv       : in    std_logic;
         -- Indica que a instrução em EX pertence à extensão Zicsr (decodificado no ID).
@@ -93,20 +93,20 @@ entity stage_ex is
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com HAS_ZICSR).
         i_illegal         : in    std_logic;
         -- Campo opcode da instrução no estágio EX.
-        i_opcode          : in    opcode_t;
+        i_opcode          : in    opcode_st;
         -- Campo funct3 da instrução no estágio EX.
-        i_funct3          : in    funct3_t;
+        i_funct3          : in    funct3_st;
         -- Cópias do seletor do adiantamento de rs1, resolvido no estágio ID e registrado em ID/EX.
-        i_fwd_rs1         : in    fwd_sel_bus_t;
+        i_fwd_rs1         : in    fwd_sel_bus_st;
         -- Cópias do seletor do adiantamento de rs2, resolvido no estágio ID e registrado em ID/EX.
-        i_fwd_rs2         : in    fwd_sel_bus_t;
+        i_fwd_rs2         : in    fwd_sel_bus_st;
         -- Valor calculado no estágio EX/MEM para adiantamento (forwarding).
-        i_exmem_alu_out   : in    word_t;
+        i_exmem_alu_out   : in    word_st;
         -- Resultado do estágio EX da instrução em MEM/WB (registrado), para adiantamento. Um load nunca é adiantado
         -- daqui.
-        i_memwb_alu_out   : in    word_t;
+        i_memwb_alu_out   : in    word_st;
         -- Dado final do estágio WB já registrado (WB2), para adiantamento (forwarding).
-        i_wb2_data        : in    word_t;
+        i_wb2_data        : in    word_st;
         -- Confirmação de término do flush da cache de dados write-back (Zifencei).
         i_dc_done         : in    std_logic;
         -- Validade da instrução em EX antes do descarte pela exceção de MEM (usada só pelo FENCE.I sem cache de dados).
@@ -114,39 +114,39 @@ entity stage_ex is
         -- Exceção de endereço do acesso à memória do estágio MEM: tem prioridade sobre a deste estágio.
         i_mem_trap_take   : in    std_logic                     := '0';
         -- Código mcause da exceção do estágio MEM.
-        i_mem_trap_cause  : in    word_t                        := (others => '0');
+        i_mem_trap_cause  : in    word_st                        := (others => '0');
         -- PC da instrução em MEM que gerou a exceção (vira o mepc).
-        i_mem_trap_pc     : in    word_t                        := (others => '0');
+        i_mem_trap_pc     : in    word_st                        := (others => '0');
         -- Valor de mtval da exceção do estágio MEM.
-        i_mem_trap_tval   : in    word_t                        := (others => '0');
+        i_mem_trap_tval   : in    word_st                        := (others => '0');
         -- Resultado da ULA antes da seleção do resultado final (o endereço efetivo de um load ou store).
-        o_alu_result      : out   word_t;
+        o_alu_result      : out   word_st;
         -- Endereço efetivo de um load ou store, a soma direta do somador da ULA (sem a seleção do resultado).
-        o_ea              : out   word_t;
+        o_ea              : out   word_st;
         -- Resultado final de 32 bits do estágio EX (enviado ao registrador EX/MEM).
-        o_final_result    : out   word_t;
+        o_final_result    : out   word_st;
         -- Dado alinhado para escrita em memória (enviado ao registrador EX/MEM).
-        o_store_data      : out   word_t;
+        o_store_data      : out   word_st;
         -- Máscara de habilitação de bytes para escrita em memória (enviada ao EX/MEM).
-        o_store_byte_mask : out   byte_mask_t;
+        o_store_byte_mask : out   byte_mask_st;
         -- Indica desvio condicional tomado ou salto JAL no estágio EX.
         o_branch_taken    : out   std_logic;
         -- Indica salto indireto JALR tomado no estágio EX.
         o_jalr_taken      : out   std_logic;
         -- Endereço alvo calculado para desvio condicional ou JAL.
-        o_branch_target   : out   word_t;
+        o_branch_target   : out   word_st;
         -- Endereço alvo calculado e alinhado para salto JALR.
-        o_jalr_target     : out   word_t;
+        o_jalr_target     : out   word_st;
         -- Endereço de redirecionamento prioritário (mepc, PC + 4 pós-FENCE.I ou mtvec).
-        o_redirect_pc     : out   word_t;
+        o_redirect_pc     : out   word_st;
         -- Pulso que indica tomada de exceção síncrona no estágio EX.
         o_trap_take       : out   std_logic;
         -- Pulso que sinaliza uma exceção detectada em EX sem Zicsr (o core não tem CSRs para registrá-la).
         o_trap_sig        : out   std_logic;
         -- Código de causa da exceção sinalizada, no formato do mcause (zero com Zicsr).
-        o_trap_sig_cause  : out   word_t;
+        o_trap_sig_cause  : out   word_st;
         -- PC da instrução que gerou a exceção sinalizada (zero com Zicsr).
-        o_trap_sig_pc     : out   word_t;
+        o_trap_sig_pc     : out   word_st;
         -- Pulso que indica execução de retorno de exceção (MRET) no estágio EX.
         o_mret_take       : out   std_logic;
         -- Pulso que indica conclusão de instrução FENCE.I no estágio EX.
@@ -170,17 +170,17 @@ end entity stage_ex;
 architecture rtl of stage_ex is
 
     -- Valor do operando rs1 após seleção de forwarding.
-    signal ex_fwd_rs1_val     : word_t;
+    signal ex_fwd_rs1_val     : word_st;
     -- Valor do operando rs2 após seleção de forwarding.
-    signal ex_fwd_rs2_val     : word_t;
+    signal ex_fwd_rs2_val     : word_st;
     -- Primeiro operando entregue à entrada i_a da ULA.
-    signal ex_alu_op_a        : word_t;
+    signal ex_alu_op_a        : word_st;
     -- Segundo operando entregue à entrada i_b da ULA.
-    signal ex_alu_op_b        : word_t;
+    signal ex_alu_op_b        : word_st;
     -- Resultado calculado pela ULA principal.
-    signal ex_alu_result      : word_t;
+    signal ex_alu_result      : word_st;
     -- Soma direta do somador da ULA, o endereço efetivo de um load ou store.
-    signal ex_sum             : word_t;
+    signal ex_sum             : word_st;
     -- Flag de condição de desvio calculada pela ULA principal.
     signal ex_alu_branch_flag : std_logic;
     -- Operandos do comparador de desvio, com o bit de sinal invertido nas comparações com sinal.
@@ -206,26 +206,26 @@ architecture rtl of stage_ex is
     -- Transferência de controle tomada, como o detector de trap a vê: o comparador não chega a ele.
     signal cf_trap_taken : std_logic;
     -- Resultado de 32 bits produzido pela unidade multdiv.
-    signal ex_muldiv_result   : word_t;
+    signal ex_muldiv_result   : word_st;
 
     -- Sinais internos da extensão Zicsr e Trap Unit.
     signal csr_commit       : std_logic;
     -- Pulso de exceção entregue ao banco de CSRs: a deste estágio ou a do estágio MEM.
     signal csr_trap_take    : std_logic;
     -- Causa da exceção entregue ao banco de CSRs.
-    signal csr_trap_cause   : word_t;
+    signal csr_trap_cause   : word_st;
     -- PC da instrução que gerou a exceção entregue ao banco de CSRs.
-    signal csr_trap_pc      : word_t;
+    signal csr_trap_pc      : word_st;
     -- A busca da instrução em EX veio de região executável.
     signal fetch_ok         : std_logic;
     -- Valor de mtval da exceção entregue ao banco de CSRs.
-    signal csr_trap_tval    : word_t;
+    signal csr_trap_tval    : word_st;
     -- Indica que o campo rs1/zimm da instrução CSR é igual a zero.
     signal csr_src_zero     : std_logic;
     -- Dado de 32 bits para escrita/modificação no CSR.
-    signal csr_wdata        : word_t;
+    signal csr_wdata        : word_st;
     -- Valor antigo lido do registrador CSR selecionado.
-    signal csr_rdata        : word_t;
+    signal csr_rdata        : word_st;
     -- O endereço da instrução CSR em EX é do banco do Zihpm (leitura registrada).
     signal csr_bank_read    : std_logic;
     -- Já houve o ciclo de parada da instrução CSR que está em EX.
@@ -243,35 +243,35 @@ architecture rtl of stage_ex is
     -- Exceção detectada sem Zicsr: sinalizada na saída, sem redirecionar o PC.
     signal sig_take         : std_logic;
     -- Causa da exceção sinalizada sem Zicsr.
-    signal sig_cause        : word_t;
+    signal sig_cause        : word_st;
     -- Valor adicional da exceção sinalizada sem Zicsr (não exportado: o core sem CSRs não tem mtval).
-    signal sig_tval         : word_t;
+    signal sig_tval         : word_st;
     -- Saída de MRET do detector sem Zicsr (descartada: sem modo M não há retorno de trap).
     signal sig_mret         : std_logic;
     -- Pulso interno de retorno de trap (MRET).
     signal mret_take_int    : std_logic;
     -- Código da causa da exceção síncrona.
-    signal trap_cause       : word_t;
+    signal trap_cause       : word_st;
     -- Valor informativo da exceção síncrona (mtval).
-    signal trap_tval        : word_t;
+    signal trap_tval        : word_st;
     -- Endereço do tratador de trap armazenado em mtvec.
-    signal csr_mtvec        : word_t;
+    signal csr_mtvec        : word_st;
     -- Endereço de retorno de trap armazenado em mepc.
-    signal csr_mepc         : word_t;
+    signal csr_mepc         : word_st;
     -- Há interrupção a tomar (pendente, habilitada e com mstatus.MIE em '1'), vinda do banco de CSRs.
     signal irq_take_pending : std_logic;
     -- Código de mcause da interrupção a tomar.
-    signal irq_cause        : word_t;
+    signal irq_cause        : word_st;
     -- A tomada de trap deste estágio é a de uma interrupção.
     signal trap_is_irq      : std_logic;
     -- Modo vetorado de mtvec.
     signal csr_mtvec_vec    : std_logic;
     -- Destino de uma interrupção no modo vetorado: BASE com os bits 5 a 2 trocados pelo código da causa.
-    signal irq_vector_pc    : word_t;
+    signal irq_vector_pc    : word_st;
     -- Indica que houve desvio ou salto tomado na instrução atual em EX.
     signal ex_cf_taken      : std_logic;
     -- Endereço alvo do desvio ou salto tomado em EX.
-    signal ex_cf_target     : word_t;
+    signal ex_cf_target     : word_st;
     -- Bit 1 do alvo de JALR, calculado só dos dois bits baixos dos operandos (sem esperar a soma de 32 bits da ULA).
     signal jalr_target_bit1 : std_logic;
     -- Bit 1 do alvo do desvio ou salto tomado, disponível cedo.
@@ -289,14 +289,14 @@ architecture rtl of stage_ex is
     -- Indica que a instrução em EX é czero.eqz ou czero.nez.
     signal ex_is_zicond      : std_logic;
     -- Resultado da instrução da extensão Zicond em EX.
-    signal ex_zicond_result  : word_t;
+    signal ex_zicond_result  : word_st;
     -- A ULA fornece o resultado final.
     signal final_alu_en : std_logic;
     -- Resultado das demais fontes, zero quando é a ULA.
-    signal final_other  : word_t;
+    signal final_other  : word_st;
 
     -- Sinais internos de cálculo de endereço e decisão de branch/JAL/JALR.
-    signal branch_target_int : word_t;
+    signal branch_target_int : word_st;
     -- Decisão interna de desvio condicional ou JAL tomado.
     signal branch_taken_int  : std_logic;
     -- Decisão interna de salto JALR tomado.
@@ -311,12 +311,12 @@ begin
 
     gen_fwd_slices : for i in 0 to FWD_COPIES - 1 generate
         -- Primeiro bit da fatia do operando.
-        constant SLICE_LO : natural := (i * word_t'length) / FWD_COPIES;
+        constant SLICE_LO : natural := (i * word_st'length) / FWD_COPIES;
         -- Último bit da fatia do operando.
-        constant SLICE_HI : natural := (((i + 1) * word_t'length) / FWD_COPIES) - 1;
+        constant SLICE_HI : natural := (((i + 1) * word_st'length) / FWD_COPIES) - 1;
     begin
 
-        u_mux_fwd_rs1 : entity work.mux_4x1
+        inst_mux_fwd_rs1 : entity work.mux_4x1
             generic map (
                 data_width => SLICE_HI - SLICE_LO + 1
             )
@@ -329,7 +329,7 @@ begin
                 o_d   => ex_fwd_rs1_val(SLICE_HI downto SLICE_LO)
             );
 
-        u_mux_fwd_rs2 : entity work.mux_4x1
+        inst_mux_fwd_rs2 : entity work.mux_4x1
             generic map (
                 data_width => SLICE_HI - SLICE_LO + 1
             )
@@ -344,9 +344,9 @@ begin
 
     end generate gen_fwd_slices;
 
-    u_mux_alu_a : entity work.mux_2x1
+    inst_mux_alu_a : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => i_pc,
@@ -355,9 +355,9 @@ begin
             o_d   => ex_alu_op_a
         );
 
-    u_mux_alu_b : entity work.mux_2x1
+    inst_mux_alu_b : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => ex_fwd_rs2_val,
@@ -369,7 +369,7 @@ begin
     -- =========================================================================
     -- ULA Principal
     -- =========================================================================
-    u_alu : entity work.alu
+    inst_alu : entity work.alu
         port map (
             i_op      => i_alu_op,
             i_res_sel => i_alu_sel,
@@ -386,7 +386,7 @@ begin
 
     gen_m : if HAS_MULTIPLICATION generate
 
-        u_muldiv : entity work.multdiv
+        inst_muldiv : entity work.multdiv
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,
@@ -414,7 +414,7 @@ begin
 
     gen_zicond : if HAS_ZICOND generate
 
-        u_zicond : entity work.zicond_unit
+        inst_zicond : entity work.zicond_unit
             port map (
                 i_op     => i_alu_op,
                 i_rs1    => ex_fwd_rs1_val,
@@ -434,7 +434,7 @@ begin
 
     gen_fencei : if HAS_ZIFENCEI generate
 
-        u_fencei : entity work.fencei_unit
+        inst_fencei : entity work.fencei_unit
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,
@@ -485,7 +485,7 @@ begin
         br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
         cf_wait  <= br_misal and (not cf_wait_q);
 
-        p_cf_wait_proc : process (i_clk) is
+        proc_cf_wait_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -499,7 +499,7 @@ begin
                 end if;
             end if;
 
-        end process p_cf_wait_proc;
+        end process proc_cf_wait_proc;
 
         cf_trap_taken <= (i_valid and br_cond_q and cf_wait_q) when i_opcode = OPCODE_BRANCH else
                          i_valid when (i_opcode = OPCODE_JAL or i_opcode = OPCODE_JALR) else
@@ -507,7 +507,7 @@ begin
 
         o_csr_wait   <= csr_wait_now or cf_wait;
 
-        p_csr_wait_proc : process (i_clk) is
+        proc_csr_wait_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -518,13 +518,13 @@ begin
                 end if;
             end if;
 
-        end process p_csr_wait_proc;
+        end process proc_csr_wait_proc;
 
         csr_src_zero <= '1' when i_rs1_idx = REG_ZERO else '0';
         csr_wdata    <= ex_fwd_rs1_val when i_funct3(2) = '0' else
                         (XLEN - 1 downto 5 => '0') & i_rs1_idx;
 
-        u_csr_file : entity work.csr_file
+        inst_csr_file : entity work.csr_file
             generic map (
                 tick_cycles         => tick_cycles,
                 hpm_counters        => hpm_counters,
@@ -587,7 +587,7 @@ begin
         -- da ULA.
         fetch_ok <= '1' when (not HAS_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
 
-        u_trap_unit : entity work.trap_unit
+        inst_trap_unit : entity work.trap_unit
             generic map (
                 check_ea    => false,
                 predecoded  => true
@@ -620,7 +620,7 @@ begin
 
     else generate
         -- Sem CSRs o detector só sinaliza: qualquer instrução CSR é ilegal e um desvio desalinhado não é checado.
-        u_trap_detect : entity work.trap_unit
+        inst_trap_detect : entity work.trap_unit
             generic map (
                 check_ea    => true,
                 predecoded  => true
@@ -695,11 +695,11 @@ begin
                     csr_rdata when i_is_csr = '1' else
                     ex_zicond_result when ex_is_zicond = '1' else
                     (others => '0');
-    o_final_result <= final_other or (ex_alu_result and (word_t'range => final_alu_en));
+    o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
-    u_branch_target_adder : entity work.adder
+    inst_branch_target_adder : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => i_pc,
@@ -736,7 +736,7 @@ begin
     o_branch_taken  <= branch_taken_int;
     o_jalr_taken    <= jalr_taken_int;
 
-    u_store_manager : entity work.store_manager
+    inst_store_manager : entity work.store_manager
         port map (
             i_opcode      => i_opcode,
             i_funct3      => i_funct3,

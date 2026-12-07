@@ -21,7 +21,7 @@ module props (input clk);
   (* anyseq *) wire [2:0] op;
   (* anyseq *) wire [31:0] wdata, trap_cause, trap_pc, trap_tval;
   (* anyseq *) wire irq_sw, irq_tm, irq_ex;
-  // Sondas: os registradores internos da unidade, ligados pelo script (formal/run.sh, PROBES) a nets da netlist.
+  // Sondas: os registradores internos da unidade, ligados pelo script (formal/run.py, PROBES) a nets da netlist.
   wire [2:0] pr_en;
   wire pr_mie, pr_mpie, pr_mode;
   wire [31:0] pr_mtvec;

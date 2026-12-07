@@ -16,6 +16,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 CASES = [
     (0x00000000, 0),
@@ -34,8 +35,16 @@ CASES = [
 ]
 
 
-async def check_cases(dut, cases):
-    """Confere a escrita aceita por endereço e a bolha."""
+async def check_cases(dut: Dut, cases: list[tuple[int, int]]) -> None:
+    """Confere a escrita aceita por endereço e a bolha.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    cases : list[tuple[int, int]]
+        Pares (endereço, escrita aceita esperada).
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0
     dut.i_en.value = 1
@@ -57,6 +66,6 @@ async def check_cases(dut, cases):
 
 
 @cocotb.test()
-async def test_validity_of_each_region(dut):
+async def test_validity_of_each_region(dut: Dut) -> None:
     """Verifica a escrita aceita por região no EX/MEM."""
     await check_cases(dut, CASES)

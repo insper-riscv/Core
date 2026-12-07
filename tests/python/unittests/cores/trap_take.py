@@ -1,11 +1,11 @@
-"""Testes do modulo.
+"""Testes do pulso o_trap_take com Zicsr.
 
-With Zicsr the core handles an exception at mtvec, so o_trap stays low.
-The pulse o_trap_take marks the cycle in which the core takes it.
+Com Zicsr o núcleo trata a exceção em mtvec, então o_trap fica em
+zero. O pulso o_trap_take marca o ciclo em que o núcleo a aceita.
 
-ECALL, EBREAK, an undefined encoding and a misaligned load to the
-direct flash (taken in MEM) each raise o_trap_take for exactly one
-cycle, while the legal instructions between them raise none.
+ECALL, EBREAK, uma codificação indefinida e um load desalinhado na
+flash direta (tomado em MEM) levantam o_trap_take por exatamente um
+ciclo cada, e as instruções legais entre eles não levantam nenhum.
 """
 
 import cocotb
@@ -28,6 +28,7 @@ from tests.python.unittests.cores.illegal_instruction import (
 )
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
+from tests.python.unittests.dut import Dut
 
 ECALL = 0x00000073
 EBREAK = 0x00100073
@@ -37,8 +38,14 @@ MIN_TRAP_CYCLE = 4
 TRAPPING = [ECALL, EBREAK, UNDEFINED, lw(24, 16, 2)]
 
 
-def build():
-    """Executa build."""
+def build() -> list[int]:
+    """Monta o programa com as quatro instruções que geram exceção.
+
+    Returns
+    -------
+    list[int]
+        O programa codificado, com o tratador em ``HANDLER_WORD``.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -67,24 +74,30 @@ def build():
 
 
 @cocotb.test()
-async def test_trap_take_is_a_one_cycle_pulse(dut):
-    """Verifica trap take is a one cycle pulse.
+async def test_trap_take_is_a_one_cycle_pulse(dut: Dut) -> None:
+    """Verifica que trap_take é um pulso de um ciclo.
 
-    Four exceptions give four pulses, never two in a row, and o_trap
-    stays low because the core has the CSRs to record them.
+    Quatro exceções dão quatro pulsos, nunca dois seguidos, e o_trap
+    fica em zero porque o núcleo tem os CSRs para registrá-las.
     """
     state = {"pulses": 0, "last": 0, "cycle": 0}
 
-    def watch(dut):
-        """Executa watch."""
+    def watch(dut: Dut) -> None:
+        """Confere o ciclo atual e conta os pulsos de o_trap_take.
+
+        Parameters
+        ----------
+        dut
+            Entidade sob teste.
+        """
         take = int(dut.o_trap_take.value)
         state["cycle"] += 1
         check_equal(int(dut.o_trap.value), 0, "o_trap pulsed with Zicsr")
         check_true(
             not (take and state["last"]), "o_trap_take held for two cycles"
         )
-        # The first fetch answers with an empty word before the program
-        # memory has been read.
+        # A primeira busca responde com uma palavra vazia antes de a
+        # memória de programa ser lida.
         if state["cycle"] > MIN_TRAP_CYCLE:
             state["pulses"] += take
         state["last"] = take

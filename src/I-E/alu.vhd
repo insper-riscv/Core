@@ -38,10 +38,10 @@ entity alu is
         data_width : natural := 32
     );
     port (
-        -- Código da operação (alu_op_t, ver alu_consts).
-        i_op      : in    alu_op_t;
+        -- Código da operação (alu_op_st, ver alu_consts).
+        i_op      : in    alu_op_st;
         -- Seleção one-hot do resultado de dados (alu_result_select de i_op).
-        i_res_sel : in    alu_sel_t;
+        i_res_sel : in    alu_sel_st;
         -- Operando A (rs1 ou PC).
         i_a       : in    std_logic_vector((data_width - 1) downto 0);
         -- Operando B (rs2 ou imediato).

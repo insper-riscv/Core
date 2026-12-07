@@ -48,9 +48,9 @@ entity stage_mem is
         -- Bit de validade da instrução no estágio MEM.
         i_valid       : in    std_logic;
         -- Endereço apresentado às memórias neste ciclo (o efetivo, ou o da segunda palavra de um acesso que cruza).
-        i_alu_out     : in    word_t;
+        i_alu_out     : in    word_st;
         -- Endereço efetivo original do load ou store, vindo do registrador EX/MEM.
-        i_ea          : in    word_t;
+        i_ea          : in    word_st;
         -- O endereço efetivo é atendido pela porta direta de dados da BOOT_MEMORY e da FLASH (com flags_registered).
         i_flag_flash  : in    std_logic := '0';
         -- O endereço efetivo sai pela porta externa, o barramento (com flags_registered).
@@ -69,11 +69,11 @@ entity stage_mem is
         -- O store é exceção de endereço se a região não aceitar escrita (com ea_ok_registered).
         i_flag_stf    : in    std_logic := '0';
         -- Campo funct3 do load ou store, vindo do registrador EX/MEM.
-        i_funct3      : in    funct3_t;
+        i_funct3      : in    funct3_st;
         -- Dado alinhado para escrita em memória vindo do registrador EX/MEM.
-        i_store_data  : in    word_t;
+        i_store_data  : in    word_st;
         -- Máscara de habilitação de bytes vinda do registrador EX/MEM.
-        i_byte_mask   : in    byte_mask_t;
+        i_byte_mask   : in    byte_mask_st;
         -- Habilitação de escrita na memória vinda do registrador EX/MEM.
         i_we_ram      : in    std_logic;
         -- Habilitação de leitura na memória vinda do registrador EX/MEM.
@@ -86,13 +86,13 @@ entity stage_mem is
         -- i_ext_ready (o escravo não o levanta sem o ready), e é só ele que decide a falha de acesso.
         i_ext_error   : in    std_logic := '0';
         -- Endereço de leitura enviado à segunda porta da memória FLASH.
-        o_flash_addr2 : out   addr_t;
+        o_flash_addr2 : out   addr_st;
         -- Habilitação de leitura enviada à segunda porta da memória FLASH.
         o_flash_rden2 : out   std_logic;
         -- Endereço de acesso enviado à memória RAM interna.
-        o_ram_addr    : out   addr_t;
+        o_ram_addr    : out   addr_st;
         -- Dado de escrita enviado à memória RAM interna.
-        o_ram_wdata   : out   word_t;
+        o_ram_wdata   : out   word_st;
         -- Habilitação geral enviada à memória RAM interna.
         o_ram_en      : out   std_logic;
         -- Habilitação de escrita enviada à memória RAM interna.
@@ -100,13 +100,13 @@ entity stage_mem is
         -- Habilitação de leitura enviada à memória RAM interna.
         o_ram_rden    : out   std_logic;
         -- Máscara de bytes enviada à memória RAM interna.
-        o_ram_byteena : out   byte_mask_t;
+        o_ram_byteena : out   byte_mask_st;
         -- Endereço de acesso enviado à porta externa.
-        o_ext_addr    : out   addr_t;
+        o_ext_addr    : out   addr_st;
         -- Dado de escrita enviado à porta externa.
-        o_ext_wdata   : out   word_t;
+        o_ext_wdata   : out   word_st;
         -- Máscara de bytes enviada à porta externa.
-        o_ext_byteena : out   byte_mask_t;
+        o_ext_byteena : out   byte_mask_st;
         -- Habilitação de leitura enviada à porta externa.
         o_ext_rden    : out   std_logic;
         -- Habilitação de escrita enviada à porta externa.
@@ -116,9 +116,9 @@ entity stage_mem is
         -- Exceção do load ou store em MEM, de endereço ou de falha de acesso ('1' = tomar o trap neste ciclo).
         o_trap_take   : out   std_logic;
         -- Código mcause da exceção (4 e 6 desalinhado de load e store, 5 e 7 falha de acesso de load e store).
-        o_trap_cause  : out   word_t;
+        o_trap_cause  : out   word_st;
         -- Valor de mtval da exceção (o endereço efetivo).
-        o_trap_tval   : out   word_t
+        o_trap_tval   : out   word_st
     );
 end entity stage_mem;
 
@@ -133,7 +133,7 @@ architecture rtl of stage_mem is
     -- Indica transação válida endereçada à porta externa.
     signal sdram_access    : std_logic;
     -- Opcode do acesso em MEM (LOAD, STORE ou zero), reconstruído dos sinais de leitura e escrita.
-    signal mem_opcode      : opcode_t;
+    signal mem_opcode      : opcode_st;
     -- Exceção de endereço do acesso, composta dos bits registrados no EX/MEM e da região (com ea_ok_registered).
     signal ea_trap_reg     : std_logic;
     -- Exceção de endereço decidida pelo trap_unit deste estágio; com a decisão registrada no EX/MEM só a causa e o
@@ -142,9 +142,9 @@ architecture rtl of stage_mem is
     -- Exceção de endereço do acesso em MEM, antes de qualquer acesso à memória.
     signal trap_take_int   : std_logic;
     -- Causa da exceção de endereço do acesso em MEM.
-    signal trap_cause_int  : word_t;
+    signal trap_cause_int  : word_st;
     -- Valor de mtval da exceção de endereço do acesso em MEM.
-    signal trap_tval_int   : word_t;
+    signal trap_tval_int   : word_st;
     -- A porta externa concluiu o acesso em MEM com erro: falha de acesso de load ou de store.
     signal ext_fault       : std_logic;
     -- Validade do acesso em MEM descontada a exceção: só o acesso que não gera trap chega às memórias.
@@ -156,7 +156,7 @@ begin
                   OPCODE_STORE when i_we_ram = '1' else
                   (others => '0');
 
-    u_ea_trap : entity work.trap_unit
+    inst_ea_trap : entity work.trap_unit
         generic map (
             check_ea          => check_ea,
             ea_flags_external => flags_registered
@@ -228,10 +228,10 @@ begin
                        '0';
     is_ram_internal <= (not is_flash_data) and (not is_sdram);
 
-    o_flash_addr2 <= i_alu_out(addr_t'range);
+    o_flash_addr2 <= i_alu_out(addr_st'range);
     o_flash_rden2 <= i_re_ram and access_valid and is_flash_data;
 
-    o_ram_addr    <= i_alu_out(addr_t'range);
+    o_ram_addr    <= i_alu_out(addr_st'range);
     o_ram_wdata   <= i_store_data;
     o_ram_en      <= i_en_ram and access_valid and is_ram_internal;
     o_ram_wren    <= i_we_ram and access_valid and is_ram_internal;
@@ -240,7 +240,7 @@ begin
 
     sdram_access  <= access_valid and i_en_ram and is_sdram;
     o_ext_wait    <= sdram_access and (not i_ext_ready);
-    o_ext_addr    <= i_alu_out(addr_t'range);
+    o_ext_addr    <= i_alu_out(addr_st'range);
     o_ext_wdata   <= i_store_data;
     o_ext_byteena <= i_byte_mask;
     o_ext_wren    <= i_we_ram and sdram_access;

@@ -53,3 +53,7 @@ The first cycle of an instruction in WB always takes the raw datum, which is the
 | :--- | :--- |
 | Hardware | 33 flip-flops and a 32-bit 2-to-1 multiplexer |
 | Timing | one more multiplexer level on the path from the data memory to the forwarding and the register file |
+
+---
+
+Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).

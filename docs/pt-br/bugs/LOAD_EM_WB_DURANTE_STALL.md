@@ -53,3 +53,7 @@ O primeiro ciclo de uma instrução em WB sempre usa o dado bruto, que é o vál
 | :--- | :--- |
 | Hardware | 33 flip-flops e um multiplexador 2 para 1 de 32 bits |
 | Timing | um nível a mais de multiplexador no caminho da memória de dados para o forwarding e o banco de registradores |
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).

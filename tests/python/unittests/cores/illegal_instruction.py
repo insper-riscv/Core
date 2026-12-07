@@ -1,11 +1,11 @@
-"""Testes do modulo.
+"""Testa a instrução ilegal no núcleo.
 
-An instruction that RV32IM does not define traps with mcause 2 and has
-no effect.
+Uma instrução que o RV32IM não define causa trap com mcause 2 e não
+tem efeito.
 
-The handler logs mcause of each trap and resumes after the instruction.
-The legal encodings next to the illegal ones (SUB, SRA, SRAI, FENCE,
-MUL) must not trap.
+O tratador registra o mcause de cada trap e retoma depois da
+instrução. As codificações legais vizinhas das ilegais (SUB, SRA,
+SRAI, FENCE, MUL) não podem causar trap.
 """
 
 import cocotb
@@ -17,15 +17,16 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _b,
-    _i,
-    _r,
-    _s,
     addi,
+    b_type,
+    i_type,
     jal_self,
     lui,
+    r_type,
+    s_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOG_BASE = RAM_BASE + 0x100
 HANDLER_WORD = 64
@@ -33,13 +34,43 @@ MTVEC, MEPC, MCAUSE = 0x305, 0x341, 0x342
 SYSTEM = 0x73
 
 
-def csrrw(rd, csr, rs1):
-    """Executa csrrw."""
+def csrrw(rd: int, csr: int, rs1: int) -> int:
+    """Codifica a instrução csrrw.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (1 << 12) | (rd << 7) | SYSTEM
 
 
-def csrrs(rd, csr, rs1):
-    """Executa csrrs."""
+def csrrs(rd: int, csr: int, rs1: int) -> int:
+    """Codifica a instrução csrrs.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (2 << 12) | (rd << 7) | SYSTEM
 
 
@@ -47,32 +78,38 @@ MRET = 0x30200073
 NOP = addi(0, 0, 0)
 
 ILLEGAL = [
-    0x00000000,  # all zeros
-    0xFFFFFFFF,  # all ones
-    0x00000001,  # a compressed encoding
-    _i(0x03, 1, 0b011, 7, 0),  # load with funct3 = 011
-    _s(0b100, 7, 2, 0),  # store with funct3 = 100
-    _b(0b010, 1, 2, 8),  # branch with funct3 = 010
-    _i(0x67, 1, 0b001, 0, 0),  # jalr with funct3 = 001
-    _i(0x13, 1, 0b001, 2, 0x400),  # slli with funct7 = 0100000
-    _i(0x13, 1, 0b101, 2, 0x200),  # srli/srai with funct7 = 0010000
-    _r(1, 0b001, 2, 3, 0x20),  # sll with funct7 = 0100000
-    _r(1, 0b000, 2, 3, 0x02),  # add with funct7 = 0000010
-    0x0000200F,  # misc-mem with funct3 = 010
-    0x0000100F,  # fence.i, which needs the Zifencei extension
-    0x0000007F,  # an opcode no extension uses
+    0x00000000,  # tudo zero
+    0xFFFFFFFF,  # tudo um
+    0x00000001,  # uma codificação comprimida
+    i_type(0x03, 1, 0b011, 7, 0),  # load com funct3 = 011
+    s_type(0b100, 7, 2, 0),  # store com funct3 = 100
+    b_type(0b010, 1, 2, 8),  # branch com funct3 = 010
+    i_type(0x67, 1, 0b001, 0, 0),  # jalr com funct3 = 001
+    i_type(0x13, 1, 0b001, 2, 0x400),  # slli com funct7 = 0100000
+    i_type(0x13, 1, 0b101, 2, 0x200),  # srli/srai com funct7 = 0010000
+    r_type(1, 0b001, 2, 3, 0x20),  # sll com funct7 = 0100000
+    r_type(1, 0b000, 2, 3, 0x02),  # add com funct7 = 0000010
+    0x0000200F,  # misc-mem com funct3 = 010
+    0x0000100F,  # fence.i, que exige a extensão Zifencei
+    0x0000007F,  # um opcode que nenhuma extensão usa
 ]
 LEGAL = [
-    _r(4, 0b000, 2, 3, 0x20),  # sub
-    _r(4, 0b101, 2, 3, 0x20),  # sra
-    _i(0x13, 4, 0b101, 2, 0x401),  # srai
+    r_type(4, 0b000, 2, 3, 0x20),  # sub
+    r_type(4, 0b101, 2, 3, 0x20),  # sra
+    i_type(0x13, 4, 0b101, 2, 0x401),  # srai
     0x0FF0000F,  # fence
-    _r(4, 0b000, 2, 3, 0x01),  # mul
+    r_type(4, 0b000, 2, 3, 0x01),  # mul
 ]
 
 
-def build():
-    """Executa build."""
+def build() -> list[int]:
+    """Monta o programa de teste, com o tratador de trap no fim.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -80,9 +117,7 @@ def build():
         lui(7, RAM_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
-        addi(
-            1, 0, 0x55
-        ),  # x1 must survive every illegal instruction that writes it
+        addi(1, 0, 0x55),  # x1 sobrevive a toda instrução ilegal que o escreve
         addi(2, 0, 6),
         addi(3, 0, 7),
         addi(10, 0, 0),
@@ -111,11 +146,11 @@ def build():
 
 
 @cocotb.test()
-async def test_illegal_instructions_trap(dut):
-    """Verifica illegal instructions trap.
+async def test_illegal_instructions_trap(dut: Dut) -> None:
+    """Verifica que instruções ilegais causam trap.
 
-    Every illegal word traps once with cause 2, resumes after it, and
-    changes nothing.
+    Toda palavra ilegal causa um trap com causa 2, retoma depois dela e
+    não muda nada.
     """
     ram = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(ILLEGAL)):

@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes de salto para alvo desalinhado.
 
 Um salto tomado para um alvo desalinhado dispara a exceção de endereço
 de instrução (mcause 0).
@@ -31,13 +31,14 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _b,
-    _i,
     addi,
+    b_type,
+    i_type,
     jal_self,
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 MTVAL = 0x343
 JALR = 0x67
@@ -50,11 +51,13 @@ BRANCH_MISALIGNED_OFFSET = 6
 HEADER_WORDS = 10
 
 
-def build_program():
-    """Executa build program.
+def build_program() -> tuple[list[int], list[tuple[int, int]]]:
+    """Monta o programa e as exceções esperadas.
 
-    Monta o programa e devolve também as exceções esperadas como
-    (mcause, mtval).
+    Returns
+    -------
+    tuple[list[int], list[tuple[int, int]]]
+        O programa e as exceções esperadas como (mcause, mtval).
     """
     program = [
         NOP,
@@ -69,7 +72,7 @@ def build_program():
         NOP,
     ]
     check_equal(len(program), HEADER_WORDS)
-    expected = []
+    expected: list[tuple[int, int]] = []
     for offset in SUM_OFFSETS:
         for imm in IMMEDIATES:
             # O addi que carrega rs1 vem antes do JALR, que fica uma
@@ -77,15 +80,15 @@ def build_program():
             jalr_address = 4 * len(program) + 4
             total = jalr_address + offset
             program.append(addi(6, 0, total - imm))
-            program.append(_i(JALR, 0, 0, 6, imm))
+            program.append(i_type(JALR, 0, 0, 6, imm))
             if (total & ~1) & 2:
                 expected.append((0, total & ~1))
     # Desvio tomado para um alvo desalinhado dispara a exceção; o mesmo
     # desvio não tomado não dispara.
     branch_address = 4 * len(program)
-    program.append(_b(BEQ, 0, 0, BRANCH_MISALIGNED_OFFSET))
+    program.append(b_type(BEQ, 0, 0, BRANCH_MISALIGNED_OFFSET))
     expected.append((0, branch_address + BRANCH_MISALIGNED_OFFSET))
-    program.append(_b(BNE, 0, 0, BRANCH_MISALIGNED_OFFSET))
+    program.append(b_type(BNE, 0, 0, BRANCH_MISALIGNED_OFFSET))
     program += [
         addi(14, 0, 1),
         sw(14, 7, DONE_ADDR - RAM_BASE),
@@ -108,7 +111,7 @@ def build_program():
 
 
 @cocotb.test()
-async def test_misaligned_jump_targets_trap(dut):
+async def test_misaligned_jump_targets_trap(dut: Dut) -> None:
     """Verifica misaligned jump targets trap.
 
     Cada alvo desalinhado gera uma exceção com mcause 0 e mtval igual ao
@@ -116,7 +119,7 @@ async def test_misaligned_jump_targets_trap(dut):
     """
     program, expected = build_program()
     ram = await run_program(dut, program, max_cycles=6000)
-    seen = []
+    seen: list[tuple[int, int]] = []
     address = LOG_BASE
     while address in ram:
         seen.append((ram[address], ram[address + 4]))

@@ -1,19 +1,21 @@
-"""Testes do modulo.
+"""Testes de traps de load e store no estágio MEM.
 
-A load or store that traps in MEM discards the instruction behind it in
-EX.
+Um load ou store que gera trap em MEM descarta a instrução que o segue
+em EX.
 
-The address exception of a load or store, and the access fault that the
-external port reports with its error answer, are decided in the MEM
-stage, so the instruction that follows it is already in EX when the trap
-is taken.
-Each case puts one instruction with a visible effect right behind a
-faulting access (a CSR write, a store, a register write or a taken
-branch) and resumes the program past it from the handler. The effect
-must not appear, the handler must see the PC and the address of the
-faulting access, and the retirement counter must not count the access
-nor the instruction behind it.
+A exceção de endereço de um load ou store, e a falha de acesso que a
+porta externa informa com sua resposta de erro, são decididas no
+estágio MEM, então a instrução seguinte já está em EX quando o trap é
+tomado.
+Cada caso coloca uma instrução com efeito visível logo atrás de um
+acesso com falha (escrita de CSR, store, escrita de registrador ou
+desvio tomado) e retoma o programa depois dela a partir do handler. O
+efeito não pode aparecer, o handler deve ver o PC e o endereço do
+acesso com falha, e o contador de retirada não pode contar o acesso
+nem a instrução atrás dele.
 """
+
+from collections.abc import Callable
 
 import cocotb
 
@@ -35,13 +37,14 @@ from tests.python.unittests.cores.illegal_instruction import (
 )
 from tests.python.unittests.cores.misaligned_half import lh, lw, sh
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     beq,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 HANDLER_WORD = 160
 MSCRATCH, MTVAL = 0x340, 0x343
@@ -52,14 +55,14 @@ SCRATCH_RESET = 0
 HANDLER_RETIRES = 9
 LOG_WORDS = 3
 
-# Registers of the program.
+# Registradores do programa.
 RAM, LOG, FLASH_BASE, FLASH_DATA, EXT, EXT_EDGE = 7, 11, 15, 16, 17, 18
 VALUE, COUNT, RESUME, KEPT = 9, 10, 27, 24
 KEPT_VALUE = 0x55
-# An address the external port answers with error: no slave takes it.
+# Endereço que a porta externa responde com erro: nenhum escravo atende.
 EXT_ADDRESS = 0x90000000
-# The word before it takes the access; the word after it is where the
-# second half of a misaligned load that crosses into the window ends.
+# A palavra antes dele recebe o acesso; a palavra depois é onde termina
+# a segunda metade de um load desalinhado que cruza para a janela.
 EXT_EDGE_ADDRESS = EXT_ADDRESS - 3
 
 FAULTS = {
@@ -72,8 +75,14 @@ FAULTS = {
 }
 
 
-def _victims():
-    """Return the instructions that must leave no trace, by name."""
+def _victims() -> dict[str, int]:
+    """Devolva as instruções que não podem deixar rastro, por nome.
+
+    Returns
+    -------
+    dict[str, int]
+        Palavra de cada instrução vítima, indexada pelo nome.
+    """
     return {
         "csr": csrrw(0, MSCRATCH, VALUE),
         "store": sw(VALUE, RAM, 0x300),
@@ -82,8 +91,14 @@ def _victims():
     }
 
 
-def _prologue():
-    """Return the setup: handler, bases, victim value and event."""
+def _prologue() -> list[int]:
+    """Devolva a preparação: handler, bases, valor da vítima e evento.
+
+    Returns
+    -------
+    list[int]
+        Palavras do prólogo do programa.
+    """
     return [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -103,12 +118,26 @@ def _prologue():
     ]
 
 
-def _case(start, fault, victim):
-    """Return the words of one case, laid out from word `start`.
+def _case(start: int, fault: int, victim: int) -> list[int]:
+    """Devolva as palavras de um caso, a partir da palavra start.
 
-    The case reads minstret, runs the faulting access and the victim,
-    and the handler resumes right after the victim, where minstret is
-    read again and the difference is stored in the first RAM word.
+    O caso lê o minstret, executa o acesso com falha e a vítima, e o
+    handler retoma logo depois da vítima, onde o minstret é lido de novo
+    e a diferença é gravada na primeira palavra da RAM.
+
+    Parameters
+    ----------
+    start : int
+        Índice da palavra em que o caso começa.
+    fault : int
+        Instrução de acesso que gera a falha.
+    victim : int
+        Instrução colocada logo atrás do acesso.
+
+    Returns
+    -------
+    list[int]
+        Palavras do caso.
     """
     resume = start + 5
     return [
@@ -118,13 +147,19 @@ def _case(start, fault, victim):
         victim,
         NOP,
         csrrs(21, MINSTRET, 0),
-        _r(22, 0, 21, 20, 0x20),
+        r_type(22, 0, 21, 20, 0x20),
         sw(22, RAM, 0),
     ]
 
 
-def _handler():
-    """Return the handler: log the trap, resume at x27."""
+def _handler() -> list[int]:
+    """Devolva o handler: registra o trap e retoma em x27.
+
+    Returns
+    -------
+    list[int]
+        Palavras do handler.
+    """
     return [
         csrrs(6, MCAUSE, 0),
         sw(6, LOG, 0),
@@ -138,8 +173,14 @@ def _handler():
     ]
 
 
-def _epilogue():
-    """Return the reads of the effects, stored after the cases."""
+def _epilogue() -> list[int]:
+    """Devolva as leituras dos efeitos, gravadas depois dos casos.
+
+    Returns
+    -------
+    list[int]
+        Palavras do epílogo.
+    """
     return [
         csrrs(23, MSCRATCH, 0),
         sw(23, RAM, 0x200),
@@ -153,8 +194,21 @@ def _epilogue():
     ]
 
 
-def build(fault_name, victim_name):
-    """Assemble the program of one case and the PC of its access."""
+def build(fault_name: str, victim_name: str) -> tuple[list[int], int]:
+    """Monte o programa de um caso e o PC do seu acesso.
+
+    Parameters
+    ----------
+    fault_name : str
+        Nome do acesso com falha, chave de FAULTS.
+    victim_name : str
+        Nome da instrução vítima.
+
+    Returns
+    -------
+    tuple[list[int], int]
+        Palavras do programa e PC do acesso com falha.
+    """
     fault, _, _ = FAULTS[fault_name]
     program = _prologue()
     access_pc = 4 * (len(program) + 2)
@@ -165,11 +219,28 @@ def build(fault_name, victim_name):
     return program, access_pc
 
 
-async def _run(dut, fault_name, victim_name, stall_for=None):
-    """Run one case and check what the faulting access leaves behind."""
+async def _run(
+    dut: Dut,
+    fault_name: str,
+    victim_name: str,
+    stall_for: Callable[[int], int] | None = None,
+) -> None:
+    """Execute um caso e confira o que o acesso com falha deixa.
+
+    Parameters
+    ----------
+    dut : Dut
+        Dispositivo sob teste.
+    fault_name : str
+        Nome do acesso com falha, chave de FAULTS.
+    victim_name : str
+        Nome da instrução vítima.
+    stall_for : callable, optional
+        Função que dá os ciclos de espera da memória externa.
+    """
     program, access_pc = build(fault_name, victim_name)
     _, cause, address = FAULTS[fault_name]
-    external = {}
+    external: dict[int, int] = {}
     ram = await run_program(
         dut,
         program,
@@ -197,103 +268,125 @@ async def _run(dut, fault_name, victim_name, stall_for=None):
 
 
 @cocotb.test()
-async def test_load_trap_discards_a_csr_write(dut):
-    """Verifica a CSR write behind a trapping load does not commit."""
+async def test_load_trap_discards_a_csr_write(dut: Dut) -> None:
+    """Verifica que escrita de CSR após load com trap não confirma."""
     await _run(dut, "load", "csr")
 
 
 @cocotb.test()
-async def test_load_trap_discards_a_store(dut):
-    """Verifica a store behind a trapping load does not write."""
+async def test_load_trap_discards_a_store(dut: Dut) -> None:
+    """Verifica que store após load com trap não escreve."""
     await _run(dut, "load", "store")
 
 
 @cocotb.test()
-async def test_load_trap_discards_a_register_write(dut):
-    """Verifica a register write behind a trapping load is dropped."""
+async def test_load_trap_discards_a_register_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de registrador após load com trap cai."""
     await _run(dut, "load", "register")
 
 
 @cocotb.test()
-async def test_load_trap_discards_a_taken_branch(dut):
-    """Verifica a taken branch behind a trapping load is not counted."""
+async def test_load_trap_discards_a_taken_branch(dut: Dut) -> None:
+    """Verifica que desvio tomado após load com trap não é contado."""
     await _run(dut, "load", "branch")
 
 
 @cocotb.test()
-async def test_store_trap_discards_a_csr_write(dut):
-    """Verifica a CSR write behind a trapping store does not commit."""
+async def test_store_trap_discards_a_csr_write(dut: Dut) -> None:
+    """Verifica que escrita de CSR após store com trap não confirma."""
     await _run(dut, "store", "csr")
 
 
 @cocotb.test()
-async def test_store_trap_discards_a_store(dut):
-    """Verifica a store behind a trapping store does not write."""
+async def test_store_trap_discards_a_store(dut: Dut) -> None:
+    """Verifica que store após store com trap não escreve."""
     await _run(dut, "store", "store")
 
 
 @cocotb.test()
-async def test_store_trap_discards_a_register_write(dut):
-    """Verifica a register write behind a trapping store is dropped."""
+async def test_store_trap_discards_a_register_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de registrador após store com trap cai."""
     await _run(dut, "store", "register")
 
 
 @cocotb.test()
-async def test_store_trap_discards_a_taken_branch(dut):
-    """Verifica a taken branch behind a trapping store is dropped."""
+async def test_store_trap_discards_a_taken_branch(
+    dut: Dut,
+) -> None:
+    """Verifica que desvio tomado após store com trap cai."""
     await _run(dut, "store", "branch")
 
 
 @cocotb.test()
-async def test_external_load_error_discards_a_csr_write(dut):
-    """Verifica a CSR write behind a load with error is dropped."""
+async def test_external_load_error_discards_a_csr_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de CSR após load com erro cai."""
     await _run(dut, "ext_load", "csr")
 
 
 @cocotb.test()
-async def test_external_load_error_discards_a_store(dut):
-    """Verifica a store behind a load with error does not write."""
+async def test_external_load_error_discards_a_store(
+    dut: Dut,
+) -> None:
+    """Verifica que store após load com erro não escreve."""
     await _run(dut, "ext_load", "store")
 
 
 @cocotb.test()
-async def test_external_load_error_discards_a_register_write(dut):
-    """Verifica a register write behind a load with error is dropped."""
+async def test_external_load_error_discards_a_register_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de registrador após load com erro cai."""
     await _run(dut, "ext_load", "register")
 
 
 @cocotb.test()
-async def test_external_load_error_discards_a_taken_branch(dut):
-    """Verifica a taken branch behind a load with error is dropped."""
+async def test_external_load_error_discards_a_taken_branch(
+    dut: Dut,
+) -> None:
+    """Verifica que desvio tomado após load com erro cai."""
     await _run(dut, "ext_load", "branch")
 
 
 @cocotb.test()
-async def test_external_store_error_discards_a_csr_write(dut):
-    """Verifica a CSR write behind a store with error is dropped."""
+async def test_external_store_error_discards_a_csr_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de CSR após store com erro cai."""
     await _run(dut, "ext_store", "csr")
 
 
 @cocotb.test()
-async def test_external_store_error_discards_a_store(dut):
-    """Verifica a store behind a store with error does not write."""
+async def test_external_store_error_discards_a_store(
+    dut: Dut,
+) -> None:
+    """Verifica que store após store com erro não escreve."""
     await _run(dut, "ext_store", "store")
 
 
 @cocotb.test()
-async def test_external_store_error_discards_a_register_write(dut):
-    """Verifica a register write behind a store with error drops."""
+async def test_external_store_error_discards_a_register_write(
+    dut: Dut,
+) -> None:
+    """Verifica que escrita de registrador após store com erro cai."""
     await _run(dut, "ext_store", "register")
 
 
 @cocotb.test()
-async def test_external_store_error_discards_a_taken_branch(dut):
-    """Verifica a taken branch behind a store with error is dropped."""
+async def test_external_store_error_discards_a_taken_branch(
+    dut: Dut,
+) -> None:
+    """Verifica que desvio tomado após store com erro cai."""
     await _run(dut, "ext_store", "branch")
 
 
 @cocotb.test()
-async def test_external_error_after_wait_cycles(dut):
+async def test_external_error_after_wait_cycles(dut: Dut) -> None:
     """Verifica o erro externo chegando depois de ciclos de espera."""
     for stall in (1, 3, 6):
         await _run(dut, "ext_load", "register", lambda _n, s=stall: s)
@@ -302,18 +395,22 @@ async def test_external_error_after_wait_cycles(dut):
 
 
 @cocotb.test()
-async def test_misaligned_load_with_an_error_in_the_first_word(dut):
+async def test_misaligned_load_with_an_error_in_the_first_word(
+    dut: Dut,
+) -> None:
     """Verifica o erro na primeira palavra de um load que cruza."""
     for victim in ("csr", "store", "register", "branch"):
         await _run(dut, "ext_cross_load", victim)
 
 
 @cocotb.test()
-async def test_misaligned_load_with_an_error_in_the_second_word(dut):
+async def test_misaligned_load_with_an_error_in_the_second_word(
+    dut: Dut,
+) -> None:
     """Verifica o erro na segunda palavra de um load que cruza.
 
-    The first word answers, the second one does not: the load takes the
-    fault with the address of the access and writes no register.
+    A primeira palavra responde, a segunda não: o load toma a falha com
+    o endereço do acesso e não escreve nenhum registrador.
     """
     for victim in ("csr", "store", "register", "branch"):
         await _run(dut, "ext_cross_second", victim)

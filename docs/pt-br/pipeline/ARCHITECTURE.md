@@ -8,7 +8,7 @@ Este documento descreve a organização microarquitetural do processador, a divi
 
 O processador executa o conjunto de instruções RISC-V de 32 bits em um pipeline em ordem de 5 estágios sincronizados pela borda de subida de um único relógio (`i_clk`). O topo estrutural conecta exclusivamente os cinco estágios e os quatro registradores de barreira temporal:
 
-```
+```text
 ┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
 │ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
 └──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
@@ -107,7 +107,7 @@ No estágio EX, a unidade `multdiv` gera internamente um pulso único de início
 
 O sinal `o_stall` permanece ativo enquanto o operador está ocupado (`busy = '1'`) e durante o ciclo de pulso de conclusão (`done = '1'`), garantindo que o registrador interno de saída capture o resultado final antes da liberação do pipeline.
 
-#### Fusão de pares
+#### 3.1.1. Fusão de pares
 
 O capítulo da extensão M recomenda executar uma só vez `MULH[[S]U]` seguido de `MUL` e `DIV[U]` seguido de `REM[U]` com os mesmos operandos. A `multdiv` cumpre a recomendação pela entidade `muldiv_fusion`, que guarda a última operação concluída por inteiro: os dois operandos, o `funct3` e o resultado completo (o produto de 64 bits com sinal, sem a correção dos modos sem sinal, ou o par quociente e resto).
 

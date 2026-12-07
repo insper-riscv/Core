@@ -1,14 +1,14 @@
-"""Testes do modulo.
+"""Testes do zimop_decode.
 
-zimop_decode: the Zimop extension claims the 32 encodings of mop.r.n and
-the 8 of mop.rr.n (SYSTEM, funct3 = 100) and leaves everything else
-alone.
+A extensão Zimop reivindica as 32 codificações de mop.r.n e as 8 de
+mop.rr.n (SYSTEM, funct3 = 100) e deixa todo o resto em paz.
 """
 
 import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 SYSTEM = 0b1110011
 OP_IMM = 0b0010011
@@ -16,8 +16,23 @@ ALU_BGEU = 0b11111
 RESERVED_FUNCT3 = 0b100
 
 
-def mop_r(n, rd=0, rs1=0):
-    """Encode mop.r.n (n = 0 to 31)."""
+def mop_r(n: int, rd: int = 0, rs1: int = 0) -> int:
+    """Codifique mop.r.n (n = 0 a 31).
+
+    Parameters
+    ----------
+    n : int
+        Número da instrução, de 0 a 31.
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador de origem.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         (1 << 31)
         | (((n >> 4) & 1) << 30)
@@ -31,8 +46,25 @@ def mop_r(n, rd=0, rs1=0):
     )
 
 
-def mop_rr(n, rd=0, rs1=0, rs2=0):
-    """Encode mop.rr.n (n = 0 to 7)."""
+def mop_rr(n: int, rd: int = 0, rs1: int = 0, rs2: int = 0) -> int:
+    """Codifique mop.rr.n (n = 0 a 7).
+
+    Parameters
+    ----------
+    n : int
+        Número da instrução, de 0 a 7.
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador de origem.
+    rs2 : int
+        Segundo registrador de origem.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         (1 << 31)
         | (((n >> 2) & 1) << 30)
@@ -46,7 +78,7 @@ def mop_rr(n, rd=0, rs1=0, rs2=0):
     )
 
 
-async def _outputs(dut, instr):
+async def _outputs(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(
@@ -56,11 +88,11 @@ async def _outputs(dut, instr):
 
 
 @cocotb.test()
-async def test_manual_reference_encodings(dut):
-    """Verifica manual reference encodings.
+async def test_manual_reference_encodings(dut: Dut) -> None:
+    """Verifica as codificações de referência do manual.
 
-    mop.r.0 and mop.rr.0 have the words the manual and the GNU
-    assembler give.
+    mop.r.0 e mop.rr.0 têm as palavras que o manual e o montador GNU
+    dão.
     """
     check_equal(mop_r(0), 0x81C04073, "mop.r.0")
     check_equal(mop_rr(0), 0x82004073, "mop.rr.0")
@@ -70,11 +102,12 @@ async def test_manual_reference_encodings(dut):
 
 
 @cocotb.test()
-async def test_claims_every_mop_r(dut):
-    """Verifica claims every mop.r.n.
+async def test_claims_every_mop_r(dut: Dut) -> None:
+    """Verifica que todo mop.r.n é reivindicado.
 
-    The 32 values of n, with several rd and rs1, raise the write enable
-    and the zero-result ALU operation and hide the SYSTEM opcode.
+    Os 32 valores de n, com vários rd e rs1, levantam a escrita de
+    registrador e a operação da ULA de resultado zero, e escondem o
+    opcode SYSTEM.
     """
     for n in range(32):
         for rd, rs1 in ((0, 0), (1, 31), (31, 1), (17, 17)):
@@ -83,10 +116,10 @@ async def test_claims_every_mop_r(dut):
 
 
 @cocotb.test()
-async def test_claims_every_mop_rr(dut):
-    """Verifica claims every mop.rr.n.
+async def test_claims_every_mop_rr(dut: Dut) -> None:
+    """Verifica que todo mop.rr.n é reivindicado.
 
-    The 8 values of n, with several rd, rs1 and rs2, are claimed.
+    Os 8 valores de n, com vários rd, rs1 e rs2, são reivindicados.
     """
     for n in range(8):
         for rd, rs1, rs2 in ((0, 0, 0), (1, 31, 30), (31, 1, 2), (9, 9, 9)):
@@ -95,11 +128,11 @@ async def test_claims_every_mop_rr(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
-    """Verifica leaves everything else alone.
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
+    """Verifica que todo o resto é deixado em paz.
 
-    Flipping any fixed bit of any of the 40 encodings, another funct3 or
-    another opcode, drops the claim.
+    Inverter qualquer bit fixo de qualquer das 40 codificações, outro
+    funct3 ou outro opcode desfaz a reivindicação.
     """
     low = [*range(14, 11, -1), *range(6, -1, -1)]
     fixed_r = [31, 29, 28, 24, 23, 22, *low]

@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do csr_file com a extensão Sscofpmf.
 
-csr_file com a extensão Sscofpmf: os bits OF e MINH de mhpmeventNh, o
+Cobre os bits OF e MINH de mhpmeventNh, o
 pedido de interrupção de estouro (LCOFI, causa 13), os bits 13 de mip e
 mie e a prioridade da interrupção. As constantes vêm do config_pkg da
 entrada do tests.json: com HAS_SSCOFPMF desligado os endereços de
@@ -11,6 +11,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal, check_true
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicntr.csr_file_zihpm import (
     access,
     pulses,
@@ -29,11 +30,21 @@ CODE = 3
 WORD_BITS = 32
 
 
-async def _generics(dut):
-    """Return (HAS_SSCOFPMF, hpm_counters, hpm_width) of the DUT.
+async def _generics(dut: Dut) -> tuple[bool, int, int]:
+    """Devolve (HAS_SSCOFPMF, hpm_counters, hpm_width) do DUT.
 
-    The extension is a constant of the config_pkg, so it is probed:
-    mhpmeventNh is an illegal CSR address without it.
+    A extensão é uma constante do config_pkg, então ela é sondada:
+    mhpmeventNh é um endereço de CSR ilegal sem ela.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[bool, int, int]
+        Presença da extensão, número de contadores e largura deles.
     """
     seen = await access(dut, EVENTH + 3, 0b010, 0)
     return (
@@ -43,14 +54,35 @@ async def _generics(dut):
     )
 
 
-async def _start(dut):
-    """Reset the DUT and return its _generics."""
+async def _start(dut: Dut) -> tuple[bool, int, int]:
+    """Reinicia o DUT e devolve os seus _generics.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[bool, int, int]
+        O resultado de ``_generics``.
+    """
     await reset(dut)
     return await _generics(dut)
 
 
-async def _arm(dut, index, remaining):
-    """Select the event, set the counter `remaining` below its wrap."""
+async def _arm(dut: Dut, index: int, remaining: int) -> None:
+    """Seleciona o evento e põe o contador `remaining` abaixo do giro.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+    index : int
+        Índice do contador de eventos.
+    remaining : int
+        Contagens que faltam para o contador dar a volta.
+    """
     _, _, width = await _generics(dut)
     await write(dut, EVENT + index, CODE)
     top = (1 << width) - remaining
@@ -59,8 +91,19 @@ async def _arm(dut, index, remaining):
         await write(dut, MHI + index, top >> WORD_BITS)
 
 
-async def _lines(dut):
-    """Return (pending, take, cause) of the interrupt outputs."""
+async def _lines(dut: Dut) -> tuple[int, int, int]:
+    """Devolve (pending, take, cause) das saídas de interrupção.
+
+    Parameters
+    ----------
+    dut
+        Entidade sob teste.
+
+    Returns
+    -------
+    tuple[int, int, int]
+        Pendência, aceitação e causa da interrupção.
+    """
     await Timer(1, unit="ns")
     return (
         int(dut.o_irq_pending.value),
@@ -70,7 +113,9 @@ async def _lines(dut):
 
 
 @cocotb.test()
-async def test_the_addresses_exist_only_with_the_extension(dut):
+async def test_the_addresses_exist_only_with_the_extension(
+    dut: Dut,
+) -> None:
     """Verifica mhpmeventNh existe só com a extensão."""
     present, _, _ = await _start(dut)
     for index in (3, 4, 31):
@@ -82,7 +127,9 @@ async def test_the_addresses_exist_only_with_the_extension(dut):
 
 
 @cocotb.test()
-async def test_bit_13_of_mip_and_mie_only_with_the_extension(dut):
+async def test_bit_13_of_mip_and_mie_only_with_the_extension(
+    dut: Dut,
+) -> None:
     """Verifica o bit 13 de mie guarda LCOFIE só com a extensão."""
     present, _, _ = await _start(dut)
     await write(dut, MIE, LCOFI)
@@ -93,7 +140,9 @@ async def test_bit_13_of_mip_and_mie_only_with_the_extension(dut):
 
 
 @cocotb.test()
-async def test_overflow_sets_of_and_lcofip_and_raises_the_interrupt(dut):
+async def test_overflow_sets_of_and_lcofip_and_raises_the_interrupt(
+    dut: Dut,
+) -> None:
     """Verifica o estouro põe OF e LCOFIP e gera a causa 13."""
     present, _, _ = await _start(dut)
     if not present:
@@ -118,7 +167,9 @@ async def test_overflow_sets_of_and_lcofip_and_raises_the_interrupt(dut):
 
 
 @cocotb.test()
-async def test_a_write_never_overflows_and_of_set_asks_nothing(dut):
+async def test_a_write_never_overflows_and_of_set_asks_nothing(
+    dut: Dut,
+) -> None:
     """Verifica que a escrita não estoura e o OF em 1 não pede."""
     present, _, width = await _start(dut)
     if not present:
@@ -132,29 +183,29 @@ async def test_a_write_never_overflows_and_of_set_asks_nothing(dut):
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), 0, "a write overflowed")
     check_equal(await read(dut, MIP), 0)
-    # Software sets OF (the interrupt is disabled for this counter): the
-    # overflow asks for nothing.
+    # O software põe OF (a interrupção fica desabilitada para este
+    # contador): o estouro não pede nada.
     await write(dut, EVENTH + 3, OF)
     await pulses(dut, CODE, 1)
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), OF)
     check_equal(await read(dut, MIP), 0, "OF = 1 must not ask")
-    # Clearing OF and re-arming asks again.
+    # Limpar OF e rearmar volta a pedir.
     await write(dut, EVENTH + 3, 0)
     await _arm(dut, 3, 1)
     await pulses(dut, CODE, 1)
     await pulses(dut, 0, 4)
     check_equal(await read(dut, EVENTH + 3), OF)
     check_equal(await read(dut, MIP), LCOFI)
-    # LCOFIP is cleared by a write to mip, and OF is only cleared by its
-    # own write.
+    # LCOFIP é limpo por uma escrita em mip, e OF só pela própria
+    # escrita.
     await write(dut, MIP, 0)
     check_equal(await read(dut, MIP), 0)
     check_equal(await read(dut, EVENTH + 3), OF)
 
 
 @cocotb.test()
-async def test_minh_stops_the_counting(dut):
+async def test_minh_stops_the_counting(dut: Dut) -> None:
     """Verifica MINH impede a contagem no modo máquina."""
     present, _, _ = await _start(dut)
     if not present:
@@ -171,7 +222,7 @@ async def test_minh_stops_the_counting(dut):
 
 
 @cocotb.test()
-async def test_lcofi_has_the_lowest_priority(dut):
+async def test_lcofi_has_the_lowest_priority(dut: Dut) -> None:
     """Verifica a ordem externa, software, timer e estouro."""
     present, _, _ = await _start(dut)
     if not present:
@@ -189,7 +240,9 @@ async def test_lcofi_has_the_lowest_priority(dut):
 
 
 @cocotb.test()
-async def test_absent_counters_read_zero_in_the_high_selector(dut):
+async def test_absent_counters_read_zero_in_the_high_selector(
+    dut: Dut,
+) -> None:
     """Verifica que os índices sem contador leem zero."""
     present, counters, _ = await _start(dut)
     if not present:

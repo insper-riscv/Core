@@ -38,29 +38,29 @@ entity reg_mem_wb is
         -- Validade da instrução vinda do estágio MEM.
         i_valid      : in    std_logic;
         -- Resultado calculado no estágio EX (palavra completa para WB e bits [1:0] para o ExtenderRAM).
-        i_alu_out    : in    word_t;
+        i_alu_out    : in    word_st;
         -- Endereço do registrador destino rd.
-        i_rd         : in    reg_t;
+        i_rd         : in    reg_st;
         -- Habilita escrita no banco de registradores no estágio WB.
         i_we_reg     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados para o ExtenderRAM.
-        i_ext_ram_op : in    ext_ram_op_t;
+        i_ext_ram_op : in    ext_ram_op_st;
         -- Seletor da fonte de escrita no estágio WB.
-        i_wb_sel     : in    wb_sel_t;
+        i_wb_sel     : in    wb_sel_st;
         -- Validade da instrução registrada no estágio WB.
         o_valid      : out   std_logic;
         -- Resultado do estágio EX registrado para o estágio WB.
-        o_alu_out    : out   word_t;
+        o_alu_out    : out   word_st;
         -- Endereço de rd registrado para o estágio WB (banco de registradores e Forwarding Unit).
-        o_rd         : out   reg_t;
+        o_rd         : out   reg_st;
         -- Habilitação de escrita no banco de registradores registrada para o estágio WB.
         o_we_reg     : out   std_logic;
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
         o_we_ok      : out   std_logic;
         -- Modo de extensão de leitura da RAM registrado para o estágio WB.
-        o_ext_ram_op : out   ext_ram_op_t;
+        o_ext_ram_op : out   ext_ram_op_st;
         -- Seletor de write-back registrado para o estágio WB.
-        o_wb_sel     : out   wb_sel_t;
+        o_wb_sel     : out   wb_sel_st;
         -- O endereço do load registrado pertence à memória FLASH (decodificado na entrada do registrador).
         o_is_flash   : out   std_logic;
         -- O endereço do load registrado pertence à janela externa de SDRAM (decodificado na entrada).
@@ -68,7 +68,7 @@ entity reg_mem_wb is
         -- O load registrado cruza a palavra e usa a primeira palavra retida (decodificado na entrada).
         o_is_cross   : out   std_logic;
         -- Posição do dado dentro da palavra entregue ao extensor (zero no load que cruza), decodificada na entrada.
-        o_ext_off    : out   byte_offset_t;
+        o_ext_off    : out   byte_offset_st;
         -- Deslocamento do load que cruza, um bit por byte (bit 0 um byte, bit 2 três bytes), decodificado na entrada.
         o_cross_sel  : out   std_logic_vector(2 downto 0)
     );
@@ -79,17 +79,17 @@ architecture rtl of reg_mem_wb is
     -- Bit de validade armazenado no registrador MEM/WB.
     signal r_valid      : std_logic    := '0';
     -- Resultado do estágio EX armazenado.
-    signal r_alu_out    : word_t       := (others => '0');
+    signal r_alu_out    : word_st       := (others => '0');
     -- Endereço de rd armazenado.
-    signal r_rd         : reg_t  := (others => '0');
+    signal r_rd         : reg_st  := (others => '0');
     -- Habilitação de escrita em registrador armazenada.
     signal r_we_reg     : std_logic    := '0';
     -- Validade e escrita em registrador armazenadas juntas.
     signal r_we_ok      : std_logic    := '0';
     -- Modo de extensão da RAM armazenado.
-    signal r_ext_ram_op : ext_ram_op_t := (others => '0');
+    signal r_ext_ram_op : ext_ram_op_st := (others => '0');
     -- Seletor de write-back armazenado.
-    signal r_wb_sel     : wb_sel_t     := (others => '0');
+    signal r_wb_sel     : wb_sel_st     := (others => '0');
     -- Endereço na FLASH armazenado.
     signal r_is_flash   : std_logic    := '0';
     -- Endereço na janela de SDRAM armazenado.
@@ -103,11 +103,11 @@ architecture rtl of reg_mem_wb is
     -- Entrada: o load cruza a palavra (LW fora de alinhamento ou meia-palavra no byte 3).
     signal in_is_cross  : std_logic;
     -- Posição do dado dentro da palavra armazenada.
-    signal r_ext_off    : byte_offset_t := (others => '0');
+    signal r_ext_off    : byte_offset_st := (others => '0');
     -- Deslocamento do load que cruza armazenado, um bit por byte.
     signal r_cross_sel  : std_logic_vector(2 downto 0) := (others => '0');
     -- Entrada: posição do dado dentro da palavra (zero no load que cruza).
-    signal in_ext_off   : byte_offset_t;
+    signal in_ext_off   : byte_offset_st;
     -- Entrada: deslocamento do load que cruza, um bit por byte.
     signal in_cross_sel : std_logic_vector(2 downto 0);
 
@@ -128,7 +128,7 @@ begin
     in_cross_sel(1) <= in_is_cross when i_alu_out(1 downto 0) = BYTE_OFFSET_2 else '0';
     in_cross_sel(2) <= in_is_cross when i_alu_out(1 downto 0) = BYTE_OFFSET_3 else '0';
 
-    p_reg_mem_wb_ctrl_proc : process (i_clk) is
+    proc_reg_mem_wb_ctrl_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -159,9 +159,9 @@ begin
             end if;
         end if;
 
-    end process p_reg_mem_wb_ctrl_proc;
+    end process proc_reg_mem_wb_ctrl_proc;
 
-    p_reg_mem_wb_data_proc : process (i_clk) is
+    proc_reg_mem_wb_data_proc : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
@@ -170,7 +170,7 @@ begin
             end if;
         end if;
 
-    end process p_reg_mem_wb_data_proc;
+    end process proc_reg_mem_wb_data_proc;
 
     o_valid      <= r_valid;
     o_alu_out    <= r_alu_out;

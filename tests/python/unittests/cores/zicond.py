@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes do módulo zicond.
 
 Com a Zicond ligada, czero.eqz e czero.nez executam no pipeline.
 
@@ -17,13 +17,14 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     add,
     addi,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 FUNCT7_ZICOND = 0x07
 EQZ, NEZ = 0b101, 0b111
@@ -33,13 +34,43 @@ VALUE = 0xDEADBEEF
 NOP = addi(0, 0, 0)
 
 
-def czero(funct3, rd, rs1, rs2):
-    """Codifica czero.eqz (funct3 101) ou czero.nez (funct3 111)."""
-    return _r(rd, funct3, rs1, rs2, FUNCT7_ZICOND)
+def czero(funct3: int, rd: int, rs1: int, rs2: int) -> int:
+    """Codifica czero.eqz (funct3 101) ou czero.nez (funct3 111).
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3 (EQZ ou NEZ).
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Registrador do valor.
+    rs2 : int
+        Registrador da condição.
+
+    Returns
+    -------
+    int
+        Palavra de instrução codificada.
+    """
+    return r_type(rd, funct3, rs1, rs2, FUNCT7_ZICOND)
 
 
-def load_value(rd, value):
-    """Carrega uma constante de 32 bits em rd com lui e addi."""
+def load_value(rd: int, value: int) -> list[int]:
+    """Carrega uma constante de 32 bits em rd com lui e addi.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    value : int
+        Constante de 32 bits.
+
+    Returns
+    -------
+    list[int]
+        Palavras lui e addi.
+    """
     low = value & 0xFFF
     if low >= SIGN_BIT_12:
         low -= 1 << 12
@@ -49,8 +80,23 @@ def load_value(rd, value):
     ]
 
 
-def model(funct3, rs1, rs2):
-    """Modelo da secao 10.1.1 do manual: zero ou rs1."""
+def model(funct3: int, rs1: int, rs2: int) -> int:
+    """Modelo da seção 10.1.1 do manual: zero ou rs1.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3 (EQZ ou NEZ).
+    rs1 : int
+        Valor de rs1.
+    rs2 : int
+        Valor de rs2, a condição.
+
+    Returns
+    -------
+    int
+        Resultado esperado da instrução.
+    """
     if funct3 == EQZ:
         return 0 if rs2 == 0 else rs1
     return 0 if rs2 != 0 else rs1
@@ -75,8 +121,14 @@ CASES = [
 ]
 
 
-def build():
-    """Monta o programa de teste."""
+def build() -> list[int]:
+    """Monta o programa de teste.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do programa.
+    """
     program = [NOP, lui(7, RAM_BASE >> 12)]
     for reg, value in SOURCES.items():
         if value:
@@ -116,8 +168,14 @@ def build():
     return program
 
 
-def expected():
-    """Palavras esperadas na RAM, na ordem da gravacao."""
+def expected() -> list[int]:
+    """Devolve as palavras esperadas na RAM, na ordem da gravação.
+
+    Returns
+    -------
+    list[int]
+        Palavras esperadas.
+    """
     values = dict(SOURCES)
     values[0] = 0
     words = [model(f3, values[rs1], values[rs2]) for f3, _, rs1, rs2 in CASES]
@@ -134,10 +192,10 @@ def expected():
 
 
 @cocotb.test()
-async def test_zicond_executes(dut):
-    """Verifica que as duas instrucoes calculam o resultado do manual.
+async def test_zicond_executes(dut: Dut) -> None:
+    """Verifica que as duas instruções calculam o resultado do manual.
 
-    Cada palavra gravada na RAM coincide com o modelo de referencia.
+    Cada palavra gravada na RAM coincide com o modelo de referência.
     """
     ram = await run_program(dut, build(), max_cycles=4000)
     for k, want in enumerate(expected()):

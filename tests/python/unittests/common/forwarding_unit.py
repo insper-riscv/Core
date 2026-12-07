@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testa a forwarding_unit.
 
 Testes da forwarding_unit: seleção da fonte do adiantamento a partir dos
 casamentos, já condicionados à validade das instruções à frente.
@@ -8,6 +8,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 # Posição de cada casamento no vetor (FWD_MATCH_* de fwd_consts).
 EXMEM, MEMWB, WB2 = 0, 1, 2
@@ -16,9 +17,17 @@ NONE, SEL_MEMWB, SEL_EXMEM, SEL_WB2 = 0, 1, 2, 3
 
 
 def expected(match: int) -> int:
-    """Executa expected.
+    """Modela a referência: a fonte mais nova que casa.
 
-    Modelo de referência: a fonte mais nova que casa.
+    Parameters
+    ----------
+    match : int
+        Vetor de casamentos (EXMEM, MEMWB, WB2).
+
+    Returns
+    -------
+    int
+        Código do seletor esperado.
     """
     if (match >> EXMEM) & 1:
         return SEL_EXMEM
@@ -29,8 +38,16 @@ def expected(match: int) -> int:
     return NONE
 
 
-async def apply(dut, matches):
-    """Aplica os casamentos e espera a propagação combinacional."""
+async def apply(dut: Dut, matches: tuple[int, int]) -> None:
+    """Aplica os casamentos e espera a propagação combinacional.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    matches : tuple[int, int]
+        Vetores de casamento de rs1 e rs2.
+    """
     match_rs1, match_rs2 = matches
     dut.i_match_rs1.value = match_rs1
     dut.i_match_rs2.value = match_rs2
@@ -38,8 +55,8 @@ async def apply(dut, matches):
 
 
 @cocotb.test()
-async def test_exhaustive_truth_table(dut):
-    """Verifica exhaustive truth table.
+async def test_exhaustive_truth_table(dut: Dut) -> None:
+    """Verifica a tabela-verdade exaustiva.
 
     Todas as combinações de casamentos dos dois operandos batem com o
     modelo.
@@ -52,8 +69,8 @@ async def test_exhaustive_truth_table(dut):
 
 
 @cocotb.test()
-async def test_no_match_selects_register_file(dut):
-    """Verifica no match selects register file.
+async def test_no_match_selects_register_file(dut: Dut) -> None:
+    """Verifica que sem casamento vale o banco de registradores.
 
     Sem casamento o operando vem do banco de registradores.
     """
@@ -63,8 +80,8 @@ async def test_no_match_selects_register_file(dut):
 
 
 @cocotb.test()
-async def test_newest_match_wins(dut):
-    """Verifica newest match wins.
+async def test_newest_match_wins(dut: Dut) -> None:
+    """Verifica que o casamento mais novo vence.
 
     Com os três casamentos, vale EX/MEM; sem ele, MEM/WB; sem os dois,
     WB2.
@@ -78,8 +95,8 @@ async def test_newest_match_wins(dut):
 
 
 @cocotb.test()
-async def test_operands_are_independent(dut):
-    """Verifica operands are independent.
+async def test_operands_are_independent(dut: Dut) -> None:
+    """Verifica que os operandos são independentes.
 
     Os dois operandos escolhem a fonte cada um com os seus casamentos.
     """

@@ -1,7 +1,7 @@
-"""Testes do modulo.
+"""Testes da legalidade do FENCE.I.
 
-With the Zifencei extension FENCE.I is a legal instruction: it does not
-trap and the program goes on.
+Com a extensão Zifencei, FENCE.I é uma instrução legal: não gera trap e
+o programa segue.
 """
 
 import cocotb
@@ -24,12 +24,19 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
+from tests.python.unittests.dut import Dut
 
 FENCE_I = 0x0000100F
 
 
-def build():
-    """Executa build."""
+def build() -> list[int]:
+    """Monte o programa de teste.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador em HANDLER_WORD.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -61,11 +68,10 @@ def build():
 
 
 @cocotb.test()
-async def test_fence_i_is_legal_with_zifencei(dut):
-    """Verifica fence i is legal with zifencei.
+async def test_fence_i_is_legal_with_zifencei(dut: Dut) -> None:
+    """Verifica que FENCE.I é legal com Zifencei.
 
-    Two FENCE.I run without a trap and the instruction after each one
-    executes.
+    Dois FENCE.I rodam sem trap e a instrução depois de cada um executa.
     """
     ram = await run_program(dut, build(), max_cycles=2000)
     check_true(

@@ -6,7 +6,7 @@ Python (cocotb) testbench suite that individually exercises the processor's VHDL
 
 ## 1. Directory Structure
 
-```
+```text
 tests/python/
 ├── runner.py                    # Catalog loader and cocotb/GHDL runner
 ├── tests.json                   # Target catalog: name -> {toplevel, sources, test_module, parameters}

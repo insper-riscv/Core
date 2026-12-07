@@ -1,20 +1,21 @@
-"""Testes do modulo.
+"""Testes de um load em WB enquanto a unidade M para o pipeline.
 
-A load in WB keeps its data while the multiply/divide unit stalls the
-pipeline.
+Um load em WB mantém seu dado enquanto a unidade de multiplicação e
+divisão para o pipeline.
 
-While the M unit computes, MEM/WB holds the instruction it has. A load
-in WB must write the word it read, in every stalled cycle, even though
-the load behind it in MEM keeps its read enable up and the synchronous
-memory answers for that address. The program places two independent
-loads before an M instruction, once on the internal RAM and once on the
-second port of the flash, and the M results are checked too.
+Enquanto a unidade M calcula, o MEM/WB segura a instrução que tem. Um
+load em WB deve escrever a palavra que leu, em todo ciclo parado, mesmo
+que o load atrás dele em MEM mantenha o habilitador de leitura ligado e
+a memória síncrona responda para aquele endereço. O programa põe dois
+loads independentes antes de uma instrução M, uma vez na RAM interna e
+outra na segunda porta da flash, e os resultados de M também são
+conferidos.
 
-A load that crosses a word takes two steps in MEM and joins the two
-words in WB. When an M instruction in EX stalls the pipeline during the
-second step, the word read by the first step must still be there when
-the load reaches WB, so the joined datum is the one of the two words
-and not the second word twice.
+Um load que cruza uma palavra leva dois passos em MEM e junta as duas
+palavras em WB. Quando uma instrução M em EX para o pipeline durante o
+segundo passo, a palavra lida pelo primeiro passo ainda deve estar lá
+quando o load chega a WB, de modo que o dado juntado seja o das duas
+palavras e não a segunda palavra duas vezes.
 """
 
 import cocotb
@@ -27,37 +28,83 @@ from tests.python.unittests.cores.harness import (
 )
 from tests.python.unittests.cores.misaligned_half import load_constant
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     jal_self,
     lui,
     lw,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 FLASH_DATA = 0x200
 
 
-def mul(rd, rs1, rs2):
-    """Executa mul."""
-    return _r(rd, 0, rs1, rs2, 1)
+def mul(rd: int, rs1: int, rs2: int) -> int:
+    """Codifica a instrução mul.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return r_type(rd, 0, rs1, rs2, 1)
 
 
-def divu(rd, rs1, rs2):
-    """Executa divu."""
-    return _r(rd, 5, rs1, rs2, 1)
+def divu(rd: int, rs1: int, rs2: int) -> int:
+    """Codifica a instrução divu.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return r_type(rd, 5, rs1, rs2, 1)
 
 
-def remu(rd, rs1, rs2):
-    """Executa remu."""
-    return _r(rd, 7, rs1, rs2, 1)
+def remu(rd: int, rs1: int, rs2: int) -> int:
+    """Codifica a instrução remu.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador fonte.
+    rs2 : int
+        Segundo registrador fonte.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
+    return r_type(rd, 7, rs1, rs2, 1)
 
 
 NOP = addi(0, 0, 0)
 
 PROGRAM = [
     NOP,
-    lui(7, RAM_BASE >> 12),  # x7 = internal RAM base
+    lui(7, RAM_BASE >> 12),  # x7 = base da RAM interna
     addi(2, 0, 0x11),
     addi(3, 0, 0x22),
     sw(2, 7, 0),  # RAM[0x8000] = 0x11
@@ -65,9 +112,9 @@ PROGRAM = [
     NOP,
     NOP,
     NOP,
-    lw(4, 7, 0),  # x4 = 0x11, in WB while the mul stalls
-    lw(5, 7, 4),  # x5 = 0x22, in MEM when the mul starts
-    mul(6, 2, 3),  # independent of x4 and x5
+    lw(4, 7, 0),  # x4 = 0x11, em WB enquanto o mul para
+    lw(5, 7, 4),  # x5 = 0x22, em MEM quando o mul começa
+    mul(6, 2, 3),  # independente de x4 e x5
     NOP,
     NOP,
     NOP,
@@ -75,10 +122,10 @@ PROGRAM = [
     sw(5, 7, 20),
     sw(6, 7, 24),  # 0x11 * 0x22
     addi(9, 0, FLASH_DATA),
-    lw(10, 9, 0),  # flash port 2, in WB while the divu stalls
+    lw(10, 9, 0),  # porta 2 da flash, em WB enquanto o divu para
     lw(11, 9, 4),
     divu(12, 3, 2),  # 0x22 / 0x11
-    remu(13, 3, 2),  # back to back with the divu: 0x22 % 0x11
+    remu(13, 3, 2),  # colado ao divu: 0x22 % 0x11
     NOP,
     NOP,
     NOP,
@@ -87,7 +134,7 @@ PROGRAM = [
     sw(12, 7, 36),
     sw(13, 7, 40),
     addi(14, 0, 1),
-    sw(14, 7, DONE_ADDR - RAM_BASE),  # the program finished
+    sw(14, 7, DONE_ADDR - RAM_BASE),  # o programa terminou
     jal_self(),
 ]
 
@@ -105,10 +152,11 @@ EXPECTED_RAM = {
 
 
 @cocotb.test()
-async def test_load_in_wb_during_m_stall(dut):
-    """Verifica load in wb during m stall.
+async def test_load_in_wb_during_m_stall(dut: Dut) -> None:
+    """Verifica o load em WB durante a parada da unidade M.
 
-    Registers hold the loaded words and the M results after the stalls.
+    Os registradores guardam as palavras lidas e os resultados de M
+    depois das paradas.
     """
     ram = await run_program(dut, PROGRAM, flash=FLASH, max_cycles=1500)
     for addr, want in EXPECTED_RAM.items():
@@ -125,17 +173,22 @@ CROSSING_SLOT = 0x100
 CROSSING_BUFFER = 0x400
 
 
-def _crossing_program():
-    """Build one crossing load per offset, then a stalling mul.
+def _crossing_program() -> tuple[list[int], dict[int, int]]:
+    """Monta um load que cruza a palavra por deslocamento e um mul.
 
-    Returns the program and the value each result slot must hold.
+    O mul para o pipeline durante o segundo passo do load.
+
+    Returns
+    -------
+    tuple[list[int], dict[int, int]]
+        O programa e o valor que cada posição de resultado deve ter.
     """
     program = [NOP, lui(7, RAM_BASE >> 12), addi(8, 7, CROSSING_BUFFER)]
     for index, word in enumerate(CROSSING_WORDS):
         program += [*load_constant(6, word), sw(6, 8, 4 * index)]
     program += [addi(2, 0, 3), NOP, NOP, NOP]
     memory = b"".join(word.to_bytes(4, "little") for word in CROSSING_WORDS)
-    expected = {}
+    expected: dict[int, int] = {}
     for number, offset in enumerate(CROSSING_OFFSETS):
         result = 10 + number
         program += [
@@ -159,11 +212,13 @@ def _crossing_program():
 
 
 @cocotb.test()
-async def test_crossing_load_in_wb_during_m_stall(dut):
-    """Verifica crossing load in wb during m stall.
+async def test_crossing_load_in_wb_during_m_stall(
+    dut: Dut,
+) -> None:
+    """Verifica o load que cruza a palavra em WB durante a parada de M.
 
-    The mul starts while the load is in the second step of MEM, so the
-    pipeline stays stopped with the memory answering the second word.
+    O mul começa enquanto o load está no segundo passo de MEM, então o
+    pipeline fica parado com a memória respondendo a segunda palavra.
     """
     program, expected = _crossing_program()
     ram = await run_program(dut, program, max_cycles=1500)

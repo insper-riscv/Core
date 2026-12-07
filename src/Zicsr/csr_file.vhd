@@ -112,13 +112,13 @@ entity csr_file is
         -- Endereço de 12 bits do registrador CSR (extraído de instr[31:20]).
         i_addr           : in    std_logic_vector(11 downto 0);
         -- Código funct3 que seleciona o modo da operação CSR (RW, RS, RC).
-        i_op             : in    funct3_t;
+        i_op             : in    funct3_st;
         -- Dado de 32 bits de entrada para escrita/modificação (rs1 ou imediato zimm).
-        i_wdata          : in    word_t;
+        i_wdata          : in    word_st;
         -- Indica que o campo fonte rs1/zimm é igual a zero (inibe escrita em RS/RC).
         i_src_zero       : in    std_logic;
         -- Valor atual (antigo) de 32 bits lido combinacionalmente do CSR selecionado.
-        o_rdata          : out   word_t;
+        o_rdata          : out   word_st;
         -- O endereço é do banco do Zihpm e a leitura registrada (hpm_registered_read) vale um ciclo depois.
         o_bank_read      : out   std_logic;
         -- Indica acesso a endereço CSR não implementado ou escrita em CSR somente-leitura.
@@ -129,11 +129,11 @@ entity csr_file is
         -- contadores e dos registradores de CSR, porque uma instrução CSR nunca toma desvio.
         i_trap_early     : in    std_logic                                         := '0';
         -- Código da causa da exceção a ser gravado em mcause.
-        i_trap_cause     : in    word_t                                            := (others => '0');
+        i_trap_cause     : in    word_st                                            := (others => '0');
         -- Endereço PC da instrução que gerou a exceção a ser gravado em mepc.
-        i_trap_pc        : in    word_t                                            := (others => '0');
+        i_trap_pc        : in    word_st                                            := (others => '0');
         -- Valor informativo de falha (endereço desalinhado ou zero) a ser gravado em mtval.
-        i_trap_tval      : in    word_t                                            := (others => '0');
+        i_trap_tval      : in    word_st                                            := (others => '0');
         -- Pulso que comanda a execução do retorno de exceção (MRET).
         i_mret_take      : in    std_logic                                         := '0';
         -- Pulso de um ciclo: uma instrução foi retirada em EX (incrementa minstret no ciclo seguinte).
@@ -146,9 +146,9 @@ entity csr_file is
         -- Vetor de eventos: o bit K vale '1' nos ciclos em que o evento de código K ocorre (o bit 0 é ignorado).
         i_events         : in    std_logic_vector(EVENT_VECTOR_WIDTH - 1 downto 0) := (others => '0');
         -- Endereço base do tratador de traps armazenado no registrador mtvec.
-        o_mtvec          : out   word_t;
+        o_mtvec          : out   word_st;
         -- Endereço de retorno de exceção armazenado no registrador mepc.
-        o_mepc           : out   word_t;
+        o_mepc           : out   word_st;
         -- Valor de 64 bits do mtime da plataforma, que time e timeh espelham quando time_external = true.
         i_mtime          : in    std_logic_vector(63 downto 0)                     := (others => '0');
         -- Interrupção de software de máquina (MSIP), de nível, no domínio de clock do core.
@@ -162,7 +162,7 @@ entity csr_file is
         -- Há interrupção a tomar: pendente, habilitada em mie e com mstatus.MIE em '1' ('0' sem HAS_INTERRUPTS).
         o_irq_take       : out   std_logic;
         -- Código de mcause da interrupção de maior prioridade pendente (externa, software e timer).
-        o_irq_cause      : out   word_t;
+        o_irq_cause      : out   word_st;
         -- Modo de mtvec: '1' é o vetorado (interrupção vai a BASE + 4 x causa), '0' o direto.
         o_mtvec_vectored : out   std_logic
     );
@@ -175,36 +175,36 @@ architecture rtl of csr_file is
     -- Bit MPIE (bit 7) armazenado no registrador mstatus.
     signal mstatus_mpie : std_logic;
     -- Valor registrado de BASE no CSR mtvec (bits 31 a 2; os dois bits baixos são sempre zero).
-    signal mtvec_reg    : word_t;
+    signal mtvec_reg    : word_st;
     -- Modo registrado de mtvec ('1' é o vetorado; sempre '0' sem HAS_INTERRUPTS).
     signal mtvec_mode   : std_logic;
     -- Palavra de mtvec como o programa a lê: BASE e o modo no bit 0.
-    signal mtvec_value  : word_t;
+    signal mtvec_value  : word_st;
     -- Valor registrado do CSR mscratch.
-    signal mscratch_reg : word_t;
+    signal mscratch_reg : word_st;
     -- Valor registrado do CSR mepc.
-    signal mepc_reg     : word_t;
+    signal mepc_reg     : word_st;
     -- Valor registrado do CSR mcause.
-    signal mcause_reg   : word_t;
+    signal mcause_reg   : word_st;
     -- Valor registrado do CSR mtval.
-    signal mtval_reg    : word_t;
+    signal mtval_reg    : word_st;
 
     -- Palavra completa de 32 bits montada a partir dos campos de mstatus (MPP = "11", MPIE, MIE).
-    signal mstatus_value    : word_t;
+    signal mstatus_value    : word_st;
     -- Valor lido do misa, conforme as extensões do perfil.
-    signal misa_value       : word_t;
+    signal misa_value       : word_st;
     -- Valor lido combinacionalmente do CSR selecionado por i_addr.
-    signal old_value        : word_t;
+    signal old_value        : word_st;
     -- Leitura do endereço fora do banco do Zihpm e do mcountinhibit (esses chegam por ext_value).
-    signal direct_value : word_t;
+    signal direct_value : word_st;
     -- A mesma leitura, registrada (registered_rdata).
-    signal direct_q : word_t := (others => '0');
+    signal direct_q : word_st := (others => '0');
     -- O endereço pede a espera da leitura registrada do banco.
     signal bank_read_req : std_logic;
     -- Novo valor calculado para escrita pela operação CSR (RW, RS ou RC).
-    signal new_value        : word_t;
+    signal new_value        : word_st;
     -- Dado de escrita do banco do Zihpm: a modificação sobre a leitura do próprio banco.
-    signal hpm_wdata        : word_t;
+    signal hpm_wdata        : word_st;
     -- Indica se o endereço i_addr corresponde a um CSR reconhecido pelo hardware.
     signal is_known_addr    : std_logic;
     -- O mesmo, como a ilegalidade e a escrita o usam: registrado com registered_rdata.
@@ -221,19 +221,19 @@ architecture rtl of csr_file is
     -- Indica que i_addr é um endereço de contador da extensão Zicntr e o perfil a inclui.
     signal is_cntr_addr   : std_logic;
     -- Valor lido do contador selecionado por i_addr (zero fora dos endereços de contador).
-    signal cntr_value     : word_t;
+    signal cntr_value     : word_st;
     -- Metade baixa de mcycle.
-    signal mcycle_lo      : word_t;
+    signal mcycle_lo      : word_st;
     -- Metade alta de mcycle.
-    signal mcycle_hi      : word_t;
+    signal mcycle_hi      : word_st;
     -- Metade baixa de minstret.
-    signal minstret_lo    : word_t;
+    signal minstret_lo    : word_st;
     -- Metade alta de minstret.
-    signal minstret_hi    : word_t;
+    signal minstret_hi    : word_st;
     -- Metade baixa de time.
-    signal time_lo        : word_t;
+    signal time_lo        : word_st;
     -- Metade alta de time.
-    signal time_hi        : word_t;
+    signal time_hi        : word_st;
     -- Pulso de tick do contador time.
     signal time_tick      : std_logic;
     -- Retirada do ciclo anterior ainda não somada em minstret (soma no ciclo seguinte, salvo cancelamento).
@@ -241,9 +241,9 @@ architecture rtl of csr_file is
     -- Soma em minstret neste ciclo: a retirada pendente, se um trap de MEM não a cancelou.
     signal minstret_inc   : std_logic;
     -- Metade baixa de minstret como o programa a lê: o contador mais a retirada pendente.
-    signal minstret_rd_lo : word_t;
+    signal minstret_rd_lo : word_st;
     -- Metade alta de minstret como o programa a lê: o contador mais o vai-um da retirada pendente.
-    signal minstret_rd_hi : word_t;
+    signal minstret_rd_hi : word_st;
     -- Escrita de instrução CSR no banco do Zihpm: sem trap nem mret no ciclo e em endereço de leitura e escrita.
     signal hpm_we         : std_logic;
     -- Porta tardia de efetivação das escritas nos contadores: instrução válida em EX, sem trap nem mret no ciclo.
@@ -311,11 +311,11 @@ architecture rtl of csr_file is
     -- Indica que i_addr é um endereço da extensão Zihpm ou de mcountinhibit e o perfil o inclui.
     signal is_ext_addr     : std_logic;
     -- Valor lido do CSR da extensão Zihpm ou de mcountinhibit selecionado por i_addr (zero nos outros).
-    signal ext_value       : word_t;
+    signal ext_value       : word_st;
     -- Valor lido pelo banco de contadores de eventos (zero fora dele).
-    signal bank_rdata      : word_t;
+    signal bank_rdata      : word_st;
     -- Bits 2 a 0 de mcountinhibit como o programa os lê (zero fora do endereço).
-    signal inhibit_word    : word_t;
+    signal inhibit_word    : word_st;
 
     -- Valor das três portas de interrupção na ordem software, timer e externa (zero sem HAS_INTERRUPTS).
     signal irq_in     : std_logic_vector(IRQ_COUNT - 1 downto 0);
@@ -326,9 +326,9 @@ architecture rtl of csr_file is
     -- Habilitação de escrita em mie.
     signal irq_en_we  : std_logic;
     -- Palavra de mip como o programa a lê.
-    signal mip_value  : word_t;
+    signal mip_value  : word_st;
     -- Palavra de mie como o programa a lê.
-    signal mie_value  : word_t;
+    signal mie_value  : word_st;
 
     -- Sinais de habilitação e próximo valor para os flip-flops de mstatus (MIE e MPIE).
     signal mie_we   : std_logic;
@@ -342,7 +342,7 @@ architecture rtl of csr_file is
     -- Sinais de habilitação e próximo valor para os registradores CSR de 32 bits.
     signal mtvec_we       : std_logic;
     -- Próximo valor alinhado para escrita em mtvec.
-    signal mtvec_nxt      : word_t;
+    signal mtvec_nxt      : word_st;
     -- Modo vetorado pedido pela escrita em mtvec (bit 0 do valor escrito, só com HAS_INTERRUPTS).
     signal mtvec_mode_nxt : std_logic;
     -- Bits 5 a 2 de BASE como serão gravados: zero no modo vetorado (alinhamento de 64 bytes).
@@ -354,23 +354,23 @@ architecture rtl of csr_file is
     -- Um trap foi tomado no ciclo anterior: mepc, mcause e mtval gravam o que os registradores de trap guardaram.
     signal trap_q         : std_logic;
     -- PC da instrução do trap do ciclo anterior.
-    signal trap_pc_q      : word_t;
+    signal trap_pc_q      : word_st;
     -- Causa do trap do ciclo anterior.
-    signal trap_cause_q   : word_t;
+    signal trap_cause_q   : word_st;
     -- Valor de falha do trap do ciclo anterior.
-    signal trap_tval_q    : word_t;
+    signal trap_tval_q    : word_st;
     -- Habilitação de escrita em mepc (por trap ou instrução CSR).
     signal mepc_we        : std_logic;
     -- Próximo valor alinhado para escrita em mepc.
-    signal mepc_nxt       : word_t;
+    signal mepc_nxt       : word_st;
     -- Habilitação de escrita em mcause (por trap ou instrução CSR).
     signal mcause_we      : std_logic;
     -- Próximo valor para escrita em mcause.
-    signal mcause_nxt     : word_t;
+    signal mcause_nxt     : word_st;
     -- Habilitação de escrita em mtval (por trap ou instrução CSR).
     signal mtval_we       : std_logic;
     -- Próximo valor para escrita em mtval.
-    signal mtval_nxt      : word_t;
+    signal mtval_nxt      : word_st;
 
 begin
 
@@ -404,27 +404,27 @@ begin
     begin
 
         -- Dado sem reset: só é usado no ciclo seguinte à captura, durante a espera.
-        p_direct_reg : process (i_clk) is
+        proc_direct_reg : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
                 direct_q <= direct_value;
             end if;
 
-        end process p_direct_reg;
+        end process proc_direct_reg;
 
         old_value <= direct_q or ext_value;
 
         -- Toda instrução CSR espera um ciclo com o endereço parado, então o reconhecimento do endereço também sai de um
         -- registrador: a comparação do endereço não segue pelo detector de trap até a escrita dos contadores.
-        p_known_reg : process (i_clk) is
+        proc_known_reg : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
                 known_q <= is_known_addr;
             end if;
 
-        end process p_known_reg;
+        end process proc_known_reg;
 
         known_use <= known_q;
 
@@ -506,7 +506,7 @@ begin
                  '0';
     mtval_nxt <= trap_tval_q when trap_q = '1' else new_value;
 
-    u_trap_ff : entity work.flip_flop
+    inst_trap_ff : entity work.flip_flop
         port map (
             i_d      => i_trap_take,
             o_d      => trap_q,
@@ -515,9 +515,9 @@ begin
             i_rst    => i_rst
         );
 
-    u_trap_pc_reg : entity work.generic_register
+    inst_trap_pc_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -527,9 +527,9 @@ begin
             o_d      => trap_pc_q
         );
 
-    u_trap_cause_reg : entity work.generic_register
+    inst_trap_cause_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -539,9 +539,9 @@ begin
             o_d      => trap_cause_q
         );
 
-    u_trap_tval_reg : entity work.generic_register
+    inst_trap_tval_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -590,7 +590,7 @@ begin
                                   i_mret_take = '0') else
                      '0';
 
-        u_irq_en_reg : entity work.generic_register
+        inst_irq_en_reg : entity work.generic_register
             generic map (
                 data_width => IRQ_COUNT
             )
@@ -617,7 +617,7 @@ begin
                       (csr_write_valid and to_sl(i_addr = ADDR_MIP) and (not i_trap_early) and (not i_mret_take));
         lcofip_nxt <= ovf_irq or new_value(IRQ_BIT_LCOFI);
 
-        u_lcofip : entity work.flip_flop
+        inst_lcofip : entity work.flip_flop
             port map (
                 i_d      => lcofip_nxt,
                 o_d      => lcofip,
@@ -626,7 +626,7 @@ begin
                 i_rst    => i_rst
             );
 
-        u_lcofie : entity work.flip_flop
+        inst_lcofie : entity work.flip_flop
             port map (
                 i_d      => new_value(IRQ_BIT_LCOFI),
                 o_d      => lcofie,
@@ -650,7 +650,7 @@ begin
 
     gen_mtvec_mode : if HAS_INTERRUPTS generate
 
-        u_mtvec_mode_ff : entity work.flip_flop
+        inst_mtvec_mode_ff : entity work.flip_flop
             port map (
                 i_d      => mtvec_mode_nxt,
                 o_d      => mtvec_mode,
@@ -697,7 +697,7 @@ begin
                       (others => '0');
 
         -- mcycle soma 1 a cada ciclo de clock do core, inclusive nos ciclos de parada.
-        u_mcycle : entity work.counter64
+        inst_mcycle : entity work.counter64
             port map (
                 i_clk   => i_clk,
                 i_rst   => i_rst,
@@ -712,7 +712,7 @@ begin
         -- A retirada de EX fica pendente até o ciclo em que o estágio MEM avança, para que um trap tomado em MEM a
         -- cancele, mesmo depois de ciclos de espera; uma escrita em minstret no mesmo ciclo descarta a retirada da
         -- própria instrução de escrita.
-        p_retire_pending_proc : process (i_clk) is
+        proc_retire_pending_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -723,7 +723,7 @@ begin
                 end if;
             end if;
 
-        end process p_retire_pending_proc;
+        end process proc_retire_pending_proc;
 
         minstret_inc <= retire_pending and (not i_retire_cancel) and (not i_retire_hold) and (not inhibit_reg(2));
 
@@ -734,7 +734,7 @@ begin
 		                  unsigned'(0 => retire_pending and (not inhibit_reg(2)) and to_sl(minstret_lo = WORD_ALL_ONES)));
 
         -- minstret soma 1 a cada instrução retirada em EX, um ciclo depois da retirada e salvo cancelamento.
-        u_minstret : entity work.counter64
+        inst_minstret : entity work.counter64
             port map (
                 i_clk   => i_clk,
                 i_rst   => i_rst,
@@ -748,7 +748,7 @@ begin
 
         gen_time_own : if not time_external generate
             -- Divisor que gera o tick do contador time.
-            u_time_tick : entity work.tick_divider
+            inst_time_tick : entity work.tick_divider
                 generic map (
                     tick_cycles => tick_cycles
                 )
@@ -759,7 +759,7 @@ begin
                 );
 
             -- time soma 1 a cada tick e não aceita escrita (os endereços 0xC01 e 0xC81 são somente leitura).
-            u_time : entity work.counter64
+            inst_time : entity work.counter64
                 port map (
                     i_clk   => i_clk,
                     i_rst   => i_rst,
@@ -777,7 +777,7 @@ begin
 
         gen_time_platform : if time_external generate
             time_tick <= '0';
-            time_lo   <= i_mtime(word_t'range);
+            time_lo   <= i_mtime(word_st'range);
             time_hi   <= i_mtime(63 downto 32);
         end generate gen_time_platform;
 
@@ -811,7 +811,7 @@ begin
         inhibit_we  <= cntr_gate and has_write_effect and is_inhibit_addr;
         inhibit_nxt <= new_value(2 downto 0) and inhibit_mask;
 
-        u_inhibit_reg : entity work.generic_register
+        inst_inhibit_reg : entity work.generic_register
             generic map (
                 data_width => inhibit_reg'length
             )
@@ -835,7 +835,7 @@ begin
 
     gen_zihpm : if HAS_ZIHPM generate
 
-        u_hpm_bank : entity work.hpm_counter_bank
+        inst_hpm_bank : entity work.hpm_counter_bank
             generic map (
                 hpm_counters    => hpm_counters,
                 hpm_width       => hpm_width,
@@ -875,10 +875,10 @@ begin
     inhibit_word(2 downto 0)  <= inhibit_reg and (2 downto 0 => is_inhibit_addr);
     inhibit_word((XLEN - 1) downto 3) <= (others => '0');
     -- O registrador de saída do banco guarda o valor do endereço anterior; só vale quando o endereço atual é do banco.
-    ext_value                 <= (bank_rdata and (word_t'range => is_ext_addr)) or inhibit_word;
+    ext_value                 <= (bank_rdata and (word_st'range => is_ext_addr)) or inhibit_word;
 
     -- Instâncias estruturais de flip_flop e generic_register para os CSRs.
-    u_mstatus_mie_ff : entity work.flip_flop
+    inst_mstatus_mie_ff : entity work.flip_flop
         port map (
             i_d      => mie_nxt,
             o_d      => mstatus_mie,
@@ -887,7 +887,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_mstatus_mpie_ff : entity work.flip_flop
+    inst_mstatus_mpie_ff : entity work.flip_flop
         port map (
             i_d      => mpie_nxt,
             o_d      => mstatus_mpie,
@@ -896,9 +896,9 @@ begin
             i_rst    => i_rst
         );
 
-    u_mtvec_reg : entity work.generic_register
+    inst_mtvec_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -908,9 +908,9 @@ begin
             o_d      => mtvec_reg
         );
 
-    u_mscratch_reg : entity work.generic_register
+    inst_mscratch_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -920,9 +920,9 @@ begin
             o_d      => mscratch_reg
         );
 
-    u_mepc_reg : entity work.generic_register
+    inst_mepc_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -932,9 +932,9 @@ begin
             o_d      => mepc_reg
         );
 
-    u_mcause_reg : entity work.generic_register
+    inst_mcause_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -944,9 +944,9 @@ begin
             o_d      => mcause_reg
         );
 
-    u_mtval_reg : entity work.generic_register
+    inst_mtval_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,

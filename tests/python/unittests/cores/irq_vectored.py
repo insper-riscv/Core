@@ -1,4 +1,4 @@
-"""Testes do modulo.
+"""Testes do módulo irq_vectored.
 
 mtvec no modo vetorado: a interrupção de causa c vai a BASE + 4 x c
 (software em 12, timer em 28, externa em 44), e toda exceção síncrona
@@ -46,6 +46,7 @@ from tests.python.unittests.cores.irq_common import (
     read_log,
 )
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, sw
+from tests.python.unittests.dut import Dut
 
 TABLE = 0x1000
 HANDLERS = 0x1100
@@ -56,8 +57,21 @@ GROUPS = (emit_inc, emit_ecall, emit_mul, emit_inc)
 IRQ_ORDER = [11, 3, 7]
 
 
-def irq_handler(ident, ack):
-    """Entrada de interrupção: registra, reconhece a linha e retorna."""
+def irq_handler(ident: int, ack: int) -> list[int]:
+    """Monta a entrada de interrupção: registra, reconhece e retorna.
+
+    Parameters
+    ----------
+    ident : int
+        Identificador gravado no log para esta interrupção.
+    ack : int
+        Deslocamento do registrador de reconhecimento da linha.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ident),
         sw(29, 28, 0),
@@ -70,8 +84,14 @@ def irq_handler(ident, ack):
     ]
 
 
-def exception_handler():
-    """Entrada de exceção: registra, pula a instrução e retorna."""
+def exception_handler() -> list[int]:
+    """Monta a entrada de exceção: registra, pula a instrução e retorna.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ID_EXCEPTION),
         sw(29, 28, 0),
@@ -85,8 +105,14 @@ def exception_handler():
     ]
 
 
-def bad_handler():
-    """Entrada que nenhum trap deve alcançar."""
+def bad_handler() -> list[int]:
+    """Monta a entrada que nenhum trap deve alcançar.
+
+    Returns
+    -------
+    list[int]
+        Palavras de instrução do tratador.
+    """
     return [
         addi(29, 0, ID_BAD),
         sw(29, 28, 0),
@@ -98,8 +124,21 @@ def bad_handler():
     ]
 
 
-def build(seed, groups=90):
-    """Monta o programa, a tabela de vetores e os tratadores."""
+def build(seed: int, groups: int = 90) -> Program:
+    """Monta o programa de teste.
+
+    Parameters
+    ----------
+    seed : int
+        Semente do gerador pseudoaleatório que sorteia os grupos.
+    groups : int
+        Número de grupos de instruções emitidos.
+
+    Returns
+    -------
+    Program
+        Programa montado.
+    """
     prog = Program(0)
     prog.emit(NOP)
     for word in load_immediate(5, TABLE | 1):
@@ -126,14 +165,26 @@ def build(seed, groups=90):
     return prog
 
 
-def memory_image(prog):
-    """Imagem de memória: programa, tabela de vetores e tratadores."""
+def memory_image(prog: Program) -> dict[int, int]:
+    """Monta a imagem de memória: programa, vetores e tratadores.
+
+    Parameters
+    ----------
+    prog : Program
+        Programa de teste já montado.
+
+    Returns
+    -------
+    dict[int, int]
+        Mapa de endereço para palavra de instrução.
+    """
     imem = {4 * i: word for i, word in enumerate(prog.words)}
     entries: dict[int | str, list[int]] = {0: exception_handler()}
-    entries.update({c: irq_handler(c, ACK_OFFSET[c]) for c in SLOTS})
+    for c in SLOTS:
+        entries[c] = irq_handler(c, ACK_OFFSET[c])
     entries["bad"] = bad_handler()
     address = HANDLERS
-    target = {}
+    target: dict[int | str, int] = {}
     for key, words in entries.items():
         target[key] = address
         imem.update({address + 4 * i: w for i, w in enumerate(words)})
@@ -145,7 +196,7 @@ def memory_image(prog):
 
 
 @cocotb.test()
-async def test_vectored_entry_points(dut):
+async def test_vectored_entry_points(dut: Dut) -> None:
     """Verifica BASE + 4 x causa nas interrupções, BASE nas exceções."""
     prog = build(0xABCD)
     lines = Lines((SOFTWARE, TIMER, EXTERNAL), (4, 11, 2, 19, 7, 0), masked=())

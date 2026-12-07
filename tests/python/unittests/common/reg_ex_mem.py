@@ -10,6 +10,7 @@ from tests.python.unittests.common.stage_register import (
     StageRegister,
     check_stage_register,
 )
+from tests.python.unittests.dut import Dut
 
 FIELDS = {
     "valid": 1,
@@ -37,8 +38,19 @@ KEEP = {
 }
 
 
-def derived(values):
-    """Devolve we_ok e ld (load com rd diferente de x0)."""
+def derived(values: dict[str, int]) -> dict[str, int]:
+    """Devolve we_ok e ld (load com rd diferente de x0).
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Valores dos campos do registrador, por nome.
+
+    Returns
+    -------
+    dict[str, int]
+        Campos derivados esperados: ``we_ok`` e ``ld``.
+    """
     return {
         "we_ok": values["we_reg"] & values["valid"],
         "ld": int(values["re_ram"] == 1 and values["rd"] != 0),
@@ -46,13 +58,26 @@ def derived(values):
 
 
 @cocotb.test()
-async def test_stage_register(dut):
+async def test_stage_register(dut: Dut) -> None:
     """Verifica o contrato do registrador EX/MEM."""
     await check_stage_register(StageRegister(dut, FIELDS, derived, KEEP))
 
 
-async def classify(dut, address):
-    """Registra um endereço efetivo e devolve (flash, sdram)."""
+async def classify(dut: Dut, address: int) -> tuple[int, int]:
+    """Registra um endereço efetivo e devolve (flash, sdram).
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    address : int
+        Endereço efetivo aplicado em ``i_ea``.
+
+    Returns
+    -------
+    tuple[int, int]
+        Valores de ``o_is_flash`` e ``o_is_sdram`` após a borda.
+    """
     dut.i_ea.value = address
     dut.i_en.value = 1
     dut.i_flush.value = 0
@@ -62,7 +87,7 @@ async def classify(dut, address):
 
 
 @cocotb.test()
-async def test_address_class_is_registered(dut):
+async def test_address_class_is_registered(dut: Dut) -> None:
     """Verifica a classificação do endereço registrada em EX/MEM."""
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0
@@ -79,8 +104,27 @@ async def test_address_class_is_registered(dut):
 MASK_WORD, MASK_HALF_HIGH = 0b1111, 0b1100
 
 
-def crossing(re, we, ext_op, mask, offset):
-    """Modelo de referência do cruzamento da palavra."""
+def crossing(re: int, we: int, ext_op: int, mask: int, offset: int) -> int:
+    """Modelo de referência do cruzamento da palavra.
+
+    Parameters
+    ----------
+    re : int
+        Habilita a leitura da RAM.
+    we : int
+        Habilita a escrita da RAM.
+    ext_op : int
+        Código da operação de load (largura e sinal).
+    mask : int
+        Máscara de bytes do store.
+    offset : int
+        Deslocamento do endereço dentro da palavra.
+
+    Returns
+    -------
+    int
+        1 se o acesso cruza a palavra, 0 caso contrário.
+    """
     load = re and is_cross(ext_op, offset)
     store = we and (
         (mask == MASK_WORD and offset != 0)
@@ -89,14 +133,22 @@ def crossing(re, we, ext_op, mask, offset):
     return int(bool(load or store))
 
 
-async def settle(dut):
-    """Espera uma borda de clock e o assentamento das saídas."""
+async def settle(dut: Dut) -> None:
+    """Espera uma borda de clock e o assentamento das saídas.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    """
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
 
 
 @cocotb.test()
-async def test_crossing_is_decided_in_ex_and_registered(dut):
+async def test_crossing_is_decided_in_ex_and_registered(
+    dut: Dut,
+) -> None:
     """Verifica o cruzamento da palavra registrado junto do EX/MEM."""
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 0

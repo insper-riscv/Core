@@ -98,7 +98,7 @@ make test-boot
 
 | Script | What it checks |
 | :--- | :--- |
-| `assemble.sh` | Each fragment off generates zero bytes, even with every other macro on. On, it generates the instruction count of section 5. In every valid combination of the macros of the five extensions, the output is the ordered concatenation of the fragments, `fence.i` is the last instruction when present, only `x0` and `x5` to `x7` appear, and there is no data or symbol besides `rv32_boot_trap`. The macros of the stateless extensions and RV32E do not change the output |
+| `assemble.py` | Each fragment off generates zero bytes, even with every other macro on. On, it generates the instruction count of section 5. In every valid combination of the macros of the five extensions, the output is the ordered concatenation of the fragments, `fence.i` is the last instruction when present, only `x0` and `x5` to `x7` appear, and there is no data or symbol besides `rv32_boot_trap`. The macros of the stateless extensions and RV32E do not change the output |
 | `spike.sh` | Dirties the state each extension clears, runs the fragments on Spike with the matching `--isa` and checks the state after them, besides checking that no other register changed. It also runs each fragment alone |
 
 The Spike program ends on the HTIF `tohost`, and the failure code identifies the check that failed.

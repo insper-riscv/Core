@@ -73,9 +73,9 @@ entity hpm_counter_bank is
         -- Escrita efetiva de uma instrução CSR neste ciclo, sempre numa faixa que aceita escrita.
         i_we          : in    std_logic;
         -- Valor escrito no registrador selecionado.
-        i_wdata       : in    word_t;
+        i_wdata       : in    word_st;
         -- Valor lido do registrador selecionado (zero se não for do banco).
-        o_rdata       : out   word_t;
+        o_rdata       : out   word_st;
         -- Pedido de interrupção de estouro: algum contador estourou com o bit OF em '0' (sempre '0' sem HAS_SSCOFPMF).
         o_ovf_irq     : out   std_logic
     );
@@ -100,28 +100,28 @@ architecture rtl of hpm_counter_bank is
     constant REAL_COUNTERS : natural := real_count;
 
     -- Uma palavra de leitura por índice de CSR (0 a 31).
-    subtype rows_t is word_array_t(HPM_LAST_INDEX downto 0)(word_t'length - 1 downto 0);
+    subtype rows_st is word_array_t(HPM_LAST_INDEX downto 0)(word_st'length - 1 downto 0);
 
     -- Códigos de evento lidos de cada mhpmeventN, estendidos a uma palavra.
-    signal event_rows   : rows_t;
+    signal event_rows   : rows_st;
     -- Metades baixas lidas de cada mhpmcounterN.
-    signal lo_rows      : rows_t;
+    signal lo_rows      : rows_st;
     -- Metades altas lidas de cada mhpmcounterNh.
-    signal hi_rows      : rows_t;
+    signal hi_rows      : rows_st;
     -- Metades altas lidas de cada mhpmeventNh (os bits OF e MINH).
-    signal eventh_rows  : rows_t;
+    signal eventh_rows  : rows_st;
     -- Pedido de estouro de cada contador: estourou com o OF em '0'.
     signal ovf_req      : std_logic_vector(HPM_LAST_INDEX downto 0);
     -- Palavra lida da faixa das metades altas dos seletores de evento.
-    signal eventh_word  : word_t;
+    signal eventh_word  : word_st;
     -- Palavra lida da faixa dos seletores de evento.
-    signal event_word   : word_t;
+    signal event_word   : word_st;
     -- Palavra lida da faixa das metades baixas.
-    signal lo_word      : word_t;
+    signal lo_word      : word_st;
     -- Palavra lida da faixa das metades altas.
-    signal hi_word      : word_t;
+    signal hi_word      : word_st;
     -- Palavra lida de mcountinhibit (bits de 3 em diante, um por contador).
-    signal inhibit_word : word_t;
+    signal inhibit_word : word_st;
     -- Bits de inibição, o bit K para o contador de índice K + 3.
     signal inhibit_q    : std_logic_vector(HPM_MAX_COUNTERS - 1 downto 0);
     -- Escrita em mcountinhibit.
@@ -129,15 +129,15 @@ architecture rtl of hpm_counter_bank is
     -- Eventos da tabela, os únicos que um contador pode contar.
     signal events_valid : std_logic_vector(EVENT_VECTOR_WIDTH - 1 downto 0);
     -- Valor lido combinacionalmente do contador, do evento ou da inibição selecionado.
-    signal rdata_comb   : word_t;
+    signal rdata_comb   : word_st;
     -- Palavra do seletor de evento lida no ciclo anterior (com registered_read).
-    signal event_q      : word_t := (others => '0');
+    signal event_q      : word_st := (others => '0');
     -- Metade baixa lida no ciclo anterior (com registered_read).
-    signal lo_q         : word_t := (others => '0');
+    signal lo_q         : word_st := (others => '0');
     -- Metade alta lida no ciclo anterior (com registered_read).
-    signal hi_q         : word_t := (others => '0');
+    signal hi_q         : word_st := (others => '0');
     -- Metade alta do seletor de evento lida no ciclo anterior (com registered_read).
-    signal eventh_q     : word_t := (others => '0');
+    signal eventh_q     : word_st := (others => '0');
 
 begin
 
@@ -147,7 +147,7 @@ begin
 
     gen_events_registered : if registered_events generate
 
-        u_events : entity work.generic_register
+        inst_events : entity work.generic_register
             generic map (
                 data_width => EVENT_VECTOR_WIDTH
             )
@@ -170,7 +170,7 @@ begin
 
     gen_inhibit : if REAL_COUNTERS > 0 generate
 
-        u_inhibit : entity work.generic_register
+        inst_inhibit : entity work.generic_register
             generic map (
                 data_width => REAL_COUNTERS
             )
@@ -224,9 +224,9 @@ begin
             -- Habilitação do bit OF: o estouro ou a escrita do programa.
             signal   of_en     : std_logic;
             -- Metade baixa do contador.
-            signal   lo        : word_t;
+            signal   lo        : word_st;
             -- Metade alta do contador.
-            signal   hi        : word_t;
+            signal   hi        : word_st;
         begin
 
             hit      <= '1' when i_idx = INDEX else '0';
@@ -234,7 +234,7 @@ begin
             lo_we    <= i_we and i_sel_lo and hit;
             hi_we    <= i_we and i_sel_hi and hit;
 
-            u_event_code : entity work.generic_register
+            inst_event_code : entity work.generic_register
                 generic map (
                     data_width => EVENT_CODE_WIDTH
                 )
@@ -249,7 +249,7 @@ begin
             -- O bit 0 do vetor válido é sempre zero, então o código 0 nunca conta.
             inc <= events_valid(to_integer(unsigned(code))) and (not inhibit_q(n - HPM_FIRST_INDEX)) and (not minh_q);
 
-            u_counter : entity work.counter64
+            inst_counter : entity work.counter64
                 generic map (
                     width => hpm_width
                 )
@@ -272,7 +272,7 @@ begin
 
                 -- O estouro põe OF em '1' mesmo que o programa escreva '0' no mesmo ciclo; a escrita do programa limpa
                 -- ou põe o OF.
-                u_of : entity work.flip_flop
+                inst_of : entity work.flip_flop
                     port map (
                         i_d      => of_d,
                         o_d      => of_q,
@@ -281,7 +281,7 @@ begin
                         i_rst    => i_rst
                     );
 
-                u_minh : entity work.flip_flop
+                inst_minh : entity work.flip_flop
                     port map (
                         i_d      => i_wdata(30),
                         o_d      => minh_q,
@@ -304,7 +304,7 @@ begin
                 eventh_rows(n) <= (others => '0');
             end generate gen_no_sscofpmf;
 
-            event_rows(n) <= std_logic_vector(resize(unsigned(code), word_t'length));
+            event_rows(n) <= std_logic_vector(resize(unsigned(code), word_st'length));
             lo_rows(n)    <= lo;
             hi_rows(n)    <= hi;
 
@@ -312,9 +312,9 @@ begin
 
     end generate gen_index;
 
-    u_event_mux : entity work.mux_tree
+    inst_event_mux : entity work.mux_tree
         generic map (
-            data_width     => word_t'length,
+            data_width     => word_st'length,
             selector_width => i_idx'length
         )
         port map (
@@ -323,9 +323,9 @@ begin
             o_d     => event_word
         );
 
-    u_lo_mux : entity work.mux_tree
+    inst_lo_mux : entity work.mux_tree
         generic map (
-            data_width     => word_t'length,
+            data_width     => word_st'length,
             selector_width => i_idx'length
         )
         port map (
@@ -336,9 +336,9 @@ begin
 
     -- A leitura de mhpmeventNh só existe com a extensão; sem ela as linhas valem zero e o multiplexador some na
     -- síntese.
-    u_eventh_mux : entity work.mux_tree
+    inst_eventh_mux : entity work.mux_tree
         generic map (
-            data_width     => word_t'length,
+            data_width     => word_st'length,
             selector_width => i_idx'length
         )
         port map (
@@ -349,9 +349,9 @@ begin
 
     o_ovf_irq <= '1' when ovf_req /= (ovf_req'range => '0') else '0';
 
-    u_hi_mux : entity work.mux_tree
+    inst_hi_mux : entity work.mux_tree
         generic map (
-            data_width     => word_t'length,
+            data_width     => word_st'length,
             selector_width => i_idx'length
         )
         port map (
@@ -360,11 +360,11 @@ begin
             o_d     => hi_word
         );
 
-    rdata_comb <= (event_word   and (word_t'range => i_sel_event)) or
-	           (lo_word      and (word_t'range    => i_sel_lo)) or
-	           (hi_word      and (word_t'range    => i_sel_hi)) or
-	           (eventh_word  and (word_t'range    => i_sel_eventh)) or
-	           (inhibit_word and (word_t'range    => i_sel_inhibit));
+    rdata_comb <= (event_word   and (word_st'range => i_sel_event)) or
+	           (lo_word      and (word_st'range    => i_sel_lo)) or
+	           (hi_word      and (word_st'range    => i_sel_hi)) or
+	           (eventh_word  and (word_st'range    => i_sel_eventh)) or
+	           (inhibit_word and (word_st'range    => i_sel_inhibit));
 
     gen_comb_read : if not registered_read generate
         o_rdata <= rdata_comb;
@@ -374,7 +374,7 @@ begin
 
         -- Primeiro estágio: as palavras das faixas, escolhidas pelo índice, ficam registradas.
 
-        p_registered_read_proc : process (i_clk) is
+        proc_registered_read_proc : process (i_clk) is
         begin
 
             if rising_edge(i_clk) then
@@ -384,14 +384,14 @@ begin
                 eventh_q <= eventh_word;
             end if;
 
-        end process p_registered_read_proc;
+        end process proc_registered_read_proc;
 
         -- Segundo estágio: os seletores escolhem a faixa entre as palavras registradas.
-        o_rdata <= (event_q   and (word_t'range => i_sel_event)) or
-                   (lo_q      and (word_t'range => i_sel_lo)) or
-                   (hi_q      and (word_t'range => i_sel_hi)) or
-                   (eventh_q  and (word_t'range => i_sel_eventh)) or
-                   (inhibit_word and (word_t'range => i_sel_inhibit));
+        o_rdata <= (event_q   and (word_st'range => i_sel_event)) or
+                   (lo_q      and (word_st'range => i_sel_lo)) or
+                   (hi_q      and (word_st'range => i_sel_hi)) or
+                   (eventh_q  and (word_st'range => i_sel_eventh)) or
+                   (inhibit_word and (word_st'range => i_sel_inhibit));
     end generate gen_registered_read;
 
 end architecture rtl;

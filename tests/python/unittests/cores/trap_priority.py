@@ -31,13 +31,14 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _b,
-    _i,
     addi,
+    b_type,
+    i_type,
     jal_self,
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOG_BASE = RAM_BASE + 0x100
 HANDLER_WORD = 128
@@ -45,13 +46,43 @@ MTVAL = 0x343
 CAUSE_ILLEGAL = 2
 
 
-def csrrc(rd, csr, rs1):
-    """Monta csrrc."""
+def csrrc(rd: int, csr: int, rs1: int) -> int:
+    """Monte a instrução csrrc.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    rs1 : int
+        Registrador de origem.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (rs1 << 15) | (3 << 12) | (rd << 7) | 0x73
 
 
-def csrrwi(rd, csr, imm):
-    """Monta csrrwi."""
+def csrrwi(rd: int, csr: int, imm: int) -> int:
+    """Monte a instrução csrrwi.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    csr : int
+        Endereço do CSR.
+    imm : int
+        Imediato de 5 bits.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (csr << 20) | (imm << 15) | (5 << 12) | (rd << 7) | 0x73
 
 
@@ -60,12 +91,12 @@ def csrrwi(rd, csr, imm):
 CASES = [
     # Codificações reservadas de salto e desvio com alvo desalinhado: a
     # causa é 2 (ilegal), nunca 0 (desalinhado).
-    (_i(0x67, 0, 1, 2, 0), 2, 0),  # jalr funct3 = 001, rs1 = 6
-    (_i(0x67, 0, 7, 2, 0), 2, 0),  # jalr funct3 = 111, rs1 = 6
-    (_b(0b010, 2, 2, 6), 2, 0),  # branch funct3 = 010, rs1 = rs2
-    (_b(0b010, 2, 3, 6), 2, 0),  # branch funct3 = 010, rs1 != rs2
-    (_b(0b011, 2, 2, 6), 2, 0),  # branch funct3 = 011, rs1 = rs2
-    (_b(0b011, 2, 3, 6), 2, 0),  # branch funct3 = 011, rs1 != rs2
+    (i_type(0x67, 0, 1, 2, 0), 2, 0),  # jalr funct3 = 001, rs1 = 6
+    (i_type(0x67, 0, 7, 2, 0), 2, 0),  # jalr funct3 = 111, rs1 = 6
+    (b_type(0b010, 2, 2, 6), 2, 0),  # branch funct3 = 010, rs1 = rs2
+    (b_type(0b010, 2, 3, 6), 2, 0),  # branch funct3 = 010, rs1 != rs2
+    (b_type(0b011, 2, 2, 6), 2, 0),  # branch funct3 = 011, rs1 = rs2
+    (b_type(0b011, 2, 3, 6), 2, 0),  # branch funct3 = 011, rs1 != rs2
     # CSRs que o núcleo não tem.
     (csrrw(0, 0x7A0, 2), 2, 0),  # tselect
     (csrrs(6, 0x7A1, 0), 2, 0),  # tdata1, só leitura
@@ -108,8 +139,14 @@ CASES = [
 ]
 
 
-def build():
-    """Monta o programa."""
+def build() -> list[int]:
+    """Monte o programa.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador na posição HANDLER_WORD.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -146,7 +183,7 @@ def build():
 
 
 @cocotb.test()
-async def test_trap_priority_and_csr_space(dut):
+async def test_trap_priority_and_csr_space(dut: Dut) -> None:
     """Verifica a causa e o mtval de cada caso; os legais não trapam."""
     ram = await run_program(dut, build(), max_cycles=12000)
     slot = 0

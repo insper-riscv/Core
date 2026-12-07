@@ -7,10 +7,24 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal, log_info
+from tests.python.unittests.dut import Dut
 
 
 def _parse_field(val: str, _width: int) -> int:
-    """Converta o campo da tabela para inteiro."""
+    """Converta o campo da tabela para inteiro.
+
+    Parameters
+    ----------
+    val : str
+        Texto do campo na tabela.
+    _width : int
+        Largura do campo em bits (não usada).
+
+    Returns
+    -------
+    int
+        Valor numérico do campo.
+    """
     val = val.strip()
     if val == "-" or all(ch == "X" for ch in val):
         return 0
@@ -56,11 +70,15 @@ def _parse_field(val: str, _width: int) -> int:
     return int(val, 2)
 
 
-def load_reference():
-    """Executa load reference.
+def load_reference() -> list[dict[str, str]]:
+    """Carregue a tabela CSV de referência dos opcodes.
 
-    Carrega a tabela CSV de opcodes (mesma usada pelo
-    InstructionDecoder).
+    É a mesma tabela usada pelo InstructionDecoder.
+
+    Returns
+    -------
+    list[dict[str, str]]
+        Uma linha do CSV por instrução.
     """
     data_dir = Path(__file__).resolve().parent / "data"
     csv_path = data_dir / "riscv_opcodes.csv"
@@ -75,6 +93,20 @@ def build_instruction(opcode: int, funct3: int, funct7: int) -> int:
       [31:25]=funct7  [24:20]=rs2  [19:15]=rs1
       [14:12]=funct3  [11:7]=rd    [6:0]=opcode
     rs1, rs2, rd nao afetam a decisao do control_unit, ficam zero.
+
+    Parameters
+    ----------
+    opcode : int
+        Campo opcode, 7 bits.
+    funct3 : int
+        Campo funct3, 3 bits.
+    funct7 : int
+        Campo funct7, 7 bits.
+
+    Returns
+    -------
+    int
+        Instrução de 32 bits.
     """
     instr = 0
     instr |= opcode & 0x7F
@@ -99,8 +131,16 @@ OUTPUT_CHECKS = (
 )
 
 
-def _check_outputs(dut, row):
-    """Compare every output signal with its column of the CSV row."""
+def _check_outputs(dut: Dut, row: dict[str, str]) -> None:
+    """Compare cada sinal de saída com sua coluna da linha do CSV.
+
+    Parameters
+    ----------
+    dut : Dut
+        Dispositivo sob teste.
+    row : dict[str, str]
+        Linha da tabela de referência.
+    """
     inst_name = row["INST"]
     for label, column, width, signal, fmt in OUTPUT_CHECKS:
         expected = _parse_field(row[column], width)
@@ -112,8 +152,22 @@ def _check_outputs(dut, row):
         )
 
 
-def _check_passthrough(dut, inst_name, opcode, funct3):
-    """Check the pipeline outputs that echo the instruction fields."""
+def _check_passthrough(
+    dut: Dut, inst_name: str, opcode: int, funct3: int
+) -> None:
+    """Confira as saídas do pipeline que repetem campos da instrução.
+
+    Parameters
+    ----------
+    dut : Dut
+        Dispositivo sob teste.
+    inst_name : str
+        Nome da instrução, usado nas mensagens.
+    opcode : int
+        Opcode esperado.
+    funct3 : int
+        Funct3 esperado.
+    """
     got_op_code = int(dut.o_opcode.value)
     got_funct3 = int(dut.o_funct3.value)
     check_equal(
@@ -129,7 +183,7 @@ def _check_passthrough(dut, inst_name, opcode, funct3):
 
 
 @cocotb.test()
-async def test_control_unit(dut):
+async def test_control_unit(dut: Dut) -> None:
     """Verifica control unit.
 
     Para cada linha da tabela CSV: - monta a instrucao de 32 bits a
@@ -157,8 +211,10 @@ async def test_control_unit(dut):
 
 
 @cocotb.test()
-async def test_control_unit_m_is_not_decoded_here(dut):
-    """Verifica control unit m is not decoded here.
+async def test_control_unit_m_is_not_decoded_here(
+    dut: Dut,
+) -> None:
+    """Verifica que a extensão M não é decodificada aqui.
 
     O control_unit e' so' da base: as 8 instrucoes da extensao M (R-type
     com funct7=0000001) nao sobem o_we_reg aqui (quem as reivindica e'
@@ -190,9 +246,9 @@ OPCODE_OP = 0b0110011
 FUNCT3_SLL = 1
 FUNCT3_SRL_SRA = 5
 FUNCT7_SUB_SRA = 0b0100000
-# LUI, AUIPC, JAL and SYSTEM: any funct3 and funct7 is legal
+# LUI, AUIPC, JAL e SYSTEM: qualquer funct3 e funct7 é legal
 OPCODES_ALWAYS_LEGAL = (0b0110111, 0b0010111, 0b1101111, 0b1110011)
-# Legal funct3 per opcode: JALR, BRANCH, LOAD, STORE and MISC-MEM
+# Funct3 legal por opcode: JALR, BRANCH, LOAD, STORE e MISC-MEM
 LEGAL_FUNCT3 = {
     0b1100111: (0,),
     0b1100011: (0, 1, 4, 5, 6, 7),
@@ -203,7 +259,20 @@ LEGAL_FUNCT3 = {
 
 
 def _legal_op_imm(funct3: int, funct7: int) -> bool:
-    """Diga se o OP-IMM é válido; os deslocamentos fixam o funct7."""
+    """Diga se o OP-IMM é válido; os deslocamentos fixam o funct7.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    funct7 : int
+        Campo funct7.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se a codificação é legal.
+    """
     if funct3 == FUNCT3_SLL:
         return funct7 == 0
     if funct3 == FUNCT3_SRL_SRA:
@@ -212,7 +281,20 @@ def _legal_op_imm(funct3: int, funct7: int) -> bool:
 
 
 def _legal_op(funct3: int, funct7: int) -> bool:
-    """Diga se o OP é válido (funct7 = 1 é a extensão M)."""
+    """Diga se o OP é válido (funct7 = 1 é a extensão M).
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    funct7 : int
+        Campo funct7.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se a codificação é legal.
+    """
     return funct7 == 0 or (funct7 == FUNCT7_SUB_SRA and funct3 in (0, 5))
 
 
@@ -220,6 +302,20 @@ def _legal(opcode: int, funct3: int, funct7: int) -> bool:
     """Diga se a codificação é uma instrução do RV32I.
 
     SYSTEM fica de fora, pois quem decide é a unidade de traps.
+
+    Parameters
+    ----------
+    opcode : int
+        Campo opcode.
+    funct3 : int
+        Campo funct3.
+    funct7 : int
+        Campo funct7.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se a codificação é legal.
     """
     if opcode & OPCODE_LOW_BITS != OPCODE_LOW_BITS:
         return False
@@ -233,10 +329,10 @@ def _legal(opcode: int, funct3: int, funct7: int) -> bool:
 
 
 @cocotb.test()
-async def test_illegal_flag(dut):
-    """Verifica illegal flag.
+async def test_illegal_flag(dut: Dut) -> None:
+    """Verifica a flag de instrução ilegal.
 
-    o_illegal marks exactly the encodings that RV32I does not define.
+    o_illegal marca exatamente as codificações que o RV32I não define.
     """
     for opcode in range(128):
         for funct3 in range(8):
@@ -255,11 +351,11 @@ async def test_illegal_flag(dut):
 
 
 @cocotb.test()
-async def test_table_instructions_are_legal(dut):
-    """Verifica table instructions are legal.
+async def test_table_instructions_are_legal(dut: Dut) -> None:
+    """Verifica que as instruções da tabela são legais.
 
-    Every instruction of the reference table is legal, but the NOP row
-    (the all-zero word, which RISC-V defines as illegal).
+    Toda instrução da tabela de referência é legal, exceto a linha NOP
+    (a palavra toda zero, que o RISC-V define como ilegal).
     """
     for row in load_reference():
         if row["INST"] == "NOP":

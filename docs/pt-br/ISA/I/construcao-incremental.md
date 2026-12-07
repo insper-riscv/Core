@@ -111,7 +111,7 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 ![Datapath Etapa 5](../../../instructions/5.png)
 
 - **Extensor de imediato:** `EXT_IMM_B` reconstrói o deslocamento assinado de 13 bits.
-- **ULA e Alvo de Branch:** a ULA compara `rs1` e `rs2` (`ALU_BEQ`..`ALU_BGEU`) gerando `o_branch`, enquanto o somador `u_branch_target_adder` no estágio EX calcula $\text{PC} + \text{imm}$.
+- **ULA e Alvo de Branch:** a ULA compara `rs1` e `rs2` (`ALU_BEQ`..`ALU_BGEU`) gerando `o_branch`, enquanto o somador `inst_branch_target_adder` no estágio EX calcula $\text{PC} + \text{imm}$.
 
 ### 3.6. Grupo 6: Acesso à Memória (`LOAD` e `STORE`)
 

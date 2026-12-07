@@ -1,4 +1,4 @@
-"""tick_divider: one tick pulse every tick_cycles clock cycles."""
+"""Testes de tick_divider: um pulso a cada tick_cycles clocks."""
 
 import itertools
 
@@ -7,10 +7,17 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal, check_true
+from tests.python.unittests.dut import Dut
 
 
-async def start(dut):
-    """Executa start."""
+async def start(dut: Dut) -> None:
+    """Liga o clock e aplica reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Instância sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
     for _ in range(2):
@@ -20,11 +27,11 @@ async def start(dut):
 
 
 @cocotb.test()
-async def test_one_tick_every_period(dut):
-    """Verifica one tick every period."""
+async def test_one_tick_every_period(dut: Dut) -> None:
+    """Verifica um tick a cada período."""
     await start(dut)
     period = int(dut.tick_cycles.value)
-    ticks = []
+    ticks: list[int] = []
     for _cycle in range(period * 5):
         ticks.append(int(dut.o_tick.value))
         await RisingEdge(dut.i_clk)
@@ -37,8 +44,8 @@ async def test_one_tick_every_period(dut):
 
 
 @cocotb.test()
-async def test_reset_restarts_the_count(dut):
-    """Verifica reset restarts the count."""
+async def test_reset_restarts_the_count(dut: Dut) -> None:
+    """Verifica que o reset reinicia a contagem."""
     await start(dut)
     for _ in range(2):
         await RisingEdge(dut.i_clk)
@@ -47,7 +54,7 @@ async def test_reset_restarts_the_count(dut):
     await Timer(1, unit="ns")
     dut.i_rst.value = 0
     period = int(dut.tick_cycles.value)
-    seen = []
+    seen: list[int] = []
     for _ in range(period):
         seen.append(int(dut.o_tick.value))
         await RisingEdge(dut.i_clk)

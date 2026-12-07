@@ -1,6 +1,6 @@
-"""Testes do modulo.
+"""Testes do csr_file com time_external.
 
-csr_file com time_external: os CSRs time (0xC01) e timeh (0xC81) são o
+Os CSRs time (0xC01) e timeh (0xC81) são o
 sombreamento somente leitura do mtime que a plataforma entrega em
 i_mtime. Eles seguem o valor da porta a cada ciclo (também quando o
 mtime é reescrito), não aceitam escrita, e o contador próprio e o
@@ -11,6 +11,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicntr.csr_file_zihpm import (
     access,
     read,
@@ -22,7 +23,7 @@ TIME, TIMEH = 0xC01, 0xC81
 
 
 @cocotb.test()
-async def test_time_follows_the_mtime_port(dut):
+async def test_time_follows_the_mtime_port(dut: Dut) -> None:
     """Verifica time e timeh leem a porta i_mtime, inclusive saltos."""
     await reset(dut)
     for value in (
@@ -40,7 +41,7 @@ async def test_time_follows_the_mtime_port(dut):
 
 
 @cocotb.test()
-async def test_time_does_not_count_by_itself(dut):
+async def test_time_does_not_count_by_itself(dut: Dut) -> None:
     """Verifica sem mudança em i_mtime o time não anda."""
     await reset(dut)
     dut.i_mtime.value = 42
@@ -51,7 +52,7 @@ async def test_time_does_not_count_by_itself(dut):
 
 
 @cocotb.test()
-async def test_time_is_read_only(dut):
+async def test_time_is_read_only(dut: Dut) -> None:
     """Verifica que a escrita em time e timeh é ilegal."""
     await reset(dut)
     dut.i_mtime.value = 7

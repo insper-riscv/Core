@@ -10,6 +10,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 OP_LUI, OP_LOAD, OP_STORE = 0b0110111, 0b0000011, 0b0100011
 OP_OP_IMM, OP_OP, OP_BRANCH, OP_JAL = (
@@ -36,31 +37,102 @@ IDLE = {
 CONTROLS = ("we_reg", "we_ram", "re_ram", "en_ram")
 
 
-def sext(value, width):
-    """Estende o sinal de um valor de width bits."""
+def sext(value: int, width: int) -> int:
+    """Estende o sinal de um valor de width bits.
+
+    Parameters
+    ----------
+    value : int
+        Valor a estender.
+    width : int
+        Largura do valor, em bits.
+
+    Returns
+    -------
+    int
+        Valor com sinal.
+    """
     value &= (1 << width) - 1
     return value - (1 << width) if value >> (width - 1) else value
 
 
-def field(value, high, low):
-    """Extrai os bits [high:low] de um valor."""
+def field(value: int, high: int, low: int) -> int:
+    """Extrai os bits [high:low] de um valor.
+
+    Parameters
+    ----------
+    value : int
+        Valor de origem.
+    high : int
+        Bit mais significativo do campo.
+    low : int
+        Bit menos significativo do campo.
+
+    Returns
+    -------
+    int
+        Campo extraído.
+    """
     return (value >> low) & ((1 << (high - low + 1)) - 1)
 
 
-def encode_i(opcode, fields):
-    """Codifica o formato I (rd, funct3, rs1, imm12)."""
+def encode_i(opcode: int, fields: tuple[int, int, int, int]) -> int:
+    """Codifica o formato I (rd, funct3, rs1, imm12).
+
+    Parameters
+    ----------
+    opcode : int
+        Opcode da instrução.
+    fields : tuple[int, int, int, int]
+        Campos rd, funct3, rs1 e imm.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     rd, funct3, rs1, imm = fields
     return (imm & 0xFFF) << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
-def encode_r(opcode, fields):
-    """Codifica o formato R (rd, funct3, rs1, rs2)."""
+def encode_r(opcode: int, fields: tuple[int, int, int, int]) -> int:
+    """Codifica o formato R (rd, funct3, rs1, rs2).
+
+    Parameters
+    ----------
+    opcode : int
+        Opcode da instrução.
+    fields : tuple[int, int, int, int]
+        Campos rd, funct3, rs1 e rs2.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     rd, funct3, rs1, rs2 = fields
     return rs2 << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
-def encode_s(funct3, rs1, rs2, imm):
-    """Codifica o formato S (store)."""
+def encode_s(funct3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica o formato S (store).
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador de base.
+    rs2 : int
+        Registrador com o dado.
+    imm : int
+        Deslocamento.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 11, 5) << 25
         | rs2 << 20
@@ -71,8 +143,25 @@ def encode_s(funct3, rs1, rs2, imm):
     )
 
 
-def encode_b(funct3, rs1, rs2, imm):
-    """Codifica o formato B (desvio), com imm par."""
+def encode_b(funct3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica o formato B (desvio), com imm par.
+
+    Parameters
+    ----------
+    funct3 : int
+        Campo funct3.
+    rs1 : int
+        Primeiro registrador comparado.
+    rs2 : int
+        Segundo registrador comparado.
+    imm : int
+        Deslocamento do desvio.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 12, 12) << 31
         | field(imm, 10, 5) << 25
@@ -85,8 +174,21 @@ def encode_b(funct3, rs1, rs2, imm):
     )
 
 
-def encode_j(rd, imm):
-    """Codifica o formato J (JAL), com imm par."""
+def encode_j(rd: int, imm: int) -> int:
+    """Codifica o formato J (JAL), com imm par.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    imm : int
+        Deslocamento do salto.
+
+    Returns
+    -------
+    int
+        Palavra da instrução.
+    """
     return (
         field(imm, 20, 20) << 31
         | field(imm, 10, 1) << 21
@@ -97,16 +199,32 @@ def encode_j(rd, imm):
     )
 
 
-async def start(dut):
-    """Liga o clock e aplica reset."""
+async def start(dut: Dut) -> None:
+    """Liga o clock e aplica reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Estágio ID sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await apply(dut, 0, {"rst": 1})
     await RisingEdge(dut.i_clk)
     await apply(dut, 0, {})
 
 
-async def apply(dut, instr, values):
-    """Aplica instrução e entradas (sobre IDLE) e propaga."""
+async def apply(dut: Dut, instr: int, values: dict[str, int]) -> None:
+    """Aplica instrução e entradas (sobre IDLE) e propaga.
+
+    Parameters
+    ----------
+    dut : Dut
+        Estágio ID sob teste.
+    instr : int
+        Palavra da instrução.
+    values : dict[str, int]
+        Entradas que substituem as de IDLE.
+    """
     dut.i_rst.value = 0
     dut.i_instr.value = instr
     for name, value in (IDLE | values).items():
@@ -114,13 +232,26 @@ async def apply(dut, instr, values):
     await Timer(1, unit="ns")
 
 
-def read(dut, names):
-    """Lê as saídas pedidas como inteiros."""
+def read(dut: Dut, names: tuple[str, ...]) -> dict[str, int]:
+    """Lê as saídas pedidas como inteiros.
+
+    Parameters
+    ----------
+    dut : Dut
+        Estágio ID sob teste.
+    names : tuple[str, ...]
+        Nomes das saídas, sem o prefixo ``o_``.
+
+    Returns
+    -------
+    dict[str, int]
+        Valor de cada saída.
+    """
     return {name: int(getattr(dut, f"o_{name}").value) for name in names}
 
 
 @cocotb.test()
-async def test_decode_formats(dut):
+async def test_decode_formats(dut: Dut) -> None:
     """Índices, imediato e controles de cada formato de instrução."""
     await start(dut)
     prng = Prng(0x1D)
@@ -177,7 +308,7 @@ async def test_decode_formats(dut):
 
 
 @cocotb.test()
-async def test_illegal_instructions(dut):
+async def test_illegal_instructions(dut: Dut) -> None:
     """Instrução sem decodificação, e MUL sem M, são ilegais."""
     await start(dut)
     for instr in (
@@ -200,7 +331,7 @@ NONE, MEMWB, EXMEM, WB2 = 0, 1, 2, 3
 
 
 @cocotb.test()
-async def test_register_file(dut):
+async def test_register_file(dut: Dut) -> None:
     """O banco guarda o write-back e o x0 lê sempre zero."""
     await start(dut)
     for register, data in ((5, 0x12345678), (7, 0x9ABCDEF0), (0, 0xFFFFFFFF)):
@@ -217,7 +348,7 @@ async def test_register_file(dut):
 
 
 @cocotb.test()
-async def test_forwarding_matches(dut):
+async def test_forwarding_matches(dut: Dut) -> None:
     """A fonte do adiantamento de rs1 e rs2 (x0 nunca casa)."""
     await start(dut)
     instr = encode_r(OP_OP, (1, 0, 5, 7))
@@ -242,13 +373,14 @@ async def test_forwarding_matches(dut):
 
 
 @cocotb.test()
-async def test_load_use_hazard_bubble(dut):
+async def test_load_use_hazard_bubble(dut: Dut) -> None:
     """Load-use, stall externo e IF/ID inválido seguram o estágio."""
     await start(dut)
     instr = encode_r(OP_OP, (1, 0, 5, 7))
     free = {"ex_rd": 9, "ex_ld": 1}
+    empty: dict[str, int] = {}
     cases = (
-        ({}, (1, 1, 1)),
+        (empty, (1, 1, 1)),
         (free, (1, 1, 1)),
         ({"ex_rd": 5, "ex_ld": 1}, (0, 0, 0)),
         ({"ex_rd": 7, "ex_ld": 1}, (0, 0, 0)),

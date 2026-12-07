@@ -7,6 +7,7 @@ from tests.python.unittests.common.stage_register import (
     check_stage_register,
     start,
 )
+from tests.python.unittests.dut import Dut
 
 FIELDS = {
     "valid": 1,
@@ -27,16 +28,40 @@ LAST_BYTE = 3
 KEEP = {"alu_out": 0xFFFFFFFF}
 
 
-def is_cross(op, address):
-    """Diz se o load cruza a palavra (LW desalinhado, LH no byte 3)."""
+def is_cross(op: int, address: int) -> bool:
+    """Diz se o load cruza a palavra (LW desalinhado, LH no byte 3).
+
+    Parameters
+    ----------
+    op : int
+        Código da operação de load.
+    address : int
+        Endereço do acesso.
+
+    Returns
+    -------
+    bool
+        Verdadeiro se o load cruza a palavra.
+    """
     offset = address & 3
     return (op == EXT_RAM_LW and offset != 0) or (
         op in (EXT_RAM_LH, EXT_RAM_LHU) and offset == LAST_BYTE
     )
 
 
-def derived(values):
-    """Devolve we_ok, a região, o cruzamento e o deslocamento."""
+def derived(values: dict[str, int]) -> dict[str, int]:
+    """Devolve we_ok, a região, o cruzamento e o deslocamento.
+
+    Parameters
+    ----------
+    values : dict[str, int]
+        Valores dos campos do registrador.
+
+    Returns
+    -------
+    dict[str, int]
+        As saídas derivadas esperadas.
+    """
     address = values["alu_out"]
     cross = is_cross(values["ext_ram_op"], address)
     return {
@@ -50,13 +75,13 @@ def derived(values):
 
 
 @cocotb.test()
-async def test_stage_register(dut):
+async def test_stage_register(dut: Dut) -> None:
     """Verifica o contrato do registrador MEM/WB."""
     await check_stage_register(StageRegister(dut, FIELDS, derived, KEEP))
 
 
 @cocotb.test()
-async def test_regions(dut):
+async def test_regions(dut: Dut) -> None:
     """Varre as fronteiras das regiões, os loads e os deslocamentos."""
     reg = StageRegister(dut, FIELDS, derived, KEEP)
     await start(reg)

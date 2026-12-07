@@ -1,11 +1,11 @@
-"""Testes do modulo.
+"""Testes da extensão M no núcleo inteiro.
 
-The M extension on the whole core: every operation, edge operands,
-results chained by forwarding.
+Cobre toda operação, operandos de borda e resultados encadeados por
+forwarding.
 
-Each pair (a, b) runs the eight operations of RV32M in sequence, so the
-M instructions follow each other without a gap, and then a MUL whose
-result a REM uses at once.
+Cada par (a, b) executa as oito operações do RV32M em sequência, de modo
+que as instruções M se seguem sem intervalo, e depois um MUL cujo
+resultado um REM usa em seguida.
 """
 
 import cocotb
@@ -17,12 +17,13 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOWER_SIGN = 0x800
 
@@ -41,8 +42,21 @@ DONE_OFFSET = DONE_ADDR - RAM_BASE
 OPS = ("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu")
 
 
-def li(rd, value):
-    """Lui + addi for a 32-bit constant."""
+def li(rd: int, value: int) -> list[int]:
+    """Monta lui + addi para uma constante de 32 bits.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador de destino.
+    value : int
+        Constante de 32 bits.
+
+    Returns
+    -------
+    list[int]
+        As duas instruções codificadas.
+    """
     upper = ((value + 0x800) >> 12) & 0xFFFFF
     lower = (value - (upper << 12)) & 0xFFF
     return [
@@ -51,16 +65,42 @@ def li(rd, value):
     ]
 
 
-def signed(x):
-    """Executa signed."""
+def signed(x: int) -> int:
+    """Interpreta um valor de 32 bits como inteiro com sinal.
+
+    Parameters
+    ----------
+    x : int
+        Valor de 32 bits sem sinal.
+
+    Returns
+    -------
+    int
+        O valor em complemento de dois.
+    """
     return x - (1 << 32) if x >> 31 else x
 
 
 MULTIPLY_OPS = ("mul", "mulh", "mulhsu", "mulhu")
 
 
-def _multiply(op, a, b):
-    """Return the multiply result of the operation, as 32 bits."""
+def _multiply(op: str, a: int, b: int) -> int:
+    """Devolve o resultado da multiplicação, em 32 bits.
+
+    Parameters
+    ----------
+    op : str
+        Operação de multiplicação.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    int
+        O resultado de 32 bits.
+    """
     sa, sb = signed(a), signed(b)
     product = {
         "mul": a * b,
@@ -71,8 +111,23 @@ def _multiply(op, a, b):
     return product & MASK
 
 
-def _divide(op, a, b):
-    """Return the divide result of the operation, as 32 bits."""
+def _divide(op: str, a: int, b: int) -> int:
+    """Devolve o resultado da divisão, em 32 bits.
+
+    Parameters
+    ----------
+    op : str
+        Operação de divisão ou resto.
+    a : int
+        Dividendo.
+    b : int
+        Divisor.
+
+    Returns
+    -------
+    int
+        O resultado de 32 bits.
+    """
     if b == 0:
         return MASK if op in ("div", "divu") else a
     if op in ("divu", "remu"):
@@ -80,8 +135,23 @@ def _divide(op, a, b):
     return _divide_signed(op, signed(a), signed(b))
 
 
-def _divide_signed(op, sa, sb):
-    """Return the result of a signed divide by a non-zero divisor."""
+def _divide_signed(op: str, sa: int, sb: int) -> int:
+    """Devolve o resultado de uma divisão com sinal, divisor não nulo.
+
+    Parameters
+    ----------
+    op : str
+        Operação ``div`` ou ``rem``.
+    sa : int
+        Dividendo com sinal.
+    sb : int
+        Divisor com sinal, diferente de zero.
+
+    Returns
+    -------
+    int
+        O resultado de 32 bits.
+    """
     if sa == -(1 << 31) and sb == -1:
         return 0x80000000 if op == "div" else 0
     quotient = abs(sa) // abs(sb)
@@ -90,8 +160,23 @@ def _divide_signed(op, sa, sb):
     return (quotient if op == "div" else sa - quotient * sb) & MASK
 
 
-def model(op, a, b):
-    """Return the RV32M result of the operation, as a 32-bit pattern."""
+def model(op: str, a: int, b: int) -> int:
+    """Devolve o resultado RV32M da operação, como padrão de 32 bits.
+
+    Parameters
+    ----------
+    op : str
+        Uma das operações de ``OPS``.
+    a : int
+        Primeiro operando.
+    b : int
+        Segundo operando.
+
+    Returns
+    -------
+    int
+        O resultado de 32 bits.
+    """
     if op in MULTIPLY_OPS:
         return _multiply(op, a, b)
     return _divide(op, a, b)
@@ -100,15 +185,38 @@ def model(op, a, b):
 FUNCT3 = {op: i for i, op in enumerate(OPS)}
 
 
-def m_op(op, rd, rs1, rs2):
-    """Executa m op."""
-    return _r(rd, FUNCT3[op], rs1, rs2, 1)
+def m_op(op: str, rd: int, rs1: int, rs2: int) -> int:
+    """Codifica uma instrução da extensão M.
+
+    Parameters
+    ----------
+    op : str
+        Uma das operações de ``OPS``.
+    rd : int
+        Registrador de destino.
+    rs1 : int
+        Primeiro registrador de origem.
+    rs2 : int
+        Segundo registrador de origem.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
+    return r_type(rd, FUNCT3[op], rs1, rs2, 1)
 
 
-def build():
-    """Executa build."""
+def build() -> tuple[list[int], dict[int, int]]:
+    """Monta o programa e a memória esperada.
+
+    Returns
+    -------
+    tuple[list[int], dict[int, int]]
+        O programa e o valor esperado em cada endereço da RAM.
+    """
     program = [addi(0, 0, 0), lui(7, RAM_BASE >> 12)]
-    expected = {}
+    expected: dict[int, int] = {}
     offset = 0
     for a, b in PAIRS:
         program += li(1, a) + li(2, b)
@@ -116,8 +224,7 @@ def build():
             program += [m_op(op, 3, 1, 2), sw(3, 7, offset)]
             expected[RAM_BASE + offset] = model(op, a, b)
             offset += 4
-        # the REM reads the MUL result of the instruction right before
-        # it
+        # o REM lê o resultado do MUL da instrução logo antes dele
         program += [
             m_op("mul", 4, 1, 2),
             m_op("rem", 5, 4, 2),
@@ -131,10 +238,10 @@ def build():
 
 
 @cocotb.test()
-async def test_every_operation(dut):
-    """Verifica every operation.
+async def test_every_operation(dut: Dut) -> None:
+    """Verifica cada operação.
 
-    All eight RV32M operations on edge operands, with and without
+    As oito operações do RV32M em operandos de borda, com e sem
     forwarding.
     """
     program, expected = build()

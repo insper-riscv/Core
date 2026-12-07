@@ -33,13 +33,20 @@ from tests.python.unittests.cores.sdram_stall import (
     sw,
 )
 from tests.python.unittests.cores.zicond import EQZ, NEZ, czero
+from tests.python.unittests.dut import Dut
 
 UNTOUCHED = 0x55
 ENCODINGS = [(EQZ, 2, 3), (NEZ, 2, 3), (EQZ, 0, 0), (NEZ, 9, 9)]
 
 
-def build():
-    """Monta o programa e o tratador de excecao."""
+def build() -> list[int]:
+    """Monte o programa e o tratador de excecao.
+
+    Returns
+    -------
+    list[int]
+        Palavras do programa, com o tratador em HANDLER_WORD.
+    """
     program = [
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
@@ -76,7 +83,7 @@ def build():
 
 
 @cocotb.test()
-async def test_zicond_is_illegal_when_off(dut):
+async def test_zicond_is_illegal_when_off(dut: Dut) -> None:
     """Verifica que as duas instrucoes geram excecao de ilegal.
 
     Cada uma da causa 2 uma vez, nada e escrito e o programa retoma.

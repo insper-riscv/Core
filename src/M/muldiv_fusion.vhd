@@ -34,25 +34,25 @@ entity muldiv_fusion is
         -- Pulso de término de uma operação executada por inteiro (grava o registro).
         i_done        : in    std_logic;
         -- funct3 da instrução atual no estágio EX.
-        i_funct3      : in    funct3_t;
+        i_funct3      : in    funct3_st;
         -- funct3 da operação que termina (o travado no início dela).
-        i_done_funct3 : in    funct3_t;
+        i_done_funct3 : in    funct3_st;
         -- Operando A (rs1) da instrução atual.
-        i_a           : in    word_t;
+        i_a           : in    word_st;
         -- Operando B (rs2) da instrução atual.
-        i_b           : in    word_t;
+        i_b           : in    word_st;
         -- Metade baixa do resultado completo da operação que termina (MUL baixo ou quociente).
-        i_full_lo     : in    word_t;
+        i_full_lo     : in    word_st;
         -- Metade alta do resultado completo da operação que termina (produto alto ou resto).
-        i_full_hi     : in    word_t;
+        i_full_hi     : in    word_st;
         -- Acerto no ciclo de comparação (combinacional).
         o_hit         : out   std_logic;
         -- Acerto registrado: '1' no ciclo de término da operação fundida.
         o_fuse        : out   std_logic;
         -- Metade baixa do resultado completo guardado.
-        o_rec_lo      : out   word_t;
+        o_rec_lo      : out   word_st;
         -- Metade alta do resultado completo guardado.
-        o_rec_hi      : out   word_t
+        o_rec_hi      : out   word_st
     );
 end entity muldiv_fusion;
 
@@ -61,11 +61,11 @@ architecture rtl of muldiv_fusion is
     -- '1' depois que alguma operação terminou.
     signal rec_valid     : std_logic;
     -- Operando A da última operação concluída.
-    signal rec_a         : word_t;
+    signal rec_a         : word_st;
     -- Operando B da última operação concluída.
-    signal rec_b         : word_t;
+    signal rec_b         : word_st;
     -- funct3 da última operação concluída.
-    signal rec_funct3    : funct3_t;
+    signal rec_funct3    : funct3_st;
     -- Ciclo seguinte ao início de uma instrução M: o ciclo em que a comparação é feita.
     signal check_q       : std_logic;
     -- Os operandos atuais são iguais aos do registro.
@@ -77,9 +77,9 @@ architecture rtl of muldiv_fusion is
 
 begin
 
-    u_rec_a : entity work.generic_register
+    inst_rec_a : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -89,9 +89,9 @@ begin
             o_d      => rec_a
         );
 
-    u_rec_b : entity work.generic_register
+    inst_rec_b : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -101,7 +101,7 @@ begin
             o_d      => rec_b
         );
 
-    u_rec_funct3 : entity work.generic_register
+    inst_rec_funct3 : entity work.generic_register
         generic map (
             data_width => 3
         )
@@ -113,9 +113,9 @@ begin
             o_d      => rec_funct3
         );
 
-    u_rec_lo : entity work.generic_register
+    inst_rec_lo : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -125,9 +125,9 @@ begin
             o_d      => o_rec_lo
         );
 
-    u_rec_hi : entity work.generic_register
+    inst_rec_hi : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -137,7 +137,7 @@ begin
             o_d      => o_rec_hi
         );
 
-    u_rec_valid : entity work.flip_flop
+    inst_rec_valid : entity work.flip_flop
         port map (
             i_d      => '1',
             o_d      => rec_valid,
@@ -146,7 +146,7 @@ begin
             i_rst    => i_rst
         );
 
-    u_check_ff : entity work.flip_flop
+    inst_check_ff : entity work.flip_flop
         port map (
             i_d      => i_start,
             o_d      => check_q,
@@ -166,7 +166,7 @@ begin
     hit   <= check_q and rec_valid and same_operands and pair_ops;
     o_hit <= hit;
 
-    u_fuse_ff : entity work.flip_flop
+    inst_fuse_ff : entity work.flip_flop
         port map (
             i_d      => hit,
             o_d      => o_fuse,

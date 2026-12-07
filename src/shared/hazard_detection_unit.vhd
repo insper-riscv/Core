@@ -28,17 +28,17 @@ entity hazard_detection_unit is
         -- Indica que a instrução presente no registrador IF/ID é válida.
         i_ifid_valid   : in    std_logic;
         -- Endereço do registrador fonte rs1 da instrução no estágio ID.
-        i_ifid_rs1     : in    reg_t;
+        i_ifid_rs1     : in    reg_st;
         -- Endereço do registrador fonte rs2 da instrução no estágio ID.
-        i_ifid_rs2     : in    reg_t;
+        i_ifid_rs2     : in    reg_st;
         -- Campo opcode da instrução no estágio ID (usado para identificar se lê rs1/rs2).
-        i_ifid_opcode  : in    opcode_t;
+        i_ifid_opcode  : in    opcode_st;
         -- Endereço do registrador destino rd da instrução no estágio EX.
-        i_idex_rd      : in    reg_t;
+        i_idex_rd      : in    reg_st;
         -- A instrução no estágio EX é um load com registrador destino diferente de x0 (registrado em ID/EX).
         i_idex_ld      : in    std_logic;
         -- Endereço do registrador destino rd da instrução no estágio MEM.
-        i_exmem_rd     : in    reg_t := (others => '0');
+        i_exmem_rd     : in    reg_st := (others => '0');
         -- A instrução no estágio MEM é um load com registrador destino diferente de x0 (registrado em EX/MEM).
         i_exmem_ld     : in    std_logic   := '0';
         -- Parada global do pipeline (MulDiv, espera da memória externa ou FENCE.I).
