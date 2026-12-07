@@ -8,7 +8,7 @@ A organização segue uma regra: o código da operação já é a decisão de ha
 
 ## 2. Código da operação
 
-O código `alu_op_t` tem 5 bits, que se dividem em três campos.
+O código `alu_op_st` tem 5 bits, que se dividem em três campos.
 
 | Bits | Nome | Significado |
 | :--- | :--- | :--- |

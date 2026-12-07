@@ -12,7 +12,7 @@
 -- Gera internamente o pulso único de início (start_pulse) no primeiro ciclo em
 -- que uma instrução válida da extensão M entra no estágio EX (i_valid = '1' e
 -- i_is_muldiv = '1') e mantém o_stall = '1' durante toda a execução e no ciclo
--- de captura do resultado final (u_result_reg).
+-- de captura do resultado final (inst_result_reg).
 --
 -- O stall é o OU do pulso de início (combinacional, para parar a instrução já no
 -- primeiro ciclo) com um flip-flop que guarda o sinal de ocupado do ciclo anterior.
@@ -55,13 +55,13 @@ entity multdiv is
         -- Indica que a instrução no estágio EX pertence à extensão M.
         i_is_muldiv : in    std_logic := '0';
         -- Código funct3 que seleciona a operação (MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU).
-        i_funct3    : in    funct3_t;
+        i_funct3    : in    funct3_st;
         -- Primeiro operando de 32 bits (rs1).
-        i_a         : in    word_t;
+        i_a         : in    word_st;
         -- Segundo operando de 32 bits (rs2).
-        i_b         : in    word_t;
+        i_b         : in    word_st;
         -- Resultado final de 32 bits registrado ao término da operação.
-        o_result    : out   word_t;
+        o_result    : out   word_st;
         -- Indica que o estágio EX deve permanecer em stall aguardando o resultado da extensão M.
         o_stall     : out   std_logic;
         -- Indica que o multiplicador ou o divisor está em execução.
@@ -99,7 +99,7 @@ architecture rtl of multdiv is
     signal start_div : std_logic;
 
     -- Código funct3 travado no início da operação (garante seleção estável ao concluir).
-    signal funct3_latched : funct3_t;
+    signal funct3_latched : funct3_st;
     -- Indica se a operação travada é uma multiplicação.
     signal is_mult_lat    : std_logic;
     -- Indica se a operação travada seleciona parte alta do produto (MULH, MULHSU, MULHU).
@@ -107,21 +107,21 @@ architecture rtl of multdiv is
     -- Indica se a operação travada é de resto de divisão (REM, REMU).
     signal is_rem_lat     : std_logic;
     -- Modo de sinal dos operandos A e B ("11"=signed/signed, "10"=signed/unsigned, "00"=unsigned/unsigned).
-    signal signed_mode    : signed_mode_t;
+    signal signed_mode    : signed_mode_st;
 
     -- Parte baixa (bits [31:0]) produzida pelo multiplicador de Booth.
-    signal mul_lo     : word_t;
+    signal mul_lo     : word_st;
     -- Parte alta (bits [63:32]) produzida pelo multiplicador de Booth (interpretação signed).
-    signal mul_hi     : word_t;
+    signal mul_hi     : word_st;
     -- Resultado selecionado da multiplicação (parte baixa ou alta corrigida).
-    signal mul_result : word_t;
+    signal mul_result : word_st;
 
     -- Quociente de 32 bits produzido pelo divisor não-restaurador.
-    signal div_quotient  : word_t;
+    signal div_quotient  : word_st;
     -- Resto de 32 bits produzido pelo divisor não-restaurador.
-    signal div_remainder : word_t;
+    signal div_remainder : word_st;
     -- Resultado selecionado da divisão (quociente ou resto).
-    signal div_result    : word_t;
+    signal div_result    : word_st;
 
     -- Sinais de estado do multiplicador de Booth.
     signal mult_busy : std_logic;
@@ -137,41 +137,41 @@ architecture rtl of multdiv is
     signal done_int  : std_logic;
 
     -- Operando A capturado na partida, de onde saem os termos de correção da parte alta.
-    signal a_latched      : word_t;
+    signal a_latched      : word_st;
     -- Operando B capturado na partida, para o mesmo uso.
-    signal b_latched      : word_t;
+    signal b_latched      : word_st;
     -- Termo de correção unsigned para o operando A quando interpretado como sem sinal (MULHU).
-    signal corr_a         : word_t;
+    signal corr_a         : word_st;
     -- Termo de correção unsigned para o operando B quando interpretado como sem sinal (MULHSU e MULHU).
-    signal corr_b         : word_t;
+    signal corr_b         : word_st;
     -- Soma intermediária da parte alta com o termo de correção A.
-    signal high_plus_a    : word_t;
+    signal high_plus_a    : word_st;
     -- Parte alta do produto corrigida para modos sem sinal (MULHSU / MULHU).
-    signal high_corrected : word_t;
+    signal high_corrected : word_st;
 
     -- Resultado combinacional selecionado no ciclo em que done_int pulsa.
-    signal result_mux : word_t;
+    signal result_mux : word_st;
 
     -- Metade baixa do resultado completo da última operação (MUL baixo ou quociente), guardada na fusão.
-    signal rec_lo     : word_t;
+    signal rec_lo     : word_st;
     -- Metade alta do resultado completo da última operação (produto alto sem correção ou resto).
-    signal rec_hi     : word_t;
+    signal rec_hi     : word_st;
     -- Metade baixa do resultado completo da operação que termina, a gravar no registro.
-    signal full_lo    : word_t;
+    signal full_lo    : word_st;
     -- Metade alta do resultado completo da operação que termina, a gravar no registro.
-    signal full_hi    : word_t;
+    signal full_hi    : word_st;
     -- Acerto registrado da fusão: '1' no ciclo de término da operação fundida.
     signal fuse_q     : std_logic;
     -- Próximo valor do flip-flop de ocupado (o acerto zera o ocupado do ciclo de término).
     signal active_nxt : std_logic;
     -- Parte baixa do produto escolhida entre o multiplicador e o registro.
-    signal mul_lo_src : word_t;
+    signal mul_lo_src : word_st;
     -- Parte alta do produto escolhida entre o multiplicador e o registro.
-    signal mul_hi_src : word_t;
+    signal mul_hi_src : word_st;
     -- Quociente escolhido entre o divisor e o registro.
-    signal div_q_src  : word_t;
+    signal div_q_src  : word_st;
     -- Resto escolhido entre o divisor e o registro.
-    signal div_r_src  : word_t;
+    signal div_r_src  : word_st;
     -- Habilita a gravação do resultado: término normal ou término fundido.
     signal result_we  : std_logic;
 
@@ -181,7 +181,7 @@ begin
     start_pulse <= i_is_muldiv and i_valid and (not started_q);
     started_nxt <= '0' when stall_int = '0' else '1';
 
-    u_started_ff : entity work.flip_flop
+    inst_started_ff : entity work.flip_flop
         port map (
             i_d      => started_nxt,
             o_d      => started_q,
@@ -198,9 +198,9 @@ begin
     start_div <= start_pulse and (not is_mult);
 
     -- Registrador que preserva o funct3 da instrução iniciada durante todos os ciclos de cálculo.
-    u_funct3_reg : entity work.generic_register
+    inst_funct3_reg : entity work.generic_register
         generic map (
-            data_width => funct3_t'length
+            data_width => funct3_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -231,7 +231,7 @@ begin
     -- Num acerto a unidade em curso é interrompida no ciclo de término, e o ocupado desse ciclo não se repete.
     active_nxt <= busy_int and (not fuse_q);
 
-    u_active_ff : entity work.flip_flop
+    inst_active_ff : entity work.flip_flop
         port map (
             i_d      => active_nxt,
             o_d      => active_q,
@@ -248,7 +248,7 @@ begin
     -- Instância única do multiplicador: o de bloco DSP (3 ciclos) ou o de Booth radix-2 de 32 bits (33 ciclos).
     gen_fast_mul : if FAST_MULTIPLIER generate
 
-        u_dsp_multiplier : entity work.dsp_multiplier_rv32
+        inst_dsp_multiplier : entity work.dsp_multiplier_rv32
             port map (
                 i_clk          => i_clk,
                 i_rst          => i_rst,
@@ -266,7 +266,7 @@ begin
 
     gen_booth_mul : if not FAST_MULTIPLIER generate
 
-        u_booth_multiplier : entity work.booth_multiplier_rv32
+        inst_booth_multiplier : entity work.booth_multiplier_rv32
             port map (
                 i_clk          => i_clk,
                 i_rst          => i_rst,
@@ -286,7 +286,7 @@ begin
 
     gen_divider : if HAS_M generate
 
-        u_divider : entity work.non_restoring_divider_rv32
+        inst_divider : entity work.non_restoring_divider_rv32
             port map (
                 i_clk         => i_clk,
                 i_rst         => i_rst,
@@ -312,9 +312,9 @@ begin
 
     -- Operandos da instrução em curso, capturados na partida como o funct3: o término é pelo menos um ciclo depois, e
     -- a correção não passa pelo caminho do adiantamento até o registrador do resultado.
-    u_a_reg : entity work.generic_register
+    inst_a_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -324,9 +324,9 @@ begin
             o_d      => a_latched
         );
 
-    u_b_reg : entity work.generic_register
+    inst_b_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -340,9 +340,9 @@ begin
     corr_a <= b_latched when (a_latched(31) = '1' and signed_mode(1) = '0') else (others => '0');
     corr_b <= a_latched when (b_latched(31) = '1' and signed_mode(0) = '0') else (others => '0');
 
-    u_adder_corr_a : entity work.adder
+    inst_adder_corr_a : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => mul_hi_src,
@@ -350,9 +350,9 @@ begin
             o_d => high_plus_a
         );
 
-    u_adder_corr_b : entity work.adder
+    inst_adder_corr_b : entity work.adder
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_a => high_plus_a,
@@ -360,9 +360,9 @@ begin
             o_d => high_corrected
         );
 
-    u_mux_mul_res : entity work.mux_2x1
+    inst_mux_mul_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_lo_src,
@@ -371,9 +371,9 @@ begin
             o_d   => mul_result
         );
 
-    u_mux_div_res : entity work.mux_2x1
+    inst_mux_div_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_q_src,
@@ -382,9 +382,9 @@ begin
             o_d   => div_result
         );
 
-    u_mux_final_res : entity work.mux_2x1
+    inst_mux_final_res : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_result,
@@ -394,9 +394,9 @@ begin
         );
 
     -- Registrador de captura do resultado final no pulso done_int.
-    u_result_reg : entity work.generic_register
+    inst_result_reg : entity work.generic_register
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_clk    => i_clk,
@@ -413,9 +413,9 @@ begin
     -- =========================================================================
 
     -- Resultado completo da operação que termina: produto de 64 bits ou o par resto e quociente.
-    u_mux_full_lo : entity work.mux_2x1
+    inst_mux_full_lo : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_quotient,
@@ -424,9 +424,9 @@ begin
             o_d   => full_lo
         );
 
-    u_mux_full_hi : entity work.mux_2x1
+    inst_mux_full_hi : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_remainder,
@@ -435,7 +435,7 @@ begin
             o_d   => full_hi
         );
 
-    u_fusion : entity work.muldiv_fusion
+    inst_fusion : entity work.muldiv_fusion
         port map (
             i_clk         => i_clk,
             i_rst         => i_rst,
@@ -454,9 +454,9 @@ begin
         );
 
     -- No término fundido o resultado completo vem do registro, no lugar das unidades interrompidas.
-    u_mux_mul_lo_src : entity work.mux_2x1
+    inst_mux_mul_lo_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_lo,
@@ -465,9 +465,9 @@ begin
             o_d   => mul_lo_src
         );
 
-    u_mux_mul_hi_src : entity work.mux_2x1
+    inst_mux_mul_hi_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => mul_hi,
@@ -476,9 +476,9 @@ begin
             o_d   => mul_hi_src
         );
 
-    u_mux_div_q_src : entity work.mux_2x1
+    inst_mux_div_q_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_quotient,
@@ -487,9 +487,9 @@ begin
             o_d   => div_q_src
         );
 
-    u_mux_div_r_src : entity work.mux_2x1
+    inst_mux_div_r_src : entity work.mux_2x1
         generic map (
-            data_width => word_t'length
+            data_width => word_st'length
         )
         port map (
             i_d0  => div_remainder,

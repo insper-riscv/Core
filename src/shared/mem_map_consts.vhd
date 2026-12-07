@@ -136,7 +136,7 @@ package body mem_map_consts is
 
         -- A palavra de índice anterior ao da fronteira dada, ou todos em 1 quando a fronteira é 2**ADDR_BITS.
 
-        function before (bound : map_addr_t) return unsigned is
+        function before (bound : map_addr_st) return unsigned is
         begin
 
             return bound((ADDR_BITS - 1) downto 2) - 1;

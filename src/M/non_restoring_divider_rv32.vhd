@@ -33,13 +33,13 @@ entity non_restoring_divider_rv32 is
         -- Modo de sinal da operação ('0' = DIV/REM com sinal, '1' = DIVU/REMU sem sinal).
         i_is_unsigned : in    std_logic;
         -- Dividendo de 32 bits (operando A / rs1).
-        i_dividend    : in    word_t;
+        i_dividend    : in    word_st;
         -- Divisor de 32 bits (operando B / rs2).
-        i_divisor     : in    word_t;
+        i_divisor     : in    word_st;
         -- Quociente de 32 bits calculado (resultado de DIV / DIVU).
-        o_quotient    : out   word_t;
+        o_quotient    : out   word_st;
         -- Resto de 32 bits calculado (resultado de REM / REMU).
-        o_remainder   : out   word_t;
+        o_remainder   : out   word_st;
         -- Pulso de 1 ciclo indicando que quociente e resto estão prontos.
         o_done        : out   std_logic;
         -- Indica que o divisor está ocupado processando uma operação.
@@ -81,9 +81,9 @@ architecture rtl of non_restoring_divider_rv32 is
     signal detect_overflow    : std_logic;
 
     -- Registrador de saída do quociente final.
-    signal q_result : word_t;
+    signal q_result : word_st;
     -- Registrador de saída do resto final.
-    signal r_result : word_t;
+    signal r_result : word_st;
 
     -- Registrador interno de ocupação durante o cálculo.
     signal busy_reg      : std_logic := '0';
@@ -101,7 +101,7 @@ begin
                                     i_divisor = WORD_ALL_ONES) else
                        '0';
 
-    p_divider_proc : process (i_clk) is
+    proc_divider_proc : process (i_clk) is
 
         -- Resto parcial deslocado de um bit com o próximo bit do dividendo (34 bits com sinal).
         variable rem_shifted    : signed(33 downto 0);
@@ -265,7 +265,7 @@ begin
             end if;
         end if;
 
-    end process p_divider_proc;
+    end process proc_divider_proc;
 
     o_quotient    <= q_result;
     o_remainder   <= r_result;

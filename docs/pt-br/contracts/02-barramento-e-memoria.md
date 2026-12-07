@@ -32,7 +32,7 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 
 | Porta no topo `core` | Direção | Região de endereço | Descrição |
 | :--- | :--- | :--- | :--- |
-| `o_if_addr` | `out` (`addr_t`) | Todas | Endereço de byte do Program Counter atual |
+| `o_if_addr` | `out` (`addr_st`) | Todas | Endereço de byte do Program Counter atual |
 | `o_if_rden` | `out` | Todas | Habilitação de leitura de instrução (fixa em `'1'`) |
 | `i_boot_memory_data` | `in` | Memória de boot | Palavra de instrução de 32 bits retornada pela Memória de boot |
 | `i_flash_data` | `in` | FLASH com `FLASH_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória Flash |
@@ -51,7 +51,7 @@ Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na 
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
-| `o_flash_addr2` | `out` (`addr_t`) | MEM | Endereço de byte da leitura na Flash |
+| `o_flash_addr2` | `out` (`addr_st`) | MEM | Endereço de byte da leitura na Flash |
 | `o_flash_rden2` | `out` | MEM | Habilitação de leitura (`exmem_re_ram and exmem_valid and is_flash_data`) |
 | `i_flash_data2` | `in` | WB | Palavra de 32 bits retornada no ciclo seguinte |
 
@@ -61,7 +61,7 @@ Memória de dados síncrona de 1 ciclo de latência com escrita controlada por m
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
-| `o_ram_addr` | `out` (`addr_t`) | MEM | Endereço de byte do acesso |
+| `o_ram_addr` | `out` (`addr_st`) | MEM | Endereço de byte do acesso |
 | `o_ram_wdata` | `out` | MEM | Palavra de 32 bits com os bytes de escrita posicionados pelo `store_manager` |
 | `o_ram_byteena` | `out` | MEM | Máscara de 4 bits indicando quais bytes de `o_ram_wdata` devem ser escritos |
 | `o_ram_en` | `out` | MEM | Habilitação geral da RAM direta |
@@ -75,7 +75,7 @@ Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliz
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
-| `o_ext_addr` | `out` (`addr_t`) | MEM | Endereço de byte do acesso externo |
+| `o_ext_addr` | `out` (`addr_st`) | MEM | Endereço de byte do acesso externo |
 | `o_ext_wdata` | `out` | MEM | Dado de 32 bits alinhado para escrita |
 | `o_ext_byteena` | `out` | MEM | Máscara de habilitação de bytes (4 bits) |
 | `o_ext_rden` | `out` | MEM | Requisição de leitura ativa enquanto o acesso válido estiver em MEM |

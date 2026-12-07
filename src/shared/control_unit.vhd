@@ -33,23 +33,23 @@ use work.wb_sel_consts.all;
 entity control_unit is
     port (
         -- Instrução completa de 32 bits vinda do registrador de pipeline IF/ID.
-        i_inst        : in    word_t;
+        i_inst        : in    word_st;
         -- Indica salto incondicional (JAL / JALR) para a lógica de desvio no estágio EX.
         o_sel_pc4_alu : out   std_logic;
-        -- Seletor do formato de imediato para o extensor de imediato (ext_imm_op_t).
-        o_ext_imm_op  : out   ext_imm_op_t;
+        -- Seletor do formato de imediato para o extensor de imediato (ext_imm_op_st).
+        o_ext_imm_op  : out   ext_imm_op_st;
         -- Seletor da fonte de escrita no estágio WB (ALU, PC+4, RAM ou CSR).
-        o_wb_sel      : out   wb_sel_t;
+        o_wb_sel      : out   wb_sel_st;
         -- Habilita a escrita no banco de registradores no estágio WB.
         o_we_reg      : out   std_logic;
         -- Seletor do modo de extensão de leitura da memória de dados (LW, LH, LHU, LB, LBU).
-        o_ext_ram_op  : out   ext_ram_op_t;
+        o_ext_ram_op  : out   ext_ram_op_st;
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato estendido).
         o_sel_rs2_imm : out   std_logic;
         -- Seleciona o operando A da ULA ('0' = PC, '1' = rs1).
         o_sel_pc_rs1  : out   std_logic;
         -- Código de operação de 5 bits da ULA.
-        o_alu_op      : out   alu_op_t;
+        o_alu_op      : out   alu_op_st;
         -- Habilita a escrita na memória de dados no estágio MEM.
         o_we_ram      : out   std_logic;
         -- Habilita a leitura da memória de dados no estágio MEM.
@@ -57,9 +57,9 @@ entity control_unit is
         -- Habilita o acesso à memória de dados no estágio MEM.
         o_en_ram      : out   std_logic;
         -- Campo opcode extraído da instrução (bits [6:0]) para a HDU e estágios seguintes.
-        o_opcode      : out   opcode_t;
+        o_opcode      : out   opcode_st;
         -- Campo funct3 extraído da instrução (bits [14:12]) para multdiv e StoreManager.
-        o_funct3      : out   funct3_t;
+        o_funct3      : out   funct3_st;
         -- Indica instrução inexistente em RV32I ('1' = ilegal), antes de a extensão M a reivindicar.
         o_illegal     : out   std_logic
     );
@@ -68,11 +68,11 @@ end entity control_unit;
 architecture rtl of control_unit is
 
     -- Campo opcode da instrução (bits [6:0]).
-    alias opcode : opcode_t is i_inst(6 downto 0);
+    alias opcode : opcode_st is i_inst(6 downto 0);
     -- Campo funct3 da instrução (bits [14:12]).
-    alias funct3 : funct3_t is i_inst(14 downto 12);
+    alias funct3 : funct3_st is i_inst(14 downto 12);
     -- Campo funct7 da instrução (bits [31:25]).
-    alias funct7 : funct7_t is i_inst(31 downto 25);
+    alias funct7 : funct7_st is i_inst(31 downto 25);
 
 begin
 
@@ -83,7 +83,7 @@ begin
     -- ===========================================================================
     -- Decodificação combinacional das instruções RV32I base
     -- ===========================================================================
-    p_decode_proc : process (i_inst) is
+    proc_decode_proc : process (i_inst) is
     begin
 
         -- Valores padrão seguros (NOP sem escrita em registrador nem acesso à memória).
@@ -390,10 +390,10 @@ begin
 
         end case;
 
-    end process p_decode_proc;
+    end process proc_decode_proc;
 
     -- Legalidade da instrução: cada formato lista os funct3 e funct7 que existem.
-    p_legality_proc : process (i_inst) is
+    proc_legality_proc : process (i_inst) is
     begin
 
         o_illegal <= '1';
@@ -468,6 +468,6 @@ begin
 
         end if;
 
-    end process p_legality_proc;
+    end process proc_legality_proc;
 
 end architecture rtl;

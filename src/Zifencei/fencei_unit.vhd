@@ -37,9 +37,9 @@ entity fencei_unit is
         -- Indica que o pipeline está apto a avançar neste ciclo.
         i_run       : in    std_logic;
         -- Campo opcode (bits [6:0]) da instrução no estágio EX.
-        i_opcode    : in    opcode_t;
+        i_opcode    : in    opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução no estágio EX.
-        i_funct3    : in    funct3_t;
+        i_funct3    : in    funct3_st;
         -- Pulso de confirmação de término do flush da cache de dados.
         i_dc_done   : in    std_logic := '0';
         -- Pulso de requisição de flush para a cache de dados.
@@ -100,7 +100,7 @@ begin
                        '0' when (waiting = '1' and i_dc_done = '1') else
                        waiting;
 
-        u_armed_ff : entity work.flip_flop
+        inst_armed_ff : entity work.flip_flop
             port map (
                 i_d      => armed_nxt,
                 o_d      => armed,
@@ -109,7 +109,7 @@ begin
                 i_rst    => i_rst
             );
 
-        u_waiting_ff : entity work.flip_flop
+        inst_waiting_ff : entity work.flip_flop
             port map (
                 i_d      => waiting_nxt,
                 o_d      => waiting,

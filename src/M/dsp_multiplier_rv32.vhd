@@ -30,13 +30,13 @@ entity dsp_multiplier_rv32 is
         -- Pulso que interrompe a operação em curso e volta ao repouso, sem produzir o_done (resultado já conhecido).
         i_abort        : in    std_logic := '0';
         -- Multiplicando de 32 bits (operando A / rs1).
-        i_multiplicand : in    word_t;
+        i_multiplicand : in    word_st;
         -- Multiplicador de 32 bits (operando B / rs2).
-        i_multiplier   : in    word_t;
+        i_multiplier   : in    word_st;
         -- Parte baixa do produto (bits [31:0], resultado da instrução MUL).
-        o_result_lo    : out   word_t;
+        o_result_lo    : out   word_st;
         -- Parte alta do produto (bits [63:32], base para MULH/MULHSU/MULHU).
-        o_result_hi    : out   word_t;
+        o_result_hi    : out   word_st;
         -- Pulso de 1 ciclo indicando que o produto de 64 bits está pronto.
         o_done         : out   std_logic;
         -- Indica que o multiplicador está ocupado processando uma operação.
@@ -69,9 +69,9 @@ architecture rtl of dsp_multiplier_rv32 is
     -- Próximo valor de done_q.
     signal done_d      : std_logic;
     -- Operandos registrados.
-    signal a_q         : word_t;
+    signal a_q         : word_st;
     -- Segundo operando registrado.
-    signal b_q         : word_t;
+    signal b_q         : word_st;
     -- Produto de 64 bits antes do primeiro registrador.
     signal product     : std_logic_vector(2 * XLEN - 1 downto 0);
     -- Produto de 64 bits do primeiro registrador e do registrador de saída.
@@ -96,38 +96,38 @@ begin
                  '0' when (busy_q = '0' and i_start = '0') else
                  inhibit_q;
 
-    u_ph1 : entity work.flip_flop
+    inst_ph1 : entity work.flip_flop
         port map (i_d => ph1_d, o_d => ph1_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
-    u_ph2 : entity work.flip_flop
+    inst_ph2 : entity work.flip_flop
         port map (i_d => ph2_d, o_d => ph2_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
-    u_busy : entity work.flip_flop
+    inst_busy : entity work.flip_flop
         port map (i_d => busy_d, o_d => busy_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
-    u_done : entity work.flip_flop
+    inst_done : entity work.flip_flop
         port map (i_d => done_d, o_d => done_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
-    u_inhibit : entity work.flip_flop
+    inst_inhibit : entity work.flip_flop
         port map (i_d => inhibit_d, o_d => inhibit_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
     -- Os operandos entram no início; o produto passa pelos dois registradores seguintes a cada ciclo, o que a síntese
     -- reconhece como um multiplicador com os registradores do bloco DSP.
-    u_a : entity work.generic_register
+    inst_a : entity work.generic_register
         generic map (data_width => XLEN)
         port map (i_d => i_multiplicand, o_d => a_q, i_enable => start_ok, i_clk => i_clk, i_rst => i_rst);
 
-    u_b : entity work.generic_register
+    inst_b : entity work.generic_register
         generic map (data_width => XLEN)
         port map (i_d => i_multiplier, o_d => b_q, i_enable => start_ok, i_clk => i_clk, i_rst => i_rst);
 
     product <= std_logic_vector(signed(a_q) * signed(b_q));
 
-    u_p1 : entity work.generic_register
+    inst_p1 : entity work.generic_register
         generic map (data_width => 2 * XLEN)
         port map (i_d => product, o_d => p1_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 
-    u_p2 : entity work.generic_register
+    inst_p2 : entity work.generic_register
         generic map (data_width => 2 * XLEN)
         port map (i_d => p1_q, o_d => p2_q, i_enable => '1', i_clk => i_clk, i_rst => i_rst);
 

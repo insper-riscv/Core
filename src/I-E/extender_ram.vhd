@@ -18,13 +18,13 @@ use work.byte_mask_consts.all;
 entity extender_ram is
     port (
         -- Palavra bruta de 32 bits lida da memória de dados.
-        i_data        : in    word_t;
+        i_data        : in    word_st;
         -- Seletor do modo de extensão de leitura (EXT_RAM_LW, EXT_RAM_LH, EXT_RAM_LHU, EXT_RAM_LB, EXT_RAM_LBU).
-        i_op          : in    ext_ram_op_t;
+        i_op          : in    ext_ram_op_st;
         -- Deslocamento de byte dentro da palavra (bits [1:0] do endereço efetivo calculado).
         i_byte_offset : in    std_logic_vector(1 downto 0);
         -- Dado final de 32 bits alinhado e estendido para escrita no banco de registradores.
-        o_data        : out   word_t
+        o_data        : out   word_st
     );
 end entity extender_ram;
 

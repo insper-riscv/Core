@@ -78,7 +78,7 @@ architecture rtl of reg_file is
 begin
 
     -- Decodifica o registrador a ser escrito.
-    u_write_decoder : entity work.onehot_decoder
+    inst_write_decoder : entity work.onehot_decoder
         generic map (
             num_inputs => addr_width
         )
@@ -96,7 +96,7 @@ begin
     gen_regs : for i in 1 to ((2 ** addr_width) - 1) generate
         reg_enable(i) <= i_enable and decoded_rd(i);
 
-        u_reg : entity work.generic_register
+        inst_reg : entity work.generic_register
             generic map (
                 data_width => data_width
             )
@@ -111,7 +111,7 @@ begin
     end generate gen_regs;
 
     -- Seletores de dados das portas de leitura.
-    u_d_mux_rs1 : entity work.mux_tree
+    inst_d_mux_rs1 : entity work.mux_tree
         generic map (
             data_width     => data_width,
             selector_width => addr_width
@@ -122,7 +122,7 @@ begin
             o_d     => rs1_d
         );
 
-    u_d_mux_rs2 : entity work.mux_tree
+    inst_d_mux_rs2 : entity work.mux_tree
         generic map (
             data_width     => data_width,
             selector_width => addr_width
@@ -137,7 +137,7 @@ begin
     rs1_bypass_sel <= i_enable and equals(i_rs1, i_rd) and not_equals(i_rs1, Z_REG);
     rs2_bypass_sel <= i_enable and equals(i_rs2, i_rd) and not_equals(i_rs2, Z_REG);
 
-    u_rs1_bypass : entity work.mux_2x1
+    inst_rs1_bypass : entity work.mux_2x1
         generic map (
             data_width => data_width
         )
@@ -148,7 +148,7 @@ begin
             o_d   => o_rs1
         );
 
-    u_rs2_bypass : entity work.mux_2x1
+    inst_rs2_bypass : entity work.mux_2x1
         generic map (
             data_width => data_width
         )

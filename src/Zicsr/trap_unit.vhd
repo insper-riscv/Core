@@ -61,19 +61,19 @@ entity trap_unit is
         -- Indica que o pipeline está avançando neste ciclo.
         i_run            : in    std_logic;
         -- Campo opcode (bits [6:0]) da instrução no estágio EX.
-        i_opcode         : in    opcode_t;
+        i_opcode         : in    opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução no estágio EX.
-        i_funct3         : in    funct3_t;
+        i_funct3         : in    funct3_st;
         -- Endereço do registrador destino rd (bits [11:7]) no estágio EX.
-        i_rd_idx         : in    reg_field_t;
+        i_rd_idx         : in    reg_field_st;
         -- Endereço do registrador fonte rs1 (bits [19:15]) no estágio EX.
-        i_rs1_idx        : in    reg_field_t;
+        i_rs1_idx        : in    reg_field_st;
         -- Campo imediato de 12 bits (bits [31:20] da instrução) no estágio EX.
         i_imm12          : in    std_logic_vector(11 downto 0);
         -- Classes SYSTEM já decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal); valem com predecoded.
         i_sysf           : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Endereço efetivo de memória calculado pela ULA no estágio EX.
-        i_ea             : in    word_t;
+        i_ea             : in    word_st;
         -- O endereço efetivo está na memória principal (com ea_flags_external).
         i_ea_main        : in    std_logic := '0';
         -- As duas palavras de um acesso que cruza estão na mesma região da memória principal (com ea_flags_external).
@@ -81,13 +81,13 @@ entity trap_unit is
         -- A busca da instrução em EX veio de região executável do mapa ('0' gera a causa 1 com HAS_ACCESS_FAULTS).
         i_fetch_ok       : in    std_logic := '1';
         -- PC da instrução em EX (mtval da falha de acesso de instrução).
-        i_pc             : in    word_t    := (others => '0');
+        i_pc             : in    word_st    := (others => '0');
         -- O endereço efetivo aceita escrita no mapa do núcleo (um store com '0' gera a causa 7 com HAS_ACCESS_FAULTS).
         i_ea_wr_ok       : in    std_logic := '1';
         -- Indica que um desvio condicional, JAL ou JALR foi tomado no estágio EX.
         i_cf_taken       : in    std_logic;
         -- Endereço alvo do desvio ou salto tomado no estágio EX.
-        i_cf_target      : in    word_t;
+        i_cf_target      : in    word_st;
         -- Indica acesso ilegal a registrador CSR sinalizado pelo csr_file.
         i_csr_illegal    : in    std_logic;
         -- Instrução inexistente apontada pela decodificação no estágio ID ('1' = ilegal).
@@ -95,7 +95,7 @@ entity trap_unit is
         -- Há interrupção a tomar: pendente, habilitada em mie e com mstatus.MIE em '1' (do csr_file).
         i_irq_take       : in    std_logic := '0';
         -- Código de mcause da interrupção a tomar (bit 31 em '1').
-        i_irq_cause      : in    word_t    := (others => '0');
+        i_irq_cause      : in    word_st    := (others => '0');
         -- Pulso que comanda a tomada de trap síncrono no ciclo atual.
         o_take           : out   std_logic;
         -- Igual a o_take sem a exceção de desvio ou salto desalinhado, que depende da decisão tardia do desvio.
@@ -105,9 +105,9 @@ entity trap_unit is
         -- A tomada comandada por o_take é a de uma interrupção, e não a de uma exceção síncrona.
         o_irq            : out   std_logic;
         -- Código da causa da exceção síncrona detectada (para gravação em mcause).
-        o_cause          : out   word_t;
+        o_cause          : out   word_st;
         -- Valor adicional associado à exceção (endereço faltante ou zero, para gravação em mtval).
-        o_tval           : out   word_t
+        o_tval           : out   word_st
     );
 end entity trap_unit;
 

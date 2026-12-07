@@ -26,11 +26,11 @@ The processor is divided into five stage entities located in `core/` and four ba
 
 ![IF stage](../../figuras/if.svg)
 
-The IF stage selects the next instruction address through the `pc_src` code (`pc_src_t`) defined in `src/shared/pc_src_consts.vhd`:
+The IF stage selects the next instruction address through the `pc_src` code (`pc_src_st`) defined in `src/shared/pc_src_consts.vhd`:
 
 | Constant | Code | Source selected in the `mux_4x1` of `pc_fetch` |
 | :--- | :--- | :--- |
-| `PC_SRC_PC4` | `"00"` | $\text{PC} + 4$ computed by the `u_pc4_adder` adder |
+| `PC_SRC_PC4` | `"00"` | $\text{PC} + 4$ computed by the `inst_pc4_adder` adder |
 | `PC_SRC_BRANCH` | `"01"` | `i_branch_target` ($\text{PC} + \text{imm}$, for a taken `BRANCH` or `JAL`) |
 | `PC_SRC_JALR` | `"10"` | `i_jalr_target` ($((\text{rs1} + \text{imm}) \land \texttt{0xFFFFFFFE})$, for `JALR`) |
 | `PC_SRC_REDIRECT` | `"11"` | `i_redirect_pc` (`mepc` on `MRET`, $\text{PC} + 4$ on `FENCE.I`, or `mtvec` on exception) |
@@ -65,7 +65,7 @@ The ID stage comprises seven sub-blocks:
 
 5. **Register file (`reg_file`):** 32 32-bit registers (`x0` hardwired to zero and `x1`..`x31` instantiated with `generic_register`), write decoding via `onehot_decoder`, dual combinational read via `mux_tree`, and write-through bypass via `mux_2x1` when `i_enable = '1'` and the read address matches `i_rd /= x0`.
 6. **Hazard detection (`hazard_detection_unit`) and bubble insertion (`bubble_mux`):** freezes PC and IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) and zeroes `o_we_reg`, `o_we_ram`, `o_re_ram`, and `o_en_ram` (`o_bubble_sel = '1'`) during load-use hazards or multi-cycle stalls (`i_pipe_stall = '1'`).
-7. **Forwarding comparison (`forwarding_match`):** compares `rs1` and `rs2` of the instruction in ID with the destination `rd` of the three instructions ahead of it (ID/EX, EX/MEM, and MEM/WB), which will be in EX/MEM, MEM/WB, and WB2 in the next cycle. A destination of `x0`, or one without a valid register write, never matches, and the validity of each instruction ahead already accounts for the discard it suffers on the same clock edge. The three match bits of each operand (`fwd_match_t`, positions `FWD_MATCH_EXMEM`, `FWD_MATCH_MEMWB`, and `FWD_MATCH_WB2` of `src/shared/fwd_consts.vhd`) go through `forwarding_unit`, which picks the newest source that matches, and the resulting 2-bit selector is registered in ID/EX in `FWD_COPIES` copies per operand.
+7. **Forwarding comparison (`forwarding_match`):** compares `rs1` and `rs2` of the instruction in ID with the destination `rd` of the three instructions ahead of it (ID/EX, EX/MEM, and MEM/WB), which will be in EX/MEM, MEM/WB, and WB2 in the next cycle. A destination of `x0`, or one without a valid register write, never matches, and the validity of each instruction ahead already accounts for the discard it suffers on the same clock edge. The three match bits of each operand (`fwd_match_st`, positions `FWD_MATCH_EXMEM`, `FWD_MATCH_MEMWB`, and `FWD_MATCH_WB2` of `src/shared/fwd_consts.vhd`) go through `forwarding_unit`, which picks the newest source that matches, and the resulting 2-bit selector is registered in ID/EX in `FWD_COPIES` copies per operand.
 
 ### 2.3. Stage 3: Execute (`stage_ex`)
 
@@ -131,7 +131,7 @@ In the WB stage, the word read in the previous cycle is selected from `i_flash_d
 | `EXT_RAM_LB` | `"011"` | Byte selected by `i_byte_offset(1 downto 0)` with sign extension |
 | `EXT_RAM_LBU` | `"100"` | Byte selected by `i_byte_offset(1 downto 0)` with zero extension |
 
-Finally, the `u_mux_wb` (`mux_2x1`) multiplexer selects `o_wb_data` according to `src/shared/wb_sel_consts.vhd`:
+Finally, the `inst_mux_wb` (`mux_2x1`) multiplexer selects `o_wb_data` according to `src/shared/wb_sel_consts.vhd`:
 
 | Constant | Code (`i_wb_sel`) | Datum selected for register-file writeback |
 | :--- | :--- | :--- |

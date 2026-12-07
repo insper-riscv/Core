@@ -26,24 +26,24 @@ use work.zimop_consts.all;
 entity zimop_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr    : in    word_t;
+        i_instr    : in    word_st;
         -- Indica que a instrução é um mop.r.n ou um mop.rr.n.
         o_is_zimop : out   std_logic;
         -- Habilita a escrita de zero no registrador destino rd.
         o_we_reg   : out   std_logic;
         -- Operação da ULA sem resultado de dados, que faz o resultado valer zero.
-        o_alu_op   : out   alu_op_t;
+        o_alu_op   : out   alu_op_st;
         -- Opcode apresentado ao estágio EX no lugar de SYSTEM.
-        o_opcode   : out   opcode_t
+        o_opcode   : out   opcode_st
     );
 end entity zimop_decode;
 
 architecture rtl of zimop_decode is
 
     -- Alias para o campo opcode (bits [6:0]) da instrução.
-    alias opcode : opcode_t is i_instr(6 downto 0);
+    alias opcode : opcode_st is i_instr(6 downto 0);
     -- Alias para o campo funct3 (bits [14:12]) da instrução.
-    alias funct3 : funct3_t is i_instr(14 downto 12);
+    alias funct3 : funct3_st is i_instr(14 downto 12);
 
     -- Campos fixos comuns a mop.r.n e mop.rr.n estão no bit 31 e nos bits [29:28].
     signal is_common : std_logic;
