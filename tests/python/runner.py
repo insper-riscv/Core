@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 # O cocotb 2.0 separou a API de execução de testes em Python do pacote
 # principal para o cocotb-tools, importado como cocotb_tools.runner. O
@@ -16,7 +17,7 @@ from cocotb_tools.check_results import get_results
 from cocotb_tools.runner import get_runner
 
 
-def _build_dir(tests_root, test_module, toplevel):
+def _build_dir(tests_root: Path, test_module: str, toplevel: str) -> Path:
     """Devolve o diretório de build de um teste, criado se faltar.
 
     Parameters
@@ -46,7 +47,7 @@ def _build_dir(tests_root, test_module, toplevel):
     return build_dir
 
 
-def _resolve_parameter(value, repo_root):
+def _resolve_parameter(value: bool | int | str, repo_root: Path) -> str:
     """Transforma um generic do tests.json no texto que o simulador usa.
 
     Um texto que nomeia um arquivo existente vira o caminho absoluto
@@ -73,16 +74,16 @@ def _resolve_parameter(value, repo_root):
     for candidate in (Path(value), repo_root / value):
         if candidate.exists():
             return str(candidate.resolve())
-    return str(value)
+    return value
 
 
 def run_cocotb_test(
     toplevel: str,
-    sources: list,
+    sources: list[str],
     test_module: str,
-    parameters: dict | None = None,
-    **simulator_args: list,
-):
+    parameters: dict[str, bool | int | str] | None = None,
+    **simulator_args: list[str],
+) -> None:
     """Compila uma entidade de topo e roda um módulo cocotb nela.
 
     Os argumentos do simulador vêm por nome: build_args vai para a
@@ -153,7 +154,7 @@ def run_cocotb_test(
 _OPT_OUT_KEYS = ("skip", "skip_reason")
 
 
-def _load_configs(json_path):
+def _load_configs(json_path: Path) -> dict[str, dict[str, Any]]:
     """Lê o tests.json, saindo com mensagem se ele for inutilizável.
 
     Parameters
@@ -177,7 +178,7 @@ def _load_configs(json_path):
         sys.exit(1)
 
 
-def _run_config(config):
+def _run_config(config: dict[str, Any]) -> None:
     """Roda uma entrada do tests.json, sem as chaves de exclusão.
 
     Parameters
@@ -190,7 +191,7 @@ def _run_config(config):
     )
 
 
-def _run_all(configs):
+def _run_all(configs: dict[str, dict[str, Any]]) -> None:
     """Roda toda entrada do tests.json que não foi excluída.
 
     "skip"/"skip_reason": exclusão no nível da configuração (não uma
@@ -207,7 +208,7 @@ def _run_all(configs):
         Entradas do tests.json, por nome.
     """
     print("Executando TODOS os testes definidos em tests.json...")
-    failures = []
+    failures: list[str] = []
     for name, config in configs.items():
         if config.get("skip"):
             reason = config.get("skip_reason", "no reason given")
@@ -232,7 +233,7 @@ def _run_all(configs):
         sys.exit(1)
 
 
-def _run_named(configs, test_name):
+def _run_named(configs: dict[str, dict[str, Any]], test_name: str) -> None:
     """Roda a entrada test_name, mesmo se marcada como skip.
 
     Parameters
@@ -254,7 +255,7 @@ def _run_named(configs, test_name):
     print(f"\nTeste {test_name} finalizado.")
 
 
-def main():
+def main() -> None:
     """Roda os testes de entidade listados no tests.json."""
     tests_root = Path(__file__).resolve().parents[1]
     configs = _load_configs(tests_root / "python/tests.json")

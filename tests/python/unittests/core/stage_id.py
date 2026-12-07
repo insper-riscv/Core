@@ -10,6 +10,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 OP_LUI, OP_LOAD, OP_STORE = 0b0110111, 0b0000011, 0b0100011
 OP_OP_IMM, OP_OP, OP_BRANCH, OP_JAL = (
@@ -36,7 +37,7 @@ IDLE = {
 CONTROLS = ("we_reg", "we_ram", "re_ram", "en_ram")
 
 
-def sext(value, width):
+def sext(value: int, width: int) -> int:
     """Estende o sinal de um valor de width bits.
 
     Parameters
@@ -55,7 +56,7 @@ def sext(value, width):
     return value - (1 << width) if value >> (width - 1) else value
 
 
-def field(value, high, low):
+def field(value: int, high: int, low: int) -> int:
     """Extrai os bits [high:low] de um valor.
 
     Parameters
@@ -75,7 +76,7 @@ def field(value, high, low):
     return (value >> low) & ((1 << (high - low + 1)) - 1)
 
 
-def encode_i(opcode, fields):
+def encode_i(opcode: int, fields: tuple[int, int, int, int]) -> int:
     """Codifica o formato I (rd, funct3, rs1, imm12).
 
     Parameters
@@ -94,7 +95,7 @@ def encode_i(opcode, fields):
     return (imm & 0xFFF) << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
-def encode_r(opcode, fields):
+def encode_r(opcode: int, fields: tuple[int, int, int, int]) -> int:
     """Codifica o formato R (rd, funct3, rs1, rs2).
 
     Parameters
@@ -113,7 +114,7 @@ def encode_r(opcode, fields):
     return rs2 << 20 | rs1 << 15 | funct3 << 12 | rd << 7 | opcode
 
 
-def encode_s(funct3, rs1, rs2, imm):
+def encode_s(funct3: int, rs1: int, rs2: int, imm: int) -> int:
     """Codifica o formato S (store).
 
     Parameters
@@ -142,7 +143,7 @@ def encode_s(funct3, rs1, rs2, imm):
     )
 
 
-def encode_b(funct3, rs1, rs2, imm):
+def encode_b(funct3: int, rs1: int, rs2: int, imm: int) -> int:
     """Codifica o formato B (desvio), com imm par.
 
     Parameters
@@ -173,7 +174,7 @@ def encode_b(funct3, rs1, rs2, imm):
     )
 
 
-def encode_j(rd, imm):
+def encode_j(rd: int, imm: int) -> int:
     """Codifica o formato J (JAL), com imm par.
 
     Parameters
@@ -198,12 +199,12 @@ def encode_j(rd, imm):
     )
 
 
-async def start(dut):
+async def start(dut: Dut) -> None:
     """Liga o clock e aplica reset.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Estágio ID sob teste.
     """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -212,12 +213,12 @@ async def start(dut):
     await apply(dut, 0, {})
 
 
-async def apply(dut, instr, values):
+async def apply(dut: Dut, instr: int, values: dict[str, int]) -> None:
     """Aplica instrução e entradas (sobre IDLE) e propaga.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Estágio ID sob teste.
     instr : int
         Palavra da instrução.
@@ -231,12 +232,12 @@ async def apply(dut, instr, values):
     await Timer(1, unit="ns")
 
 
-def read(dut, names):
+def read(dut: Dut, names: tuple[str, ...]) -> dict[str, int]:
     """Lê as saídas pedidas como inteiros.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Estágio ID sob teste.
     names : tuple[str, ...]
         Nomes das saídas, sem o prefixo ``o_``.
@@ -250,7 +251,7 @@ def read(dut, names):
 
 
 @cocotb.test()
-async def test_decode_formats(dut):
+async def test_decode_formats(dut: Dut) -> None:
     """Índices, imediato e controles de cada formato de instrução."""
     await start(dut)
     prng = Prng(0x1D)
@@ -307,7 +308,7 @@ async def test_decode_formats(dut):
 
 
 @cocotb.test()
-async def test_illegal_instructions(dut):
+async def test_illegal_instructions(dut: Dut) -> None:
     """Instrução sem decodificação, e MUL sem M, são ilegais."""
     await start(dut)
     for instr in (
@@ -330,7 +331,7 @@ NONE, MEMWB, EXMEM, WB2 = 0, 1, 2, 3
 
 
 @cocotb.test()
-async def test_register_file(dut):
+async def test_register_file(dut: Dut) -> None:
     """O banco guarda o write-back e o x0 lê sempre zero."""
     await start(dut)
     for register, data in ((5, 0x12345678), (7, 0x9ABCDEF0), (0, 0xFFFFFFFF)):
@@ -347,7 +348,7 @@ async def test_register_file(dut):
 
 
 @cocotb.test()
-async def test_forwarding_matches(dut):
+async def test_forwarding_matches(dut: Dut) -> None:
     """A fonte do adiantamento de rs1 e rs2 (x0 nunca casa)."""
     await start(dut)
     instr = encode_r(OP_OP, (1, 0, 5, 7))
@@ -372,13 +373,14 @@ async def test_forwarding_matches(dut):
 
 
 @cocotb.test()
-async def test_load_use_hazard_bubble(dut):
+async def test_load_use_hazard_bubble(dut: Dut) -> None:
     """Load-use, stall externo e IF/ID inválido seguram o estágio."""
     await start(dut)
     instr = encode_r(OP_OP, (1, 0, 5, 7))
     free = {"ex_rd": 9, "ex_ld": 1}
+    empty: dict[str, int] = {}
     cases = (
-        ({}, (1, 1, 1)),
+        (empty, (1, 1, 1)),
         (free, (1, 1, 1)),
         ({"ex_rd": 5, "ex_ld": 1}, (0, 0, 0)),
         ({"ex_rd": 7, "ex_ld": 1}, (0, 0, 0)),

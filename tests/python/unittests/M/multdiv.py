@@ -7,11 +7,14 @@ fica afirmada enquanto o stall está alto e por um ciclo em que o stall
 já caiu, e a próxima instrução a substitui na borda seguinte.
 """
 
+from collections.abc import Sequence
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
+from tests.python.unittests.dut import Dut
 
 FIRST_DIV_FUNCT3 = 4
 SIGNED_DIV_FUNCT3 = (4, 6)
@@ -25,14 +28,14 @@ OPS = ("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu")
 EDGES = (0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF)
 
 
-def _signed(value):
+def _signed(value: int) -> int:
     return value - (1 << 32) if value >> 31 else value
 
 
 MULTIPLY_OPS = ("mul", "mulh", "mulhsu", "mulhu")
 
 
-def _multiply(op, a, b):
+def _multiply(op: str, a: int, b: int) -> int:
     """Devolve o resultado da multiplicação, em 32 bits."""
     sa, sb = _signed(a), _signed(b)
     product = {
@@ -44,7 +47,7 @@ def _multiply(op, a, b):
     return product & MASK
 
 
-def _divide(op, a, b):
+def _divide(op: str, a: int, b: int) -> int:
     """Devolve o resultado da divisão, em 32 bits."""
     if b == 0:
         return MASK if op in ("div", "divu") else a
@@ -53,7 +56,7 @@ def _divide(op, a, b):
     return _divide_signed(op, _signed(a), _signed(b))
 
 
-def _divide_signed(op, sa, sb):
+def _divide_signed(op: str, sa: int, sb: int) -> int:
     """Devolve a divisão com sinal por um divisor não nulo."""
     if sa == -(1 << 31) and sb == -1:
         return 0x80000000 if op == "div" else 0
@@ -63,7 +66,7 @@ def _divide_signed(op, sa, sb):
     return (quotient if op == "div" else sa - quotient * sb) & MASK
 
 
-def model(funct3, a, b):
+def model(funct3: int, a: int, b: int) -> int:
     """Calcula o resultado RV32M da operação, como padrão de 32 bits.
 
     Parameters
@@ -89,7 +92,7 @@ def model(funct3, a, b):
 RECORD: list[tuple[int, int, int] | None] = [None]
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     RECORD[0] = None
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
@@ -105,7 +108,7 @@ async def _reset(dut):
     await Timer(1, unit="ns")
 
 
-async def execute(dut, funct3, a, b):
+async def execute(dut: Dut, funct3: int, a: int, b: int) -> tuple[int, int]:
     """Apresenta uma instrução no EX até o stall cair.
 
     Na volta, a instrução ainda está no EX no ciclo em que o stall
@@ -114,7 +117,7 @@ async def execute(dut, funct3, a, b):
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     funct3 : int
         Campo funct3 da operação.
@@ -146,14 +149,14 @@ async def execute(dut, funct3, a, b):
     return int(dut.o_result.value), stalled
 
 
-async def retire(dut, gap):
+async def retire(dut: Dut, gap: int) -> None:
     """Passa à borda que move a instrução adiante.
 
     Depois dela seguem gap ciclos de bolha.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     gap : int
         Número de ciclos de bolha após a borda.
@@ -166,7 +169,9 @@ async def retire(dut, gap):
     await Timer(1, unit="ns")
 
 
-async def _check(dut, funct3, pairs, gap):
+async def _check(
+    dut: Dut, funct3: int, pairs: Sequence[tuple[int, int]], gap: int
+) -> None:
     for a, b in pairs:
         got, _ = await execute(dut, funct3, a, b)
         want = model(funct3, a, b)
@@ -180,7 +185,7 @@ async def _check(dut, funct3, pairs, gap):
 
 
 @cocotb.test()
-async def test_every_operation_on_edge_operands(dut):
+async def test_every_operation_on_edge_operands(dut: Dut) -> None:
     """Verifica toda operação em operandos de borda.
 
     As oito operações em todo par de operandos de borda, com uma bolha
@@ -194,7 +199,7 @@ async def test_every_operation_on_edge_operands(dut):
 
 
 @cocotb.test()
-async def test_back_to_back(dut):
+async def test_back_to_back(dut: Dut) -> None:
     """Verifica instruções consecutivas.
 
     A próxima instrução começa na borda seguinte à anterior, sem
@@ -210,7 +215,7 @@ async def test_back_to_back(dut):
 
 
 @cocotb.test()
-async def test_stall_length(dut):
+async def test_stall_length(dut: Dut) -> None:
     """Verifica a duração do stall.
 
     O stall dura 4 ciclos numa multiplicação (3 ciclos do multiplicador
@@ -229,7 +234,9 @@ async def test_stall_length(dut):
 
 
 @cocotb.test()
-async def test_no_stall_without_a_valid_m_instruction(dut):
+async def test_no_stall_without_a_valid_m_instruction(
+    dut: Dut,
+) -> None:
     """Verifica que uma bolha ou instrução não M nunca gera stall."""
     await _reset(dut)
     for valid, is_muldiv in ((0, 1), (1, 0), (0, 0)):
@@ -244,7 +251,7 @@ async def test_no_stall_without_a_valid_m_instruction(dut):
 FUSED_STALL = 3
 
 
-def is_mult(funct3):
+def is_mult(funct3: int) -> bool:
     """Indica se o funct3 é de uma multiplicação.
 
     Parameters
@@ -260,7 +267,7 @@ def is_mult(funct3):
     return funct3 < FIRST_DIV_FUNCT3
 
 
-def full_stall(funct3, a, b):
+def full_stall(funct3: int, a: int, b: int) -> int:
     """Calcula o stall de uma operação executada por inteiro.
 
     Uma divisão por zero ou um overflow é curto.
@@ -287,7 +294,9 @@ def full_stall(funct3, a, b):
     return 4 if special else 37
 
 
-def fuses(record, funct3, a, b):
+def fuses(
+    record: tuple[int, int, int] | None, funct3: int, a: int, b: int
+) -> bool:
     """Modela a regra de fusão.
 
     Fundem-se os mesmos valores, da mesma família, em outra operação.
@@ -318,12 +327,14 @@ def fuses(record, funct3, a, b):
     return is_mult(funct3) or (funct3 & 1) == (rf & 1)
 
 
-async def run_sequence(dut, ops, gap):
+async def run_sequence(
+    dut: Dut, ops: list[tuple[int, int, int]], gap: int
+) -> int:
     """Executa (funct3, a, b) em ordem, conferindo valor e stall.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     ops : list[tuple[int, int, int]]
         Operações (funct3, a, b) a executar.
@@ -391,7 +402,7 @@ VALUES = (
 
 
 @cocotb.test()
-async def test_every_recommended_pair_fuses(dut):
+async def test_every_recommended_pair_fuses(dut: Dut) -> None:
     """Verifica que todo par recomendado funde.
 
     Cada par de uma família, nas duas ordens, roda uma vez: o segundo
@@ -414,7 +425,7 @@ async def test_every_recommended_pair_fuses(dut):
 
 
 @cocotb.test()
-async def test_what_does_not_fuse(dut):
+async def test_what_does_not_fuse(dut: Dut) -> None:
     """Verifica o que não funde.
 
     A repetição da mesma operação, outros valores, outra família ou
@@ -442,7 +453,9 @@ async def test_what_does_not_fuse(dut):
 
 
 @cocotb.test()
-async def test_another_operation_in_between_breaks_the_pair(dut):
+async def test_another_operation_in_between_breaks_the_pair(
+    dut: Dut,
+) -> None:
     """Verifica que outra operação no meio quebra o par.
 
     O registro guarda só a última operação: DIV, MUL, REM com os mesmos
@@ -456,7 +469,7 @@ async def test_another_operation_in_between_breaks_the_pair(dut):
 
 
 @cocotb.test()
-async def test_fused_operation_keeps_the_record(dut):
+async def test_fused_operation_keeps_the_record(dut: Dut) -> None:
     """Verifica que a operação fundida mantém o registro.
 
     Depois de um par fundido o registro ainda guarda a primeira
@@ -472,7 +485,7 @@ async def test_fused_operation_keeps_the_record(dut):
 
 
 @cocotb.test()
-async def test_random_sequences_repeat_values(dut):
+async def test_random_sequences_repeat_values(dut: Dut) -> None:
     """Verifica sequências aleatórias que repetem valores.
 
     Operações aleatórias sobre poucos valores repetidos batem com o
@@ -486,7 +499,7 @@ async def test_random_sequences_repeat_values(dut):
     ]
     fused = 0
     for _ in range(100):
-        ops = []
+        ops: list[tuple[int, int, int]] = []
         for _ in range(8):
             a, b = rng.choice(pool)
             ops.append((rng.randrange(8), a, b))

@@ -31,6 +31,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zimop.zimop_decode import mop_r, mop_rr
 
 HANDLER_WORD = 256
@@ -45,7 +46,7 @@ ENCODINGS = 40
 MOP_R_COUNT = 32
 
 
-def _case(i):
+def _case(i: int) -> tuple[int, int]:
     """Devolva rd e rs1 da i-ésima codificação.
 
     Parameters
@@ -67,7 +68,7 @@ def _case(i):
     return rd, rs1
 
 
-def _prologue():
+def _prologue() -> list[int]:
     """Devolva a preparação: vetor de trap, fonte e ponteiro da RAM.
 
     Returns
@@ -85,7 +86,7 @@ def _prologue():
     ]
 
 
-def _encoding(i):
+def _encoding(i: int) -> list[int]:
     """Devolva as instruções que executam a i-ésima codificação.
 
     Parameters
@@ -99,7 +100,7 @@ def _encoding(i):
         Palavras das instruções.
     """
     rd, rs1 = _case(i)
-    code = []
+    code: list[int] = []
     if rd:
         code.append(addi(rd, 0, DIRTY))
         if rs1 == rd:
@@ -115,7 +116,7 @@ def _encoding(i):
     return [*code, sw(probe, 7, RESULT_BASE + 4 * i)]
 
 
-def _handler():
+def _handler() -> list[int]:
     """Devolva o handler: conta a exceção e pula a palavra.
 
     Returns
@@ -132,7 +133,7 @@ def _handler():
     ]
 
 
-def build():
+def build() -> list[int]:
     """Monte o programa que executa as 40 codificações.
 
     Returns
@@ -155,7 +156,9 @@ def build():
 
 
 @cocotb.test()
-async def test_zimop_writes_zero_without_trapping(dut):
+async def test_zimop_writes_zero_without_trapping(
+    dut: Dut,
+) -> None:
     """Verifica que o Zimop escreve zero sem gerar trap.
 
     Todo destino lê zero, x0 continua zero e encaminha zero, e a

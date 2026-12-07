@@ -11,6 +11,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 LW, LH, LHU, LB, LBU = range(5)
 MASK_NONE, MASK_HALF_LOW, MASK_HALF_HIGH, MASK_WORD = 0, 0b0011, 0b1100, 0xF
@@ -34,7 +35,7 @@ IDLE = {
 }
 
 
-def load_crosses(op, offset):
+def load_crosses(op: int, offset: int) -> bool:
     """Diga se o load cruza a palavra.
 
     Parameters
@@ -54,7 +55,7 @@ def load_crosses(op, offset):
     )
 
 
-def store_crosses(mask, offset):
+def store_crosses(mask: int, offset: int) -> bool:
     """Diga se o store cruza a palavra.
 
     Parameters
@@ -74,7 +75,9 @@ def store_crosses(mask, offset):
     )
 
 
-def store_beats(values):
+def store_beats(
+    values: dict[str, int],
+) -> tuple[tuple[int, int], tuple[int, int]]:
     """Devolva (dado, máscara) das duas passagens de um store.
 
     Parameters
@@ -99,24 +102,24 @@ def store_beats(values):
     )
 
 
-async def start(dut):
+async def start(dut: Dut) -> None:
     """Ligue o clock e aplique reset com as entradas ociosas.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await reset(dut)
 
 
-async def reset(dut):
+async def reset(dut: Dut) -> None:
     """Aplique reset por dois ciclos.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     """
     apply(dut, IDLE)
@@ -127,12 +130,12 @@ async def reset(dut):
     dut.i_rst.value = 0
 
 
-def apply(dut, values):
+def apply(dut: Dut, values: dict[str, int]) -> None:
     """Aplique as entradas, completando o que falta com IDLE.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     values : dict[str, int]
         Entradas a aplicar, indexadas pelo nome sem o prefixo i_.
@@ -141,12 +144,12 @@ def apply(dut, values):
         getattr(dut, f"i_{name}").value = value
 
 
-async def cycle(dut, values):
+async def cycle(dut: Dut, values: dict[str, int]) -> dict[str, int]:
     """Aplique um ciclo e devolva as saídas antes da borda.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     values : dict[str, int]
         Entradas a aplicar neste ciclo.
@@ -168,7 +171,7 @@ async def cycle(dut, values):
 
 
 @cocotb.test()
-async def test_aligned_never_crosses(dut):
+async def test_aligned_never_crosses(dut: Dut) -> None:
     """Acessos que não cruzam, ou sem validade, não retêm o pipeline."""
     await start(dut)
     for op in range(5):
@@ -187,7 +190,7 @@ async def test_aligned_never_crosses(dut):
 
 
 @cocotb.test()
-async def test_load_cross_two_passes(dut):
+async def test_load_cross_two_passes(dut: Dut) -> None:
     """O load que cruza retém a primeira passagem e libera a segunda."""
     await start(dut)
     for op in (LW, LH, LHU):
@@ -210,7 +213,7 @@ async def test_load_cross_two_passes(dut):
 
 
 @cocotb.test()
-async def test_waits_for_advance_and_ready(dut):
+async def test_waits_for_advance_and_ready(dut: Dut) -> None:
     """A primeira passagem espera o avanço e, na SDRAM, o pronto."""
     await start(dut)
     for region, wait in ((RAM_ADDR, "advance"), (SDRAM_ADDR, "ready")):
@@ -228,7 +231,7 @@ async def test_waits_for_advance_and_ready(dut):
 
 
 @cocotb.test()
-async def test_second_pass_holds_until_base_run(dut):
+async def test_second_pass_holds_until_base_run(dut: Dut) -> None:
     """A segunda passagem dura até o pipeline avançar."""
     await start(dut)
     values = {"re": 1, "addr": RAM_ADDR + 2}
@@ -242,7 +245,7 @@ async def test_second_pass_holds_until_base_run(dut):
 
 
 @cocotb.test()
-async def test_store_data_and_mask(dut):
+async def test_store_data_and_mask(dut: Dut) -> None:
     """O store reparte dado e máscara entre as duas passagens."""
     await start(dut)
     for mask in (MASK_WORD, MASK_HALF_HIGH):

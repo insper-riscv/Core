@@ -8,6 +8,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 # Posição de cada casamento no vetor (FWD_MATCH_* de fwd_consts).
 EXMEM, MEMWB, WB2 = 0, 1, 2
@@ -37,7 +38,13 @@ def expected(rs: int, ahead: list[tuple[int, int]]) -> int:
     return bits
 
 
-async def apply(dut, sources, ex, mem, wb):
+async def apply(
+    dut: Dut,
+    sources: tuple[int, int],
+    ex: tuple[int, int],
+    mem: tuple[int, int],
+    wb: tuple[int, int],
+) -> None:
     """Aplica as entradas e espera a propagação.
 
     Parameters
@@ -62,7 +69,13 @@ async def apply(dut, sources, ex, mem, wb):
     await Timer(1, unit="ns")
 
 
-async def check(dut, sources, ex, mem, wb):
+async def check(
+    dut: Dut,
+    sources: tuple[int, int],
+    ex: tuple[int, int],
+    mem: tuple[int, int],
+    wb: tuple[int, int],
+) -> None:
     """Aplica as entradas e compara as duas saídas com o modelo.
 
     Parameters
@@ -106,7 +119,9 @@ async def check(dut, sources, ex, mem, wb):
 
 
 @cocotb.test()
-async def test_every_register_matches_each_position(dut):
+async def test_every_register_matches_each_position(
+    dut: Dut,
+) -> None:
     """Verifica every register matches each position.
 
     Cada registrador x1 a x31 casa com a posição que o escreve, e só com
@@ -121,7 +136,7 @@ async def test_every_register_matches_each_position(dut):
 
 
 @cocotb.test()
-async def test_x0_never_matches(dut):
+async def test_x0_never_matches(dut: Dut) -> None:
     """Verifica x0 never matches.
 
     Um destino x0 não casa, mesmo escrevendo e com o operando também em
@@ -133,7 +148,7 @@ async def test_x0_never_matches(dut):
 
 
 @cocotb.test()
-async def test_no_write_never_matches(dut):
+async def test_no_write_never_matches(dut: Dut) -> None:
     """Verifica no write never matches.
 
     Sem habilitação de escrita não há casamento, mesmo com o registrador
@@ -144,7 +159,7 @@ async def test_no_write_never_matches(dut):
 
 
 @cocotb.test()
-async def test_all_positions_can_match_together(dut):
+async def test_all_positions_can_match_together(dut: Dut) -> None:
     """Os três destinos iguais ao operando acendem os três bits."""
     await check(dut, (9, 4), (9, 1), (9, 1), (9, 1))
     check_equal(int(dut.o_match_rs1.value), 0b111)
@@ -152,7 +167,7 @@ async def test_all_positions_can_match_together(dut):
 
 
 @cocotb.test()
-async def test_random_against_the_model(dut):
+async def test_random_against_the_model(dut: Dut) -> None:
     """Verifica random against the model.
 
     Combinações aleatórias, com poucos registradores para forçar

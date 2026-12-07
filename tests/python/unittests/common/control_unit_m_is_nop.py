@@ -11,6 +11,7 @@ from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.common.control_unit import build_instruction
+from tests.python.unittests.dut import Dut
 
 OP_R = 0b0110011
 CONTROL_OUTPUTS = (
@@ -29,7 +30,7 @@ CONTROL_OUTPUTS = (
 
 
 @cocotb.test()
-async def test_m_instructions_are_nops(dut):
+async def test_m_instructions_are_nops(dut: Dut) -> None:
     """Verifica que as instruções M são NOPs.
 
     Todo funct3 com funct7 = 0000001 deixa as saídas de controle em
@@ -46,7 +47,7 @@ async def test_m_instructions_are_nops(dut):
 
 
 @cocotb.test()
-async def test_base_r_type_still_decodes(dut):
+async def test_base_r_type_still_decodes(dut: Dut) -> None:
     """Verifica que o tipo R base ainda decodifica.
 
     Add e sub (funct7 = 0000000 / 0100000) ainda escrevem um

@@ -17,16 +17,17 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _b,
-    _i,
-    _r,
-    _s,
     add,
     addi,
+    b_type,
+    i_type,
     jal_self,
     lui,
+    r_type,
+    s_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOG_BASE = RAM_BASE + 0x100
 HANDLER_WORD = 64
@@ -37,7 +38,7 @@ MRET = 0x30200073
 NOP = addi(0, 0, 0)
 
 
-def csrrw(rd, csr, rs1):
+def csrrw(rd: int, csr: int, rs1: int) -> int:
     """Monta csrrw.
 
     Parameters
@@ -57,7 +58,7 @@ def csrrw(rd, csr, rs1):
     return (csr << 20) | (rs1 << 15) | (1 << 12) | (rd << 7) | SYSTEM
 
 
-def csrrs(rd, csr, rs1):
+def csrrs(rd: int, csr: int, rs1: int) -> int:
     """Monta csrrs.
 
     Parameters
@@ -82,21 +83,21 @@ ILLEGAL = [
     addi(1, 16, 1),  # rs1 = x16
     add(1, 2, 31),  # rs2 = x31
     add(20, 2, 3),  # rd = x20
-    _s(0b010, 2, 17, 0),  # sw com rs2 = x17
-    _s(0b010, 18, 2, 0),  # sw com rs1 = x18
-    _i(0x03, 1, 0b010, 19, 0),  # lw com rs1 = x19
-    _b(0b000, 16, 2, 8),  # beq com rs1 = x16
+    s_type(0b010, 2, 17, 0),  # sw com rs2 = x17
+    s_type(0b010, 18, 2, 0),  # sw com rs1 = x18
+    i_type(0x03, 1, 0b010, 19, 0),  # lw com rs1 = x19
+    b_type(0b000, 16, 2, 8),  # beq com rs1 = x16
     lui(31, 1),  # rd = x31
 ]
 LEGAL = [
     addi(15, 0, 3),  # o último registrador do RV32E
     add(14, 15, 15),
-    _r(13, 0b000, 15, 14, 0x00),
+    r_type(13, 0b000, 15, 14, 0x00),
     csrrs(12, MCAUSE, 0),
 ]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa de teste, com o tratador de trap.
 
     Returns
@@ -141,7 +142,7 @@ def build():
 
 
 @cocotb.test()
-async def test_registers_above_x15_trap(dut):
+async def test_registers_above_x15_trap(dut: Dut) -> None:
     """Verifica que registradores acima de x15 geram trap.
 
     Todo uso de x16 a x31 gera trap uma vez com causa 2 e retoma depois
@@ -167,7 +168,7 @@ async def test_registers_above_x15_trap(dut):
 
 
 @cocotb.test()
-async def test_misa_announces_the_e_base(dut):
+async def test_misa_announces_the_e_base(dut: Dut) -> None:
     """Verifica que misa anuncia a base E.
 
     O bit E está ligado, o bit I desligado (o bit E é o complemento do

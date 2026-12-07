@@ -18,6 +18,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 FUNCT3_HALF = (0b001, 0b101)
 FUNCT3_WORD = 0b010
@@ -66,7 +67,7 @@ class Map(NamedTuple):
     bus_mem: tuple[tuple[int, int], ...] = ()
 
 
-def is_unaligned(address, funct3, controls):
+def is_unaligned(address: int, funct3: int, controls: tuple[int, int]) -> bool:
     """Diz se o load ou store é desalinhado.
 
     Parameters
@@ -96,7 +97,7 @@ def is_unaligned(address, funct3, controls):
     )
 
 
-def is_executed(address, funct3, memory):
+def is_executed(address: int, funct3: int, memory: Map) -> bool:
     """Diz se o hardware executa o acesso desalinhado.
 
     Parameters
@@ -123,7 +124,9 @@ def is_executed(address, funct3, memory):
     return address >= memory.main_base and (in_word or (not last and crossing))
 
 
-def expected_ok(address, funct3, controls, memory):
+def expected_ok(
+    address: int, funct3: int, controls: tuple[int, int], memory: Map
+) -> int:
     """Modela a decisão de endereço de um load ou store em MEM.
 
     Parameters
@@ -149,12 +152,12 @@ def expected_ok(address, funct3, controls, memory):
     return int(not (misaligned or refused))
 
 
-def registered_ok(dut):
+def registered_ok(dut: Dut) -> int:
     """Compõe a exceção de endereço dos bits registrados e da região.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
 
     Returns
@@ -170,7 +173,7 @@ def registered_ok(dut):
     return int(not (at_last or outside or read_only))
 
 
-def expected_bus_mem(address, memory):
+def expected_bus_mem(address: int, memory: Map) -> int:
     """Modela a classificação de memória do barramento.
 
     Parameters
@@ -189,12 +192,14 @@ def expected_bus_mem(address, memory):
     return int(any(low <= address < high for low, high in memory.bus_mem))
 
 
-async def apply(dut, address, funct3, controls):
+async def apply(
+    dut: Dut, address: int, funct3: int, controls: tuple[int, int]
+) -> None:
     """Aplica um acesso e espera o registrador capturá-lo.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     address : int
         Endereço do acesso.
@@ -210,12 +215,12 @@ async def apply(dut, address, funct3, controls):
     await Timer(1, unit="ns")
 
 
-async def check_map(dut, memory):
+async def check_map(dut: Dut, memory: Map) -> None:
     """Confere os bits registrados contra o modelo do trap_unit.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     memory : Map
         Mapa de memória do teste.
@@ -252,6 +257,8 @@ async def check_map(dut, memory):
 
 
 @cocotb.test()
-async def test_address_exception_matches_the_trap_unit(dut):
+async def test_address_exception_matches_the_trap_unit(
+    dut: Dut,
+) -> None:
     """Confere a exceção de endereço com a FLASH pela porta direta."""
     await check_map(dut, Map(0x1800, 0x1800, LAST_WORDS, WORDS))

@@ -46,6 +46,7 @@ from tests.python.unittests.cores.irq_common import (
     read_log,
 )
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, sw
+from tests.python.unittests.dut import Dut
 
 TABLE = 0x1000
 HANDLERS = 0x1100
@@ -56,7 +57,7 @@ GROUPS = (emit_inc, emit_ecall, emit_mul, emit_inc)
 IRQ_ORDER = [11, 3, 7]
 
 
-def irq_handler(ident, ack):
+def irq_handler(ident: int, ack: int) -> list[int]:
     """Monta a entrada de interrupção: registra, reconhece e retorna.
 
     Parameters
@@ -83,7 +84,7 @@ def irq_handler(ident, ack):
     ]
 
 
-def exception_handler():
+def exception_handler() -> list[int]:
     """Monta a entrada de exceção: registra, pula a instrução e retorna.
 
     Returns
@@ -104,7 +105,7 @@ def exception_handler():
     ]
 
 
-def bad_handler():
+def bad_handler() -> list[int]:
     """Monta a entrada que nenhum trap deve alcançar.
 
     Returns
@@ -123,7 +124,7 @@ def bad_handler():
     ]
 
 
-def build(seed, groups=90):
+def build(seed: int, groups: int = 90) -> Program:
     """Monta o programa de teste.
 
     Parameters
@@ -164,7 +165,7 @@ def build(seed, groups=90):
     return prog
 
 
-def memory_image(prog):
+def memory_image(prog: Program) -> dict[int, int]:
     """Monta a imagem de memória: programa, vetores e tratadores.
 
     Parameters
@@ -179,10 +180,11 @@ def memory_image(prog):
     """
     imem = {4 * i: word for i, word in enumerate(prog.words)}
     entries: dict[int | str, list[int]] = {0: exception_handler()}
-    entries.update({c: irq_handler(c, ACK_OFFSET[c]) for c in SLOTS})
+    for c in SLOTS:
+        entries[c] = irq_handler(c, ACK_OFFSET[c])
     entries["bad"] = bad_handler()
     address = HANDLERS
-    target = {}
+    target: dict[int | str, int] = {}
     for key, words in entries.items():
         target[key] = address
         imem.update({address + 4 * i: w for i, w in enumerate(words)})
@@ -194,7 +196,7 @@ def memory_image(prog):
 
 
 @cocotb.test()
-async def test_vectored_entry_points(dut):
+async def test_vectored_entry_points(dut: Dut) -> None:
     """Verifica BASE + 4 x causa nas interrupções, BASE nas exceções."""
     prog = build(0xABCD)
     lines = Lines((SOFTWARE, TIMER, EXTERNAL), (4, 11, 2, 19, 7, 0), masked=())

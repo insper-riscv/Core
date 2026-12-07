@@ -9,6 +9,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal, check_true
+from tests.python.unittests.dut import Dut
 
 RW, RS, RC = 0b001, 0b010, 0b011
 MASK32 = 0xFFFFFFFF
@@ -21,7 +22,7 @@ HPMCOUNTER = {n: 0xC00 + n for n in (3, 4, 5, 6)}
 HPMCOUNTERH = {n: 0xC80 + n for n in (3, 4, 5, 6)}
 
 
-async def reset(dut):
+async def reset(dut: Dut) -> None:
     """Inicia o relógio e aplica um reset.
 
     Parameters
@@ -47,7 +48,9 @@ async def reset(dut):
     dut.i_rst.value = 0
 
 
-def _drive(dut, addr, op, wdata, src_zero):
+def _drive(
+    dut: Dut, addr: int, op: int, wdata: int, src_zero: int | None
+) -> None:
     """Apresenta uma instrução CSR nas entradas.
 
     Parameters
@@ -69,7 +72,7 @@ def _drive(dut, addr, op, wdata, src_zero):
     dut.i_src_zero.value = int(wdata == 0) if src_zero is None else src_zero
 
 
-async def _step(dut, commit):
+async def _step(dut: Dut, commit: int) -> tuple[int, int]:
     """Dá o clock na instrução apresentada e devolve (antigo, ilegal).
 
     O par é o que o núcleo mostra antes de a escrita valer.
@@ -95,7 +98,9 @@ async def _step(dut, commit):
     return seen
 
 
-async def access(dut, addr, op, wdata=0, src_zero=None):
+async def access(
+    dut: Dut, addr: int, op: int, wdata: int = 0, src_zero: int | None = None
+) -> tuple[int, int]:
     """Executa uma instrução CSR, efetivada.
 
     Parameters
@@ -120,7 +125,7 @@ async def access(dut, addr, op, wdata=0, src_zero=None):
     return await _step(dut, 1)
 
 
-async def read(dut, addr):
+async def read(dut: Dut, addr: int) -> int:
     """Lê um CSR sem alterá-lo.
 
     Parameters
@@ -138,7 +143,7 @@ async def read(dut, addr):
     return (await access(dut, addr, RS, 0))[0]
 
 
-async def write(dut, addr, value):
+async def write(dut: Dut, addr: int, value: int) -> tuple[int, int]:
     """Escreve um valor num CSR.
 
     Parameters
@@ -158,7 +163,7 @@ async def write(dut, addr, value):
     return await access(dut, addr, RW, value, src_zero=0)
 
 
-async def pulses(dut, code, count):
+async def pulses(dut: Dut, code: int, count: int) -> None:
     """Levanta o evento `code` por `count` clocks consecutivos.
 
     Parameters
@@ -178,7 +183,7 @@ async def pulses(dut, code, count):
 
 
 @cocotb.test()
-async def test_a_counter_counts_only_its_event(dut):
+async def test_a_counter_counts_only_its_event(dut: Dut) -> None:
     """Verifica que um contador conta só o seu evento."""
     await reset(dut)
     await write(dut, MHPMEVENT[3], 3)
@@ -191,7 +196,9 @@ async def test_a_counter_counts_only_its_event(dut):
 
 
 @cocotb.test()
-async def test_code_zero_and_codes_outside_the_table_count_nothing(dut):
+async def test_code_zero_and_codes_outside_the_table_count_nothing(
+    dut: Dut,
+) -> None:
     """Verifica que o código zero e os fora da tabela não contam."""
     await reset(dut)
     await write(dut, MHPMEVENT[3], 0)
@@ -209,7 +216,9 @@ async def test_code_zero_and_codes_outside_the_table_count_nothing(dut):
 
 
 @cocotb.test()
-async def test_the_event_selector_keeps_four_bits(dut):
+async def test_the_event_selector_keeps_four_bits(
+    dut: Dut,
+) -> None:
     """Verifica que o seletor de evento guarda quatro bits."""
     await reset(dut)
     check_equal(await read(dut, MHPMEVENT[5]), 0)
@@ -218,7 +227,9 @@ async def test_the_event_selector_keeps_four_bits(dut):
 
 
 @cocotb.test()
-async def test_the_mirrors_follow_and_are_read_only(dut):
+async def test_the_mirrors_follow_and_are_read_only(
+    dut: Dut,
+) -> None:
     """Verifica que os espelhos acompanham e são só de leitura."""
     await reset(dut)
     await write(dut, MHPMEVENT[6], 1)
@@ -242,7 +253,9 @@ async def test_the_mirrors_follow_and_are_read_only(dut):
 
 
 @cocotb.test()
-async def test_the_counter_is_writable_and_carries_into_the_high_half(dut):
+async def test_the_counter_is_writable_and_carries_into_the_high_half(
+    dut: Dut,
+) -> None:
     """Verifica contador gravável com vai-um para a metade alta."""
     await reset(dut)
     await write(dut, MHPMEVENT[3], 2)
@@ -257,7 +270,9 @@ async def test_the_counter_is_writable_and_carries_into_the_high_half(dut):
 
 
 @cocotb.test()
-async def test_indices_past_the_real_counters_read_zero(dut):
+async def test_indices_past_the_real_counters_read_zero(
+    dut: Dut,
+) -> None:
     """Verifica que índices além dos contadores reais leem zero.
 
     Os 29 endereços existem, então um índice além dos quatro contadores
@@ -279,7 +294,9 @@ async def test_indices_past_the_real_counters_read_zero(dut):
 
 
 @cocotb.test()
-async def test_addresses_the_chapter_does_not_define_are_illegal(dut):
+async def test_addresses_the_chapter_does_not_define_are_illegal(
+    dut: Dut,
+) -> None:
     """Verifica que endereços não definidos são ilegais."""
     await reset(dut)
     for addr in (0x321, 0x322, 0xB01, 0xB81, 0x3A0, 0x345):
@@ -287,7 +304,9 @@ async def test_addresses_the_chapter_does_not_define_are_illegal(dut):
 
 
 @cocotb.test()
-async def test_mcountinhibit_stops_one_counter_and_only_that_one(dut):
+async def test_mcountinhibit_stops_one_counter_and_only_that_one(
+    dut: Dut,
+) -> None:
     """Verifica que mcountinhibit para um contador e só ele."""
     await reset(dut)
     await write(dut, MHPMEVENT[3], 3)
@@ -305,7 +324,9 @@ async def test_mcountinhibit_stops_one_counter_and_only_that_one(dut):
 
 
 @cocotb.test()
-async def test_mcountinhibit_stops_mcycle_and_minstret(dut):
+async def test_mcountinhibit_stops_mcycle_and_minstret(
+    dut: Dut,
+) -> None:
     """Verifica que mcountinhibit para mcycle e minstret."""
     await reset(dut)
     await write(dut, MCOUNTINHIBIT, (1 << 0) | (1 << 2))
@@ -329,8 +350,8 @@ async def test_mcountinhibit_stops_mcycle_and_minstret(dut):
 
 @cocotb.test()
 async def test_mcountinhibit_reserved_bits_read_zero_and_counter_writable(
-    dut,
-):
+    dut: Dut,
+) -> None:
     """Verifica mcountinhibit com reservados e contador gravável.
 
     Os bits reservados leem zero e o contador continua gravável.
@@ -348,7 +369,9 @@ async def test_mcountinhibit_reserved_bits_read_zero_and_counter_writable(
 
 
 @cocotb.test()
-async def test_a_trap_does_not_change_the_counters(dut):
+async def test_a_trap_does_not_change_the_counters(
+    dut: Dut,
+) -> None:
     """Verifica que uma exceção não altera os contadores."""
     await reset(dut)
     await write(dut, MHPMEVENT[3], 3)

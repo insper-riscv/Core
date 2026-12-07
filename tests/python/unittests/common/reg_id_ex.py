@@ -6,6 +6,7 @@ from tests.python.unittests.common.stage_register import (
     StageRegister,
     check_stage_register,
 )
+from tests.python.unittests.dut import Dut
 
 FIELDS = {
     "valid": 1,
@@ -37,14 +38,17 @@ FIELDS = {
 }
 
 # Campos de dados, que flush e reset não limpam.
-KEEP = dict.fromkeys(("pc", "pc4", "rs1_val", "rs2_val", "imm"), 0xFFFFFFFF)
-KEEP |= {"fwd_rs1": 0xFF, "fwd_rs2": 0xFF}
+KEEP: dict[str, int] = {
+    **dict.fromkeys(("pc", "pc4", "rs1_val", "rs2_val", "imm"), 0xFFFFFFFF),
+    "fwd_rs1": 0xFF,
+    "fwd_rs2": 0xFF,
+}
 
 # Cópias do seletor de adiantamento (FWD_COPIES de fwd_consts).
 COPIES = 4
 
 
-def replicate(code):
+def replicate(code: int) -> int:
     """Repete o código do seletor em cada cópia (bits 2i+1:2i).
 
     Parameters
@@ -60,7 +64,7 @@ def replicate(code):
     return sum(code << (2 * copy) for copy in range(COPIES))
 
 
-def derived(values):
+def derived(values: dict[str, int]) -> dict[str, int]:
     """Devolve os seletores replicados e o bit ld do load.
 
     Parameters
@@ -81,6 +85,6 @@ def derived(values):
 
 
 @cocotb.test()
-async def test_stage_register(dut):
+async def test_stage_register(dut: Dut) -> None:
     """Verifica o contrato do registrador ID/EX."""
     await check_stage_register(StageRegister(dut, FIELDS, derived, KEEP))

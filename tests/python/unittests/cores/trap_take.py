@@ -28,6 +28,7 @@ from tests.python.unittests.cores.illegal_instruction import (
 )
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
+from tests.python.unittests.dut import Dut
 
 ECALL = 0x00000073
 EBREAK = 0x00100073
@@ -37,7 +38,7 @@ MIN_TRAP_CYCLE = 4
 TRAPPING = [ECALL, EBREAK, UNDEFINED, lw(24, 16, 2)]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa com as quatro instruções que geram exceção.
 
     Returns
@@ -73,7 +74,7 @@ def build():
 
 
 @cocotb.test()
-async def test_trap_take_is_a_one_cycle_pulse(dut):
+async def test_trap_take_is_a_one_cycle_pulse(dut: Dut) -> None:
     """Verifica que trap_take é um pulso de um ciclo.
 
     Quatro exceções dão quatro pulsos, nunca dois seguidos, e o_trap
@@ -81,7 +82,7 @@ async def test_trap_take_is_a_one_cycle_pulse(dut):
     """
     state = {"pulses": 0, "last": 0, "cycle": 0}
 
-    def watch(dut):
+    def watch(dut: Dut) -> None:
         """Confere o ciclo atual e conta os pulsos de o_trap_take.
 
         Parameters

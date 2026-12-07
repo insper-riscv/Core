@@ -27,12 +27,13 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 MULDIV_FUNCT7 = 0x01
 MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU = range(8)
@@ -50,7 +51,7 @@ RESULT_WORD = {MUL: 2, MULH: 3, MULHSU: 4, MULHU: 5}
 UNTOUCHED = 0x55
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa de teste.
 
     Returns
@@ -71,10 +72,10 @@ def build():
         addi(10, 0, 0),
     ]
     for funct3 in DIVISIONS:
-        program += [_r(9, funct3, 2, 3, MULDIV_FUNCT7), addi(10, 10, 1)]
+        program += [r_type(9, funct3, 2, 3, MULDIV_FUNCT7), addi(10, 10, 1)]
     for funct3 in PRODUCTS:
         program += [
-            _r(4, funct3, 2, 3, MULDIV_FUNCT7),
+            r_type(4, funct3, 2, 3, MULDIV_FUNCT7),
             sw(4, 7, 4 * RESULT_WORD[funct3]),
         ]
     program += [
@@ -99,7 +100,9 @@ def build():
 
 
 @cocotb.test()
-async def test_zmmul_multiplies_and_traps_on_division(dut):
+async def test_zmmul_multiplies_and_traps_on_division(
+    dut: Dut,
+) -> None:
     """Verifica que o Zmmul multiplica e gera trap na divisão.
 
     Os produtos são exatos; cada divisão gera trap uma vez com causa 2

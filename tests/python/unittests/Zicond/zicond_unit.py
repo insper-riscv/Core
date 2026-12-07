@@ -8,6 +8,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal, pseudo_random
+from tests.python.unittests.dut import Dut
 
 ALU_CZERO_EQZ = 0b01100
 ALU_CZERO_NEZ = 0b01110
@@ -20,12 +21,12 @@ OTHER_OPS = (
 )  # fmt: skip
 
 
-async def _run(dut, op, rs1, rs2):
+async def _run(dut: Dut, op: int, rs1: int, rs2: int) -> tuple[int, int]:
     """Aplica os operandos e devolve (ativa, resultado).
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     op : int
         Código de operação da ULA.
@@ -46,7 +47,7 @@ async def _run(dut, op, rs1, rs2):
     return int(dut.o_active.value), int(dut.o_result.value)
 
 
-def _model(op, rs1, rs2):
+def _model(op: int, rs1: int, rs2: int) -> int:
     """Modelo de referência da seção 10.1.1 do manual.
 
     Parameters
@@ -69,7 +70,7 @@ def _model(op, rs1, rs2):
 
 
 @cocotb.test()
-async def test_both_conditions(dut):
+async def test_both_conditions(dut: Dut) -> None:
     """Verifica a tabela de verdade das duas instrucoes.
 
     rs2 zero e nao zero, com rs1 igual a zero, a um e a todos os bits.
@@ -85,7 +86,7 @@ async def test_both_conditions(dut):
 
 
 @cocotb.test()
-async def test_every_bit_of_rs2_decides(dut):
+async def test_every_bit_of_rs2_decides(dut: Dut) -> None:
     """Verifica que qualquer bit de rs2 o torna diferente de zero.
 
     Um unico bit em 1, nas 32 posicoes, com rs1 com todos os bits.
@@ -98,7 +99,7 @@ async def test_every_bit_of_rs2_decides(dut):
 
 
 @cocotb.test()
-async def test_every_bit_of_rs1_passes(dut):
+async def test_every_bit_of_rs1_passes(dut: Dut) -> None:
     """Verifica que cada bit de rs1 chega ao resultado.
 
     Um unico bit de rs1 em 1, com rs2 que deixa o valor passar.
@@ -111,7 +112,7 @@ async def test_every_bit_of_rs1_passes(dut):
 
 
 @cocotb.test()
-async def test_random_operands(dut):
+async def test_random_operands(dut: Dut) -> None:
     """Verifica 200 pares pseudoaleatorios.
 
     O resultado de cada par coincide com o do modelo.
@@ -127,7 +128,7 @@ async def test_random_operands(dut):
 
 
 @cocotb.test()
-async def test_other_operations_are_not_claimed(dut):
+async def test_other_operations_are_not_claimed(dut: Dut) -> None:
     """Verifica que os outros codigos da ULA nao a ativam."""
     for op in OTHER_OPS:
         got = await _run(dut, op, MASK32, 1)

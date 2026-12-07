@@ -1,7 +1,10 @@
 """Auxiliares compartilhados pelos testes cocotb."""
 
 import logging
+from collections.abc import Sequence
+from typing import TypeVar
 
+_T = TypeVar("_T")
 _LOG = logging.getLogger("cocotb.tests")
 
 
@@ -61,7 +64,7 @@ def check_true(condition: object, message: object = "") -> None:
         raise AssertionError(message)
 
 
-def pseudo_random(seed, count, bits):
+def pseudo_random(seed: int, count: int, bits: int) -> list[int]:
     """Devolve count inteiros determinísticos da largura dada.
 
     Usa um gerador xorshift64, de modo que os vetores são
@@ -84,7 +87,7 @@ def pseudo_random(seed, count, bits):
     """
     state = seed or 1
     mask64 = (1 << 64) - 1
-    values = []
+    values: list[int] = []
     for _ in range(count):
         state ^= (state << 13) & mask64
         state ^= state >> 7
@@ -102,10 +105,10 @@ class Prng:
         Semente que inicia a sequência.
     """
 
-    def __init__(self, seed):
+    def __init__(self, seed: int) -> None:
         self.state = (seed & ((1 << 64) - 1)) or 1
 
-    def getrandbits(self, bits):
+    def getrandbits(self, bits: int) -> int:
         """Devolve um inteiro da largura em bits dada.
 
         Parameters
@@ -124,7 +127,7 @@ class Prng:
         self.state ^= (self.state << 17) & mask64
         return (self.state >> (64 - bits)) if bits else 0
 
-    def randrange(self, start, stop=None):
+    def randrange(self, start: int, stop: int | None = None) -> int:
         """Devolve um inteiro em [start, stop), ou em [0, start).
 
         Parameters
@@ -143,7 +146,7 @@ class Prng:
             start, stop = 0, start
         return start + self.getrandbits(32) % (stop - start)
 
-    def randint(self, low, high):
+    def randint(self, low: int, high: int) -> int:
         """Devolve um inteiro em [low, high].
 
         Parameters
@@ -160,7 +163,7 @@ class Prng:
         """
         return self.randrange(low, high + 1)
 
-    def choice(self, sequence):
+    def choice(self, sequence: Sequence[_T]) -> _T:
         """Devolve um elemento da sequência.
 
         Parameters
@@ -170,7 +173,7 @@ class Prng:
 
         Returns
         -------
-        object
+        T
             Elemento sorteado.
         """
         return sequence[self.randrange(len(sequence))]

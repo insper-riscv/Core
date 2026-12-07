@@ -4,11 +4,14 @@ booth_multiplier_rv32: o produto de 64 bits com sinal de dois operandos
 de 32 bits, em 33 ciclos.
 """
 
+from collections.abc import Sequence
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK = 0xFFFFFFFF
 EDGES = (
@@ -25,16 +28,16 @@ EDGES = (
 TIMEOUT_CYCLES = 100
 
 
-def _signed(value):
+def _signed(value: int):
     return value - (1 << 32) if value >> 31 else value
 
 
-async def multiply(dut, a, b):
+async def multiply(dut: Dut, a: int, b: int) -> tuple[int, int, int]:
     """Executa uma multiplicação.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     a : int
         Multiplicando.
@@ -73,7 +76,14 @@ async def multiply(dut, a, b):
     raise AssertionError(f"no done after {TIMEOUT_CYCLES} cycles")
 
 
-async def _reset(dut):
+async def reset(dut: Dut) -> None:
+    """Inicia o clock e leva as entradas ao estado de reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
     dut.i_start.value = 0
@@ -85,7 +95,16 @@ async def _reset(dut):
     await RisingEdge(dut.i_clk)
 
 
-async def _check(dut, pairs):
+async def check(dut: Dut, pairs: Sequence[tuple[int, int]]) -> None:
+    """Confere o produto de cada par contra o modelo.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    pairs : Sequence[tuple[int, int]]
+        Pares de operandos.
+    """
     for a, b in pairs:
         hi, lo, _ = await multiply(dut, a, b)
         product = (_signed(a) * _signed(b)) & ((1 << 64) - 1)
@@ -98,37 +117,37 @@ async def _check(dut, pairs):
 
 
 @cocotb.test()
-async def test_edge_operands(dut):
+async def test_edge_operands(dut: Dut) -> None:
     """Verifica operandos de borda.
 
     Todo par de operandos de borda (zero, um, os extremos, a fronteira
     do sinal).
     """
-    await _reset(dut)
-    await _check(dut, [(a, b) for a in EDGES for b in EDGES])
+    await reset(dut)
+    await check(dut, [(a, b) for a in EDGES for b in EDGES])
 
 
 @cocotb.test()
-async def test_random_operands(dut):
+async def test_random_operands(dut: Dut) -> None:
     """Verifica operandos aleatórios.
 
     A palavra alta é o produto com sinal e a baixa é o MUL simples.
     """
-    await _reset(dut)
+    await reset(dut)
     rng = Prng(1)
-    await _check(
+    await check(
         dut, [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(300)]
     )
 
 
 @cocotb.test()
-async def test_latency_is_constant(dut):
+async def test_latency_is_constant(dut: Dut) -> None:
     """Verifica que a latência é constante.
 
     O done sobe após o mesmo número de ciclos, quaisquer que sejam os
     operandos.
     """
-    await _reset(dut)
+    await reset(dut)
     cycles = {
         (await multiply(dut, a, b))[2]
         for a, b in ((0, 0), (MASK, MASK), (0x80000000, 3), (5, 7))

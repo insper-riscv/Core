@@ -10,6 +10,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.csr_file import access, read
 
 RW, RS, RC = 0b001, 0b010, 0b011
@@ -25,7 +26,9 @@ CAUSE_SOFTWARE, CAUSE_TIMER, CAUSE_EXTERNAL = (
 )
 
 
-def _lines(dut, software=0, timer=0, external=0):
+def _lines(
+    dut: Dut, software: int = 0, timer: int = 0, external: int = 0
+) -> None:
     """Aciona as três linhas de interrupção.
 
     Parameters
@@ -44,7 +47,7 @@ def _lines(dut, software=0, timer=0, external=0):
     dut.i_irq_external.value = external
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_commit.value = 0
     dut.i_addr.value = MSCRATCH
@@ -62,7 +65,7 @@ async def _reset(dut):
     await RisingEdge(dut.i_clk)
 
 
-async def _pending(dut):
+async def _pending(dut: Dut) -> int:
     """Devolve a saída de pendência depois de as linhas assentarem.
 
     Parameters
@@ -80,7 +83,9 @@ async def _pending(dut):
 
 
 @cocotb.test()
-async def test_reset_reads_zero_and_nothing_is_pending(dut):
+async def test_reset_reads_zero_and_nothing_is_pending(
+    dut: Dut,
+) -> None:
     """Verifica mip e mie em zero no reset com as linhas baixas."""
     await _reset(dut)
     check_equal(await read(dut, MIP), 0)
@@ -89,7 +94,7 @@ async def test_reset_reads_zero_and_nothing_is_pending(dut):
 
 
 @cocotb.test()
-async def test_mip_mirrors_each_line_at_its_bit(dut):
+async def test_mip_mirrors_each_line_at_its_bit(dut: Dut) -> None:
     """Verifica mip: software, timer e externa nos bits 3, 7 e 11."""
     await _reset(dut)
     cases = ((1, 0, 0, SOFTWARE), (0, 1, 0, TIMER), (0, 0, 1, EXTERNAL))
@@ -106,7 +111,9 @@ async def test_mip_mirrors_each_line_at_its_bit(dut):
 
 
 @cocotb.test()
-async def test_a_write_to_mip_is_legal_and_ignored(dut):
+async def test_a_write_to_mip_is_legal_and_ignored(
+    dut: Dut,
+) -> None:
     """Verifica que escrever em mip é legal e não o altera."""
     await _reset(dut)
     check_equal((await access(dut, MIP, RW, ALL_ONES))[1], 0)
@@ -118,7 +125,7 @@ async def test_a_write_to_mip_is_legal_and_ignored(dut):
 
 
 @cocotb.test()
-async def test_mie_keeps_only_bits_3_7_and_11(dut):
+async def test_mie_keeps_only_bits_3_7_and_11(dut: Dut) -> None:
     """Verifica mie guarda só os bits 3, 7 e 11."""
     await _reset(dut)
     check_equal((await access(dut, MIE, RW, ALL_ONES))[1], 0)
@@ -132,7 +139,9 @@ async def test_mie_keeps_only_bits_3_7_and_11(dut):
 
 
 @cocotb.test()
-async def test_mie_ignores_a_write_without_commit(dut):
+async def test_mie_ignores_a_write_without_commit(
+    dut: Dut,
+) -> None:
     """Verifica que mie não muda com o commit em zero."""
     await _reset(dut)
     dut.i_addr.value = MIE
@@ -146,7 +155,9 @@ async def test_mie_ignores_a_write_without_commit(dut):
 
 
 @cocotb.test()
-async def test_pending_is_the_lines_under_the_mask(dut):
+async def test_pending_is_the_lines_under_the_mask(
+    dut: Dut,
+) -> None:
     """Verifica o_irq_pending em 1 quando a linha casa com a máscara."""
     await _reset(dut)
     _lines(dut, 0, 1, 0)
@@ -162,7 +173,7 @@ async def test_pending_is_the_lines_under_the_mask(dut):
 
 
 @cocotb.test()
-async def test_pending_ignores_mstatus_mie(dut):
+async def test_pending_ignores_mstatus_mie(dut: Dut) -> None:
     """Verifica que o_irq_pending ignora mstatus.MIE."""
     await _reset(dut)
     await access(dut, MIE, RW, EXTERNAL)
@@ -173,7 +184,7 @@ async def test_pending_ignores_mstatus_mie(dut):
 
 
 @cocotb.test()
-async def test_a_trap_cycle_does_not_write_mie(dut):
+async def test_a_trap_cycle_does_not_write_mie(dut: Dut) -> None:
     """Verifica que escrita CSR em ciclo de exceção não vai a mie."""
     await _reset(dut)
     dut.i_trap_take.value = 1
@@ -185,7 +196,9 @@ async def test_a_trap_cycle_does_not_write_mie(dut):
 
 
 @cocotb.test()
-async def test_take_needs_mstatus_mie_and_a_pending_enabled_line(dut):
+async def test_take_needs_mstatus_mie_and_a_pending_enabled_line(
+    dut: Dut,
+) -> None:
     """Verifica o_irq_take: MIE, linha e máscara, os três em 1."""
     await _reset(dut)
     _lines(dut, 0, 1, 0)
@@ -204,7 +217,9 @@ async def test_take_needs_mstatus_mie_and_a_pending_enabled_line(dut):
 
 
 @cocotb.test()
-async def test_cause_priority_is_external_software_timer(dut):
+async def test_cause_priority_is_external_software_timer(
+    dut: Dut,
+) -> None:
     """Verifica o_irq_cause: externa, software e timer, nessa ordem."""
     await _reset(dut)
     await access(dut, MIE, RW, MASK)
@@ -224,7 +239,7 @@ async def test_cause_priority_is_external_software_timer(dut):
 
 
 @cocotb.test()
-async def test_cause_skips_a_masked_line(dut):
+async def test_cause_skips_a_masked_line(dut: Dut) -> None:
     """Verifica que uma linha mascarada não toma a prioridade."""
     await _reset(dut)
     await access(dut, MIE, RW, TIMER | SOFTWARE)
@@ -236,7 +251,9 @@ async def test_cause_skips_a_masked_line(dut):
 
 
 @cocotb.test()
-async def test_mtvec_mode_bit_is_kept_and_base_is_aligned(dut):
+async def test_mtvec_mode_bit_is_kept_and_base_is_aligned(
+    dut: Dut,
+) -> None:
     """Verifica mtvec: modo vetorado no bit 0 e BASE de 64 bytes."""
     await _reset(dut)
     await access(dut, MTVEC, RW, 0x00001001)

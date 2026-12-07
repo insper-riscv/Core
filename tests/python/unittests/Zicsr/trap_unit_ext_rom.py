@@ -8,6 +8,7 @@ principal, pois a cache de instruções e a de dados a servem como a RAM.
 import cocotb
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.trap_unit import (
     CAUSE_LOAD_MISALIGNED,
     CROSSING,
@@ -21,7 +22,9 @@ OUTSIDE_MAIN_MEMORY = [0x0, 0xFFC]
 
 
 @cocotb.test()
-async def test_halfword_inside_a_word_is_executed_in_the_rom(dut):
+async def test_halfword_inside_a_word_is_executed_in_the_rom(
+    dut: Dut,
+) -> None:
     """Verifica halfword dentro de uma palavra na rom e na ram.
 
     O acesso é executado na ROM e na RAM, sem exceção.
@@ -36,7 +39,9 @@ async def test_halfword_inside_a_word_is_executed_in_the_rom(dut):
 
 
 @cocotb.test()
-async def test_access_crossing_a_word_is_executed_in_the_rom(dut):
+async def test_access_crossing_a_word_is_executed_in_the_rom(
+    dut: Dut,
+) -> None:
     """Verifica acesso que cruza uma palavra na rom e na ram.
 
     O acesso é executado na ROM e na RAM, sem exceção.
@@ -51,7 +56,7 @@ async def test_access_crossing_a_word_is_executed_in_the_rom(dut):
 
 
 @cocotb.test()
-async def test_boot_memory_traps(dut):
+async def test_boot_memory_traps(dut: Dut) -> None:
     """Verifica que a memória de boot não executa o desalinhado.
 
     A BOOT_MEMORY gera a exceção.
@@ -66,7 +71,9 @@ async def test_boot_memory_traps(dut):
 
 
 @cocotb.test()
-async def test_access_crossing_out_of_the_flash_end_traps(dut):
+async def test_access_crossing_out_of_the_flash_end_traps(
+    dut: Dut,
+) -> None:
     """Verifica que o acesso na ultima palavra da flash nao cruza.
 
     A última palavra da flash é seguida pelo buraco acima dela, então

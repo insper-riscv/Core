@@ -5,6 +5,7 @@ import contextlib
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import Immediate
 from cocotb.task import Task
 from cocotb.triggers import RisingEdge, Timer
 
@@ -14,6 +15,7 @@ from tests.python.unittests.checks import (
     check_true,
     log_info,
 )
+from tests.python.unittests.dut import Dut
 
 
 # ===== Helpers =====
@@ -37,14 +39,14 @@ def _mask(width: int) -> int:
     return (1 << width) - 1 if width > 0 else 0
 
 
-async def _read_ports(dut, a_addr: int, b_addr: int):
+async def _read_ports(dut: Dut, a_addr: int, b_addr: int) -> tuple[int, int]:
     """Lê as duas portas de leitura.
 
     Leituras assíncronas: ajusta endereços e espera pequenos deltas.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     a_addr : int
         Endereço apresentado à porta A.
@@ -65,12 +67,12 @@ async def _read_ports(dut, a_addr: int, b_addr: int):
     return aval, bval
 
 
-async def _write_reg(dut, addr: int, data: int):
+async def _write_reg(dut: Dut, addr: int, data: int) -> None:
     """Escreve de forma sincronizada, na borda de subida do clock.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     addr : int
         Registrador de destino.
@@ -89,21 +91,21 @@ async def _write_reg(dut, addr: int, data: int):
 _CLOCK_TASKS: list[Task[None]] = []
 
 
-def _restart_clock(dut, period_ns=10):
+def _restart_clock(dut: Dut, period_ns: int = 10) -> None:
     """Mata o clock em execução, se houver, e inicia um novo.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     period_ns : int
         Período do clock em nanossegundos.
     """
     while _CLOCK_TASKS:
         with contextlib.suppress(Exception):
-            _CLOCK_TASKS.pop().kill()
+            _CLOCK_TASKS.pop().cancel()
 
-    dut.i_clk.setimmediatevalue(0)
+    dut.i_clk.value = Immediate(0)
 
     _CLOCK_TASKS.append(
         cocotb.start_soon(Clock(dut.i_clk, period_ns, unit="ns").start())
@@ -112,7 +114,7 @@ def _restart_clock(dut, period_ns=10):
 
 # ============== 1) Leitura inicial (x0 zero) ==============
 @cocotb.test()
-async def inicializacao_e_x0(dut):
+async def inicializacao_e_x0(dut: Dut) -> None:
     """Testa a inicialização e o x0.
 
     Verifica leitura inicial e o comportamento do registrador x0
@@ -143,7 +145,7 @@ async def inicializacao_e_x0(dut):
 
 # ============== 2) Escrita e leitura simples ==============
 @cocotb.test()
-async def escrita_e_leitura_basica(dut):
+async def escrita_e_leitura_basica(dut: Dut) -> None:
     """Escreve em um registrador e confere leituras nas duas portas."""
     _restart_clock(dut, 10)
 
@@ -169,7 +171,7 @@ async def escrita_e_leitura_basica(dut):
 # ============== 3) x0 hardwired a zero mesmo após escrita
 # ==============
 @cocotb.test()
-async def x0_sempre_zero(dut):
+async def x0_sempre_zero(dut: Dut) -> None:
     """Testa que x0 é sempre zero.
 
     Tenta escrever em x0; leituras de endereço 0 devem continuar
@@ -196,7 +198,7 @@ async def x0_sempre_zero(dut):
 
 # ============== 4) Leituras simultâneas independentes ==============
 @cocotb.test()
-async def leituras_simultaneas(dut):
+async def leituras_simultaneas(dut: Dut) -> None:
     """Portas A e B devem ler endereços independentes no mesmo ciclo."""
     _restart_clock(dut, 10)
 
@@ -226,7 +228,7 @@ async def leituras_simultaneas(dut):
 # ============== 5) Escrever e ler o MESMO endereço no ciclo
 # ==============
 @cocotb.test()
-async def write_then_read_same_cycle(dut):
+async def write_then_read_same_cycle(dut: Dut) -> None:
     """Testa escrita e leitura do mesmo endereço no mesmo ciclo.
 
     Se os endereços de leitura apontarem para o mesmo alvo da escrita,
@@ -268,12 +270,12 @@ async def write_then_read_same_cycle(dut):
     )
 
 
-async def _check_read(dut, ref, nregs, rng):
+async def _check_read(dut: Dut, ref: list[int], nregs: int, rng: Prng) -> None:
     """Lê duas portas em endereços aleatórios e confere com o modelo.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     ref : list[int]
         Modelo de referência com o conteúdo de cada registrador.
@@ -295,7 +297,7 @@ async def _check_read(dut, ref, nregs, rng):
 
 # ============== 6) Fuzz: muitos ciclos aleatórios ==============
 @cocotb.test()
-async def fuzz_banco(dut):
+async def fuzz_banco(dut: Dut) -> None:
     """Testa o banco com tráfego aleatório (fuzz).
 
     Sequência aleatória de escritas e leituras; x0 deve permanecer 0 em

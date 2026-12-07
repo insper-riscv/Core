@@ -10,6 +10,8 @@ hardware, e a porta da RAM interna (aqui a área de resultado) segue
 funcionando para os seus endereços.
 """
 
+from collections.abc import Callable
+
 import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
@@ -21,6 +23,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lw,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 FLASH_BASE = 0x2000
 FLASH_CODE = 0x1000
@@ -49,14 +52,16 @@ PROGRAM = [
 ]
 
 
-async def _run(dut, stall_for=None):
+async def _run(
+    dut: Dut, stall_for: Callable[[int], int] | None = None
+) -> tuple[dict[int, int], dict[int, int]]:
     external = {FLASH_BASE: W0, FLASH_BASE + 4: W1, SDRAM_BASE + 4: 0xAABBCCDD}
     return await run_program(
         dut, PROGRAM, sdram=external, sdram_stall=stall_for
     ), external
 
 
-def _check(ram, external):
+def _check(ram: dict[int, int], external: dict[int, int]) -> None:
     check_equal(ram[0x8000], W0)
     check_equal(ram[0x8004], ((W0 >> 8) | (W1 << 24)) & 0xFFFFFFFF)
     # SDRAM[0] = W0 e SDRAM[4] = W1 foram gravados, então a leitura
@@ -70,19 +75,23 @@ def _check(ram, external):
 
 
 @cocotb.test()
-async def test_flash_and_the_window_share_the_external_port(dut):
+async def test_flash_and_the_window_share_the_external_port(
+    dut: Dut,
+) -> None:
     """Verifica que a flash e a janela dividem a porta externa."""
     _check(*await _run(dut))
 
 
 @cocotb.test()
-async def test_the_same_result_with_stalls(dut):
+async def test_the_same_result_with_stalls(dut: Dut) -> None:
     """Verifica o mesmo resultado com travamentos."""
     _check(*await _run(dut, stall_for=lambda n: (n * 3) % 5))
 
 
 @cocotb.test()
-async def test_code_in_the_flash_is_fetched_through_the_instruction_cache(dut):
+async def test_code_in_the_flash_is_fetched_through_the_instruction_cache(
+    dut: Dut,
+) -> None:
     """Verifica a busca de código da flash pela cache de instruções.
 
     O PC passa da memória de boot para a flash; a palavra vem da porta
@@ -107,5 +116,5 @@ async def test_code_in_the_flash_is_fetched_through_the_instruction_cache(dut):
     check_equal(ram[0x8000], 0x55)
 
 
-def _jalr(rd, rs1, imm):
+def _jalr(rd: int, rs1: int, imm: int) -> int:
     return ((imm & 0xFFF) << 20) | (rs1 << 15) | (0 << 12) | (rd << 7) | 0x67

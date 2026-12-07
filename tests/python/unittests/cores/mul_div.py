@@ -17,12 +17,13 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOWER_SIGN = 0x800
 
@@ -41,7 +42,7 @@ DONE_OFFSET = DONE_ADDR - RAM_BASE
 OPS = ("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu")
 
 
-def li(rd, value):
+def li(rd: int, value: int) -> list[int]:
     """Monta lui + addi para uma constante de 32 bits.
 
     Parameters
@@ -64,7 +65,7 @@ def li(rd, value):
     ]
 
 
-def signed(x):
+def signed(x: int) -> int:
     """Interpreta um valor de 32 bits como inteiro com sinal.
 
     Parameters
@@ -83,7 +84,7 @@ def signed(x):
 MULTIPLY_OPS = ("mul", "mulh", "mulhsu", "mulhu")
 
 
-def _multiply(op, a, b):
+def _multiply(op: str, a: int, b: int) -> int:
     """Devolve o resultado da multiplicação, em 32 bits.
 
     Parameters
@@ -110,7 +111,7 @@ def _multiply(op, a, b):
     return product & MASK
 
 
-def _divide(op, a, b):
+def _divide(op: str, a: int, b: int) -> int:
     """Devolve o resultado da divisão, em 32 bits.
 
     Parameters
@@ -134,7 +135,7 @@ def _divide(op, a, b):
     return _divide_signed(op, signed(a), signed(b))
 
 
-def _divide_signed(op, sa, sb):
+def _divide_signed(op: str, sa: int, sb: int) -> int:
     """Devolve o resultado de uma divisão com sinal, divisor não nulo.
 
     Parameters
@@ -159,7 +160,7 @@ def _divide_signed(op, sa, sb):
     return (quotient if op == "div" else sa - quotient * sb) & MASK
 
 
-def model(op, a, b):
+def model(op: str, a: int, b: int) -> int:
     """Devolve o resultado RV32M da operação, como padrão de 32 bits.
 
     Parameters
@@ -184,7 +185,7 @@ def model(op, a, b):
 FUNCT3 = {op: i for i, op in enumerate(OPS)}
 
 
-def m_op(op, rd, rs1, rs2):
+def m_op(op: str, rd: int, rs1: int, rs2: int) -> int:
     """Codifica uma instrução da extensão M.
 
     Parameters
@@ -203,10 +204,10 @@ def m_op(op, rd, rs1, rs2):
     int
         A instrução codificada.
     """
-    return _r(rd, FUNCT3[op], rs1, rs2, 1)
+    return r_type(rd, FUNCT3[op], rs1, rs2, 1)
 
 
-def build():
+def build() -> tuple[list[int], dict[int, int]]:
     """Monta o programa e a memória esperada.
 
     Returns
@@ -215,7 +216,7 @@ def build():
         O programa e o valor esperado em cada endereço da RAM.
     """
     program = [addi(0, 0, 0), lui(7, RAM_BASE >> 12)]
-    expected = {}
+    expected: dict[int, int] = {}
     offset = 0
     for a, b in PAIRS:
         program += li(1, a) + li(2, b)
@@ -237,7 +238,7 @@ def build():
 
 
 @cocotb.test()
-async def test_every_operation(dut):
+async def test_every_operation(dut: Dut) -> None:
     """Verifica cada operação.
 
     As oito operações do RV32M em operandos de borda, com e sem

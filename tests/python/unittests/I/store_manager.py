@@ -4,6 +4,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 # Constantes
 OPCODE_STORE = 0b0100011
@@ -12,12 +13,14 @@ FUNCT3_SH = 0b001
 FUNCT3_SB = 0b000
 
 
-async def apply_and_check(dut, access, rs2, expected):
+async def apply_and_check(
+    dut: Dut, access: tuple[int, int], rs2: int, expected: tuple[int, int]
+) -> None:
     """Aplica um store e confere o dado e a máscara de bytes.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     access : tuple[int, int]
         Par (funct3, deslocamento de byte do endereço efetivo).
@@ -53,14 +56,14 @@ async def apply_and_check(dut, access, rs2, expected):
 
 
 @cocotb.test()
-async def sw(dut):
+async def sw(dut: Dut) -> None:
     """Testa Store Word (SW)."""
     rs2 = 0xAABBCCDD
     await apply_and_check(dut, (FUNCT3_SW, 0b00), rs2, (rs2, 0b1111))
 
 
 @cocotb.test()
-async def sh(dut):
+async def sh(dut: Dut) -> None:
     """Testa Store Halfword (SH)."""
     rs2 = 0x0000BEEF
 
@@ -72,7 +75,7 @@ async def sh(dut):
 
 
 @cocotb.test()
-async def sb(dut):
+async def sb(dut: Dut) -> None:
     """Testa Store Byte (SB)."""
     rs2 = 0x000000AA
 
@@ -90,7 +93,7 @@ async def sb(dut):
 
 
 @cocotb.test()
-async def invalid_opcode(dut):
+async def invalid_opcode(dut: Dut) -> None:
     """Testa opcode inválido."""
     dut.i_opcode.value = 0b0000000
     dut.i_funct3.value = 0b111

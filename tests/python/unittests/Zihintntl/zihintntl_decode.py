@@ -9,6 +9,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 OP = 0b0110011
 FIRST_RS2 = 2
@@ -21,7 +22,7 @@ NTL_WORDS = {
 }
 
 
-def add_word(rd, rs1, rs2):
+def add_word(rd: int, rs1: int, rs2: int) -> int:
     """Codifica uma palavra ADD.
 
     Parameters
@@ -41,14 +42,14 @@ def add_word(rd, rs1, rs2):
     return (rs2 << 20) | (rs1 << 15) | (rd << 7) | OP
 
 
-async def _is_hint(dut, instr):
+async def _is_hint(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return int(dut.o_is_hint.value)
 
 
 @cocotb.test()
-async def test_manual_reference_encodings(dut):
+async def test_manual_reference_encodings(dut: Dut) -> None:
     """Verifica as codificações de referência do manual.
 
     As quatro dicas têm as palavras que o manual dá.
@@ -59,7 +60,7 @@ async def test_manual_reference_encodings(dut):
 
 
 @cocotb.test()
-async def test_claims_only_rs2_two_to_five(dut):
+async def test_claims_only_rs2_two_to_five(dut: Dut) -> None:
     """Verifica que só rs2 de dois a cinco é reivindicado.
 
     Todo outro rs2 deixa o ADD em paz.
@@ -71,7 +72,7 @@ async def test_claims_only_rs2_two_to_five(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
     """Verifica que todo o resto é deixado em paz.
 
     Um rd ou rs1 não nulo, outro funct3 ou funct7, ou outro opcode

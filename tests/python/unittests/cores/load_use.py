@@ -26,8 +26,8 @@ from tests.python.unittests.cores.misaligned_half import (
     lw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _i,
     addi,
+    i_type,
     jal_self,
     lui,
     sw,
@@ -38,6 +38,7 @@ from tests.python.unittests.cores.zihpm import (
     csrrs,
     csrrw,
 )
+from tests.python.unittests.dut import Dut
 
 WORD = 0x8091A2B3
 LOAD_USE_EVENT = 8
@@ -47,7 +48,7 @@ COUNT_SLOT = 0x7F0
 RESULT_BASE = 0x100
 
 
-def lb(rd, rs1, imm):
+def lb(rd: int, rs1: int, imm: int) -> int:
     """Monta lb.
 
     Parameters
@@ -64,10 +65,10 @@ def lb(rd, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _i(0x03, rd, 0b000, rs1, imm)
+    return i_type(0x03, rd, 0b000, rs1, imm)
 
 
-def lbu(rd, rs1, imm):
+def lbu(rd: int, rs1: int, imm: int) -> int:
     """Monta lbu.
 
     Parameters
@@ -84,17 +85,17 @@ def lbu(rd, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _i(0x03, rd, 0b100, rs1, imm)
+    return i_type(0x03, rd, 0b100, rs1, imm)
 
 
-def _sign(value, bits):
+def _sign(value: int, bits: int):
     """Estende o sinal de `value` de `bits` bits para 32 bits."""
     if value >> (bits - 1):
         value -= 1 << bits
     return value & 0xFFFFFFFF
 
 
-def _field(offset, bits):
+def _field(offset: int, bits: int):
     """Devolve o campo de `bits` bits de WORD no byte `offset`."""
     return (WORD >> (8 * offset)) & ((1 << bits) - 1)
 
@@ -136,7 +137,9 @@ def _program():
 
 
 @cocotb.test()
-async def test_the_dependent_gets_the_extended_data_and_waits(dut):
+async def test_the_dependent_gets_the_extended_data_and_waits(
+    dut: Dut,
+) -> None:
     """Verifica o dado do load adiantado do WB2 e o custo do stall."""
     ram = await run_program(dut, _program(), max_cycles=3000)
     cases = _cases()

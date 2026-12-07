@@ -9,6 +9,7 @@ principal, atendida pela porta do núcleo.
 import cocotb
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.trap_unit import (
     CAUSE_LOAD_MISALIGNED,
     CAUSE_STORE_MISALIGNED,
@@ -37,8 +38,8 @@ OUTSIDE_MAIN_MEMORY = [0x0, 0x7F0, 0xFF0]
 
 @cocotb.test()
 async def test_halfword_inside_a_word_is_executed_outside_the_boot_memory(
-    dut,
-):
+    dut: Dut,
+) -> None:
     """Verifica halfword dentro de uma palavra fora da boot memory.
 
     A flash no barramento, a RAM e a janela externa a executam.
@@ -57,7 +58,9 @@ async def test_halfword_inside_a_word_is_executed_outside_the_boot_memory(
 
 
 @cocotb.test()
-async def test_halfword_inside_a_word_traps_elsewhere(dut):
+async def test_halfword_inside_a_word_traps_elsewhere(
+    dut: Dut,
+) -> None:
     """Verifica que halfword dentro de uma palavra gera trap fora dela.
 
     A boot memory não executa um acesso desalinhado.
@@ -78,8 +81,8 @@ async def test_halfword_inside_a_word_traps_elsewhere(dut):
 
 @cocotb.test()
 async def test_access_crossing_a_word_is_executed_outside_the_boot_memory(
-    dut,
-):
+    dut: Dut,
+) -> None:
     """Verifica acesso que cruza uma palavra fora da boot memory.
 
     A flash no barramento, a RAM e a janela externa a executam.
@@ -94,7 +97,9 @@ async def test_access_crossing_a_word_is_executed_outside_the_boot_memory(
 
 
 @cocotb.test()
-async def test_access_crossing_a_word_traps_elsewhere(dut):
+async def test_access_crossing_a_word_traps_elsewhere(
+    dut: Dut,
+) -> None:
     """Verifica que acesso que cruza uma palavra gera trap fora dela."""
     for opcode, funct3, offset, cause in CROSSING:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -111,7 +116,9 @@ async def test_access_crossing_a_word_traps_elsewhere(dut):
 
 
 @cocotb.test()
-async def test_access_crossing_into_another_region_traps(dut):
+async def test_access_crossing_into_another_region_traps(
+    dut: Dut,
+) -> None:
     """Verifica que acesso que cruza para outra região gera trap.
 
     Geram trap a janela externa abaixo da flash para dentro da flash, a

@@ -13,7 +13,9 @@ Toda latência deve dar o mesmo resultado arquitetural que o núcleo sem
 ela.
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import cast, override
 
 import cocotb
 from cocotb.clock import Clock
@@ -22,9 +24,10 @@ from cocotb.triggers import RisingEdge, Timer
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.fetch_stall import (
     EXPECTED_RAM,
-    _Model,
+    Model,
     check,
 )
+from tests.python.unittests.dut import Dut
 
 SDRAM_BASE = 0x40000000
 DONE_ADDR = 0x807C
@@ -47,23 +50,23 @@ class _SampledView:
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     addr : int
         Endereço mostrado como endereço de busca.
     """
 
-    def __init__(self, dut, addr):
+    def __init__(self, dut: Dut, addr: int) -> None:
         self._dut = dut
         self.o_if_addr = SimpleNamespace(value=addr)
         self.o_ic_sel = SimpleNamespace(value=int(addr >= SDRAM_BASE))
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> object:
         """Todo o resto é sinal do núcleo."""
         return getattr(self._dut, name)
 
 
-class _EarlyModel(_Model):
+class _EarlyModel(Model):
     """A busca responde pelo endereço amostrado na última borda.
 
     Parameters
@@ -72,27 +75,30 @@ class _EarlyModel(_Model):
         Dá os ciclos de espera do n-ésimo novo endereço de busca.
     """
 
-    def __init__(self, latency_for):
+    def __init__(self, latency_for: Callable[[int], int]) -> None:
         super().__init__(latency_for)
         self.sampled = 0
 
-    def serve_fetch(self, dut):
+    @override
+    def serve_fetch(self, dut: Dut) -> None:
         """Mostra a palavra do endereço amostrado antes da borda.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Instância sob teste.
         """
-        super().serve_fetch(_SampledView(dut, self.sampled))
+        super().serve_fetch(cast("Dut", _SampledView(dut, self.sampled)))
 
 
-async def run(dut, latency_for):
+async def run(
+    dut: Dut, latency_for: Callable[[int], int]
+) -> tuple[dict[int, int], int, int, int]:
     """Roda o programa e devolve (RAM, buscas, esperas, ciclos).
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     latency_for : Callable[[int], int]
         Dá os ciclos de espera do n-ésimo novo endereço de busca.
@@ -126,7 +132,7 @@ async def run(dut, latency_for):
 
 
 @cocotb.test()
-async def test_no_wait(dut):
+async def test_no_wait(dut: Dut) -> None:
     """Verifica o programa sem nenhuma espera."""
     ram, _, waited, _ = await run(dut, lambda _n: 0)
     check(ram)
@@ -134,7 +140,7 @@ async def test_no_wait(dut):
 
 
 @cocotb.test()
-async def test_fixed_latencies(dut):
+async def test_fixed_latencies(dut: Dut) -> None:
     """Verifica latências fixas."""
     for lat in (1, 2, 3, 7):
         ram, _fetches, waited, _ = await run(dut, lambda _n, lat=lat: lat)
@@ -143,7 +149,7 @@ async def test_fixed_latencies(dut):
 
 
 @cocotb.test()
-async def test_random_latencies(dut):
+async def test_random_latencies(dut: Dut) -> None:
     """Verifica latências aleatórias."""
     rng = Prng(20261124)
     for _ in range(8):
@@ -155,7 +161,7 @@ async def test_random_latencies(dut):
 
 
 @cocotb.test()
-async def test_expected_ram_is_complete(dut):
+async def test_expected_ram_is_complete(dut: Dut) -> None:
     """Verifica que o programa deixa toda palavra esperada."""
     ram, _, _, _ = await run(dut, lambda _n: 0)
     check_equal(

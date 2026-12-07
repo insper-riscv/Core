@@ -19,6 +19,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lw,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 ROM_BASE = 0x1000
 ROM_DATA = 0x2000
@@ -26,7 +27,7 @@ RAM_BASE = 0x8000
 WORD = 0xCAFEBABE
 
 
-def _jalr(rd, rs1, imm):
+def _jalr(rd: int, rs1: int, imm: int):
     return ((imm & 0xFFF) << 20) | (rs1 << 15) | (0 << 12) | (rd << 7) | 0x67
 
 
@@ -49,7 +50,7 @@ ROM_CODE = [
 
 
 @cocotb.test()
-async def test_rom_after_the_boot_memory(dut):
+async def test_rom_after_the_boot_memory(dut: Dut) -> None:
     """Verifica a ROM externa logo depois da BOOT_MEMORY.
 
     O código roda a partir de 0x1000, o dado da ROM vem da porta

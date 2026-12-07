@@ -13,6 +13,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
+from tests.python.unittests.dut import Dut
 
 MASK32 = 0xFFFFFFFF
 FIRST = 3
@@ -42,7 +43,7 @@ class Access(NamedTuple):
     we: int = 0
     wdata: int = 0
 
-    def address(self):
+    def address(self) -> int:
         """Devolve o índice do acesso (mcountinhibit é o índice 0).
 
         Returns
@@ -67,7 +68,7 @@ class Model:
         Largura de cada contador em bits (hpm_width).
     """
 
-    def __init__(self, counters, width):
+    def __init__(self, counters: int, width: int) -> None:
         self.real = counters if width else 0
         self.lo_mask = (1 << min(width, WIDE)) - 1
         self.hi_mask = (1 << max(width - WIDE, 0)) - 1
@@ -76,7 +77,7 @@ class Model:
         self.lo = [0] * 32
         self.hi = [0] * 32
 
-    def is_real(self, idx):
+    def is_real(self, idx: int) -> bool:
         """Diz se o índice tem um contador.
 
         Parameters
@@ -91,7 +92,7 @@ class Model:
         """
         return FIRST <= idx < FIRST + self.real
 
-    def read(self, kind, idx):
+    def read(self, kind: str, idx: int) -> int:
         """Devolve a palavra que o banco deve mostrar.
 
         Parameters
@@ -119,7 +120,7 @@ class Model:
             "hi": self.hi,
         }[kind][idx]
 
-    def clock(self, events, access):
+    def clock(self, events: int, access: Access) -> None:
         """Avança uma borda de clock com as entradas dadas.
 
         Parameters
@@ -137,7 +138,7 @@ class Model:
             for index in range(FIRST, FIRST + self.real):
                 self.inhibit[index] = (access.wdata >> index) & 1
 
-    def _step(self, index, inc, access):
+    def _step(self, index: int, inc: int, access: Access) -> None:
         """Avança um contador; a escrita vence o incremento."""
         kind, wdata = access.kind, access.wdata
         hit = access.we and access.address() == index
@@ -156,12 +157,12 @@ class Model:
         self.lo[index], self.hi[index] = new_lo, new_hi
 
 
-def _generics(dut):
+def _generics(dut: Dut) -> tuple[int, int]:
     """Devolve (hpm_counters, hpm_width) da instância sob teste."""
     return int(dut.hpm_counters.value), int(dut.hpm_width.value)
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     await _drive(dut, IDLE, 0)
     dut.i_rst.value = 1
@@ -171,7 +172,7 @@ async def _reset(dut):
     dut.i_rst.value = 0
 
 
-async def _drive(dut, access, events):
+async def _drive(dut: Dut, access: Access, events: int) -> None:
     """Apresenta um acesso e os eventos, sem gerar clock."""
     kind = access.kind
     dut.i_idx.value = access.address()
@@ -185,12 +186,12 @@ async def _drive(dut, access, events):
     await Timer(1, unit="ns")
 
 
-async def cycle(dut, access=IDLE, events=0):
+async def cycle(dut: Dut, access: Access = IDLE, events: int = 0) -> int:
     """Roda um clock com um acesso e devolve a palavra lida antes dele.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     access : Access
         Acesso a CSR apresentado neste clock.
@@ -209,12 +210,12 @@ async def cycle(dut, access=IDLE, events=0):
     return seen
 
 
-async def read(dut, kind, idx):
+async def read(dut: Dut, kind: str, idx: int) -> int:
     """Lê um registrador.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     kind : str
         Registrador lido: "event", "lo", "hi" ou "inhibit".
@@ -229,12 +230,12 @@ async def read(dut, kind, idx):
     return await cycle(dut, Access(kind, idx))
 
 
-async def write(dut, kind, idx, value):
+async def write(dut: Dut, kind: str, idx: int, value: int) -> None:
     """Escreve um registrador.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     kind : str
         Registrador escrito: "event", "lo", "hi" ou "inhibit".
@@ -246,12 +247,12 @@ async def write(dut, kind, idx, value):
     await cycle(dut, Access(kind, idx, 1, value))
 
 
-async def wait_clocks(dut, count, events=0):
+async def wait_clocks(dut: Dut, count: int, events: int = 0) -> None:
     """Mantém os eventos por alguns clocks.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     count : int
         Número de clocks.
@@ -262,13 +263,13 @@ async def wait_clocks(dut, count, events=0):
         await cycle(dut, events=events)
 
 
-def _real_indices(dut):
+def _real_indices(dut: Dut):
     counters, width = _generics(dut)
     return range(FIRST, FIRST + (counters if width else 0))
 
 
 @cocotb.test()
-async def test_reset_state_reads_zero_everywhere(dut):
+async def test_reset_state_reads_zero_everywhere(dut: Dut) -> None:
     """Verifica que o estado de reset lê zero em todo lugar."""
     await _reset(dut)
     for idx in range(32):
@@ -278,7 +279,9 @@ async def test_reset_state_reads_zero_everywhere(dut):
 
 
 @cocotb.test()
-async def test_each_real_index_counts_the_event_it_selects(dut):
+async def test_each_real_index_counts_the_event_it_selects(
+    dut: Dut,
+) -> None:
     """Verifica que cada índice real conta o evento que seleciona."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -295,7 +298,9 @@ async def test_each_real_index_counts_the_event_it_selects(dut):
 
 
 @cocotb.test()
-async def test_a_counter_ignores_the_other_events(dut):
+async def test_a_counter_ignores_the_other_events(
+    dut: Dut,
+) -> None:
     """Verifica que um contador ignora os outros eventos."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -312,7 +317,9 @@ async def test_a_counter_ignores_the_other_events(dut):
 
 
 @cocotb.test()
-async def test_codes_outside_the_table_and_code_zero_count_nothing(dut):
+async def test_codes_outside_the_table_and_code_zero_count_nothing(
+    dut: Dut,
+) -> None:
     """Verifica que códigos fora da tabela e zero não contam."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -325,7 +332,9 @@ async def test_codes_outside_the_table_and_code_zero_count_nothing(dut):
 
 
 @cocotb.test()
-async def test_indices_without_a_counter_read_zero_and_ignore_writes(dut):
+async def test_indices_without_a_counter_read_zero_and_ignore_writes(
+    dut: Dut,
+) -> None:
     """Verifica que índices sem contador leem zero e ignoram escrita."""
     await _reset(dut)
     real = set(_real_indices(dut))
@@ -342,7 +351,9 @@ async def test_indices_without_a_counter_read_zero_and_ignore_writes(dut):
 
 
 @cocotb.test()
-async def test_inhibit_bit_stops_only_its_counter(dut):
+async def test_inhibit_bit_stops_only_its_counter(
+    dut: Dut,
+) -> None:
     """Verifica que o bit de inibição para só o seu contador."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -362,7 +373,9 @@ async def test_inhibit_bit_stops_only_its_counter(dut):
 
 
 @cocotb.test()
-async def test_an_explicit_write_beats_the_increment(dut):
+async def test_an_explicit_write_beats_the_increment(
+    dut: Dut,
+) -> None:
     """Verifica que uma escrita explícita vence o incremento."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -379,7 +392,9 @@ async def test_an_explicit_write_beats_the_increment(dut):
 
 
 @cocotb.test()
-async def test_the_high_half_advances_on_the_carry(dut):
+async def test_the_high_half_advances_on_the_carry(
+    dut: Dut,
+) -> None:
     """Verifica que a metade alta avança com o vai-um."""
     await _reset(dut)
     real = list(_real_indices(dut))
@@ -398,7 +413,9 @@ async def test_the_high_half_advances_on_the_carry(dut):
 
 
 @cocotb.test()
-async def test_the_width_truncates_what_is_written(dut):
+async def test_the_width_truncates_what_is_written(
+    dut: Dut,
+) -> None:
     """Verifica que a largura trunca o que é escrito."""
     await _reset(dut)
     _, width = _generics(dut)
@@ -414,7 +431,9 @@ async def test_the_width_truncates_what_is_written(dut):
 
 
 @cocotb.test()
-async def test_the_event_selector_keeps_four_bits(dut):
+async def test_the_event_selector_keeps_four_bits(
+    dut: Dut,
+) -> None:
     """Verifica que o seletor de evento guarda quatro bits."""
     await _reset(dut)
     for idx in _real_indices(dut):
@@ -423,7 +442,7 @@ async def test_the_event_selector_keeps_four_bits(dut):
 
 
 @cocotb.test()
-async def test_random_traffic_matches_the_model(dut):
+async def test_random_traffic_matches_the_model(dut: Dut) -> None:
     """Verifica que o tráfego aleatório bate com o modelo."""
     await _reset(dut)
     counters, width = _generics(dut)

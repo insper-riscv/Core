@@ -8,18 +8,19 @@ from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.common.control_unit import build_instruction
+from tests.python.unittests.dut import Dut
 
 OP_R = 0b0110011
 OP_IMM = 0b0010011
 OUTPUTS = ("o_is_muldiv", "o_we_reg", "o_sel_pc_rs1")
 
 
-async def _outputs(dut, instr):
+async def _outputs(dut: Dut, instr: int) -> tuple[int, ...]:
     """Aplica a instrução e devolve as saídas de decodificação.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     instr : int
         Palavra da instrução aplicada em ``i_instr``.
@@ -35,7 +36,7 @@ async def _outputs(dut, instr):
 
 
 @cocotb.test()
-async def test_claims_every_m_instruction(dut):
+async def test_claims_every_m_instruction(dut: Dut) -> None:
     """Verifica que toda instrução M é reivindicada.
 
     MUL..REMU (todos os funct3 de funct7 = 0000001) levantam as três
@@ -47,7 +48,7 @@ async def test_claims_every_m_instruction(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
     """Verifica que o resto das instruções é deixado em paz.
 
     R-type base, outros funct7 e outros opcodes: todas as saídas em

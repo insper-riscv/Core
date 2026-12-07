@@ -8,6 +8,8 @@ efetiva o dado lido, como faz a ponte real. Toda latência deve dar o
 mesmo resultado arquitetural.
 """
 
+from collections.abc import Callable
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
@@ -18,6 +20,7 @@ from tests.python.unittests.checks import (
     check_true,
     log_info,
 )
+from tests.python.unittests.dut import Dut
 
 SDRAM_BASE = 0x40000000
 RAM_BASE = 0x00008000
@@ -33,7 +36,7 @@ DATA_PORTS = (
 
 # --- um codificador RV32I mínimo: só o que o programa precisa
 # ----------------------
-def _r(rd, f3, rs1, rs2, f7):
+def r_type(rd: int, f3: int, rs1: int, rs2: int, f7: int) -> int:
     """Codifica uma instrução OP (registrador-registrador).
 
     Parameters
@@ -59,11 +62,49 @@ def _r(rd, f3, rs1, rs2, f7):
     )
 
 
-def _i(op, rd, f3, rs1, imm):
+def i_type(op: int, rd: int, f3: int, rs1: int, imm: int) -> int:
+    """Codifica uma instrução do formato I.
+
+    Parameters
+    ----------
+    op : int
+        Opcode.
+    rd : int
+        Registrador de destino.
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador de origem.
+    imm : int
+        Imediato de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return ((imm & 0xFFF) << 20) | (rs1 << 15) | (f3 << 12) | (rd << 7) | op
 
 
-def _s(f3, rs1, rs2, imm):
+def s_type(f3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica uma instrução do formato S.
+
+    Parameters
+    ----------
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Registrador base.
+    rs2 : int
+        Registrador com o dado.
+    imm : int
+        Deslocamento de 12 bits.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (
         (((imm >> 5) & 0x7F) << 25)
         | (rs2 << 20)
@@ -74,7 +115,25 @@ def _s(f3, rs1, rs2, imm):
     )
 
 
-def _b(f3, rs1, rs2, imm):
+def b_type(f3: int, rs1: int, rs2: int, imm: int) -> int:
+    """Codifica uma instrução do formato B.
+
+    Parameters
+    ----------
+    f3 : int
+        Campo funct3.
+    rs1 : int
+        Primeiro registrador de comparação.
+    rs2 : int
+        Segundo registrador de comparação.
+    imm : int
+        Deslocamento do desvio.
+
+    Returns
+    -------
+    int
+        A instrução codificada.
+    """
     return (
         (((imm >> 12) & 1) << 31)
         | (((imm >> 5) & 0x3F) << 25)
@@ -87,7 +146,7 @@ def _b(f3, rs1, rs2, imm):
     )
 
 
-def lui(rd, imm20):
+def lui(rd: int, imm20: int) -> int:
     """Codifica lui.
 
     Parameters
@@ -105,7 +164,7 @@ def lui(rd, imm20):
     return (imm20 << 12) | (rd << 7) | 0x37
 
 
-def addi(rd, rs1, imm):
+def addi(rd: int, rs1: int, imm: int) -> int:
     """Codifica addi.
 
     Parameters
@@ -122,10 +181,10 @@ def addi(rd, rs1, imm):
     int
         A instrução codificada.
     """
-    return _i(0x13, rd, 0, rs1, imm)
+    return i_type(0x13, rd, 0, rs1, imm)
 
 
-def add(rd, rs1, rs2):
+def add(rd: int, rs1: int, rs2: int) -> int:
     """Codifica add.
 
     Parameters
@@ -142,10 +201,10 @@ def add(rd, rs1, rs2):
     int
         A instrução codificada.
     """
-    return _r(rd, 0, rs1, rs2, 0)
+    return r_type(rd, 0, rs1, rs2, 0)
 
 
-def lw(rd, rs1, imm):
+def lw(rd: int, rs1: int, imm: int) -> int:
     """Codifica lw.
 
     Parameters
@@ -162,10 +221,10 @@ def lw(rd, rs1, imm):
     int
         A instrução codificada.
     """
-    return _i(0x03, rd, 2, rs1, imm)
+    return i_type(0x03, rd, 2, rs1, imm)
 
 
-def lbu(rd, rs1, imm):
+def lbu(rd: int, rs1: int, imm: int) -> int:
     """Codifica lbu.
 
     Parameters
@@ -182,10 +241,10 @@ def lbu(rd, rs1, imm):
     int
         A instrução codificada.
     """
-    return _i(0x03, rd, 4, rs1, imm)
+    return i_type(0x03, rd, 4, rs1, imm)
 
 
-def sw(rs2, rs1, imm):
+def sw(rs2: int, rs1: int, imm: int) -> int:
     """Codifica sw.
 
     Parameters
@@ -202,10 +261,10 @@ def sw(rs2, rs1, imm):
     int
         A instrução codificada.
     """
-    return _s(2, rs1, rs2, imm)
+    return s_type(2, rs1, rs2, imm)
 
 
-def sb(rs2, rs1, imm):
+def sb(rs2: int, rs1: int, imm: int) -> int:
     """Codifica sb.
 
     Parameters
@@ -222,10 +281,10 @@ def sb(rs2, rs1, imm):
     int
         A instrução codificada.
     """
-    return _s(0, rs1, rs2, imm)
+    return s_type(0, rs1, rs2, imm)
 
 
-def beq(rs1, rs2, imm):
+def beq(rs1: int, rs2: int, imm: int) -> int:
     """Codifica beq.
 
     Parameters
@@ -242,10 +301,10 @@ def beq(rs1, rs2, imm):
     int
         A instrução codificada.
     """
-    return _b(0, rs1, rs2, imm)
+    return b_type(0, rs1, rs2, imm)
 
 
-def jal_self():
+def jal_self() -> int:
     """Codifica um jal para si mesmo (laço infinito).
 
     Returns
@@ -307,7 +366,23 @@ EXPECTED_RAM = {
 EXPECTED_SDRAM = {0x40000000: 0x1111, 0x40000004: 0x22, 0x40000008: 0xAA}
 
 
-def _bytes_merge(old, new, byteena):
+def bytes_merge(old: int, new: int, byteena: int) -> int:
+    """Mescla em ``old`` os bytes de ``new`` habilitados em ``byteena``.
+
+    Parameters
+    ----------
+    old : int
+        Palavra antiga.
+    new : int
+        Palavra nova.
+    byteena : int
+        Máscara de bytes habilitados.
+
+    Returns
+    -------
+    int
+        A palavra mesclada.
+    """
     out = old
     for i in range(4):
         if (byteena >> i) & 1:
@@ -315,7 +390,7 @@ def _bytes_merge(old, new, byteena):
     return out
 
 
-class _SdramSlave:
+class SdramSlave:
     """Escravo da janela da SDRAM, como a ponte da placa responde.
 
     Atende o dicionário de memória, atrasando o acesso n em
@@ -336,7 +411,13 @@ class _SdramSlave:
         Recebe o endereço e diz se o acesso termina em erro.
     """
 
-    def __init__(self, dut, memory, stall_for, error_for=None):
+    def __init__(
+        self,
+        dut: Dut,
+        memory: dict[int, int],
+        stall_for: Callable[[int], int] | None,
+        error_for: Callable[[int], bool] | None = None,
+    ) -> None:
         self.dut = dut
         self.memory = memory
         self.stall_for = stall_for
@@ -344,11 +425,11 @@ class _SdramSlave:
         self.fails = False
         self.state = "idle"
         self.countdown = self.accesses = self.pending_read = 0
-        self.held_addr = None
+        self.held_addr: int | None = None
         self.access: dict[str, int] | None = None
         self.advance_seen = False
 
-    def _accept(self):
+    def _accept(self) -> None:
         """Aceita o acesso que acabou de aparecer no barramento."""
         dut = self.dut
         self.access = {
@@ -366,7 +447,7 @@ class _SdramSlave:
         self.accesses += 1
         self.state = "wait"
 
-    def _wait(self, active):
+    def _wait(self, active: int) -> None:
         """Mantém o barramento em stall e depois efetiva o acesso.
 
         Parameters
@@ -400,7 +481,7 @@ class _SdramSlave:
         if self.fails:
             dut.i_ext_error.value = 1
         elif access["we"]:
-            self.memory[access["addr"]] = _bytes_merge(
+            self.memory[access["addr"]] = bytes_merge(
                 self.memory.get(access["addr"], 0),
                 access["wdata"],
                 access["be"],
@@ -410,7 +491,7 @@ class _SdramSlave:
         dut.i_ext_ready.value = 1
         self.state = "done"
 
-    async def step(self):
+    async def step(self) -> None:
         """Avança o escravo em um ciclo."""
         dut = self.dut
         if self.state == "done" and self.advance_seen:
@@ -431,7 +512,7 @@ class _SdramSlave:
                 self.advance_seen = True
 
 
-def _serve_fetch(dut, imem):
+def _serve_fetch(dut: Dut, imem: dict[int, int]) -> None:
     """Responde a busca no ciclo do seu endereço.
 
     Na placa a memória de instruções tem clock 120 graus adiantado em
@@ -443,7 +524,7 @@ def _serve_fetch(dut, imem):
         dut.i_flash_data.value = word
 
 
-def _record_store(dut, ram):
+def _record_store(dut: Dut, ram: dict[int, int]) -> None:
     """Registra o store que a RAM interna vê neste ciclo."""
     if (
         dut.o_ram_en.value.is_resolvable
@@ -451,17 +532,19 @@ def _record_store(dut, ram):
         and int(dut.o_ram_wren.value)
     ):
         addr = int(dut.o_ram_addr.value) & ~3
-        ram[addr] = _bytes_merge(
+        ram[addr] = bytes_merge(
             ram.get(addr, 0),
             int(dut.o_ram_wdata.value),
             int(dut.o_ram_byteena.value),
         )
 
 
-async def _run(dut, stall_for):
+async def _run(
+    dut: Dut, stall_for: Callable[[int], int]
+) -> tuple[dict[int, int], dict[int, int], int]:
     """Executa o programa; stall_for(n) é o stall do n-ésimo acesso."""
     imem = {4 * i: w for i, w in enumerate(PROGRAM)}
-    ram = {}
+    ram: dict[int, int] = {}
     sdram = {0x40000008: 0xAA}
 
     dut.i_rst.value = 1
@@ -473,7 +556,7 @@ async def _run(dut, stall_for):
         await RisingEdge(dut.i_clk)
     dut.i_rst.value = 0
 
-    slave = _SdramSlave(dut, sdram, stall_for)
+    slave = SdramSlave(dut, sdram, stall_for)
     for _ in range(4000):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")  # as saídas deste ciclo assentaram
@@ -486,7 +569,7 @@ async def _run(dut, stall_for):
     return ram, sdram, slave.accesses
 
 
-def _check(ram, sdram, accesses):
+def _check(ram: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
     for addr, want in EXPECTED_RAM.items():
         check_equal(
             ram.get(addr),
@@ -512,7 +595,7 @@ def _check(ram, sdram, accesses):
 
 
 @cocotb.test()
-async def test_no_wait(dut):
+async def test_no_wait(dut: Dut) -> None:
     """Verifica sem espera.
 
     Zero ciclos de stall: ready sobe no primeiro ciclo de todo acesso.
@@ -521,7 +604,7 @@ async def test_no_wait(dut):
 
 
 @cocotb.test()
-async def test_fixed_latencies(dut):
+async def test_fixed_latencies(dut: Dut) -> None:
     """Verifica o mesmo resultado com 1, 2, 3 e 7 stalls por acesso."""
     for s in (1, 2, 3, 7):
         log_info(f"stall cycles per access = {s}")
@@ -529,7 +612,7 @@ async def test_fixed_latencies(dut):
 
 
 @cocotb.test()
-async def test_random_latencies(dut):
+async def test_random_latencies(dut: Dut) -> None:
     """Verifica latências aleatórias.
 
     O mesmo resultado com stalls aleatórios (0 a 9) por acesso, com

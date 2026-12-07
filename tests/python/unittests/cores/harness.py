@@ -9,18 +9,39 @@ da placa. A memória de instruções responde no mesmo ciclo (na placa ela
 é clocada antes do núcleo).
 """
 
+from collections.abc import Callable
+from typing import TypedDict, Unpack
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.sdram_stall import (
-    _bytes_merge,
-    _SdramSlave,
+    SdramSlave,
+    bytes_merge,
 )
+from tests.python.unittests.dut import Dut
 
 RAM_BASE = 0x8000
 DONE_ADDR = RAM_BASE + 0x7FC
+
+type Monitor = Callable[[Dut], object]
+type Latency = Callable[[int], int]
+type Words = dict[int, int]
+
+
+class RunOptions(TypedDict, total=False):
+    """Opções por nome de ``run_program``."""
+
+    flash: Words | None
+    monitor: Monitor | None
+    sdram: Words | None
+    sdram_stall: Latency | None
+    imem: Words
+    flash_port_value: int | None
+    ic_latency: Latency | None
+    sdram_error: Callable[[int], bool] | None
 
 
 OPTIONS = {
@@ -52,18 +73,19 @@ class _DataMemories:
         vazia.
     """
 
-    def __init__(self, flash):
-        self.ram = {}
+    def __init__(self, flash: Words) -> None:
+        self.ram: Words = {}
         self.flash = flash
         self.ram_q = self.flash_q = 0
-        self.ram_next = self.flash_next = None
+        self.ram_next: int | None = None
+        self.flash_next: int | None = None
 
-    def present(self, dut):
+    def present(self, dut: Dut) -> None:
         """Mostra os dados capturados no ciclo anterior.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         if self.ram_next is not None:
@@ -74,18 +96,18 @@ class _DataMemories:
         dut.i_ram_rdata.value = self.ram_q
         dut.i_flash_data2.value = self.flash_q
 
-    def capture(self, dut):
+    def capture(self, dut: Dut) -> None:
         """Aplica as escritas e captura as leituras deste ciclo.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         if int(dut.o_ram_en.value):
             addr = int(dut.o_ram_addr.value) & ~3
             if int(dut.o_ram_wren.value):
-                self.ram[addr] = _bytes_merge(
+                self.ram[addr] = bytes_merge(
                     self.ram.get(addr, 0),
                     int(dut.o_ram_wdata.value),
                     int(dut.o_ram_byteena.value),
@@ -111,20 +133,20 @@ class _IcWait:
         espera ``latency_for(n)``.
     """
 
-    def __init__(self, latency_for):
+    def __init__(self, latency_for: Latency) -> None:
         self.latency_for = latency_for
-        self.last_addr = None
-        self.pending = None
+        self.last_addr: int | None = None
+        self.pending: int | None = None
         self.wait = 0
-        self.done = None
+        self.done: int | None = None
         self.fetches = 0
 
-    def drive(self, dut):
+    def drive(self, dut: Dut) -> None:
         """Responde i_ic_ready desta busca, segurando-o na espera.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         if int(dut.o_ic_sel.value) != 1:
@@ -146,16 +168,18 @@ class _IcWait:
         dut.i_ic_ready.value = int(addr == self.done)
 
 
-def _models(dut, program, options):
+def _models(
+    dut: Dut, program: list[int], options: RunOptions
+) -> tuple[Words, _DataMemories, SdramSlave | None]:
     """Monta os modelos de memória que as opções pedem.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     program : list[int]
         Palavras do programa, a partir do endereço 0.
-    options : dict
+    options : RunOptions
         Opções de ``run_program``.
 
     Returns
@@ -178,18 +202,21 @@ def _models(dut, program, options):
     sdram = options.get("sdram")
     slave = None
     if sdram is not None:
-        slave = _SdramSlave(
-            dut, sdram, options.get("sdram_stall"), options.get("sdram_error")
+        slave = SdramSlave(
+            dut,
+            sdram,
+            options.get("sdram_stall"),
+            options.get("sdram_error"),
         )
     return imem, memories, slave
 
 
-async def _start(dut, with_sdram):
+async def _start(dut: Dut, with_sdram: bool) -> None:
     """Reseta o núcleo com o clock rodando e as portas de dados zeradas.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     with_sdram : bool
         Verdadeiro se há escravo da SDRAM (``i_ext_ready`` começa em 0).
@@ -205,12 +232,14 @@ async def _start(dut, with_sdram):
     dut.i_rst.value = 0
 
 
-def _drive_fetch(dut, imem, flash_port_value):
+def _drive_fetch(
+    dut: Dut, imem: dict[int, int], flash_port_value: int | None
+) -> None:
     """Responde a busca de instrução deste ciclo.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     imem : dict[int, int]
         Memória de instruções, como {endereço: palavra}.
@@ -225,7 +254,12 @@ def _drive_fetch(dut, imem, flash_port_value):
     dut.i_ic_data.value = word
 
 
-async def run_program(dut, program, max_cycles=4000, **options):
+async def run_program(
+    dut: Dut,
+    program: list[int],
+    max_cycles: int = 4000,
+    **options: Unpack[RunOptions],
+) -> dict[int, int]:
     """Roda até o programa gravar 1 em DONE_ADDR e devolve a RAM.
 
     A RAM volta como {endereço: palavra}. As opções vêm por nome.
@@ -248,7 +282,7 @@ async def run_program(dut, program, max_cycles=4000, **options):
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     program : list[int]
         Palavras do programa, a partir do endereço 0.
@@ -272,7 +306,11 @@ async def run_program(dut, program, max_cycles=4000, **options):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         memories.present(dut)
-        _drive_fetch(dut, imem, options.get("flash_port_value"))
+        _drive_fetch(
+            dut,
+            imem,
+            options.get("flash_port_value"),
+        )
         if ic_wait is not None:
             ic_wait.drive(dut)
         memories.capture(dut)

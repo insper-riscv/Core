@@ -9,6 +9,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.csr_file import access, read
 
 RW = 0b001
@@ -16,7 +17,7 @@ MSCRATCH, MIE, MTVEC, MIP = 0x340, 0x304, 0x305, 0x344
 ALL_ONES = 0xFFFFFFFF
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_commit.value = 0
     dut.i_addr.value = MSCRATCH
@@ -34,7 +35,7 @@ async def _reset(dut):
 
 
 @cocotb.test()
-async def test_lines_and_writes_are_ignored(dut):
+async def test_lines_and_writes_are_ignored(dut: Dut) -> None:
     """Verifica que as linhas não chegam a mip, mie nem a pendente."""
     await _reset(dut)
     dut.i_irq_software.value = 1
@@ -48,7 +49,7 @@ async def test_lines_and_writes_are_ignored(dut):
 
 
 @cocotb.test()
-async def test_take_and_vectored_mode_are_off(dut):
+async def test_take_and_vectored_mode_are_off(dut: Dut) -> None:
     """Verifica que sem interrupções não há tomada nem modo vetorado."""
     await _reset(dut)
     dut.i_irq_timer.value = 1

@@ -10,6 +10,8 @@ stores contra as três palavras do buffer depois do acesso. O núcleo não
 tem Zicsr, então um trap apareceria em o_trap e o teste falharia.
 """
 
+from collections.abc import Callable, Sequence
+
 import cocotb
 
 from tests.python.unittests.checks import Prng, check_true
@@ -33,6 +35,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 MIN_TRAP_CYCLE = 4
 
@@ -44,11 +47,11 @@ OFFSETS = (0, 1, 2, 3)
 BASES = (0, 4)
 
 
-def _bytes(words):
+def _bytes(words: Sequence[int]) -> list[int]:
     return [(w >> (8 * i)) & 0xFF for w in words for i in range(4)]
 
 
-def _read(memory, address, size, signed):
+def _read(memory: Sequence[int], address: int, size: int, signed: bool) -> int:
     end = address + size
     value = int.from_bytes(bytes(memory[address:end]), "little")
     if signed and value >> (8 * size - 1):
@@ -69,17 +72,17 @@ class _Builder:
 
     base_reg = 8
 
-    def __init__(self, region):
+    def __init__(self, region: str) -> None:
         self.program = [NOP, lui(7, RAM_BASE >> 12)]
         if region == "ram":
             self.program += [addi(self.base_reg, 7, BUFFER_OFFSET)]
         else:
             self.program += [lui(self.base_reg, SDRAM_BASE >> 12)]
         self.program += load_constant(13, STORED)
-        self.expected = {}
+        self.expected: dict[int, int] = {}
         self.slots = 0
 
-    def result_slot(self, value):
+    def result_slot(self, value: int) -> int:
         """Reserva o próximo slot de resultado e devolve o deslocamento.
 
         Parameters
@@ -97,7 +100,7 @@ class _Builder:
         self.slots += 1
         return SLOT_BASE + 4 * (self.slots - 1)
 
-    def reset_buffer(self):
+    def reset_buffer(self) -> None:
         """Grava as palavras iniciais do buffer."""
         for i, word in enumerate(WORDS):
             self.program += [
@@ -105,7 +108,7 @@ class _Builder:
                 sw(12, self.base_reg, 4 * i),
             ]
 
-    def loads(self):
+    def loads(self) -> None:
         """Lê cada endereço desalinhado com LW, LH e LHU."""
         memory = _bytes(WORDS)
         for encode, size, signed in (
@@ -122,7 +125,7 @@ class _Builder:
                         sw(20, 7, self.result_slot(value)),
                     ]
 
-    def stores(self):
+    def stores(self) -> None:
         """Grava em cada endereço desalinhado com SW e SH."""
         for encode, size in ((sw, 4), (sh, 2)):
             for base in BASES:
@@ -146,7 +149,7 @@ class _Builder:
                         ]
 
 
-def _build(region):
+def _build(region: str) -> tuple[list[int], dict[int, int]]:
     """Devolve o programa e o resultado esperado de cada slot.
 
     Parameters
@@ -171,11 +174,16 @@ def _build(region):
     return builder.program, builder.expected
 
 
-async def _run(dut, region, stall_for=None):
+async def _run(
+    dut: Dut,
+    region: str,
+    stall_for: Callable[[int], int] | None = None,
+) -> None:
     program, expected = _build(region)
-    trapped, cycles = [], [0]
+    trapped: list[int] = []
+    cycles = [0]
 
-    def watch(d):
+    def watch(d: Dut) -> None:
         """Conta ciclos e registra um trap depois dos primeiros."""
         cycles[0] += 1
         # A primeira busca responde com uma palavra vazia antes de a
@@ -201,19 +209,19 @@ async def _run(dut, region, stall_for=None):
 
 
 @cocotb.test()
-async def test_ram(dut):
+async def test_ram(dut: Dut) -> None:
     """Todos os casos na RAM interna."""
     await _run(dut, "ram")
 
 
 @cocotb.test()
-async def test_sdram_without_stall(dut):
+async def test_sdram_without_stall(dut: Dut) -> None:
     """Todos os casos na SDRAM, com o escravo pronto no mesmo ciclo."""
     await _run(dut, "sdram", lambda _n: 0)
 
 
 @cocotb.test()
-async def test_sdram_with_stalls(dut):
+async def test_sdram_with_stalls(dut: Dut) -> None:
     """Verifica a SDRAM com stalls.
 
     Todos os casos na SDRAM com um a cinco ciclos de stall por acesso.

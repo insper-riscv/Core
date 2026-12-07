@@ -11,6 +11,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 BOOT, FLASH, SDRAM = 0x0, 0x2000, 0x40000000
 IDLE = {
@@ -35,12 +36,12 @@ IDLE = {
 }
 
 
-async def start(dut):
+async def start(dut: Dut) -> None:
     """Liga o clock e aplica reset, deixando o PC em zero.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -49,12 +50,12 @@ async def start(dut):
     await apply(dut, {})
 
 
-async def apply(dut, values):
+async def apply(dut: Dut, values: dict[str, int]) -> None:
     """Aplica as entradas (sobre IDLE) e espera a propagação.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     values : dict[str, int]
         Entradas que substituem as de IDLE, sem o prefixo i_.
@@ -65,12 +66,12 @@ async def apply(dut, values):
     await Timer(1, unit="ns")
 
 
-async def step(dut, values):
+async def step(dut: Dut, values: dict[str, int]) -> int:
     """Aplica as entradas, avança uma borda e devolve o PC novo.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     values : dict[str, int]
         Entradas que substituem as de IDLE, sem o prefixo i_.
@@ -86,12 +87,12 @@ async def step(dut, values):
     return int(dut.o_pc.value)
 
 
-async def goto(dut, address):
+async def goto(dut: Dut, address: int) -> None:
     """Leva o PC a um endereço por redirecionamento.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     address : int
         Endereço de destino do PC.
@@ -101,7 +102,7 @@ async def goto(dut, address):
 
 
 @cocotb.test()
-async def test_sequential_and_stall(dut):
+async def test_sequential_and_stall(dut: Dut) -> None:
     """Verifica que o PC avança com a HDU liberada e congela sem ela."""
     await start(dut)
     check_equal(int(dut.o_pc.value), 0, "PC no reset")
@@ -115,7 +116,7 @@ async def test_sequential_and_stall(dut):
 
 
 @cocotb.test()
-async def test_next_pc_priority(dut):
+async def test_next_pc_priority(dut: Dut) -> None:
     """Verifica a prioridade: redirecionamento, JALR e desvio."""
     await start(dut)
     sources = (
@@ -130,7 +131,7 @@ async def test_next_pc_priority(dut):
 
 
 @cocotb.test()
-async def test_branch_needs_pipeline_running(dut):
+async def test_branch_needs_pipeline_running(dut: Dut) -> None:
     """Verifica que desvio e JALR exigem o pipeline ativo."""
     await start(dut)
     for name in ("ex_branch_taken", "ex_jalr_taken"):
@@ -140,7 +141,7 @@ async def test_branch_needs_pipeline_running(dut):
 
 
 @cocotb.test()
-async def test_instruction_source_by_region(dut):
+async def test_instruction_source_by_region(dut: Dut) -> None:
     """Verifica que a região do PC escolhe a fonte da instrução."""
     await start(dut)
     for address, source, sdram in (
@@ -158,7 +159,7 @@ async def test_instruction_source_by_region(dut):
 
 
 @cocotb.test()
-async def test_icache_miss_replays_the_fetch(dut):
+async def test_icache_miss_replays_the_fetch(dut: Dut) -> None:
     """Verifica que sem a palavra da I-cache o PC volta à instrução."""
     await start(dut)
     await goto(dut, SDRAM)
@@ -188,7 +189,7 @@ async def test_icache_miss_replays_the_fetch(dut):
 
 
 @cocotb.test()
-async def test_replay_waits_for_the_pipeline(dut):
+async def test_replay_waits_for_the_pipeline(dut: Dut) -> None:
     """Verifica que, com a HDU parada, a repetição espera."""
     await start(dut)
     await goto(dut, SDRAM)
@@ -214,7 +215,7 @@ async def test_replay_waits_for_the_pipeline(dut):
 
 
 @cocotb.test()
-async def test_icache_invalidation_is_passed_on(dut):
+async def test_icache_invalidation_is_passed_on(dut: Dut) -> None:
     """Verifica que a invalidação da I-cache é repassada."""
     await start(dut)
     await apply(dut, {"ic_inval": 1})

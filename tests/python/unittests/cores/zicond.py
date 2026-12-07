@@ -17,13 +17,14 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     add,
     addi,
     jal_self,
     lui,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 FUNCT7_ZICOND = 0x07
 EQZ, NEZ = 0b101, 0b111
@@ -33,7 +34,7 @@ VALUE = 0xDEADBEEF
 NOP = addi(0, 0, 0)
 
 
-def czero(funct3, rd, rs1, rs2):
+def czero(funct3: int, rd: int, rs1: int, rs2: int) -> int:
     """Codifica czero.eqz (funct3 101) ou czero.nez (funct3 111).
 
     Parameters
@@ -52,10 +53,10 @@ def czero(funct3, rd, rs1, rs2):
     int
         Palavra de instrução codificada.
     """
-    return _r(rd, funct3, rs1, rs2, FUNCT7_ZICOND)
+    return r_type(rd, funct3, rs1, rs2, FUNCT7_ZICOND)
 
 
-def load_value(rd, value):
+def load_value(rd: int, value: int) -> list[int]:
     """Carrega uma constante de 32 bits em rd com lui e addi.
 
     Parameters
@@ -79,7 +80,7 @@ def load_value(rd, value):
     ]
 
 
-def model(funct3, rs1, rs2):
+def model(funct3: int, rs1: int, rs2: int) -> int:
     """Modelo da seção 10.1.1 do manual: zero ou rs1.
 
     Parameters
@@ -120,7 +121,7 @@ CASES = [
 ]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa de teste.
 
     Returns
@@ -167,7 +168,7 @@ def build():
     return program
 
 
-def expected():
+def expected() -> list[int]:
     """Devolve as palavras esperadas na RAM, na ordem da gravação.
 
     Returns
@@ -191,7 +192,7 @@ def expected():
 
 
 @cocotb.test()
-async def test_zicond_executes(dut):
+async def test_zicond_executes(dut: Dut) -> None:
     """Verifica que as duas instruções calculam o resultado do manual.
 
     Cada palavra gravada na RAM coincide com o modelo de referência.

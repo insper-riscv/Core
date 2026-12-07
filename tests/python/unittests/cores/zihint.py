@@ -29,6 +29,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 HANDLER_WORD = 128
 RESULT_BASE = 0x200
@@ -40,7 +41,7 @@ VALUES = {2: 0x22, 3: 0x33, 4: 0x44, 5: 0x55}
 CANARY = 0x7B
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa: cada dica e depois cada registrador guardado.
 
     Returns
@@ -81,7 +82,7 @@ def build():
 
 
 @cocotb.test()
-async def test_hints_execute_as_nop(dut):
+async def test_hints_execute_as_nop(dut: Dut) -> None:
     """Verifica que as dicas executam como nop.
 
     Nenhum registrador muda, x0 continua zero e nenhuma exceção é

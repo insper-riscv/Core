@@ -28,18 +28,19 @@ from tests.python.unittests.cores.harness import (
 )
 from tests.python.unittests.cores.misaligned_half import load_constant
 from tests.python.unittests.cores.sdram_stall import (
-    _r,
     addi,
     jal_self,
     lui,
     lw,
+    r_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 FLASH_DATA = 0x200
 
 
-def mul(rd, rs1, rs2):
+def mul(rd: int, rs1: int, rs2: int) -> int:
     """Codifica a instrução mul.
 
     Parameters
@@ -56,10 +57,10 @@ def mul(rd, rs1, rs2):
     int
         Palavra da instrução.
     """
-    return _r(rd, 0, rs1, rs2, 1)
+    return r_type(rd, 0, rs1, rs2, 1)
 
 
-def divu(rd, rs1, rs2):
+def divu(rd: int, rs1: int, rs2: int) -> int:
     """Codifica a instrução divu.
 
     Parameters
@@ -76,10 +77,10 @@ def divu(rd, rs1, rs2):
     int
         Palavra da instrução.
     """
-    return _r(rd, 5, rs1, rs2, 1)
+    return r_type(rd, 5, rs1, rs2, 1)
 
 
-def remu(rd, rs1, rs2):
+def remu(rd: int, rs1: int, rs2: int) -> int:
     """Codifica a instrução remu.
 
     Parameters
@@ -96,7 +97,7 @@ def remu(rd, rs1, rs2):
     int
         Palavra da instrução.
     """
-    return _r(rd, 7, rs1, rs2, 1)
+    return r_type(rd, 7, rs1, rs2, 1)
 
 
 NOP = addi(0, 0, 0)
@@ -151,7 +152,7 @@ EXPECTED_RAM = {
 
 
 @cocotb.test()
-async def test_load_in_wb_during_m_stall(dut):
+async def test_load_in_wb_during_m_stall(dut: Dut) -> None:
     """Verifica o load em WB durante a parada da unidade M.
 
     Os registradores guardam as palavras lidas e os resultados de M
@@ -172,7 +173,7 @@ CROSSING_SLOT = 0x100
 CROSSING_BUFFER = 0x400
 
 
-def _crossing_program():
+def _crossing_program() -> tuple[list[int], dict[int, int]]:
     """Monta um load que cruza a palavra por deslocamento e um mul.
 
     O mul para o pipeline durante o segundo passo do load.
@@ -187,7 +188,7 @@ def _crossing_program():
         program += [*load_constant(6, word), sw(6, 8, 4 * index)]
     program += [addi(2, 0, 3), NOP, NOP, NOP]
     memory = b"".join(word.to_bytes(4, "little") for word in CROSSING_WORDS)
-    expected = {}
+    expected: dict[int, int] = {}
     for number, offset in enumerate(CROSSING_OFFSETS):
         result = 10 + number
         program += [
@@ -211,7 +212,9 @@ def _crossing_program():
 
 
 @cocotb.test()
-async def test_crossing_load_in_wb_during_m_stall(dut):
+async def test_crossing_load_in_wb_during_m_stall(
+    dut: Dut,
+) -> None:
     """Verifica o load que cruza a palavra em WB durante a parada de M.
 
     O mul começa enquanto o load está no segundo passo de MEM, então o
