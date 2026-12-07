@@ -28,7 +28,7 @@ repositório delas.
 Além do relatório, a execução grava build/formal/result-<engine>.tsv,
 com uma linha por prova e as colunas id, esperado (pass ou fail),
 veredito (pass, fail, error ou skip), código de saída do sby,
-milissegundos e rótulo, que o formal/aggregate.sh junta entre os
+milissegundos e rótulo, que o formal/aggregate.py junta entre os
 engines. Os mutantes do VHDL estão em formal/mutants.json.
 
 Um aviso é um erro. Toda saída do ghdl e do sby ou yosys (provas e
@@ -1401,8 +1401,8 @@ def run(formal: Formal) -> None:
 def scan_only(args: list[str]) -> None:
     """Modo ``--scan <log> [skipped]``: varre um log e sai com 1.
 
-    É o que os testes da guarda (formal/aggregate_test.sh) chamam, com o
-    engine em FORMAL_ENGINE.
+    É o que os testes da guarda (formal/check_aggregate.py) chamam,
+    com o engine em FORMAL_ENGINE.
     """
     formal = Formal(read_engine(), "0")
     formal.scan_warnings(Path(args[0]).resolve(), args[1:] == ["skipped"])

@@ -72,6 +72,8 @@ extend-select = [
 [tool.ruff.lint.per-file-ignores]
 # O runner chama ghdl, sby, sed, bash e timeout, com argumentos montados aqui.
 "formal/run.py" = ["S603", "S607"]
+# O teste roda o agregador e o run.py (uv run --script), scripts do repositório, com argumentos fixos.
+"formal/check_aggregate.py" = ["S603", "S607"]
 # O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
 "tests/boot/assemble.py" = ["S603"]
 

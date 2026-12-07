@@ -75,7 +75,7 @@ Cada execução grava `build/formal/result-<engine>.tsv`, uma linha por prova, c
 
 ## 5. O agregador
 
-O script `formal/aggregate.sh <diretório>` lê todos os `result-<engine>.tsv` do diretório e decide, por prova, a partir dos vereditos `pass` e `fail`. Um `error` e um `skip` não contam como resposta.
+O script `uv run --script formal/aggregate.py <diretório>` lê todos os `result-<engine>.tsv` do diretório e decide, por prova, a partir dos vereditos `pass` e `fail`. Um `error` e um `skip` não contam como resposta.
 
 | Situação da prova | Resultado |
 | :--- | :--- |
@@ -86,7 +86,7 @@ O script `formal/aggregate.sh <diretório>` lê todos os `result-<engine>.tsv` d
 
 Um engine que não gravou resultado conta como `error` em todas as provas. O agregador sai com código 1 se alguma prova reprova ou se não há nenhum arquivo de resultado, e escreve a tabela de provas por engines na saída e no resumo do job do GitHub Actions.
 
-Os testes do agregador rodam com `bash formal/aggregate_test.sh`.
+Os testes do agregador rodam com `uv run --script formal/check_aggregate.py`.
 
 ## 6. No CI
 
@@ -102,7 +102,7 @@ Um aviso indica código fora da norma ou no limite, então a correção é no VH
 
 O engine `abc-bmc3` tem uma exceção exata, só para as mensagens que o próprio ABC imprime ao ler o arquivo AIGER recebido (a contagem de saídas lidas como restrições, que são as suposições e o clock do passo `clk2ff`, e `The network has no constraints.`), e só no log desse engine. Os avisos de que o clock é um bit sem driver não são aceitos: o script da prova achata o projeto e elimina os apelidos do clock antes de o arquivo AIGER ser escrito. Uma mensagem a mais, `The network is combinational.`, é aceita apenas na prova que o engine recusa por ser combinacional e que o script registra como `skip`. O `yices` e o `bitwuzla` não têm exceção, e qualquer outro aviso do `abc-bmc3` continua falhando.
 
-Os testes da guarda rodam junto com os do agregador, em `bash formal/aggregate_test.sh`, que chama `uv run --script formal/run.py --scan <log>`.
+Os testes da guarda rodam junto com os do agregador, em `uv run --script formal/check_aggregate.py`, que chama `uv run --script formal/run.py --scan <log>`.
 
 ## 8. Provas de interrupção por indução
 

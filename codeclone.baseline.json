@@ -7,12 +7,13 @@
     "schema_version": "2.1",
     "fingerprint_version": "1",
     "python_tag": "cp314",
-    "created_at": "2026-12-06T19:41:12Z",
-    "payload_sha256": "d1fd9b313f87a07ce7db99f5311678115bded14d3a6cf4dc01a61606bacca422",
-    "metrics_payload_sha256": "1d140ea2a0a419d682d054e85e34fa768403b5a132bc8241746ad072f920a71b"
+    "created_at": "2026-12-07T12:45:28Z",
+    "payload_sha256": "f081ee4014a63f0acf2b677684b73587e74ce6d6c9685912683d314ff3ddd5e3",
+    "metrics_payload_sha256": "df8f93d1a91381a835a3cfc62fdb53b0eddb1f96d81864656491d98da5f3093a"
   },
   "clones": {
     "functions": [
+      "0219a58e16377fd593b27cb8d0b2ef0697da1351|0-19",
       "28facf09f29e27cfdcb6ad5208beaedc10bd88fc|0-19",
       "f51136e59ae6d0e8ffb1a888e5c2cea66bce934e|0-19"
     ],
@@ -33,18 +34,18 @@
   "metrics": {
     "max_complexity": 9,
     "high_risk_functions": [],
-    "max_coupling": 1,
+    "max_coupling": 10,
     "high_coupling_classes": [],
-    "max_cohesion": 1,
+    "max_cohesion": 2,
     "low_cohesion_classes": [],
     "dependency_cycles": [],
     "dependency_max_depth": 7,
     "dead_code_items": [],
-    "health_score": 91,
-    "health_grade": "A",
-    "typing_param_permille": 109,
-    "typing_return_permille": 111,
-    "docstring_permille": 993,
+    "health_score": 89,
+    "health_grade": "B",
+    "typing_param_permille": 194,
+    "typing_return_permille": 193,
+    "docstring_permille": 994,
     "typing_any_count": 4
   }
 }

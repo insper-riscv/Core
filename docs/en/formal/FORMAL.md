@@ -75,7 +75,7 @@ Each run writes `build/formal/result-<engine>.tsv`, one line per proof, with tab
 
 ## 5. The aggregator
 
-The `formal/aggregate.sh <directory>` script reads every `result-<engine>.tsv` of the directory and decides, per proof, from the `pass` and `fail` verdicts. An `error` and a `skip` do not count as an answer.
+The `uv run --script formal/aggregate.py <directory>` script reads every `result-<engine>.tsv` of the directory and decides, per proof, from the `pass` and `fail` verdicts. An `error` and a `skip` do not count as an answer.
 
 | Situation of the proof | Result |
 | :--- | :--- |
@@ -86,7 +86,7 @@ The `formal/aggregate.sh <directory>` script reads every `result-<engine>.tsv` o
 
 An engine that wrote no result counts as `error` in every proof. The aggregator exits with code 1 if some proof fails or if there is no result file, and writes the table of proofs by engines to the output and to the summary of the GitHub Actions job.
 
-The tests of the aggregator run with `bash formal/aggregate_test.sh`.
+The tests of the aggregator run with `uv run --script formal/check_aggregate.py`.
 
 ## 6. In the CI
 
@@ -102,7 +102,7 @@ A warning means code outside the norm or at its limit, so the fix is in the VHDL
 
 The `abc-bmc3` engine has one exact exception, only for the messages ABC itself prints when it reads the AIGER file it receives (the count of outputs read as constraints, which are the assumptions and the clock of the `clk2ff` step, and `The network has no constraints.`), and only in the log of that engine. The warnings that the clock is an undriven bit are not accepted: the script of the proof flattens the design and purges the aliases of the clock before the AIGER file is written. One more message, `The network is combinational.`, is accepted only in the proof that the engine refuses for being combinational and that the script records as `skip`. `yices` and `bitwuzla` have no exception, and any other warning of `abc-bmc3` still fails.
 
-The tests of the guard run together with those of the aggregator, with `bash formal/aggregate_test.sh`, which calls `uv run --script formal/run.py --scan <log>`.
+The tests of the guard run together with those of the aggregator, with `uv run --script formal/check_aggregate.py`, which calls `uv run --script formal/run.py --scan <log>`.
 
 ## 8. Interrupt proofs by induction
 
