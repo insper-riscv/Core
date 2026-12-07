@@ -14,6 +14,7 @@ use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.fwd_consts.all;
 use work.mem_map_consts.all;
+use work.trace_pkg.all;
 
 entity core is
     generic (
@@ -33,7 +34,10 @@ entity core is
         hpm_width     : natural range 0 to 64        := 64;
         -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo de
         -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
-        early_addr    : boolean                      := false
+        early_addr    : boolean                      := false;
+        -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
+        -- núcleo é o mesmo de antes (o registro em si entra nos PRs seguintes).
+        has_trace     : boolean                      := false
     );
     port (
         -- Sinal de clock principal do processador.
@@ -133,6 +137,8 @@ entity core is
         o_trap_take      : out   std_logic;
         -- Pulso de um ciclo: uma instrução foi retirada em EX (válida, com o pipeline andando e sem exceção).
         o_retire         : out   std_logic;
+        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com has_trace em false.
+        o_trace          : out   trace_t;
         -- Eventos das caches e da FLASH para os contadores do Zihpm: bit 0 falha da cache de instruções (evento 5),
         -- bit 1 falha da cache de dados (6), bit 2 ciclo de espera por FLASH (7); pulsos de um ciclo.
         i_hpm_ext_events : in    std_logic_vector(2 downto 0)  := (others => '0');
@@ -571,6 +577,7 @@ begin
         others => '0'
     );
     o_retire   <= retire_pulse;
+    o_trace    <= TRACE_NONE;
 
     -- O desvio é resolvido em EX e aplicado no ciclo seguinte: o comparador termina num registrador, e o descarte do
     -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).

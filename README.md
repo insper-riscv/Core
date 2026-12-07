@@ -13,6 +13,7 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 - [ISA/I/construcao-incremental.md](docs/pt-br/ISA/I/construcao-incremental.md): formatos das instruções de 32 bits do RISC-V e progressão incremental do caminho de dados para as 37 instruções da base RV32I.
 - [ISA/I/ULA.md](docs/pt-br/ISA/I/ULA.md): código de operação, somador-subtrator compartilhado, desvios, deslocadores e seleção do resultado da ULA.
 - [ARCHITECTURE.md](docs/pt-br/pipeline/ARCHITECTURE.md): microarquitetura do pipeline de 5 estágios, responsabilidades por estágio, caminhos de forwarding, detecção de hazard load-use, stall, flush e suporte às extensões `M`, `Zicsr` e `Zifencei`.
+- [TRACE.md](docs/pt-br/pipeline/TRACE.md): registro de instruções retiradas no formato RVFI (porta `o_trace` e generic `has_trace`), o leiaute de cada campo, o mapa para o `--log-commits` do Spike e o que não bate com ele.
 - [PIPELINE_ARCHITECTURE_GUIDE.md](docs/pt-br/pipeline/PIPELINE_ARCHITECTURE_GUIDE.md): referência detalhada dos sinais de interconexão entre os estágios, barreiras síncronas (`IF/ID`, `ID/EX`, `EX/MEM`, `MEM/WB`), equações de stall e flush e resolução de desvios.
 - [ISA/I/DECODER.md](docs/pt-br/ISA/I/DECODER.md): tabela de decodificação da unidade de controle base, com os sinais de controle das 37 instruções da base RV32I e o comportamento de qualquer outra instrução como `NOP`.
 - [contracts/01-contrato-de-extensao.md](docs/pt-br/contracts/01-contrato-de-extensao.md): contrato de diretórios por extensão, manifestos de perfil (`profiles/*.yaml`) e ponto único de integração de novas extensões na entidade de topo.
@@ -68,6 +69,7 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 | `src/Zihintntl/` | Extensão de dicas de localidade não temporal (`ntl.p1`, `ntl.pall`, `ntl.s1` e `ntl.all`), que executam como `nop` |
 | `src/Zihintpause/` | Extensão da dica `pause`, que executa como `nop` |
 | `src/core/` | Entidades dos 5 estágios do pipeline (`stage_if`, `stage_id`, `stage_ex`, `stage_mem`, `stage_wb`) e topo estrutural do processador (`core`) |
+| `src/trace/` | Pacote `trace_pkg` com o tipo `trace_t` do registro de instruções retiradas (RVFI), na porta `o_trace` do `core` ([documentação](docs/pt-br/pipeline/TRACE.md)) |
 | `profiles/` | A especificação dos perfis (`matrix.yaml`) e os manifestos de fontes dos perfis que provam a compilação sem os diretórios opcionais (`rv32i.yaml`, `rv32i_zmmul.yaml`, `rv32im.yaml`, `rv32im_zicsr.yaml`, `rv32im_zicsr_irq.yaml`, `rv32im_zicond.yaml`, `rv32im_zicsr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei_reduced.yaml`) em ordem de dependência |
 | `formal/` | Propriedades em SystemVerilog (`csr_file_props.sv`, `trap_unit_props.sv`), configurações `.sby`, script de verificação formal via GHDL + Yosys + SymbiYosys e o agregador dos engines ([documentação](docs/pt-br/formal/FORMAL.md)) |
 | `tests/python/` | Testes unitários por entidade e de integração do topo em cocotb/GHDL ([documentação](tests/python/README.md)) |
