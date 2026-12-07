@@ -26,7 +26,6 @@ SUM = 42
 MIN_RETIRED = 6
 FIELDS = (
     "valid",
-    "order",
     "insn",
     "trap",
     "halt",
