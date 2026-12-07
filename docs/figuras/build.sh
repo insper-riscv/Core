@@ -1,5 +1,10 @@
-#!/usr/bin/env bash
-# Compila cada .tex da pasta (exceto o estilo compartilhado) em PDF e converte para SVG ao lado do fonte.
+#!/bin/bash
+#
+# Compila cada .tex da pasta (exceto o estilo compartilhado) em PDF e
+# converte para SVG ao lado do fonte.
+#
+# Uso: bash docs/figuras/build.sh
+# Saídas: um .svg por .tex, na mesma pasta do script.
 set -euo pipefail
 
 cd "$(dirname "$0")"

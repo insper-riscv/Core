@@ -1,35 +1,71 @@
-#!/usr/bin/env bash
-# The guard of formal/run.sh against warnings: a warning of GHDL, Yosys or SymbiYosys is an error. This file only
-# defines abc_notes and scan_warnings, and is sourced by formal/run.sh and by formal/aggregate_test.sh, which
-# test it. The script that sources it sets root, engine and warnings (the file where the findings are recorded).
+#!/bin/bash
+#
+# Biblioteca (não executável, carregada com "source"): a guarda de
+# formal/run.sh contra warnings. Um warning do GHDL, do Yosys ou do SymbiYosys
+# é um erro. Este arquivo só define ABC_NOTES, ABC_COMBINATIONAL e
+# scan_warnings, e é carregado por formal/run.sh e por formal/aggregate_test.sh,
+# que o testam.
+#
+# Variáveis que o script que o carrega precisa definir:
+#   root:     raiz do repositório, tirada do início dos caminhos mostrados
+#   engine:   engine da prova em curso (por exemplo abc-bmc3)
+#   warnings: arquivo onde os achados são registrados
 
-# abc_notes: one exception, exact and only for the abc-bmc3 engine. ABC itself prints "Warning:" when it reads the
-# AIGER file that SymbiYosys hands it, to announce how many outputs it reads as constraints (the assumptions, and
-# the clock of the clk2ff step), or that there is none. They describe the tool's own file format, not the design or
-# the proofs. The warnings about the clock as an undriven bit are not accepted: prove flattens the design and purges
-# the aliases of the clock before the AIGER file is written. Everything else still fails the run.
-abc_notes='(engine_0: Warning: (The last (output is|[0-9]+ outputs are) interpreted as (a )?constraints?\.|The network has no constraints\.))$'
+# Exceção exata e só do engine abc-bmc3. O próprio ABC imprime "Warning:" ao
+# ler o arquivo AIGER que o SymbiYosys entrega, para anunciar quantas saídas
+# ele lê como restrições (as suposições, e o clock do passo clk2ff), ou que não
+# há nenhuma. Elas descrevem o formato de arquivo da ferramenta, não o projeto
+# nem as provas. Os warnings sobre o clock como bit sem driver não são aceitos:
+# o prove achata o projeto e elimina os aliases do clock antes de escrever o
+# AIGER. Todo o resto continua falhando a execução.
+ABC_NOTES='(engine_0: Warning: '
+ABC_NOTES+='(The last (output is|[0-9]+ outputs are) interpreted as '
+ABC_NOTES+='(a )?constraints?\.|The network has no constraints\.))$'
+readonly ABC_NOTES
 
-# abc_combinational: the one more message ABC prints, right before it refuses a design without registers ("Error:
-# Does not work for combinational networks"). It is accepted only for a proof that formal/run.sh turns into a skip
-# for that reason, because the refusal is the answer and there is no verdict to protect.
-abc_combinational='engine_0: Warning: The network is combinational\.$'
+# A outra mensagem do ABC, impressa logo antes de recusar um projeto sem
+# registradores ("Error: Does not work for combinational networks"). É aceita
+# só para uma prova que formal/run.sh transforma em skip por esse motivo, pois
+# a recusa é a resposta e não há veredito a proteger.
+readonly ABC_COMBINATIONAL='engine_0: Warning: The network is combinational\.$'
 
-# scan_warnings <log> [skipped]: records in warnings.txt, and prints on stderr, every line of <log> that has the word
-# "warning" (case-insensitive, as a whole word or its plural: ghdl ":warning:", yosys "Warning:", sby "warning").
-# A name such as warning_count does not match, because the underscore is part of the word, and the summary
-# "Warnings: 0 unique messages, 0 total" of yosys is skipped. The files are scanned after the tool ends, in the
-# main shell or in the subshell of prove, so the failure is decided at the end of the run, from warnings.txt.
-# The exception of abc_notes applies only to the log of an abc-bmc3 proof (a *.log that is not *.ghdl.log), and
-# the one of abc_combinational only when the second argument is "skipped".
+#######################################
+# Registra e imprime cada linha de um log que tem a palavra "warning" (sem
+# diferenciar maiúsculas, como palavra inteira ou o plural: ":warning:" do
+# ghdl, "Warning:" do yosys, "warning" do sby). Um nome como warning_count não
+# casa, porque o sublinhado faz parte da palavra, e o resumo "Warnings: 0
+# unique messages, 0 total" do yosys é ignorado. Os arquivos são varridos
+# depois que a ferramenta termina, no shell principal ou no subshell de prove,
+# então a falha é decidida no fim da execução, a partir de warnings.txt.
+# A exceção de ABC_NOTES vale só para o log de uma prova abc-bmc3 (um *.log
+# que não é *.ghdl.log), e a de ABC_COMBINATIONAL só quando o segundo
+# argumento é "skipped".
+# Globais:
+#   root, engine, warnings: ver o cabeçalho do arquivo
+#   ABC_NOTES, ABC_COMBINATIONAL
+# Argumentos:
+#   $1: caminho do log
+#   $2: "skipped" se a prova foi pulada (opcional)
+# Saídas:
+#   stderr: uma linha "formal: WARNING treated as error" por achado
+#   warnings: as mesmas linhas, acrescentadas ao arquivo
+# Retorno:
+#   0 sempre; quem decide a falha lê o arquivo warnings
+#######################################
 scan_warnings() {
   local line ignore='^$^'
-  [ "$engine" = abc-bmc3 ] && [[ "$1" == *.log && "$1" != *.ghdl.log ]] && ignore="$abc_notes"
-  [ "$engine" = abc-bmc3 ] && [ "${2:-}" = skipped ] && ignore="($ignore|$abc_combinational)"
+  local eng="${engine:?}" base="${root:?}" found="${warnings:?}"
+  if [[ "$eng" == abc-bmc3 && "$1" == *.log && "$1" != *.ghdl.log ]]; then
+    ignore="$ABC_NOTES"
+  fi
+  if [[ "$eng" == abc-bmc3 && "${2:-}" == skipped ]]; then
+    ignore="($ignore|$ABC_COMBINATIONAL)"
+  fi
   { grep -inE '(^|[^[:alnum:]_])warnings?([^[:alnum:]_]|$)' "$1" || true; } \
     | { grep -viE 'warnings?: 0 (unique )?(messages|total)' || true; } \
     | { grep -vE "$ignore" || true; } \
     | while IFS= read -r line; do
-        printf 'formal: WARNING treated as error: %s:%s\n' "${1#"$root"/}" "$line" | tee -a "$warnings" >&2
-      done
+      printf 'formal: WARNING treated as error: %s:%s\n' \
+        "${1#"$base"/}" "$line" | tee -a "$found" >&2
+    done
 }
