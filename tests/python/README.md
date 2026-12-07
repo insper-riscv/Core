@@ -6,7 +6,7 @@ Suíte de testbenches em Python (cocotb) que exercita individualmente as entidad
 
 ## 1. Estrutura de Diretórios
 
-```
+```text
 tests/python/
 ├── runner.py                    # Carregador do catálogo e executor cocotb/GHDL
 ├── tests.json                   # Catálogo de alvos: nome -> {toplevel, sources, test_module, parameters}

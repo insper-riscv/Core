@@ -91,3 +91,7 @@ Functional verification:
 | New signals | none in the module contract; the stall remains the `o_stall` output |
 
 The change does not raise the core frequency by itself: it removes M from the list of paths that violate timing. The limit becomes the RAM read path and the crossing between the three phase-shifted pipeline clocks.
+
+---
+
+Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).
