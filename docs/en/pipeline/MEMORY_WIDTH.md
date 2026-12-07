@@ -53,7 +53,7 @@ The adapter discards the two low bits of the byte address and works with the wor
 Each slice receives its part of the data and its part of the mask. For slice $k$, with $k = 0$ the least significant, the bits of the data and of the mask are the following.
 
 $$
-\text{data}_k = \text{data}[W(k+1)-1 : Wk] \qquad \text{mask}_k = \text{mask}\left[\tfrac{W}{8}(k+1)-1 : \tfrac{W}{8}k\right]
+\text{data}_k = \text{data}[W(k+1)-1 \ldots Wk] \qquad \text{mask}_k = \text{mask}\left[\tfrac{W}{8}(k+1)-1 \ldots \tfrac{W}{8}k\right]
 $$
 
 A slice whose mask is all zero does not need to be written. Devices whose mask is active low, such as the SDRAM chip, receive the inverted mask.

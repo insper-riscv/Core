@@ -52,16 +52,16 @@ The ID stage comprises seven sub-blocks:
 1. **Base control unit (`control_unit`):** decodes `i_inst` to produce `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_we_reg`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_sel_pc_rs1`, `o_alu_op`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_opcode`, and `o_funct3`.
 2. **RV32M decoder (`m_decode`, when `HAS_M = true`):** asserts `o_is_muldiv = '1'`, `o_we_reg = '1'`, and `o_sel_pc_rs1 = '1'` when `opcode = OPCODE_OP` and `funct7 = FUNCT7_MULDIV`.
 3. **Zicsr decoder (`csr_decode`, when `HAS_ZICSR = true`):** asserts `o_use_imm_i = '1'` for the entire `OPCODE_SYSTEM` class and asserts `o_is_csr = '1'` and `o_we_reg = '1'` when `funct3` is neither `"000"` nor `"100"`.
-4. **Immediate extender (`extender_imm`):** reconstructs the 32-bit immediate according to `src/shared/ext_imm_consts.vhd`:
+4. **Immediate extender (`extender_imm`):** reconstructs the 32-bit immediate according to `src/shared/ext_imm_consts.vhd`, as the table below shows.
 
 | Constant | Code | Format and extension operation |
 | :--- | :--- | :--- |
-| `EXT_IMM_U` | `"000"` | $\text{instr}[31{:}12] \ll 12$ (`LUI`, `AUIPC`) |
-| `EXT_IMM_I` | `"001"` | $\text{sext}(\text{instr}[31{:}20])$ (arithmetic I-type, loads, `JALR`, CSR address) |
-| `EXT_IMM_I_SHAMT` | `"010"` | $\text{zext}(\text{instr}[24{:}20])$ (`SLLI`, `SRLI`, `SRAI`) |
-| `EXT_IMM_J` | `"011"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[19{:}12] \,\&\, \text{instr}[20] \,\&\, \text{instr}[30{:}21] \,\&\, \texttt{'0'})$ (`JAL`) |
-| `EXT_IMM_S` | `"100"` | $\text{sext}(\text{instr}[31{:}25] \,\&\, \text{instr}[11{:}7])$ (`SB`, `SH`, `SW`) |
-| `EXT_IMM_B` | `"101"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[7] \,\&\, \text{instr}[30{:}25] \,\&\, \text{instr}[11{:}8] \,\&\, \texttt{'0'})$ (`BEQ`..`BGEU`) |
+| `EXT_IMM_U` | `"000"` | $\text{instr}[31\ldots 12] \ll 12$ (`LUI`, `AUIPC`) |
+| `EXT_IMM_I` | `"001"` | $\text{sext}(\text{instr}[31\ldots 20])$ (arithmetic I-type, loads, `JALR`, CSR address) |
+| `EXT_IMM_I_SHAMT` | `"010"` | $\text{zext}(\text{instr}[24\ldots 20])$ (`SLLI`, `SRLI`, `SRAI`) |
+| `EXT_IMM_J` | `"011"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[19\ldots 12] \,\&\, \text{instr}[20] \,\&\, \text{instr}[30\ldots 21] \,\&\, \texttt{'0'})$ (`JAL`) |
+| `EXT_IMM_S` | `"100"` | $\text{sext}(\text{instr}[31\ldots 25] \,\&\, \text{instr}[11\ldots 7])$ (`SB`, `SH`, `SW`) |
+| `EXT_IMM_B` | `"101"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[7] \,\&\, \text{instr}[30\ldots 25] \,\&\, \text{instr}[11\ldots 8] \,\&\, \texttt{'0'})$ (`BEQ`..`BGEU`) |
 
 5. **Register file (`reg_file`):** 32 32-bit registers (`x0` hardwired to zero and `x1`..`x31` instantiated with `generic_register`), write decoding via `onehot_decoder`, dual combinational read via `mux_tree`, and write-through bypass via `mux_2x1` when `i_enable = '1'` and the read address matches `i_rd /= x0`.
 6. **Hazard detection (`hazard_detection_unit`) and bubble insertion (`bubble_mux`):** freezes PC and IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) and zeroes `o_we_reg`, `o_we_ram`, `o_re_ram`, and `o_en_ram` (`o_bubble_sel = '1'`) during load-use hazards or multi-cycle stalls (`i_pipe_stall = '1'`).
@@ -77,7 +77,7 @@ In the EX stage:
 
 1. **Forwarding:** selects each operand (`ex_fwd_rs1_val` and `ex_fwd_rs2_val`) via `mux_4x1` from the ID/EX value (`"00"`), the EX result registered in MEM/WB (`"01"`), the EX/MEM result (`"10"`), or the final WB datum registered in WB2 (`"11"`). The choice arrives already resolved from the ID stage and registered in ID/EX, and each of the `FWD_COPIES` copies of the selector drives one slice of the multiplexer, so EX compares neither indices nor valid bits.
 2. **ALU input selection:** two `mux_2x1` multiplexers select operand A (`i_pc` when `i_sel_pc_rs1 = '0'`, or `ex_fwd_rs1_val` when `'1'`) and operand B (`ex_fwd_rs2_val` when `i_sel_rs2_imm = '0'`, or `i_imm` when `'1'`).
-3. **ALU (`alu`):** executes the operation defined in `src/shared/alu_consts.vhd`:
+3. **ALU (`alu`):** executes the operation defined in `src/shared/alu_consts.vhd`, as the table below shows.
 
 | Constant | Code | Operation on `o_d` | `o_branch` flag |
 | :--- | :--- | :--- | :--- |

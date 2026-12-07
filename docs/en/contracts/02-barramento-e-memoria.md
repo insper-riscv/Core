@@ -71,7 +71,7 @@ Synchronous data memory with 1-cycle latency and writes controlled by a byte mas
 
 ### 3.3. Variable-Latency External Port (Bus)
 
-Every read or write that the two direct ports do not serve uses the external master port of the processor: the FLASH with `FLASH_ON_BUS`, the RAM with `RAM_ON_BUS` and every address outside the Boot memory, the FLASH and the RAM:
+Every read or write that the two direct ports do not serve uses the external master port of the processor, which takes the FLASH with `FLASH_ON_BUS`, the RAM with `RAM_ON_BUS` and every address outside the Boot memory, the FLASH and the RAM:
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
