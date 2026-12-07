@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # Biblioteca (não executável, carregada com "source"): funções e constantes
-# comuns dos testes dos fragmentos de boot (tests/boot). Quem a carrega
-# (assemble.sh e spike.sh) usa BOOT_MACROS, BOOT_FRAGMENTS, CORE_ROOT e CROSS.
+# do spike.sh (tests/boot). Quem a carrega usa BOOT_MACROS, CORE_ROOT e CROSS.
+# O assemble.py tem as suas próprias.
 
 # Todas as macros que boot_config.h define, na ordem em que o Tools as escreve.
 readonly BOOT_MACROS=(
@@ -11,9 +11,6 @@ readonly BOOT_MACROS=(
   RV32_HAS_ZIHINTNTL RV32_HAS_ZIHINTPAUSE RV32_HAS_INTERRUPTS
   RV32_HAS_SSCOFPMF RV32_HAS_ACCESS_FAULTS RV32_IS_E RV32_TEST_WAIT
 )
-
-# Fragmentos na ordem fixa de inclusão do contrato.
-declare -rax BOOT_FRAGMENTS=(Zicsr Zicntr Zihpm Sscofpmf Zifencei)
 
 # Raiz do repositório do Core, a partir da pasta deste arquivo.
 CORE_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -51,25 +48,6 @@ write_config() {
 }
 
 #######################################
-# Escreve um .S que inclui boot_config.h e os fragmentos indicados.
-# Argumentos:
-#   $1: arquivo de saída
-#   $2...: nomes dos fragmentos, na ordem de inclusão
-# Saídas:
-#   O arquivo $1, com um #include por fragmento
-# Retorno:
-#   0 em caso de sucesso
-#######################################
-write_wrapper() {
-  local file=$1 fragment
-  shift
-  {
-    echo '#include "boot_config.h"'
-    for fragment in "$@"; do echo "#include \"$fragment/boot.inc\""; done
-  } >"$file"
-}
-
-#######################################
 # Monta um .S em um .o com o toolchain RISC-V.
 # Globais:
 #   CROSS, CORE_ROOT
@@ -87,40 +65,4 @@ write_wrapper() {
 assemble() {
   "${CROSS}gcc" -c -x assembler-with-cpp -nostdlib -march="$3" -mabi="$4" \
     -I"$5" -I"$CORE_ROOT/src" "$1" -o "$2"
-}
-
-#######################################
-# Lista as instruções de um .o, só o texto da instrução, sem endereço nem
-# codificação.
-# Globais:
-#   CROSS
-# Argumentos:
-#   $1: arquivo .o
-# Saídas:
-#   stdout: uma instrução por linha
-# Retorno:
-#   O código de saída do último comando do pipeline
-#######################################
-instructions() {
-  "${CROSS}objdump" -d -M numeric "$1" | awk -F'\t' '
-    NF >= 3 {
-      line = $3
-      for (i = 4; i <= NF; i++) line = line " " $i
-      print line
-    }'
-}
-
-#######################################
-# Diz o tamanho em bytes da seção de texto de um .o.
-# Globais:
-#   CROSS
-# Argumentos:
-#   $1: arquivo .o
-# Saídas:
-#   stdout: o tamanho em bytes
-# Retorno:
-#   O código de saída do último comando do pipeline
-#######################################
-text_size() {
-  "${CROSS}size" "$1" | awk 'NR == 2 { print $1 }'
 }
