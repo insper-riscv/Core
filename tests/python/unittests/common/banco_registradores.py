@@ -5,6 +5,7 @@ import contextlib
 
 import cocotb
 from cocotb.clock import Clock
+from cocotb.handle import Immediate
 from cocotb.task import Task
 from cocotb.triggers import RisingEdge, Timer
 
@@ -102,9 +103,9 @@ def _restart_clock(dut: Dut, period_ns: int = 10) -> None:
     """
     while _CLOCK_TASKS:
         with contextlib.suppress(Exception):
-            _CLOCK_TASKS.pop().kill()
+            _CLOCK_TASKS.pop().cancel()
 
-    dut.i_clk.setimmediatevalue(0)
+    dut.i_clk.value = Immediate(0)
 
     _CLOCK_TASKS.append(
         cocotb.start_soon(Clock(dut.i_clk, period_ns, unit="ns").start())
