@@ -4,6 +4,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import Prng, check_equal, log_info
+from tests.python.unittests.dut import Dut
 
 RNG = Prng(25)
 
@@ -17,7 +18,7 @@ OPEXIMM_B = 0b101
 
 
 # === Helpers ===
-def sext(val, bits, width=32):
+def sext(val: int, bits: int, width: int = 32) -> int:
     """Estenda o sinal de 'bits' para 'width' bits.
 
     Parameters
@@ -41,7 +42,7 @@ def sext(val, bits, width=32):
     return val & ((1 << width) - 1)
 
 
-def zext(val, bits, _width=32):
+def zext(val: int, bits: int, _width: int = 32) -> int:
     """Estenda com zeros de 'bits' para 'width' bits.
 
     Parameters
@@ -62,12 +63,14 @@ def zext(val, bits, _width=32):
     return val & mask
 
 
-async def apply_and_check(dut, op, inp, expected, name):
+async def apply_and_check(
+    dut: Dut, op: int, inp: int, expected: int, name: str
+) -> None:
     """Aplique a entrada e confira o imediato estendido.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     op : int
         Código do tipo de imediato.
@@ -93,7 +96,7 @@ async def apply_and_check(dut, op, inp, expected, name):
 
 
 @cocotb.test()
-async def u(dut):
+async def u(dut: Dut) -> None:
     """Testa extensão U-type (instr[31:12] << 12)."""
     inp = RNG.getrandbits(25)
     upper = (inp >> 5) & ((1 << 20) - 1)
@@ -102,7 +105,7 @@ async def u(dut):
 
 
 @cocotb.test()
-async def i(dut):
+async def i(dut: Dut) -> None:
     """Testa extensão I-type (sext(instr[31:20]))."""
     inp = RNG.getrandbits(25)
     imm12 = (inp >> 13) & 0xFFF
@@ -111,7 +114,7 @@ async def i(dut):
 
 
 @cocotb.test()
-async def i_shamt(dut):
+async def i_shamt(dut: Dut) -> None:
     """Testa extensão I-shamt (zext(instr[24:20]))."""
     inp = RNG.getrandbits(25)
     shamt = (inp >> 13) & 0x1F
@@ -120,7 +123,7 @@ async def i_shamt(dut):
 
 
 @cocotb.test()
-async def jal(dut):
+async def jal(dut: Dut) -> None:
     """Testa extensão JAL-type (sext(offset))."""
     inp = RNG.getrandbits(25)
     imm20 = (inp >> 24) & 0x1
@@ -133,7 +136,7 @@ async def jal(dut):
 
 
 @cocotb.test()
-async def jalr(dut):
+async def jalr(dut: Dut) -> None:
     """Testa extensão JALR-type (sext(instr[31:20]))."""
     inp = RNG.getrandbits(25)
     imm12 = (inp >> 13) & 0xFFF
@@ -142,7 +145,7 @@ async def jalr(dut):
 
 
 @cocotb.test()
-async def s(dut):
+async def s(dut: Dut) -> None:
     """Testa extensão S-type (sext(instr[31:25] & instr[11:7]))."""
     inp = RNG.getrandbits(25)
     imm_high = (inp >> 18) & 0x7F

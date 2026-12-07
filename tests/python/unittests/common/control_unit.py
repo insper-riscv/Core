@@ -7,6 +7,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal, log_info
+from tests.python.unittests.dut import Dut
 
 
 def _parse_field(val: str, _width: int) -> int:
@@ -69,7 +70,7 @@ def _parse_field(val: str, _width: int) -> int:
     return int(val, 2)
 
 
-def load_reference():
+def load_reference() -> list[dict[str, str]]:
     """Carregue a tabela CSV de referência dos opcodes.
 
     É a mesma tabela usada pelo InstructionDecoder.
@@ -130,12 +131,12 @@ OUTPUT_CHECKS = (
 )
 
 
-def _check_outputs(dut, row):
+def _check_outputs(dut: Dut, row: dict[str, str]) -> None:
     """Compare cada sinal de saída com sua coluna da linha do CSV.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     row : dict[str, str]
         Linha da tabela de referência.
@@ -151,12 +152,14 @@ def _check_outputs(dut, row):
         )
 
 
-def _check_passthrough(dut, inst_name, opcode, funct3):
+def _check_passthrough(
+    dut: Dut, inst_name: str, opcode: int, funct3: int
+) -> None:
     """Confira as saídas do pipeline que repetem campos da instrução.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Dispositivo sob teste.
     inst_name : str
         Nome da instrução, usado nas mensagens.
@@ -180,7 +183,7 @@ def _check_passthrough(dut, inst_name, opcode, funct3):
 
 
 @cocotb.test()
-async def test_control_unit(dut):
+async def test_control_unit(dut: Dut) -> None:
     """Verifica control unit.
 
     Para cada linha da tabela CSV: - monta a instrucao de 32 bits a
@@ -208,7 +211,9 @@ async def test_control_unit(dut):
 
 
 @cocotb.test()
-async def test_control_unit_m_is_not_decoded_here(dut):
+async def test_control_unit_m_is_not_decoded_here(
+    dut: Dut,
+) -> None:
     """Verifica que a extensão M não é decodificada aqui.
 
     O control_unit e' so' da base: as 8 instrucoes da extensao M (R-type
@@ -324,7 +329,7 @@ def _legal(opcode: int, funct3: int, funct7: int) -> bool:
 
 
 @cocotb.test()
-async def test_illegal_flag(dut):
+async def test_illegal_flag(dut: Dut) -> None:
     """Verifica a flag de instrução ilegal.
 
     o_illegal marca exatamente as codificações que o RV32I não define.
@@ -346,7 +351,7 @@ async def test_illegal_flag(dut):
 
 
 @cocotb.test()
-async def test_table_instructions_are_legal(dut):
+async def test_table_instructions_are_legal(dut: Dut) -> None:
     """Verifica que as instruções da tabela são legais.
 
     Toda instrução da tabela de referência é legal, exceto a linha NOP

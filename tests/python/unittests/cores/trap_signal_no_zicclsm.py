@@ -21,6 +21,7 @@ from tests.python.unittests.cores.harness import (
 from tests.python.unittests.cores.illegal_instruction import NOP
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
+from tests.python.unittests.dut import Dut
 
 MIN_TRAP_CYCLE = 4
 
@@ -29,7 +30,7 @@ SENTINEL = 0x55
 LOAD, STORE = 0x03, 0x23
 
 
-def lh(rd, rs1, imm):
+def lh(rd: int, rs1: int, imm: int) -> int:
     """Monte a instrução lh.
 
     Parameters
@@ -51,7 +52,7 @@ def lh(rd, rs1, imm):
     )
 
 
-def sh(rs2, rs1, imm):
+def sh(rs2: int, rs1: int, imm: int) -> int:
     """Monte a instrução sh.
 
     Parameters
@@ -78,7 +79,7 @@ def sh(rs2, rs1, imm):
     )
 
 
-def build():
+def build() -> list[int]:
     """Monte o programa de teste.
 
     Returns
@@ -106,21 +107,23 @@ EXPECTED = [(3 * 4, 4), (4 * 4, 6), (5 * 4, 4), (6 * 4, 6), (7 * 4, 11)]
 
 
 @cocotb.test()
-async def test_misaligned_access_in_ram_traps_without_effect(dut):
+async def test_misaligned_access_in_ram_traps_without_effect(
+    dut: Dut,
+) -> None:
     """Verifica que acesso desalinhado na RAM gera trap sem efeito.
 
     Cada acesso desalinhado e o ECALL levantam o_trap uma vez com a
     causa certa e não mudam nada.
     """
-    seen = []
+    seen: list[tuple[int, int]] = []
     cycles = [0]
 
-    def watch(dut):
+    def watch(dut: Dut) -> None:
         """Observe o_trap e registre o PC e a causa de cada trap.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Dispositivo sob teste.
         """
         trap = int(dut.o_trap.value)

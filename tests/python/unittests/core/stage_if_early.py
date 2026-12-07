@@ -13,6 +13,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 SDRAM = 0x40000000
 IDLE = {
@@ -37,12 +38,12 @@ IDLE = {
 }
 
 
-async def apply(dut, values):
+async def apply(dut: Dut, values: dict[str, int]) -> None:
     """Aplica as entradas (sobre IDLE) e espera a propagação.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     values : dict[str, int]
         Entradas a alterar, por nome sem o prefixo ``i_``.
@@ -53,12 +54,12 @@ async def apply(dut, values):
     await Timer(1, unit="ns")
 
 
-async def step(dut, values):
+async def step(dut: Dut, values: dict[str, int]) -> tuple[int, int]:
     """Aplica as entradas e avança uma borda.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     values : dict[str, int]
         Entradas a alterar, por nome sem o prefixo ``i_``.
@@ -75,12 +76,12 @@ async def step(dut, values):
     return int(dut.o_pc.value), read
 
 
-async def start(dut):
+async def start(dut: Dut) -> None:
     """Liga o clock, aplica reset e leva o PC à região da cache.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -94,7 +95,7 @@ async def start(dut):
 
 
 @cocotb.test()
-async def test_read_address_is_the_next_pc(dut):
+async def test_read_address_is_the_next_pc(dut: Dut) -> None:
     """Sem decisão de EX, o endereço lido é o PC seguinte."""
     await start(dut)
     for index in range(1, 6):
@@ -104,7 +105,7 @@ async def test_read_address_is_the_next_pc(dut):
 
 
 @cocotb.test()
-async def test_stall_reads_the_same_address(dut):
+async def test_stall_reads_the_same_address(dut: Dut) -> None:
     """Com o PC parado as memórias leem de novo o PC atual."""
     await start(dut)
     await step(dut, {})
@@ -114,7 +115,7 @@ async def test_stall_reads_the_same_address(dut):
 
 
 @cocotb.test()
-async def test_branch_target_costs_one_cycle(dut):
+async def test_branch_target_costs_one_cycle(dut: Dut) -> None:
     """O alvo de um desvio chega à leitura um ciclo depois."""
     await start(dut)
     await step(dut, {})
@@ -139,7 +140,7 @@ async def test_branch_target_costs_one_cycle(dut):
 
 
 @cocotb.test()
-async def test_redirect_and_jalr_cost_one_cycle(dut):
+async def test_redirect_and_jalr_cost_one_cycle(dut: Dut) -> None:
     """Salto indireto e redirecionamento esperam o mesmo ciclo."""
     await start(dut)
     for values, target in (
@@ -159,7 +160,7 @@ async def test_redirect_and_jalr_cost_one_cycle(dut):
 
 
 @cocotb.test()
-async def test_new_decision_in_the_wait_cycle(dut):
+async def test_new_decision_in_the_wait_cycle(dut: Dut) -> None:
     """Uma exceção no ciclo de espera carrega o PC e espera de novo."""
     await start(dut)
     await step(dut, {"ex_branch_taken": 1})

@@ -16,6 +16,8 @@ from tests.python.unittests.cores.irq_common import (
     SDRAM_BASE,
     SOFTWARE,
     TIMER,
+    Entry,
+    Program,
     check_count,
     check_sweep,
     covered_kinds,
@@ -24,6 +26,7 @@ from tests.python.unittests.cores.irq_common import (
     emit_illegal,
     run_sweep,
 )
+from tests.python.unittests.dut import Dut
 
 GAPS = (8, 9, 14, 8, 22, 11, 7, 17, 10, 30, 7, 16)
 GAPS_FAST = (0, 1, 2, 0, 3, 1, 0, 5)
@@ -32,7 +35,7 @@ ALL_KINDS = {"inc", "mul", "div", "mis", "mem", "csr", "br"}
 FAULTS = (emit_ecall, emit_ebreak, emit_illegal) * 4
 
 
-def sdram_stall(count):
+def sdram_stall(count: int) -> int:
     """Espera pseudoaleatória (0 a 5 ciclos) do count-ésimo acesso.
 
     Parameters
@@ -48,7 +51,7 @@ def sdram_stall(count):
     return Prng(0xACE0 + count).getrandbits(8) % 6
 
 
-def ic_latency(count):
+def ic_latency(count: int) -> int:
     """Espera pseudoaleatória (0 a 4 ciclos) da count-ésima busca.
 
     Parameters
@@ -64,16 +67,18 @@ def ic_latency(count):
     return Prng(0xFE7C + count).getrandbits(8) % 5
 
 
-def check_run(ram, prog, entries):
+def check_run(
+    ram: dict[int, int], prog: Program, entries: list[Entry]
+) -> None:
     """Confere a soma e a causa de cada entrada do programa.
 
     Parameters
     ----------
     ram : dict[int, int]
         Conteúdo final da RAM.
-    prog : object
+    prog : Program
         Programa gerado pela varredura.
-    entries : list[tuple[int, int, int]]
+    entries : list[Entry]
         Entradas do tratador: causa, mepc e x10.
     """
     check_sweep(ram, prog, entries)
@@ -82,7 +87,7 @@ def check_run(ram, prog, entries):
 
 
 @cocotb.test()
-async def test_timer_at_many_instants(dut):
+async def test_timer_at_many_instants(dut: Dut) -> None:
     """Verifica mepc preciso com a interrupção em muitos instantes."""
     # Semente que cobre todos os tipos com o desvio resolvido depois.
     ram, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 9, GAPS)
@@ -93,7 +98,7 @@ async def test_timer_at_many_instants(dut):
 
 
 @cocotb.test()
-async def test_timer_over_synchronous_exceptions(dut):
+async def test_timer_over_synchronous_exceptions(dut: Dut) -> None:
     """Verifica a interrupção sobre ecall, ebreak e instrução ilegal.
 
     A interrupção tem prioridade: a instrução que ia gerar a exceção
@@ -108,7 +113,7 @@ async def test_timer_over_synchronous_exceptions(dut):
 
 
 @cocotb.test()
-async def test_timer_back_to_back(dut):
+async def test_timer_back_to_back(dut: Dut) -> None:
     """Verifica interrupções com intervalos mínimos entre elas."""
     ram, prog, entries = await run_sweep(dut, 0, SEEDS[1], GAPS_FAST)
     check_run(ram, prog, entries)
@@ -116,7 +121,7 @@ async def test_timer_back_to_back(dut):
 
 
 @cocotb.test()
-async def test_timer_with_sdram_data(dut):
+async def test_timer_with_sdram_data(dut: Dut) -> None:
     """Verifica a interrupção com dados na SDRAM e paradas variáveis."""
     ram, prog, entries = await run_sweep(
         dut, 0, SEEDS[2], GAPS, sdram=True, sdram_stall=sdram_stall
@@ -126,7 +131,7 @@ async def test_timer_with_sdram_data(dut):
 
 
 @cocotb.test()
-async def test_timer_with_fetch_wait(dut):
+async def test_timer_with_fetch_wait(dut: Dut) -> None:
     """Verifica a interrupção com código na SDRAM e esperas."""
     ram, prog, entries = await run_sweep(
         dut,
@@ -142,7 +147,7 @@ async def test_timer_with_fetch_wait(dut):
 
 
 @cocotb.test()
-async def test_masked_by_mie_bit(dut):
+async def test_masked_by_mie_bit(dut: Dut) -> None:
     """Verifica que o bit de mie em zero barra a linha de timer."""
     ram, prog, entries = await run_sweep(
         dut, 0, SEEDS[1], GAPS, enable=SOFTWARE | EXTERNAL, masked=()
@@ -152,7 +157,7 @@ async def test_masked_by_mie_bit(dut):
 
 
 @cocotb.test()
-async def test_masked_by_mstatus_mie(dut):
+async def test_masked_by_mstatus_mie(dut: Dut) -> None:
     """Verifica que mstatus.MIE em zero barra todas as interrupções."""
     ram, prog, entries = await run_sweep(
         dut,

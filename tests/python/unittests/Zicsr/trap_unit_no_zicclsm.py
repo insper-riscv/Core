@@ -6,6 +6,7 @@ Sem Zicclsm, todo load e store desalinhado gera trap.
 import cocotb
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zicsr.trap_unit import (
     CAUSE_LOAD_MISALIGNED,
     CAUSE_STORE_MISALIGNED,
@@ -25,7 +26,7 @@ CASES = [
 
 
 @cocotb.test()
-async def test_every_misaligned_access_traps(dut):
+async def test_every_misaligned_access_traps(dut: Dut) -> None:
     """Verifica que todo acesso desalinhado gera trap.
 
     O halfword no deslocamento 1 também gera trap na memória principal,
@@ -47,7 +48,7 @@ async def test_every_misaligned_access_traps(dut):
 
 
 @cocotb.test()
-async def test_aligned_accesses_do_not_trap(dut):
+async def test_aligned_accesses_do_not_trap(dut: Dut) -> None:
     """Verifica que os acessos já alinhados continuam legais."""
     for base in MAIN_MEMORY:
         for opcode, funct3, offset in [

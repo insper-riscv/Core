@@ -11,6 +11,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 OPCODE_MISC_MEM = 0b0001111
 OPCODE_LOAD = 0b0000011
@@ -18,12 +19,12 @@ OPCODE_OP = 0b0110011
 FUNCT3_FENCE_I = 0b001
 
 
-async def start(dut):
+async def start(dut: Dut) -> None:
     """Liga o clock e aplica reset com a unidade ociosa.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     """
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -39,12 +40,14 @@ async def start(dut):
     dut.i_rst.value = 0
 
 
-async def cycle(dut, valid, run, instr, dc_done=0):
+async def cycle(
+    dut: Dut, valid: int, run: int, instr: tuple[int, int], dc_done: int = 0
+) -> tuple[int, int, int]:
     """Aplica um ciclo e devolve (flush_req, busy, take) antes da borda.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     valid : int
         Validade da instrução em EX.
@@ -76,7 +79,7 @@ async def cycle(dut, valid, run, instr, dc_done=0):
 
 
 @cocotb.test()
-async def test_take_only_on_fencei(dut):
+async def test_take_only_on_fencei(dut: Dut) -> None:
     """Verifica que o pulso sai só com FENCE.I válido e em execução."""
     await start(dut)
     for valid, run, opcode, funct3 in itertools.product(

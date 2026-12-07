@@ -26,8 +26,9 @@ from tests.python.unittests.cores.fetch_stall import (
 from tests.python.unittests.cores.sdram_stall import (
     RAM_BASE,
     SDRAM_BASE,
-    _bytes_merge,
+    bytes_merge,
 )
+from tests.python.unittests.dut import Dut
 
 FENCE_I = 0x0000100F
 NOP = 0x00000013
@@ -35,7 +36,7 @@ TARGET = 14  # índice da palavra da instrução que é reescrita
 NEW_INSTR = addi(9, 0, 2)  # 0x00200493
 
 
-def program(fence):
+def program(fence: int) -> list[int]:
     """Monta o programa que reescreve a própria instrução.
 
     Parameters
@@ -96,30 +97,36 @@ class _Model:
         mesmo ciclo.
     """
 
-    def __init__(self, fence, latency, flush_latency):
+    def __init__(
+        self, fence: int, latency: int, flush_latency: int | None
+    ) -> None:
         self.boot = {4 * i: w for i, w in enumerate(BOOT)}
         self.backing = {
             CODE_BASE + 4 * i: w for i, w in enumerate(program(fence))
         }
         self.latency = latency
         self.flush_latency = flush_latency
-        self.lines = {}  # a cache: endereço da linha -> quatro palavras
-        self.dirty = {}  # stores retidos pela cache de dados (write-back)
-        self.flush_countdown = None
+        self.lines: dict[
+            int, list[int]
+        ] = {}  # a cache: endereço da linha -> quatro palavras
+        self.dirty: dict[
+            int, int
+        ] = {}  # stores retidos pela cache de dados (write-back)
+        self.flush_countdown: int | None = None
         self.flushes = 0
-        self.ram = {}
+        self.ram: dict[int, int] = {}
         self.inval_pulses = 0
         self.read_pending = 0
-        self.last_addr = None
-        self.pending_line = None
+        self.last_addr: int | None = None
+        self.pending_line: int | None = None
         self.wait = 0
 
-    def serve_fetch(self, dut):
+    def serve_fetch(self, dut: Dut) -> None:
         """Responde a busca de instrução pela cache.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         addr = int(dut.o_if_addr.value) & ~3
@@ -140,7 +147,7 @@ class _Model:
         else:
             dut.i_ic_ready.value = 0
 
-    def _fill(self, line):
+    def _fill(self, line: int) -> None:
         """Conta a latência do miss e depois busca a linha.
 
         O preenchimento corre por conta própria: continua enquanto o
@@ -164,24 +171,24 @@ class _Model:
         else:
             self.wait -= 1
 
-    def _flush_now(self, dut):
+    def _flush_now(self, dut: Dut) -> None:
         """Escreve os stores sujos de volta e avisa o núcleo.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         self.backing.update(self.dirty)
         self.dirty.clear()
         dut.i_dc_done.value = 1
 
-    def serve_flush(self, dut):
+    def serve_flush(self, dut: Dut) -> None:
         """Responde o pedido de flush da cache de dados write-back.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         dut.i_dc_done.value = 0
@@ -201,12 +208,12 @@ class _Model:
         elif self.flush_countdown is not None:
             self.flush_countdown -= 1
 
-    def _store_external(self, dut):
+    def _store_external(self, dut: Dut) -> None:
         """Aplica o store que a porta externa completa.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         a = int(dut.o_ext_addr.value) & ~3
@@ -218,18 +225,18 @@ class _Model:
         else:
             target = self.backing if self.flush_latency is None else self.dirty
             base = target.get(a, self.backing.get(a, 0))
-        target[a] = _bytes_merge(
+        target[a] = bytes_merge(
             base,
             int(dut.o_ext_wdata.value),
             int(dut.o_ext_byteena.value),
         )
 
-    def _access_ram(self, dut):
+    def _access_ram(self, dut: Dut) -> None:
         """Aplica a leitura e a escrita da RAM interna.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         if not int(dut.o_ram_en.value):
@@ -238,18 +245,18 @@ class _Model:
         if int(dut.o_ram_rden.value):
             self.read_pending = self.ram.get(a, 0)
         if int(dut.o_ram_wren.value):
-            self.ram[a] = _bytes_merge(
+            self.ram[a] = bytes_merge(
                 self.ram.get(a, 0),
                 int(dut.o_ram_wdata.value),
                 int(dut.o_ram_byteena.value),
             )
 
-    def serve_memory(self, dut):
+    def serve_memory(self, dut: Dut) -> None:
         """Aplica a invalidação, os stores na SDRAM e o tráfego da RAM.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Módulo sob teste.
         """
         if int(dut.o_ic_inval.value):
@@ -260,7 +267,9 @@ class _Model:
         self._access_ram(dut)
 
 
-async def run(dut, fence, latency=2, flush_latency=None):
+async def run(
+    dut: Dut, fence: int, latency: int = 2, flush_latency: int | None = None
+) -> tuple[dict[int, int], tuple[int, int]]:
     """Roda o programa e devolve (RAM, (pulsos de inval., flushes)).
 
     Com flush_latency a cache de dados é write-back: um store fica sujo
@@ -270,7 +279,7 @@ async def run(dut, fence, latency=2, flush_latency=None):
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     fence : int
         Palavra entre a escrita e a segunda execução do alvo.
@@ -312,7 +321,9 @@ async def run(dut, fence, latency=2, flush_latency=None):
 
 
 @cocotb.test()
-async def test_fence_i_makes_the_new_instruction_run(dut):
+async def test_fence_i_makes_the_new_instruction_run(
+    dut: Dut,
+) -> None:
     """Verifica que a FENCE.I faz a nova instrução executar."""
     ram, (pulses, _) = await run(dut, FENCE_I)
     check_equal(ram.get(0x8004), 1, "the first run of the target")
@@ -325,7 +336,9 @@ async def test_fence_i_makes_the_new_instruction_run(dut):
 
 
 @cocotb.test()
-async def test_without_fence_i_the_cache_is_stale(dut):
+async def test_without_fence_i_the_cache_is_stale(
+    dut: Dut,
+) -> None:
     """Verifica que sem FENCE.I a cache fica velha.
 
     O modelo pega a falta da fence: um NOP no lugar dela deixa a
@@ -337,7 +350,7 @@ async def test_without_fence_i_the_cache_is_stale(dut):
 
 
 @cocotb.test()
-async def test_fence_i_with_other_latencies(dut):
+async def test_fence_i_with_other_latencies(dut: Dut) -> None:
     """Verifica a FENCE.I com outras latências."""
     for lat in (0, 1, 5):
         ram, _ = await run(dut, FENCE_I, latency=lat)

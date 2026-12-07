@@ -31,20 +31,21 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _i,
-    _s,
     addi,
+    i_type,
     jal_self,
     lui,
+    s_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 BUFFER = RAM_BASE + 0x200
 WORD0, WORD1, HALFWORD = 0x44F6A577, 0x00112233, 0xBEEF
 UNTOUCHED = 0x55
 
 
-def lw(rd, rs1, imm):
+def lw(rd: int, rs1: int, imm: int) -> int:
     """Codifica a instrução lw.
 
     Parameters
@@ -61,10 +62,10 @@ def lw(rd, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _i(0x03, rd, 0b010, rs1, imm)
+    return i_type(0x03, rd, 0b010, rs1, imm)
 
 
-def lh(rd, rs1, imm):
+def lh(rd: int, rs1: int, imm: int) -> int:
     """Codifica a instrução lh.
 
     Parameters
@@ -81,10 +82,10 @@ def lh(rd, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _i(0x03, rd, 0b001, rs1, imm)
+    return i_type(0x03, rd, 0b001, rs1, imm)
 
 
-def lhu(rd, rs1, imm):
+def lhu(rd: int, rs1: int, imm: int) -> int:
     """Codifica a instrução lhu.
 
     Parameters
@@ -101,10 +102,10 @@ def lhu(rd, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _i(0x03, rd, 0b101, rs1, imm)
+    return i_type(0x03, rd, 0b101, rs1, imm)
 
 
-def sh(rs2, rs1, imm):
+def sh(rs2: int, rs1: int, imm: int) -> int:
     """Codifica a instrução sh.
 
     Parameters
@@ -121,10 +122,10 @@ def sh(rs2, rs1, imm):
     int
         Palavra da instrução.
     """
-    return _s(0b001, rs1, rs2, imm)
+    return s_type(0b001, rs1, rs2, imm)
 
 
-def load_constant(rd, value):
+def load_constant(rd: int, value: int) -> list[int]:
     """Gera as instruções que carregam uma constante num registrador.
 
     Parameters
@@ -160,7 +161,7 @@ RESULT = {
 }
 
 
-def slot(name):
+def slot(name: str) -> int:
     """Calcula o deslocamento em bytes de um resultado na RAM.
 
     Parameters
@@ -176,7 +177,7 @@ def slot(name):
     return 4 * RESULT[name]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa de teste, com o tratador de trap no fim.
 
     Returns
@@ -239,7 +240,9 @@ def build():
 
 
 @cocotb.test()
-async def test_halfword_at_offset_one_runs_and_the_rest_traps(dut):
+async def test_halfword_at_offset_one_runs_and_the_rest_traps(
+    dut: Dut,
+) -> None:
     """Verifica que meia palavra no offset 1 roda e o resto dá trap.
 
     Os três acessos rodam com os bytes certos; cada um dos três fora

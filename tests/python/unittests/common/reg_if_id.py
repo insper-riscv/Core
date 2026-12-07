@@ -6,6 +6,7 @@ from tests.python.unittests.common.stage_register import (
     StageRegister,
     check_stage_register,
 )
+from tests.python.unittests.dut import Dut
 
 FIELDS = {"valid": 1, "pc": 32, "pc4": 32, "inst": 32}
 
@@ -14,6 +15,6 @@ KEEP = {"pc": 0xFFFFFFFF, "pc4": 0xFFFFFFFF, "inst": 0xFFFFFF80}
 
 
 @cocotb.test()
-async def test_stage_register(dut):
+async def test_stage_register(dut: Dut) -> None:
     """Verifica o contrato do registrador IF/ID."""
     await check_stage_register(StageRegister(dut, FIELDS, keep=KEEP))

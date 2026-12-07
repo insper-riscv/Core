@@ -3,11 +3,14 @@
 DIV, DIVU, REM e REMU como a ISA RISC-V os define.
 """
 
+from collections.abc import Sequence
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK = 0xFFFFFFFF
 EDGES = (
@@ -24,11 +27,11 @@ EDGES = (
 TIMEOUT_CYCLES = 100
 
 
-def _signed(value):
+def _signed(value: int):
     return value - (1 << 32) if value >> 31 else value
 
 
-def expected(dividend, divisor, unsigned):
+def expected(dividend: int, divisor: int, unsigned: bool) -> tuple[int, int]:
     """Calcula quociente e resto da ISA, como padrões de 32 bits.
 
     Parameters
@@ -58,14 +61,16 @@ def expected(dividend, divisor, unsigned):
     return quotient & MASK, (a - quotient * b) & MASK
 
 
-async def divide(dut, dividend, divisor, unsigned):
+async def divide(
+    dut: Dut, dividend: int, divisor: int, unsigned: bool
+) -> tuple[int, int]:
     """Executa uma divisão e espera o fim.
 
     Devolve (quociente, resto) quando ``o_done`` sobe.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     dividend : int
         Dividendo aplicado em ``i_dividend``.
@@ -102,7 +107,7 @@ async def divide(dut, dividend, divisor, unsigned):
     raise AssertionError(f"no done after {TIMEOUT_CYCLES} cycles")
 
 
-async def _reset(dut):
+async def _reset(dut: Dut) -> None:
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1
     dut.i_start.value = 0
@@ -115,7 +120,9 @@ async def _reset(dut):
     await RisingEdge(dut.i_clk)
 
 
-async def _check(dut, pairs, unsigned):
+async def _check(
+    dut: Dut, pairs: Sequence[tuple[int, int]], unsigned: bool
+) -> None:
     for dividend, divisor in pairs:
         got = await divide(dut, dividend, divisor, unsigned)
         want = expected(dividend, divisor, unsigned)
@@ -130,7 +137,7 @@ async def _check(dut, pairs, unsigned):
 
 
 @cocotb.test()
-async def test_unsigned_edges(dut):
+async def test_unsigned_edges(dut: Dut) -> None:
     """Verifica os valores de borda sem sinal.
 
     DIVU e REMU em todo par de valores de borda, incluindo divisores
@@ -141,7 +148,7 @@ async def test_unsigned_edges(dut):
 
 
 @cocotb.test()
-async def test_signed_edges(dut):
+async def test_signed_edges(dut: Dut) -> None:
     """Verifica os valores de borda com sinal.
 
     DIV e REM em todo par de valores de borda, incluindo -2**31 / -1 e
@@ -152,7 +159,7 @@ async def test_signed_edges(dut):
 
 
 @cocotb.test()
-async def test_random(dut):
+async def test_random(dut: Dut) -> None:
     """Verifica operandos aleatórios, nos dois modos."""
     await _reset(dut)
     rng = Prng(20261023)

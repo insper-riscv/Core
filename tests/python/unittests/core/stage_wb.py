@@ -9,12 +9,13 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 MASK32 = 0xFFFFFFFF
 LW, LH, LHU, LB, LBU = range(5)
 
 
-def sign(value, bits):
+def sign(value: int, bits: int) -> int:
     """Estende o sinal de um valor de bits de largura.
 
     Parameters
@@ -32,7 +33,7 @@ def sign(value, bits):
     return value | (MASK32 << bits) & MASK32 if value >> (bits - 1) else value
 
 
-def extend(op, data, offset):
+def extend(op: int, data: int, offset: int) -> int:
     """Modelo do extensor de loads (extender_ram).
 
     Parameters
@@ -60,7 +61,7 @@ def extend(op, data, offset):
     }.get(op, 0)
 
 
-def expected_data(fields):
+def expected_data(fields: dict[str, int]) -> int:
     """Modelo do dado final de write-back.
 
     Parameters
@@ -87,7 +88,7 @@ def expected_data(fields):
     return loaded if fields["wb_sel"] else fields["alu_out"]
 
 
-def random_fields(prng):
+def random_fields(prng: Prng) -> dict[str, int]:
     """Sorteia um vetor de entradas do estágio.
 
     Parameters
@@ -121,7 +122,7 @@ def random_fields(prng):
     return fields
 
 
-def decoded(fields):
+def decoded(fields: dict[str, int]) -> dict[str, int]:
     """Devolve as entradas que o MEM/WB decodifica do endereço.
 
     Parameters
@@ -143,7 +144,7 @@ def decoded(fields):
 
 
 @cocotb.test()
-async def test_write_back(dut):
+async def test_write_back(dut: Dut) -> None:
     """Região, junção, extensão e seleção batem com o modelo."""
     prng = Prng(0xBACC)
     for index in range(600):

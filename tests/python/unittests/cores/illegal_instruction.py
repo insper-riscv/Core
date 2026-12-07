@@ -17,15 +17,16 @@ from tests.python.unittests.cores.harness import (
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    _b,
-    _i,
-    _r,
-    _s,
     addi,
+    b_type,
+    i_type,
     jal_self,
     lui,
+    r_type,
+    s_type,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 LOG_BASE = RAM_BASE + 0x100
 HANDLER_WORD = 64
@@ -33,7 +34,7 @@ MTVEC, MEPC, MCAUSE = 0x305, 0x341, 0x342
 SYSTEM = 0x73
 
 
-def csrrw(rd, csr, rs1):
+def csrrw(rd: int, csr: int, rs1: int) -> int:
     """Codifica a instrução csrrw.
 
     Parameters
@@ -53,7 +54,7 @@ def csrrw(rd, csr, rs1):
     return (csr << 20) | (rs1 << 15) | (1 << 12) | (rd << 7) | SYSTEM
 
 
-def csrrs(rd, csr, rs1):
+def csrrs(rd: int, csr: int, rs1: int) -> int:
     """Codifica a instrução csrrs.
 
     Parameters
@@ -80,28 +81,28 @@ ILLEGAL = [
     0x00000000,  # tudo zero
     0xFFFFFFFF,  # tudo um
     0x00000001,  # uma codificação comprimida
-    _i(0x03, 1, 0b011, 7, 0),  # load com funct3 = 011
-    _s(0b100, 7, 2, 0),  # store com funct3 = 100
-    _b(0b010, 1, 2, 8),  # branch com funct3 = 010
-    _i(0x67, 1, 0b001, 0, 0),  # jalr com funct3 = 001
-    _i(0x13, 1, 0b001, 2, 0x400),  # slli com funct7 = 0100000
-    _i(0x13, 1, 0b101, 2, 0x200),  # srli/srai com funct7 = 0010000
-    _r(1, 0b001, 2, 3, 0x20),  # sll com funct7 = 0100000
-    _r(1, 0b000, 2, 3, 0x02),  # add com funct7 = 0000010
+    i_type(0x03, 1, 0b011, 7, 0),  # load com funct3 = 011
+    s_type(0b100, 7, 2, 0),  # store com funct3 = 100
+    b_type(0b010, 1, 2, 8),  # branch com funct3 = 010
+    i_type(0x67, 1, 0b001, 0, 0),  # jalr com funct3 = 001
+    i_type(0x13, 1, 0b001, 2, 0x400),  # slli com funct7 = 0100000
+    i_type(0x13, 1, 0b101, 2, 0x200),  # srli/srai com funct7 = 0010000
+    r_type(1, 0b001, 2, 3, 0x20),  # sll com funct7 = 0100000
+    r_type(1, 0b000, 2, 3, 0x02),  # add com funct7 = 0000010
     0x0000200F,  # misc-mem com funct3 = 010
     0x0000100F,  # fence.i, que exige a extensão Zifencei
     0x0000007F,  # um opcode que nenhuma extensão usa
 ]
 LEGAL = [
-    _r(4, 0b000, 2, 3, 0x20),  # sub
-    _r(4, 0b101, 2, 3, 0x20),  # sra
-    _i(0x13, 4, 0b101, 2, 0x401),  # srai
+    r_type(4, 0b000, 2, 3, 0x20),  # sub
+    r_type(4, 0b101, 2, 3, 0x20),  # sra
+    i_type(0x13, 4, 0b101, 2, 0x401),  # srai
     0x0FF0000F,  # fence
-    _r(4, 0b000, 2, 3, 0x01),  # mul
+    r_type(4, 0b000, 2, 3, 0x01),  # mul
 ]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa de teste, com o tratador de trap no fim.
 
     Returns
@@ -145,7 +146,7 @@ def build():
 
 
 @cocotb.test()
-async def test_illegal_instructions_trap(dut):
+async def test_illegal_instructions_trap(dut: Dut) -> None:
     """Verifica que instruções ilegais causam trap.
 
     Toda palavra ilegal causa um trap com causa 2, retoma depois dela e

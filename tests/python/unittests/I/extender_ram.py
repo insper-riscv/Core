@@ -4,6 +4,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 HALF_SIGN = 0x8000
 BYTE_SIGN = 0x80
@@ -16,12 +17,18 @@ OPEXRAM_LB = 0b011
 OPEXRAM_LBU = 0b100
 
 
-async def apply_and_check(dut, select, sig_in, expected, desc=""):
+async def apply_and_check(
+    dut: Dut,
+    select: tuple[int, int],
+    sig_in: int,
+    expected: int,
+    desc: str = "",
+) -> None:
     """Aplica uma operação de load e confere o dado estendido.
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Módulo sob teste.
     select : tuple[int, int]
         Operação de load e deslocamento de byte (op, byte_offset).
@@ -40,7 +47,7 @@ async def apply_and_check(dut, select, sig_in, expected, desc=""):
     await Timer(1, unit="ns")
 
     got = (
-        int(dut.o_data.value.signed_integer)
+        dut.o_data.value.to_signed()
         if op_ex_ram in (OPEXRAM_LH, OPEXRAM_LB)
         else int(dut.o_data.value)
     )
@@ -53,14 +60,14 @@ async def apply_and_check(dut, select, sig_in, expected, desc=""):
 
 
 @cocotb.test()
-async def lw(dut):
+async def lw(dut: Dut) -> None:
     """Testa LW, que deve retornar a palavra inteira."""
     sig_in = 0xAABBCCDD
     await apply_and_check(dut, (OPEXRAM_LW, 0b00), sig_in, 0xAABBCCDD, "LW")
 
 
 @cocotb.test()
-async def lh_lhu(dut):
+async def lh_lhu(dut: Dut) -> None:
     """Testa LH e LHU com EA=0 e EA=2."""
     sig_in = 0xAABBCCDD  # b0=DD, b1=CC, b2=BB, b3=AA
 
@@ -90,7 +97,7 @@ async def lh_lhu(dut):
 
 
 @cocotb.test()
-async def lb_lbu(dut):
+async def lb_lbu(dut: Dut) -> None:
     """Testa LB e LBU com todos os valores de EA."""
     sig_in = 0xAABBCCDD  # b0=DD, b1=CC, b2=BB, b3=AA
 

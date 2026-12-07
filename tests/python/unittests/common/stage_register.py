@@ -9,14 +9,17 @@ Cada teste de entidade declara os campos do seu registrador e, se
 houver, as saídas derivadas, e chama check_stage_register.
 """
 
+from collections.abc import Callable
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal
+from tests.python.unittests.dut import Dut
 
 
-def no_derived(_values):
+def no_derived(_values: dict[str, int]) -> dict[str, int]:
     """Devolve as saídas derivadas de um registrador que não tem.
 
     Parameters
@@ -40,7 +43,7 @@ class StageRegister:
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Registrador de estágio sob teste.
     fields : dict[str, int]
         Largura de cada campo, por nome.
@@ -51,25 +54,33 @@ class StageRegister:
         flush e reset não limpam.
     """
 
-    def __init__(self, dut, fields, derived=None, keep=None):
+    def __init__(
+        self,
+        dut: Dut,
+        fields: dict[str, int],
+        derived: Callable[[dict[str, int]], dict[str, int]] | None = None,
+        keep: dict[str, int] | None = None,
+    ) -> None:
         self.dut = dut
         self.fields = fields
         self.keep = keep or {}
         self.derived = derived or no_derived
         self.prng = Prng(0x5EED)
 
-    def zeros(self):
+    def zeros(self) -> dict[str, int]:
         """Devolve as entradas todas em zero."""
         return dict.fromkeys(self.fields, 0)
 
-    def random_inputs(self):
+    def random_inputs(self) -> dict[str, int]:
         """Devolve um vetor aleatório (reprodutível) para os campos."""
         return {
             name: self.prng.getrandbits(width)
             for name, width in self.fields.items()
         }
 
-    async def step(self, values, controls):
+    async def step(
+        self, values: dict[str, int], controls: tuple[int, int, int]
+    ) -> None:
         """Aplica entradas e controles e avança uma borda de clock.
 
         Os controles vêm como (en, flush, rst).
@@ -90,7 +101,7 @@ class StageRegister:
         await RisingEdge(self.dut.i_clk)
         await Timer(1, unit="ns")
 
-    def expect(self, values, message):
+    def expect(self, values: dict[str, int], message: str) -> None:
         """Confere todas as saídas contra as entradas capturadas.
 
         Parameters
@@ -105,7 +116,9 @@ class StageRegister:
             got = int(getattr(self.dut, f"o_{name}").value)
             check_equal(got, want, f"{message}: o_{name}")
 
-    def expect_clear(self, message, kept=None):
+    def expect_clear(
+        self, message: str, kept: dict[str, int] | None = None
+    ) -> None:
         """Confere os controles em zero e os dados como estavam.
 
         `kept` traz os valores que os campos de dados devem ter; sem ele
@@ -131,7 +144,7 @@ class StageRegister:
             check_equal(got, want, f"{message}: o_{name}")
 
 
-async def start(reg):
+async def start(reg: StageRegister) -> None:
     """Liga o clock e aplica reset por dois ciclos.
 
     Parameters
@@ -145,7 +158,7 @@ async def start(reg):
     reg.expect_clear("depois do reset")
 
 
-async def check_capture(reg):
+async def check_capture(reg: StageRegister) -> dict[str, int]:
     """Confere que, com i_en alto, cada borda captura o vetor aplicado.
 
     Parameters
@@ -166,7 +179,7 @@ async def check_capture(reg):
     return values
 
 
-async def check_hold(reg, held):
+async def check_hold(reg: StageRegister, held: dict[str, int]) -> None:
     """Confere que, com i_en baixo, o último vetor é mantido.
 
     Parameters
@@ -181,7 +194,7 @@ async def check_hold(reg, held):
         reg.expect(held, f"stall {index}")
 
 
-async def check_clears(reg):
+async def check_clears(reg: StageRegister) -> None:
     """Flush e reset limpam os controles, com prioridade sobre captura.
 
     Os campos de dados só seguem a habilitação: capturam a entrada
@@ -201,7 +214,7 @@ async def check_clears(reg):
         reg.expect_clear(f"limpeza {controls}", kept)
 
 
-async def check_stage_register(reg):
+async def check_stage_register(reg: StageRegister) -> None:
     """Executa o contrato completo do registrador de estágio.
 
     Parameters

@@ -101,11 +101,11 @@ max-complexity-allowed = 10
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.14"
-typeCheckingMode = "standard"
+typeCheckingMode = "strict"
 include = ["tests"]
 
 [tool.pyrefly]
-preset = "basic"
+preset = "strict"
 project-includes = ["tests"]
 search-path = ["."]
 python-version = "3.14"

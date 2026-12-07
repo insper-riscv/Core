@@ -32,6 +32,7 @@ from tests.python.unittests.cores.sdram_stall import (
     lui,
     sw,
 )
+from tests.python.unittests.dut import Dut
 from tests.python.unittests.Zimop.zimop_decode import mop_r, mop_rr
 
 UNTOUCHED = 0x55
@@ -43,7 +44,7 @@ ENCODINGS = [
 ]
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa e o tratador de exceção.
 
     Returns
@@ -87,7 +88,7 @@ def build():
 
 
 @cocotb.test()
-async def test_zimop_is_illegal_when_off(dut):
+async def test_zimop_is_illegal_when_off(dut: Dut) -> None:
     """Verifica que as MOPs geram excecao de ilegal.
 
     Cada uma da causa 2 uma vez, nada e escrito e o programa retoma.

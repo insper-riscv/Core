@@ -21,6 +21,7 @@ from tests.python.unittests.cores.harness import (
 from tests.python.unittests.cores.illegal_instruction import NOP
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
+from tests.python.unittests.dut import Dut
 
 MIN_TRAP_CYCLE = 4
 
@@ -31,7 +32,7 @@ SENTINEL = 0x55
 FLASH_PAGE = 0x2
 
 
-def build():
+def build() -> list[int]:
     """Monta o programa com as cinco instruções que geram exceção.
 
     Returns
@@ -60,17 +61,17 @@ EXPECTED = [(4 * 4, 11), (5 * 4, 3), (6 * 4, 2), (7 * 4, 4), (8 * 4, 6)]
 
 
 @cocotb.test()
-async def test_trap_is_signalled_without_effect(dut):
+async def test_trap_is_signalled_without_effect(dut: Dut) -> None:
     """Verifica que a exceção é sinalizada sem efeito.
 
     Cada uma das cinco instruções levanta o_trap uma vez, com a sua
     causa e o seu PC, e não altera nada.
     """
-    seen = []
+    seen: list[tuple[int, int]] = []
 
     cycles = [0]
 
-    def watch(dut):
+    def watch(dut: Dut) -> None:
         """Confere o ciclo atual e registra as exceções sinalizadas.
 
         Parameters

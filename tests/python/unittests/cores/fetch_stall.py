@@ -11,6 +11,8 @@ permanece. Toda latência deve dar o mesmo resultado arquitetural que
 nenhuma espera.
 """
 
+from collections.abc import Callable
+
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
@@ -19,21 +21,22 @@ from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.sdram_stall import (
     RAM_BASE,
     SDRAM_BASE,
-    _b,
-    _bytes_merge,
-    _i,
     add,
     addi,
+    b_type,
     beq,
+    bytes_merge,
+    i_type,
     lui,
     lw,
     sw,
 )
+from tests.python.unittests.dut import Dut
 
 CODE_BASE = SDRAM_BASE
 
 
-def bne(rs1, rs2, imm):
+def bne(rs1: int, rs2: int, imm: int) -> int:
     """Codifica a instrução bne.
 
     Parameters
@@ -50,10 +53,10 @@ def bne(rs1, rs2, imm):
     int
         Palavra de instrução codificada.
     """
-    return _b(1, rs1, rs2, imm)
+    return b_type(1, rs1, rs2, imm)
 
 
-def jal(rd, imm):
+def jal(rd: int, imm: int) -> int:
     """Codifica a instrução jal.
 
     Parameters
@@ -78,7 +81,7 @@ def jal(rd, imm):
     )
 
 
-def jalr(rd, rs1, imm):
+def jalr(rd: int, rs1: int, imm: int) -> int:
     """Codifica a instrução jalr.
 
     Parameters
@@ -95,7 +98,7 @@ def jalr(rd, rs1, imm):
     int
         Palavra de instrução codificada.
     """
-    return _i(0x67, rd, 0, rs1, imm)
+    return i_type(0x67, rd, 0, rs1, imm)
 
 
 BOOT = [
@@ -141,7 +144,7 @@ EXPECTED_RAM = {
 }
 
 
-class _Model:
+class Model:
     """Boot memory, busca travada e RAM em volta do núcleo.
 
     Parameters
@@ -151,25 +154,25 @@ class _Model:
         novo endereço de busca.
     """
 
-    def __init__(self, latency_for):
+    def __init__(self, latency_for: Callable[[int], int]) -> None:
         self.boot = {4 * i: w for i, w in enumerate(BOOT)}
         self.code = {CODE_BASE + 4 * i: w for i, w in enumerate(CODE)}
         self.latency_for = latency_for
-        self.ram = {}
+        self.ram: dict[int, int] = {}
         self.read_pending = 0
-        self.last_addr = None
-        self.pending = None
-        self.done = None
+        self.last_addr: int | None = None
+        self.pending: int | None = None
+        self.done: int | None = None
         self.wait = 0
         self.fetches = 0
         self.waited_cycles = 0
 
-    def serve_fetch(self, dut):
+    def serve_fetch(self, dut: Dut) -> None:
         """Responde à busca, travando a porta da cache de instruções.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Instância sob teste.
         """
         addr = int(dut.o_if_addr.value) & ~3
@@ -203,12 +206,12 @@ class _Model:
                 self.waited_cycles += 1
         dut.i_ic_ready.value = int(addr == self.done)
 
-    def serve_ram(self, dut):
+    def serve_ram(self, dut: Dut) -> None:
         """Captura a leitura da RAM e registra o store deste ciclo.
 
         Parameters
         ----------
-        dut : cocotb.handle.SimHandleBase
+        dut : Dut
             Instância sob teste.
         """
         if int(dut.o_ram_en.value) and int(dut.o_ram_rden.value):
@@ -216,19 +219,21 @@ class _Model:
             self.read_pending = self.ram.get(addr, 0)
         if int(dut.o_ram_en.value) and int(dut.o_ram_wren.value):
             a = int(dut.o_ram_addr.value) & ~3
-            self.ram[a] = _bytes_merge(
+            self.ram[a] = bytes_merge(
                 self.ram.get(a, 0),
                 int(dut.o_ram_wdata.value),
                 int(dut.o_ram_byteena.value),
             )
 
 
-async def run(dut, latency_for):
+async def run(
+    dut: Dut, latency_for: Callable[[int], int]
+) -> tuple[dict[int, int], int, int]:
     """Roda o programa e devolve (RAM, buscas, ciclos esperados).
 
     Parameters
     ----------
-    dut : cocotb.handle.SimHandleBase
+    dut : Dut
         Instância sob teste.
     latency_for : Callable[[int], int]
         latency_for(n) dá os ciclos que o n-ésimo novo endereço de
@@ -239,7 +244,7 @@ async def run(dut, latency_for):
     tuple[dict[int, int], int, int]
         Conteúdo da RAM, número de buscas e ciclos esperados.
     """
-    model = _Model(latency_for)
+    model = Model(latency_for)
 
     dut.i_rst.value = 1
     dut.i_boot_memory_data.value = 0
@@ -263,7 +268,7 @@ async def run(dut, latency_for):
     return model.ram, model.fetches, model.waited_cycles
 
 
-def check(ram):
+def check(ram: dict[int, int]) -> None:
     """Confere o conteúdo final da RAM com o esperado.
 
     Parameters
@@ -278,7 +283,7 @@ def check(ram):
 
 
 @cocotb.test()
-async def test_no_wait(dut):
+async def test_no_wait(dut: Dut) -> None:
     """Verifica o programa sem nenhuma espera."""
     ram, _, waited = await run(dut, lambda _n: 0)
     check(ram)
@@ -286,9 +291,9 @@ async def test_no_wait(dut):
 
 
 @cocotb.test()
-async def test_fixed_latencies(dut):
+async def test_fixed_latencies(dut: Dut) -> None:
     """Verifica latências fixas."""
-    cycles = {}
+    cycles: dict[int, int] = {}
     for lat in (1, 2, 3, 7):
         ram, _fetches, waited = await run(dut, lambda _n, lat=lat: lat)
         check(ram)
@@ -298,7 +303,7 @@ async def test_fixed_latencies(dut):
 
 
 @cocotb.test()
-async def test_random_latencies(dut):
+async def test_random_latencies(dut: Dut) -> None:
     """Verifica latências aleatórias."""
     rng = Prng(20261024)
     for _ in range(6):

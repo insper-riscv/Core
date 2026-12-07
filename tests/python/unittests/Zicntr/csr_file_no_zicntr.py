@@ -5,13 +5,14 @@ from cocotb.clock import Clock
 from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 RS = 0b010
 ADDRS = (0xB00, 0xB02, 0xB80, 0xB82, 0xC00, 0xC01, 0xC02, 0xC80, 0xC81, 0xC82)
 
 
 @cocotb.test()
-async def test_counter_addresses_are_illegal(dut):
+async def test_counter_addresses_are_illegal(dut: Dut) -> None:
     """Verifica que os endereços dos contadores são ilegais."""
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     dut.i_rst.value = 1

@@ -8,6 +8,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
+from tests.python.unittests.dut import Dut
 
 SYSTEM = 0b1110011
 OP_IMM = 0b0010011
@@ -15,7 +16,7 @@ ALU_BGEU = 0b11111
 RESERVED_FUNCT3 = 0b100
 
 
-def mop_r(n, rd=0, rs1=0):
+def mop_r(n: int, rd: int = 0, rs1: int = 0) -> int:
     """Codifique mop.r.n (n = 0 a 31).
 
     Parameters
@@ -45,7 +46,7 @@ def mop_r(n, rd=0, rs1=0):
     )
 
 
-def mop_rr(n, rd=0, rs1=0, rs2=0):
+def mop_rr(n: int, rd: int = 0, rs1: int = 0, rs2: int = 0) -> int:
     """Codifique mop.rr.n (n = 0 a 7).
 
     Parameters
@@ -77,7 +78,7 @@ def mop_rr(n, rd=0, rs1=0, rs2=0):
     )
 
 
-async def _outputs(dut, instr):
+async def _outputs(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(
@@ -87,7 +88,7 @@ async def _outputs(dut, instr):
 
 
 @cocotb.test()
-async def test_manual_reference_encodings(dut):
+async def test_manual_reference_encodings(dut: Dut) -> None:
     """Verifica as codificações de referência do manual.
 
     mop.r.0 e mop.rr.0 têm as palavras que o manual e o montador GNU
@@ -101,7 +102,7 @@ async def test_manual_reference_encodings(dut):
 
 
 @cocotb.test()
-async def test_claims_every_mop_r(dut):
+async def test_claims_every_mop_r(dut: Dut) -> None:
     """Verifica que todo mop.r.n é reivindicado.
 
     Os 32 valores de n, com vários rd e rs1, levantam a escrita de
@@ -115,7 +116,7 @@ async def test_claims_every_mop_r(dut):
 
 
 @cocotb.test()
-async def test_claims_every_mop_rr(dut):
+async def test_claims_every_mop_rr(dut: Dut) -> None:
     """Verifica que todo mop.rr.n é reivindicado.
 
     Os 8 valores de n, com vários rd, rs1 e rs2, são reivindicados.
@@ -127,7 +128,7 @@ async def test_claims_every_mop_rr(dut):
 
 
 @cocotb.test()
-async def test_leaves_everything_else_alone(dut):
+async def test_leaves_everything_else_alone(dut: Dut) -> None:
     """Verifica que todo o resto é deixado em paz.
 
     Inverter qualquer bit fixo de qualquer das 40 codificações, outro
