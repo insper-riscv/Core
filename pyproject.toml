@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.13.10"
+version = "0.13.8"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -73,6 +73,8 @@ extend-select = [
 [tool.ruff.lint.per-file-ignores]
 # O runner chama ghdl, sby, sed, bash e timeout, com argumentos montados aqui.
 "formal/run.py" = ["S603", "S607"]
+# O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
+"tests/boot/assemble.py" = ["S603"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

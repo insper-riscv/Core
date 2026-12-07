@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Testes de formal/aggregate.sh sobre resultados inventados e da guarda contra
-# warnings de formal/warnings.sh:
+# warnings de formal/run.py (Formal.scan_warnings, alcançada por run.py --scan):
 #   bash formal/aggregate_test.sh
 #
 # Sem "set -e" de propósito: cada caso que falha incrementa "failures" e o
@@ -54,7 +54,7 @@ check() {
 }
 
 #######################################
-# Testa a guarda contra warnings (scan_warnings de formal/warnings.sh) com
+# Testa a guarda contra warnings (scan_warnings de formal/run.py) com
 # uma linha de log e diz se a guarda deve achar um warning nela.
 # Globais:
 #   HERE, work, failures
@@ -69,17 +69,14 @@ check() {
 #   stdout: "ok" ou "WRONG" com o que a guarda achou
 #######################################
 guard_case() {
-  local found log="$work/${5:-guard.log}"
+  local found code=0 log="$work/${5:-guard.log}"
   local engine_name="${4:-bitwuzla}" skipped="${6:-}" ok=0
   printf '%s\n' "$2" >"$log"
-  : >"$work/warnings.txt"
-  found="$(engine="$engine_name" root="$work" \
-    warnings="$work/warnings.txt" \
-    bash -c 'source "$1"; scan_warnings "$2" "$3" 2>&1' \
-    _ "$HERE/warnings.sh" "$log" "$skipped")"
-  if [[ "$1" == warn && -n "$found" && -s "$work/warnings.txt" ]]; then
+  found="$(FORMAL_ENGINE="$engine_name" uv run --script \
+    "$HERE/run.py" --scan "$log" ${skipped:+"$skipped"} 2>&1)" || code=$?
+  if [[ "$1" == warn && -n "$found" && "$code" -eq 1 ]]; then
     ok=1
-  elif [[ "$1" == clean && -z "$found" && ! -s "$work/warnings.txt" ]]; then
+  elif [[ "$1" == clean && -z "$found" && "$code" -eq 0 ]]; then
     ok=1
   fi
   if [[ "$ok" -eq 1 ]]; then

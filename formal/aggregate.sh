@@ -4,7 +4,7 @@
 # repositório passa. Roda de qualquer pasta:
 #   bash formal/aggregate.sh <pasta com arquivos result-<engine>.tsv>
 #
-# Cada engine escreve result-<engine>.tsv (ver formal/run.sh): uma linha por
+# Cada engine escreve result-<engine>.tsv (ver formal/run.py): uma linha por
 # prova com o id, o veredito esperado (pass ou fail), o veredito que o engine
 # alcançou (pass, fail, error ou skip), o código de saída do sby, os
 # milissegundos e o rótulo. Um error (sem veredito: timeout, queda) e um skip
