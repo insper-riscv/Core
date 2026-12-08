@@ -136,8 +136,13 @@ provides:
     requires: [constants]
     sources:
       - src/Zihintpause/zihintpause_decode.vhd
+  trace:
+    requires: [constants, Common-Components/config]
+    sources:
+      - src/trace/trace_pkg.vhd
+      - src/trace/trace_pipe.vhd
   core:
-    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Common-Components/adder, Common-Components/registers, Common-Components/mux]
+    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux]
     sources:
       - src/core/stage_if.vhd
       - src/core/stage_id.vhd

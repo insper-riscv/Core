@@ -75,6 +75,8 @@ sources:
   - src/shared/reg_id_ex.vhd
   - src/shared/reg_ex_mem.vhd
   - src/shared/reg_mem_wb.vhd
+  - src/trace/trace_pkg.vhd
+  - src/trace/trace_pipe.vhd
   - src/core/stage_if.vhd
   - src/core/stage_id.vhd
   - src/core/stage_ex.vhd
