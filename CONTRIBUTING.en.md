@@ -158,6 +158,8 @@ A warning in the formal run is an error. The formal flow scans the GHDL output a
 
 The `Python: Lint` CI job runs `ruff`, `pycodestyle`, `pydocstyle` (NumPy convention), `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone`, `semgrep` and `uv audit` over the Python files, and the job name is the check the default-branch ruleset requires, so renaming it requires updating the Only-PR ruleset together.
 
+The `Repository: Guides` and `Repository: Tree` jobs run in the `lint.yml` and `tree.yml` workflows, without going through `CI: Reuse`, and the ruleset does not require them yet. `Repository: Guides` runs `riscv-tools check-guides` over the Markdown and the Bash scripts (shellcheck, shfmt and the limit of 100 lines per script), and `Python: Lint` stays the Python job. `Repository: Tree` runs `riscv-tools check-tree --kind core`, which checks the standard files, the mirror between `docs/pt-br` and `docs/en` and `paths.yaml`. Before the push, run `riscv-tools --root . check-guides --lang markdown,bash` and fix whatever shows up, without suppressing the warning.
+
 When adding, renaming, or removing any versioned file, immediately update:
 - `profiles/*.yaml`
 - `tests/python/tests.json`
