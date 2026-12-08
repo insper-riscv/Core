@@ -31,7 +31,7 @@ The address of the second word of a crossing access is in the same region as the
 
 ## 4. Measurement
 
-`de0-cv` build (full profile) in Quartus Prime 25.1 Lite, `HIGH PERFORMANCE EFFORT` mode, seed 1, slow model at 85 °C, fetch and core clocks at 83.333 MHz with the core phase at 6000 ps. The full values are in [docs/en/platform/timing/FRENTE-F-ONDA2.md of Insper-RISC-V](../../../../docs/en/platform/timing/FRENTE-F-ONDA2.md).
+`de0-cv` build (full profile) in Quartus Prime 25.1 Lite, `HIGH PERFORMANCE EFFORT` mode, seed 1, slow model at 85 °C, fetch and core clocks at 83.333 MHz with the core phase at 6000 ps. The full values are in `docs/en/platform/timing/FRENTE-F-ONDA2.md` of the Insper-RISC-V repository.
 
 | Clock pair | Before (ns) | After (ns) |
 | :--- | ---: | ---: |

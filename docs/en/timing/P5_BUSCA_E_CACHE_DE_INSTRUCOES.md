@@ -24,7 +24,7 @@ The counter mechanism the plan cites for this step (`mcycle` in the PC enable) d
 
 ## 3. Measurement
 
-The values are in [docs/en/platform/timing/FRENTE-F-ONDA2.md of Insper-RISC-V](../../../../docs/en/platform/timing/FRENTE-F-ONDA2.md).
+The values are in `docs/en/platform/timing/FRENTE-F-ONDA2.md` of the Insper-RISC-V repository.
 
 ---
 

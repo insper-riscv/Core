@@ -53,7 +53,7 @@ O adaptador descarta os dois bits baixos do endereço de byte e trabalha com o �
 Cada fatia recebe o seu trecho do dado e o seu trecho da máscara. Para a fatia $k$, com $k = 0$ a menos significativa, os bits do dado e da máscara são os seguintes.
 
 $$
-\text{dado}_k = \text{dado}[W(k+1)-1 : Wk] \qquad \text{máscara}_k = \text{máscara}\left[\tfrac{W}{8}(k+1)-1 : \tfrac{W}{8}k\right]
+\text{dado}_k = \text{dado}[W(k+1)-1 \ldots Wk] \qquad \text{máscara}_k = \text{máscara}\left[\tfrac{W}{8}(k+1)-1 \ldots \tfrac{W}{8}k\right]
 $$
 
 Uma fatia com máscara toda em zero não precisa ser escrita. Dispositivos cuja máscara é ativa em nível baixo, como o chip de SDRAM, recebem a máscara invertida.
