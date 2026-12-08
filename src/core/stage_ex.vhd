@@ -125,6 +125,10 @@ entity stage_ex is
         o_ea              : out   word_st;
         -- Resultado final de 32 bits do estágio EX (enviado ao registrador EX/MEM).
         o_final_result    : out   word_st;
+        -- Valor de rs1 depois do adiantamento, o operando que a instrução em EX usa (para o registro de trace).
+        o_fwd_rs1_val     : out   word_st;
+        -- Valor de rs2 depois do adiantamento, o operando que a instrução em EX usa (para o registro de trace).
+        o_fwd_rs2_val     : out   word_st;
         -- Dado alinhado para escrita em memória (enviado ao registrador EX/MEM).
         o_store_data      : out   word_st;
         -- Máscara de habilitação de bytes para escrita em memória (enviada ao EX/MEM).
@@ -733,6 +737,8 @@ begin
     o_jalr_target   <= ex_sum((XLEN - 1) downto 1) & '0';
     o_alu_result    <= ex_alu_result;
     o_ea            <= ex_sum;
+    o_fwd_rs1_val   <= ex_fwd_rs1_val;
+    o_fwd_rs2_val   <= ex_fwd_rs2_val;
     o_branch_taken  <= branch_taken_int;
     o_jalr_taken    <= jalr_taken_int;
 

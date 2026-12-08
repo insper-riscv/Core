@@ -80,6 +80,26 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 | Exceptions | Spike writes no line for the instruction that raises the exception (without `-l`) and shows the handler next | Treat `trap = 1` as an instruction with no line in Spike and check `pc_wdata` against the `pc` of the next line |
 | Access faults (`HAS_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
 
-## 6. State of the Record
+## 6. Data Path to WB
 
-This PR only has the type, the constant `TRACE_NONE`, the generic and the port, which stays at zero. The retirement in WB, the register, memory and flow fields, `trap`, `intr` and the writer of the file arrive in the next PRs of the debug front, without changing this layout.
+With `has_trace` at `true`, the core instantiates the entity `trace_pipe` (`src/trace/trace_pipe.vhd`), which carries the data of each instruction alongside the pipeline, from ID to WB. It has one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and uses the enable of each one, so the data on the output is that of the instruction the MEM/WB register holds. The validity does not go through the entity, and it is the pipeline's own (`memwb_valid`). With `has_trace` at `false` the entity does not exist and the core is the same as before.
+
+| Data | Source | Stage where it enters |
+| :--- | :--- | :--- |
+| `insn` | Output of the IF/ID register | ID/EX |
+| `pc_rdata` | `pc` of the instruction, output of the IF/ID register | ID/EX |
+| `rs1_addr`, `rs2_addr` | Indices that the ID stage extracts from the instruction | ID/EX |
+| `rs1_rdata`, `rs2_rdata` | Values after forwarding, the operands the instruction uses in EX | EX/MEM |
+| `pc_next` | Target of the taken branch or jump, or `pc + 4` | EX/MEM |
+| `mem_addr` | Effective address, the sum of the ALU adder, in bytes and unaligned | EX/MEM |
+| `mem_wdata`, `mem_wmask` | Aligned data and byte mask of the store | EX/MEM |
+
+The type `trace_wb_t` of `trace_pkg` gathers this data, and it does not yet form the record of section 2: the fields that depend on the instruction (zeroing a source register it does not read, `rd_wdata`, the load masks, the vector of an exception and the `mepc` of an `MRET` in `pc_wdata`) arrive with the record.
+
+## 7. State of the Record
+
+The `o_trace` port stays at zero. The type, the constant `TRACE_NONE`, the generic, the port and the data path to WB exist. The retirement in WB, the register, memory and flow fields, `trap`, `intr` and the writer of the file arrive in the next PRs of the debug front, without changing the layout of section 2.
+
+---
+
+Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).

@@ -378,6 +378,14 @@ architecture rtl of core is
     signal ex_store_data     : word_st;
     -- Máscara de bytes para escrita em memória produzida no estágio EX.
     signal ex_store_byteena  : byte_mask_st;
+    -- Valor de rs1 depois do adiantamento, na instrução em EX (alimenta o registro de trace).
+    signal ex_trace_rs1      : word_st;
+    -- Valor de rs2 depois do adiantamento, na instrução em EX (alimenta o registro de trace).
+    signal ex_trace_rs2      : word_st;
+    -- Endereço da instrução seguinte pelo fluxo de EX: o alvo do desvio ou do salto tomado, ou pc + 4.
+    signal ex_pc_next        : word_st;
+    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com has_trace em false).
+    signal trace_wb          : trace_wb_t;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
     signal ex_branch_taken   : std_logic;
     -- Indica salto indireto JALR tomado no estágio EX.
@@ -578,6 +586,42 @@ begin
     );
     o_retire   <= retire_pulse;
     o_trace    <= TRACE_NONE;
+
+    -- Pc seguinte pelo fluxo de EX; o vetor de uma exceção e o mepc de um MRET entram com o registro.
+    ex_pc_next <= ex_branch_target when ex_branch_taken = '1' else
+                  ex_jalr_target when ex_jalr_taken = '1' else
+                  ex_pc4;
+
+    -- Dados do registro de trace: só existem com has_trace em true.
+    gen_trace : if has_trace generate
+    begin
+
+        inst_trace_pipe : entity work.trace_pipe
+            port map (
+                i_clk         => i_clk,
+                i_idex_en     => pipe_run,
+                i_exmem_en    => base_run,
+                i_id_insn     => ifid_instr,
+                i_id_pc       => ifid_pc,
+                i_id_rs1_addr => id_rs1_idx,
+                i_id_rs2_addr => id_rs2_idx,
+                i_ex_rs1_data => ex_trace_rs1,
+                i_ex_rs2_data => ex_trace_rs2,
+                i_ex_pc_next  => ex_pc_next,
+                i_ex_ea       => ex_ea,
+                i_ex_wdata    => ex_store_data,
+                i_ex_wmask    => ex_store_byteena,
+                o_wb          => trace_wb
+            );
+
+    end generate gen_trace;
+
+    gen_no_trace : if not has_trace generate
+    begin
+
+        trace_wb <= TRACE_WB_NONE;
+
+    end generate gen_no_trace;
 
     -- O desvio é resolvido em EX e aplicado no ciclo seguinte: o comparador termina num registrador, e o descarte do
     -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).
@@ -851,6 +895,8 @@ begin
             o_alu_result      => ex_alu_result,
             o_ea              => ex_ea,
             o_final_result    => ex_final_result,
+            o_fwd_rs1_val     => ex_trace_rs1,
+            o_fwd_rs2_val     => ex_trace_rs2,
             o_store_data      => ex_store_data,
             o_store_byte_mask => ex_store_byteena,
             o_branch_taken    => ex_branch_taken,
