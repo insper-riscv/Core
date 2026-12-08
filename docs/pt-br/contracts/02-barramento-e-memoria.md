@@ -71,7 +71,7 @@ Memória de dados síncrona de 1 ciclo de latência com escrita controlada por m
 
 ### 3.3. Porta Externa de Latência Variável (barramento)
 
-Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador: a FLASH com `FLASH_ON_BUS`, a RAM com `RAM_ON_BUS` e todo endereço fora da Memória de boot, da FLASH e da RAM:
+Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador, que atende a FLASH com `FLASH_ON_BUS`, a RAM com `RAM_ON_BUS` e todo endereço fora da Memória de boot, da FLASH e da RAM:
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |

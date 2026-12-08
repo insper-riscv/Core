@@ -58,12 +58,12 @@ The immediate extender selects the format through `o_ext_imm_op`.
 
 | Operation | 32-bit immediate |
 | :--- | :--- |
-| `EXT_IMM_U` | $\text{inst}[31{:}12] \,\Vert\, 0^{12}$ |
-| `EXT_IMM_I` | $\text{sext}(\text{inst}[31{:}20])$ |
-| `EXT_IMM_I_SHAMT` | $0^{27} \,\Vert\, \text{inst}[24{:}20]$ |
-| `EXT_IMM_S` | $\text{sext}(\text{inst}[31{:}25] \,\Vert\, \text{inst}[11{:}7])$ |
-| `EXT_IMM_B` | $\text{sext}(\text{inst}[31] \,\Vert\, \text{inst}[7] \,\Vert\, \text{inst}[30{:}25] \,\Vert\, \text{inst}[11{:}8] \,\Vert\, 0)$ |
-| `EXT_IMM_J` | $\text{sext}(\text{inst}[31] \,\Vert\, \text{inst}[19{:}12] \,\Vert\, \text{inst}[20] \,\Vert\, \text{inst}[30{:}21] \,\Vert\, 0)$ |
+| `EXT_IMM_U` | $\text{inst}[31\ldots 12] \,\Vert\, 0^{12}$ |
+| `EXT_IMM_I` | $\text{sext}(\text{inst}[31\ldots 20])$ |
+| `EXT_IMM_I_SHAMT` | $0^{27} \,\Vert\, \text{inst}[24\ldots 20]$ |
+| `EXT_IMM_S` | $\text{sext}(\text{inst}[31\ldots 25] \,\Vert\, \text{inst}[11\ldots 7])$ |
+| `EXT_IMM_B` | $\text{sext}(\text{inst}[31] \,\Vert\, \text{inst}[7] \,\Vert\, \text{inst}[30\ldots 25] \,\Vert\, \text{inst}[11\ldots 8] \,\Vert\, 0)$ |
+| `EXT_IMM_J` | $\text{sext}(\text{inst}[31] \,\Vert\, \text{inst}[19\ldots 12] \,\Vert\, \text{inst}[20] \,\Vert\, \text{inst}[30\ldots 21] \,\Vert\, 0)$ |
 
 Any other code produces zero. In SYSTEM instructions the ID stage forces the I format, because the exception detector reads the `funct12` field through the immediate.
 
@@ -90,8 +90,8 @@ The store manager, in EX, replicates the data position and generates the byte ma
 | Instruction | Data in the word | Byte mask per offset (0, 1, 2, 3) |
 | :--- | :--- | :--- |
 | `SW` | Whole $x[rs2]$ | `1111` for all |
-| `SH` | $x[rs2][15{:}0]$ shifted by $8 \cdot \text{offset}$ bits (16 bits for offset 3) | `0011`, `0110`, `1100`, `1100` |
-| `SB` | $x[rs2][7{:}0]$ shifted by $8 \cdot \text{offset}$ bits | `0001`, `0010`, `0100`, `1000` |
+| `SH` | $x[rs2][15\ldots 0]$ shifted by $8 \cdot \text{offset}$ bits (16 bits for offset 3) | `0011`, `0110`, `1100`, `1100` |
+| `SB` | $x[rs2][7\ldots 0]$ shifted by $8 \cdot \text{offset}$ bits | `0001`, `0010`, `0100`, `1000` |
 
 At offset 3 of `SH`, the access crosses the word and its handling is described in [Zicclsm/description.md](../Zicclsm/description.md). The same holds for `SW` at an offset other than 0.
 

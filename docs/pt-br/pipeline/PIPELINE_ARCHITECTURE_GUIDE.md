@@ -52,16 +52,16 @@ O estágio ID reúne sete subblocos:
 1. **Unidade de controle base (`control_unit`):** decodifica `i_inst` gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_we_reg`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_sel_pc_rs1`, `o_alu_op`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_opcode` e `o_funct3`.
 2. **Decodificador RV32M (`m_decode`, quando `HAS_M = true`):** ativa `o_is_muldiv = '1'`, `o_we_reg = '1'` e `o_sel_pc_rs1 = '1'` quando `opcode = OPCODE_OP` e `funct7 = FUNCT7_MULDIV`.
 3. **Decodificador Zicsr (`csr_decode`, quando `HAS_ZICSR = true`):** ativa `o_use_imm_i = '1'` para toda a classe `OPCODE_SYSTEM` e ativa `o_is_csr = '1'` e `o_we_reg = '1'` quando `funct3` é diferente de `"000"` e `"100"`.
-4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`:
+4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`, como mostra a tabela abaixo.
 
 | Constante | Código | Formato e operação de extensão |
 | :--- | :--- | :--- |
-| `EXT_IMM_U` | `"000"` | $\text{instr}[31{:}12] \ll 12$ (`LUI`, `AUIPC`) |
-| `EXT_IMM_I` | `"001"` | $\text{sext}(\text{instr}[31{:}20])$ (I-type aritmético, loads, `JALR`, endereço CSR) |
-| `EXT_IMM_I_SHAMT` | `"010"` | $\text{zext}(\text{instr}[24{:}20])$ (`SLLI`, `SRLI`, `SRAI`) |
-| `EXT_IMM_J` | `"011"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[19{:}12] \,\&\, \text{instr}[20] \,\&\, \text{instr}[30{:}21] \,\&\, \texttt{'0'})$ (`JAL`) |
-| `EXT_IMM_S` | `"100"` | $\text{sext}(\text{instr}[31{:}25] \,\&\, \text{instr}[11{:}7])$ (`SB`, `SH`, `SW`) |
-| `EXT_IMM_B` | `"101"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[7] \,\&\, \text{instr}[30{:}25] \,\&\, \text{instr}[11{:}8] \,\&\, \texttt{'0'})$ (`BEQ`..`BGEU`) |
+| `EXT_IMM_U` | `"000"` | $\text{instr}[31\ldots 12] \ll 12$ (`LUI`, `AUIPC`) |
+| `EXT_IMM_I` | `"001"` | $\text{sext}(\text{instr}[31\ldots 20])$ (I-type aritmético, loads, `JALR`, endereço CSR) |
+| `EXT_IMM_I_SHAMT` | `"010"` | $\text{zext}(\text{instr}[24\ldots 20])$ (`SLLI`, `SRLI`, `SRAI`) |
+| `EXT_IMM_J` | `"011"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[19\ldots 12] \,\&\, \text{instr}[20] \,\&\, \text{instr}[30\ldots 21] \,\&\, \texttt{'0'})$ (`JAL`) |
+| `EXT_IMM_S` | `"100"` | $\text{sext}(\text{instr}[31\ldots 25] \,\&\, \text{instr}[11\ldots 7])$ (`SB`, `SH`, `SW`) |
+| `EXT_IMM_B` | `"101"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[7] \,\&\, \text{instr}[30\ldots 25] \,\&\, \text{instr}[11\ldots 8] \,\&\, \texttt{'0'})$ (`BEQ`..`BGEU`) |
 
 5. **Banco de registradores (`reg_file`):** 32 registradores de 32 bits (`x0` fixo em zero e `x1`..`x31` instanciados com `generic_register`), decodificação de escrita via `onehot_decoder`, leitura combinacional dupla via `mux_tree` e bypass write-through via `mux_2x1` quando `i_enable = '1'` e o endereço lido coincide com `i_rd /= x0`.
 6. **Detecção de hazards (`hazard_detection_unit`) e inserção de bolha (`bubble_mux`):** congela PC e IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) e zera `o_we_reg`, `o_we_ram`, `o_re_ram` e `o_en_ram` (`o_bubble_sel = '1'`) durante conflitos load-use ou stalls multiciclo (`i_pipe_stall = '1'`).
@@ -77,7 +77,7 @@ No estágio EX:
 
 1. **Adiantamento:** seleciona cada operando (`ex_fwd_rs1_val` e `ex_fwd_rs2_val`) via `mux_4x1` entre o valor vindo de ID/EX (`"00"`), o resultado de EX registrado em MEM/WB (`"01"`), o resultado em EX/MEM (`"10"`) e o dado final de WB registrado em WB2 (`"11"`). A escolha já vem resolvida do estágio ID e registrada em ID/EX, e cada uma das `FWD_COPIES` cópias do seletor comanda uma fatia do multiplexador, de modo que EX não compara índices nem validades.
 2. **Seleção de entrada da ULA:** dois multiplexadores `mux_2x1` escolhem o operando A (`i_pc` quando `i_sel_pc_rs1 = '0'`, ou `ex_fwd_rs1_val` quando `'1'`) e o operando B (`ex_fwd_rs2_val` quando `i_sel_rs2_imm = '0'`, ou `i_imm` quando `'1'`).
-3. **ULA (`alu`):** executa a operação definida em `src/shared/alu_consts.vhd`:
+3. **ULA (`alu`):** executa a operação definida em `src/shared/alu_consts.vhd`, como mostra a tabela abaixo.
 
 | Constante | Código | Operação em `o_d` | Flag `o_branch` |
 | :--- | :--- | :--- | :--- |

@@ -25,7 +25,7 @@
 
 ## 3. Measurement
 
-The values are in [docs/en/platform/timing/FRENTE-F-ONDA2.md of Insper-RISC-V](../../../../docs/en/platform/timing/FRENTE-F-ONDA2.md).
+The values are in `docs/en/platform/timing/FRENTE-F-ONDA2.md` of the Insper-RISC-V repository.
 
 ---
 

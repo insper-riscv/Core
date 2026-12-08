@@ -2,7 +2,7 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5 estágios (IF, ID, EX, MEM e WB), modularizado por extensão da ISA (base `I` ou `E`, e as extensões `M`, `Zmmul`, `Zicsr`, `Zicntr`, `Zihpm`, `Zifencei`, `Zicclsm`, `Zicond`, `Zimop`, `Zihintntl` e `Zihintpause`) sob a entidade de topo (`core`), acompanhado de testes unitários por entidade via cocotb/GHDL e de verificação formal via SymbiYosys.
+Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5 estágios (IF, ID, EX, MEM e WB), modularizado por extensão da ISA (base `I` ou `E`, e as extensões `M`, `Zmmul`, `Zicsr`, `Zicntr`, `Zihpm`, `Zifencei`, `Zicclsm`, `Zicond`, `Zimop`, `Zihintntl`, `Zihintpause` e `Sscofpmf`) sob a entidade de topo (`core`), acompanhado de testes unitários por entidade via cocotb/GHDL e de verificação formal via SymbiYosys.
 
 ## 1. Documentação
 
@@ -13,7 +13,6 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 - [ISA/I/construcao-incremental.md](docs/pt-br/ISA/I/construcao-incremental.md): formatos das instruções de 32 bits do RISC-V e progressão incremental do caminho de dados para as 37 instruções da base RV32I.
 - [ISA/I/ULA.md](docs/pt-br/ISA/I/ULA.md): código de operação, somador-subtrator compartilhado, desvios, deslocadores e seleção do resultado da ULA.
 - [ARCHITECTURE.md](docs/pt-br/pipeline/ARCHITECTURE.md): microarquitetura do pipeline de 5 estágios, responsabilidades por estágio, caminhos de forwarding, detecção de hazard load-use, stall, flush e suporte às extensões `M`, `Zicsr` e `Zifencei`.
-- [TRACE.md](docs/pt-br/pipeline/TRACE.md): registro de instruções retiradas no formato RVFI (porta `o_trace` e generic `has_trace`), o leiaute de cada campo, o mapa para o `--log-commits` do Spike e o que não bate com ele.
 - [PIPELINE_ARCHITECTURE_GUIDE.md](docs/pt-br/pipeline/PIPELINE_ARCHITECTURE_GUIDE.md): referência detalhada dos sinais de interconexão entre os estágios, barreiras síncronas (`IF/ID`, `ID/EX`, `EX/MEM`, `MEM/WB`), equações de stall e flush e resolução de desvios.
 - [ISA/I/DECODER.md](docs/pt-br/ISA/I/DECODER.md): tabela de decodificação da unidade de controle base, com os sinais de controle das 37 instruções da base RV32I e o comportamento de qualquer outra instrução como `NOP`.
 - [contracts/01-contrato-de-extensao.md](docs/pt-br/contracts/01-contrato-de-extensao.md): contrato de diretórios por extensão, manifestos de perfil (`profiles/*.yaml`) e ponto único de integração de novas extensões na entidade de topo.
@@ -22,12 +21,24 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 - [contracts/04-contrato-de-boot.md](docs/pt-br/contracts/04-contrato-de-boot.md): fragmentos de boot por extensão (`src/<Extensão>/boot.inc`), a ordem de inclusão, o estado que cada um deixa e a verificação em `tests/boot`.
 - [ISA/Zicclsm/instructions.md](docs/pt-br/ISA/Zicclsm/instructions.md) e [ISA/Zicclsm/description.md](docs/pt-br/ISA/Zicclsm/description.md): o que a especificação de perfis exige da Zicclsm e a execução em hardware dos loads e stores desalinhados, classificação dos acessos, regiões cobertas em cada mapa de memória e o acesso em duas etapas que cruza a palavra.
 - [FORMAL.md](docs/pt-br/formal/FORMAL.md): provas formais, engines de solver, arquivo de resultado por engine e a regra do agregador que decide o check `formal` do CI.
+- [ISA/E/instructions.md](docs/pt-br/ISA/E/instructions.md): o que o manual exige da base RV32E, que só reduz os registradores inteiros a 16.
 - [ISA/E/description.md](docs/pt-br/ISA/E/description.md): a constante `IS_E` que escolhe o banco de 32 registradores (RV32I) ou de 16 (RV32E), a instrução ilegal com `x16` a `x31` e a ABI `ilp32e`.
 - [ISA/Zicsr/instructions.md](docs/pt-br/ISA/Zicsr/instructions.md) e [ISA/Zicsr/description.md](docs/pt-br/ISA/Zicsr/description.md): extensão Zicsr, com as instruções, a codificação e as regras de leitura e escrita exigidas pelo manual, e a implementação no Core (banco de CSRs, exceções síncronas, `MRET`, redirecionamento e comportamento sem Zicsr).
-- [ISA/Zicntr](docs/pt-br/ISA/Zicntr/description.md): contadores básicos `cycle`, `time` e `instret` (Zicntr), com o que o manual exige, o bloco contador de 64 bits, a retirada de instruções, o divisor de tick e o `mcountinhibit`.
-- [ISA/Zihpm](docs/pt-br/ISA/Zihpm/description.md): contadores de desempenho `hpmcounter` (Zihpm), com o que o manual exige, a organização dos contadores de eventos, a regra de contagem e a tabela de eventos.
+- [ISA/Zicsr/boot.md](docs/pt-br/ISA/Zicsr/boot.md): o fragmento de boot do Zicsr, que deixa o estado de máquina sem interrupção habilitada nem pendente e com um tratador de trap seguro.
+- [ISA/Zicntr/instructions.md](docs/pt-br/ISA/Zicntr/instructions.md) e [ISA/Zicntr/description.md](docs/pt-br/ISA/Zicntr/description.md): contadores básicos `cycle`, `time` e `instret` (Zicntr), com o que o manual exige, o bloco contador de 64 bits, a retirada de instruções, o divisor de tick e o `mcountinhibit`.
+- [ISA/Zicntr/boot.md](docs/pt-br/ISA/Zicntr/boot.md): o fragmento de boot do Zicntr, que zera os contadores de máquina e os deixa contando.
+- [ISA/Zihpm/instructions.md](docs/pt-br/ISA/Zihpm/instructions.md) e [ISA/Zihpm/description.md](docs/pt-br/ISA/Zihpm/description.md): contadores de desempenho `hpmcounter` (Zihpm), com o que o manual exige, a organização dos contadores de eventos, a regra de contagem e a tabela de eventos.
 - [ISA/Zihpm/conformance.md](docs/pt-br/ISA/Zihpm/conformance.md): cada exigência do Zihpm confrontada com o comportamento do Core, com a evidência de cada linha.
+- [ISA/Zihpm/boot.md](docs/pt-br/ISA/Zihpm/boot.md): o fragmento de boot do Zihpm, que deixa os 29 contadores de eventos sem evento escolhido e zerados.
+- [ISA/Sscofpmf/description.md](docs/pt-br/ISA/Sscofpmf/description.md) e [ISA/Sscofpmf/conformance.md](docs/pt-br/ISA/Sscofpmf/conformance.md): a extensão Sscofpmf (estouro de contador e filtragem por modo) para o hart que só tem o modo máquina, e cada exigência confrontada com o comportamento do Core.
+- [ISA/Sscofpmf/boot.md](docs/pt-br/ISA/Sscofpmf/boot.md): o fragmento de boot do Sscofpmf, que limpa o estado de estouro dos contadores de eventos.
 - [profile/description.md](docs/pt-br/profile/description.md): os arquivos que definem os perfis, as regras que geram a matriz completa e os perfis de referência de `profiles/`.
+- [timing/P1_EXCECAO_DE_ACESSO_EM_MEM.md](docs/pt-br/timing/P1_EXCECAO_DE_ACESSO_EM_MEM.md): a exceção de acesso decidida em MEM.
+- [timing/P2_DADO_DE_LOAD_REGISTRADO.md](docs/pt-br/timing/P2_DADO_DE_LOAD_REGISTRADO.md): o dado de load registrado no fim de WB.
+- [timing/P3_ULA_DESLOCADOR_E_MULTIPLEXADOR.md](docs/pt-br/timing/P3_ULA_DESLOCADOR_E_MULTIPLEXADOR.md): o deslocador e o multiplexador de resultado da ULA.
+- [timing/P4_CLASSIFICACAO_DO_ENDERECO_REGISTRADA.md](docs/pt-br/timing/P4_CLASSIFICACAO_DO_ENDERECO_REGISTRADA.md): a classificação do endereço efetivo registrada no EX/MEM.
+- [timing/P5_BUSCA_E_CACHE_DE_INSTRUCOES.md](docs/pt-br/timing/P5_BUSCA_E_CACHE_DE_INSTRUCOES.md): o laço da busca e a cache de instruções.
+- [timing/P6_LEITURA_REGISTRADA_DO_ZIHPM.md](docs/pt-br/timing/P6_LEITURA_REGISTRADA_DO_ZIHPM.md): a leitura registrada do banco do Zihpm.
 - [timing/STALL_REGISTRADO_DO_MULTDIV.md](docs/pt-br/timing/STALL_REGISTRADO_DO_MULTDIV.md): a parada do multiplicador e do divisor vinda de um flip-flop, e o efeito no caminho crítico.
 - [timing/P7_FLUSH_SO_NOS_BITS_DE_CONTROLE.md](docs/pt-br/timing/P7_FLUSH_SO_NOS_BITS_DE_CONTROLE.md): os registradores de barreira limpam só os bits de controle no descarte.
 - [timing/P8_ADIANTAMENTO_RESOLVIDO_EM_ID.md](docs/pt-br/timing/P8_ADIANTAMENTO_RESOLVIDO_EM_ID.md): a seleção do adiantamento resolvida em ID, registrada e replicada.
@@ -37,12 +48,12 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 - [timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md](docs/pt-br/timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md): a classificação do acesso como memória do barramento registrada no EX/MEM e o endereço efetivo tomado direto do somador da ULA.
 - [timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md](docs/pt-br/timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md): a decisão de desvio entrando só no seletor final do PC, o deslocamento do MEM/WB decodificado em registrador, o load registrado da detecção de dependência e a exceção sem desvio para as escritas de CSR.
 - [timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md](docs/pt-br/timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md): o desvio aplicado de um registrador, o comparador de desvio próprio, a leitura registrada de qualquer CSR e o resultado da ULA no último seletor.
-- [ISA/M/instructions.md](docs/pt-br/ISA/M/instructions.md): instruções da extensão `M` conforme o manual do RISC-V (capítulo 11): codificação, divisão, divisão por zero e estouro.
-- [ISA/M/description.md](docs/pt-br/ISA/M/description.md): como o Core executa a `M`: decodificador, divisor não-restaurador, parada do pipeline, fusão de pares e verificação formal.
-- [ISA/Zmmul/instructions.md](docs/pt-br/ISA/Zmmul/instructions.md): instruções da extensão `Zmmul` (só multiplicação, seção 11.1.3 do manual): codificação e semântica.
-- [ISA/Zmmul/description.md](docs/pt-br/ISA/Zmmul/description.md): como o Core executa a `Zmmul`: configuração, decodificação sem divisão e multiplicador de Booth.
+- [ISA/M/instructions.md](docs/pt-br/ISA/M/instructions.md): instruções da extensão `M` conforme o manual do RISC-V (capítulo 11), com codificação, divisão, divisão por zero e estouro.
+- [ISA/M/description.md](docs/pt-br/ISA/M/description.md): como o Core executa a `M`, com o decodificador, o divisor não-restaurador, a parada do pipeline, a fusão de pares e a verificação formal.
+- [ISA/Zmmul/instructions.md](docs/pt-br/ISA/Zmmul/instructions.md): instruções da extensão `Zmmul` (só multiplicação, seção 11.1.3 do manual), com codificação e semântica.
+- [ISA/Zmmul/description.md](docs/pt-br/ISA/Zmmul/description.md): como o Core executa a `Zmmul`, com a configuração, a decodificação sem divisão e o multiplicador de Booth.
 - [ISA/Zicond/instructions.md](docs/pt-br/ISA/Zicond/instructions.md) e [ISA/Zicond/description.md](docs/pt-br/ISA/Zicond/description.md): extensão Zicond (`czero.eqz` e `czero.nez`, capítulo 10 do manual), codificação, semântica e a execução no Core.
-- [ISA/Zifencei/instructions.md](docs/pt-br/ISA/Zifencei/instructions.md) e [ISA/Zifencei/description.md](docs/pt-br/ISA/Zifencei/description.md): extensão Zifencei (`FENCE.I`), exigências do manual, regiões que passam pela cache de instruções, execução com e sem cache de dados write-back, efeito no pipeline e nas caches e custo.
+- [ISA/Zifencei/instructions.md](docs/pt-br/ISA/Zifencei/instructions.md) e [ISA/Zifencei/description.md](docs/pt-br/ISA/Zifencei/description.md): extensão Zifencei (`FENCE.I`), exigências do manual, regiões que passam pela cache de instruções, execução com e sem cache de dados write-back, efeito no pipeline e nas caches e custo. O fragmento de boot está em [ISA/Zifencei/boot.md](docs/pt-br/ISA/Zifencei/boot.md).
 - [ISA/Zimop/instructions.md](docs/pt-br/ISA/Zimop/instructions.md) e [ISA/Zimop/description.md](docs/pt-br/ISA/Zimop/description.md): extensão Zimop (`mop.r.n` e `mop.rr.n`), exigências do manual, codificação das 40 instruções, decodificação no estágio ID e verificação.
 - [ISA/Zihintntl/instructions.md](docs/pt-br/ISA/Zihintntl/instructions.md) e [ISA/Zihintntl/description.md](docs/pt-br/ISA/Zihintntl/description.md): extensão Zihintntl (`ntl.p1`, `ntl.pall`, `ntl.s1` e `ntl.all`), codificação das dicas e execução como `nop`.
 - [ISA/Zihintpause/instructions.md](docs/pt-br/ISA/Zihintpause/instructions.md) e [ISA/Zihintpause/description.md](docs/pt-br/ISA/Zihintpause/description.md): extensão Zihintpause (`pause`), codificação da dica e execução como `nop`.
@@ -68,20 +79,20 @@ Núcleo do processador RISC-V RV32 em VHDL-2008 organizado com uma pipeline de 5
 | `src/Zimop/` | Extensão de operações possivelmente definidas (`mop.r.n` e `mop.rr.n`), que escrevem zero em `rd` |
 | `src/Zihintntl/` | Extensão de dicas de localidade não temporal (`ntl.p1`, `ntl.pall`, `ntl.s1` e `ntl.all`), que executam como `nop` |
 | `src/Zihintpause/` | Extensão da dica `pause`, que executa como `nop` |
+| `src/Sscofpmf/` | Fragmento de boot da extensão Sscofpmf (estouro de contador de eventos); a lógica fica no `csr_file` e no banco de contadores do Zihpm, e exige Zihpm e as interrupções de máquina |
 | `src/core/` | Entidades dos 5 estágios do pipeline (`stage_if`, `stage_id`, `stage_ex`, `stage_mem`, `stage_wb`) e topo estrutural do processador (`core`) |
-| `src/trace/` | Pacote `trace_pkg` com o tipo `trace_t` do registro de instruções retiradas (RVFI), na porta `o_trace` do `core` ([documentação](docs/pt-br/pipeline/TRACE.md)) |
-| `profiles/` | A especificação dos perfis (`matrix.yaml`) e os manifestos de fontes dos perfis que provam a compilação sem os diretórios opcionais (`rv32i.yaml`, `rv32i_zmmul.yaml`, `rv32im.yaml`, `rv32im_zicsr.yaml`, `rv32im_zicsr_irq.yaml`, `rv32im_zicond.yaml`, `rv32im_zicsr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei_reduced.yaml`) em ordem de dependência |
-| `formal/` | Propriedades em SystemVerilog (`csr_file_props.sv`, `trap_unit_props.sv`), configurações `.sby`, script de verificação formal via GHDL + Yosys + SymbiYosys e o agregador dos engines ([documentação](docs/pt-br/formal/FORMAL.md)) |
+| `profiles/` | A especificação dos perfis (`matrix.yaml`) e os manifestos de fontes dos perfis que provam a compilação sem os diretórios opcionais (`rv32i.yaml`, `rv32i_zmmul.yaml`, `rv32im.yaml`, `rv32im_zicsr.yaml`, `rv32im_zicsr_irq.yaml`, `rv32im_zicond.yaml`, `rv32im_zimop.yaml`, `rv32im_zicsr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei_reduced.yaml`) em ordem de dependência |
+| `formal/` | Propriedades em SystemVerilog (`csr_file_props.sv`, `trap_unit_props.sv`), as variantes do `config_pkg` (`configs.yaml`), o script de verificação formal via GHDL + Yosys + SymbiYosys (`run.py`) e o agregador dos engines (`aggregate.py`) ([documentação](docs/pt-br/formal/FORMAL.md)) |
 | `tests/python/` | Testes unitários por entidade e de integração do topo em cocotb/GHDL ([documentação](tests/python/README.md)) |
 | `tests/boot/` | Verificação dos fragmentos de boot: montagem de todas as combinações de macros e execução no Spike ([contrato](docs/pt-br/contracts/04-contrato-de-boot.md)) |
 
 ## 3. Perfis da ISA
 
-O topo estrutural `core` lê uma constante booleana por extensão do `config_pkg` (Common-Components), que habilita ou desabilita a extensão em tempo de elaboração. O topo de uma plataforma compila o `config_pkg` gerado do `platform.yaml` no lugar do pacote padrão (RV32IM com Zicclsm), e os testes e as provas formais trocam o arquivo por uma variante de `formal/configs.yaml`:
+O topo estrutural `core` lê uma constante booleana por extensão do `config_pkg` (Common-Components), que habilita ou desabilita a extensão em tempo de elaboração. O topo de uma plataforma compila o `config_pkg` gerado do `platform.yaml` no lugar do pacote padrão (RV32I com Zicclsm), e os testes e as provas formais trocam o arquivo por uma variante de `formal/configs.yaml`:
 
 | Extensão | Constante | Padrão | Com a constante falsa |
 | :--- | :--- | :--- | :--- |
-| M | `HAS_M` | `true` | As instruções M são ilegais (causa 2 com Zicsr, `o_trap` sem Zicsr) |
+| M | `HAS_M` | `false` | As instruções M são ilegais (causa 2 com Zicsr, `o_trap` sem Zicsr) |
 | Zmmul | `HAS_ZMMUL` | `false` | As instruções de multiplicação são ilegais (causa 2 com Zicsr, `o_trap` sem Zicsr) |
 | Zicsr | `HAS_ZICSR` | `false` | Sem CSRs nem traps; o core sinaliza a exceção em `o_trap` |
 | Zicntr | `HAS_ZICNTR` | `false` | Sem os contadores `cycle`, `time` e `instret`; exige Zicsr |
@@ -92,8 +103,26 @@ O topo estrutural `core` lê uma constante booleana por extensão do `config_pkg
 | Zihintpause | `HAS_ZIHINTPAUSE` | `false` | `pause` segue como `FENCE`, que também é um `nop` |
 | Zicclsm | `HAS_ZICCLSM` | `true` | Todo acesso desalinhado gera trap |
 | Zicond | `HAS_ZICOND` | `false` | `czero.eqz` e `czero.nez` são ilegais (causa 2 com Zicsr, `o_trap` sem Zicsr) |
+| Sscofpmf | `HAS_SSCOFPMF` | `false` | Sem estouro de contador; exige Zihpm e as interrupções de máquina |
+| Interrupções de máquina | `HAS_INTERRUPTS` | `false` | `mip` e `mie` ficam inertes e o `mtvec` não tem o modo vetorado; exige Zicsr |
+| Falhas de acesso | `HAS_ACCESS_FAULTS` | `false` | Sem falhas de acesso (causas 1, 5 e 7) fora do mapa válido; exige Zicsr |
 
-Um perfil é uma combinação dessas extensões, e duas regras definem as combinações válidas: M e Zmmul nunca coexistem, porque M já inclui a multiplicação do Zmmul, e Zicntr e Zihpm implicam Zicsr, porque os contadores são CSRs. Um core sem Zicsr e sem Zicclsm também é válido: o acesso desalinhado só é sinalizado em `o_trap`. A base é o RV32I (`IS_E` falso) ou o RV32E (`IS_E` verdadeiro, ver [ISA/E/description.md](docs/pt-br/ISA/E/description.md)), e cada base aceita todas as 240 combinações de extensões, o que dá 480 perfis. A lista de perfis vem de `profiles/matrix.yaml`, que expande a Zimop e a Zicond como as demais; os perfis de referência `rv32im_zicond` e `rv32im_zimop` ligam cada uma sozinha na compilação do GHDL:
+As constantes do sistema de memória e da base também vêm do `config_pkg`, e os generics do `core` definem como ele é construído:
+
+| Nome | Padrão | Significado |
+| :--- | :--- | :--- |
+| `IS_E` | `false` | Base RV32E (16 registradores) quando verdadeiro, RV32I (32) quando falso |
+| `HAS_ICACHE` | `false` | Existe cache de instruções; exige `FLASH_ON_BUS` |
+| `FLASH_ON_BUS` | `false` | A FLASH é alcançada pelo barramento quando verdadeiro, pela porta direta do núcleo quando falso |
+| `RAM_ON_BUS` | `false` | A RAM é alcançada pelo barramento quando verdadeiro, pela porta direta do núcleo quando falso |
+| `HAS_DCACHE` | `false` | Existe cache de dados; exige `RAM_ON_BUS` |
+| `time_external` | `false` | O CSR `time` espelha a porta `i_mtime` da plataforma (CLINT) no lugar do contador próprio |
+| `tick_cycles` | `50` | Ciclos de clock do núcleo por tick do contador `time` |
+| `hpm_counters` | `29` | Quantidade de contadores de eventos reais do Zihpm, e os outros leem zero |
+| `hpm_width` | `64` | Largura em bits de cada contador de eventos real, de 0 a 64 |
+| `early_addr` | `false` | As memórias de instrução leem o endereço um ciclo adiantado (`o_if_addr_nx`) |
+
+Um perfil é uma combinação dessas extensões, e duas regras definem as combinações válidas: M e Zmmul nunca coexistem, porque M já inclui a multiplicação do Zmmul, e Zicntr e Zihpm implicam Zicsr, porque os contadores são CSRs. Um core sem Zicsr e sem Zicclsm também é válido: o acesso desalinhado só é sinalizado em `o_trap`. A base é o RV32I (`IS_E` falso) ou o RV32E (`IS_E` verdadeiro, ver [ISA/E/description.md](docs/pt-br/ISA/E/description.md)), e cada base aceita todas as 240 combinações de extensões, o que dá 480 perfis. A lista de perfis vem de `profiles/matrix.yaml`, que expande a Zimop e a Zicond como as demais e deixa de fora a Zihintntl, a Zihintpause, a Sscofpmf, as interrupções de máquina e as falhas de acesso; os perfis de referência `rv32im_zicond` e `rv32im_zimop` ligam cada uma sozinha na compilação do GHDL:
 
 ```bash
 riscv-tools profiles --spec profiles/matrix.yaml                    # um nome por linha
@@ -116,6 +145,9 @@ make check          # Verificação de sintaxe VHDL de todos os fontes em ordem 
 make profiles       # Compilação e elaboração independente de cada perfil em profiles/*.yaml
 make test           # Execução da suíte completa de testes cocotb (ou make test TEST=ALU para um alvo)
 make paths          # Validação de existência de todos os caminhos listados nos manifestos
+make configs        # Geração do config_pkg de cada variante de formal/configs.yaml em build/configs/
+make check-rv64     # Análise dos fontes com o config_pkg RV64
+make test-boot      # Montagem dos fragmentos de boot e execução no Spike (exige a imagem ci-elf)
 make formal         # Execução das provas formais (SymbiYosys) com o engine de FORMAL_ENGINE (bitwuzla por padrão)
 ```
 
@@ -131,4 +163,3 @@ docker run --rm -v "$PWD:/workspace" -w /workspace ghcr.io/insper-riscv/ci-vhdl:
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](LICENSE).
-
