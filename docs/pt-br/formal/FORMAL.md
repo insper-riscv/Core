@@ -90,9 +90,9 @@ Os testes do agregador rodam com `uv run --script formal/check_aggregate.py`.
 
 ## 6. No CI
 
-O workflow tem um job por engine, `formal - <engine>` (`yices`, `bitwuzla` e `abc-bmc3`), que roda `make formal FORMAL_ENGINE=<engine>` e sobe o resultado e os logs como artefato. O job `formal` espera todos eles, baixa os artefatos e roda o agregador. Só o job `formal` é check obrigatório do ruleset da branch padrão, então um engine que quebra não bloqueia o merge enquanto outro decide, e um contraexemplo achado por qualquer engine bloqueia. Num push para a `main` que reaproveita o resultado de um PR já aprovado, os engines e o `formal` são pulados juntos, como os demais checks obrigatórios.
+O workflow tem um job por engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` e `abc-bmc3`), que roda `make formal FORMAL_ENGINE=<engine>` e sobe o resultado e os logs como artefato. O job `VHDL: Formal` espera todos eles, baixa os artefatos e roda o agregador. Só o job `VHDL: Formal` é check obrigatório do ruleset da branch padrão, então um engine que quebra não bloqueia o merge enquanto outro decide, e um contraexemplo achado por qualquer engine bloqueia. Num push para a `main` que reaproveita o resultado de um PR já aprovado, os engines e o `VHDL: Formal` são pulados juntos, como os demais checks obrigatórios.
 
-Os três jobs `formal - <engine>` rodam por padrão nos runners self-hosted com o rótulo `formal`, dentro do contêiner da imagem `ci-vhdl`. A variável de repositório `RUNNERS_FORMAL` escolhe o runner dos jobs de engine: ausente ou qualquer valor diferente de `hosted` usa o self-hosted, e `hosted` usa o `ubuntu-26.04`. Um pull request vindo de fork roda sempre no runner hospedado, seja qual for a variável. O limite de cada job é de 120 minutos.
+Os três jobs `VHDL: Formal (<engine>)` rodam por padrão nos runners self-hosted com o rótulo `formal`, dentro do contêiner da imagem `ci-vhdl`. A variável de repositório `RUNNERS_FORMAL` escolhe o runner dos jobs de engine: ausente ou qualquer valor diferente de `hosted` usa o self-hosted, e `hosted` usa o `ubuntu-26.04`. Um pull request vindo de fork roda sempre no runner hospedado, seja qual for a variável. O limite de cada job é de 120 minutos.
 
 ## 7. Aviso é erro
 

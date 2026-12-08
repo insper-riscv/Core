@@ -90,9 +90,9 @@ The tests of the aggregator run with `uv run --script formal/check_aggregate.py`
 
 ## 6. In the CI
 
-The workflow has one job per engine, `formal - <engine>` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result and the logs as an artifact. The `formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `formal` are skipped together, like the other required checks.
+The workflow has one job per engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result and the logs as an artifact. The `VHDL: Formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `VHDL: Formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `VHDL: Formal` are skipped together, like the other required checks.
 
-The three `formal - <engine>` jobs run by default on the self-hosted runners labelled `formal`, inside the `ci-vhdl` image container. The repository variable `RUNNERS_FORMAL` picks the runner of the engine jobs: absent or any value other than `hosted` uses the self-hosted one, and `hosted` uses `ubuntu-26.04`. A pull request from a fork always runs on the hosted runner, whatever the variable. The limit of each job is 120 minutes.
+The three `VHDL: Formal (<engine>)` jobs run by default on the self-hosted runners labelled `formal`, inside the `ci-vhdl` image container. The repository variable `RUNNERS_FORMAL` picks the runner of the engine jobs: absent or any value other than `hosted` uses the self-hosted one, and `hosted` uses `ubuntu-26.04`. A pull request from a fork always runs on the hosted runner, whatever the variable. The limit of each job is 120 minutes.
 
 ## 7. A warning is an error
 
