@@ -3,7 +3,8 @@ name: version-bump
 # A pull request that changes the repository must raise the version in pyproject.toml (and the same
 # version in uv.lock) above the one on main. One that changes only submodule pointers, documentation or CI
 # files does not (the globs are the default `exempt` of the action). The job always runs and passes when
-# nothing asks for a bump, so it can be a required check.
+# nothing asks for a bump, so it can be a required check. The display name of the job (`Repository: Version-Bump`) is the
+# check name: if the Only-PR ruleset requires it, changing it requires updating the ruleset together.
 on:
   pull_request:
     branches: [main]
@@ -17,7 +18,7 @@ permissions:
 
 jobs:
   version-bump:
-    name: version-bump
+    name: "Repository: Version-Bump"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
 
