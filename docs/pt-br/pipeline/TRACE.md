@@ -80,6 +80,26 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 | Exceções | O Spike não escreve linha para a instrução que gera a exceção (sem `-l`) e mostra o tratador em seguida | Tratar `trap = 1` como instrução sem linha no Spike e conferir `pc_wdata` contra o `pc` da linha seguinte |
 | Falhas de acesso (`HAS_ACCESS_FAULTS`) | O mapa de memória do núcleo difere do do Spike, que tem o seu próprio | Rodar o Spike com o mesmo mapa ou evitar o acesso fora dele |
 
-## 6. Estado do Registro
+## 6. Caminho dos Dados até WB
 
-Neste PR só existem o tipo, a constante `TRACE_NONE`, o generic e a porta, que fica sempre em zero. A retirada em WB, os campos de registrador, de memória e de fluxo, o `trap`, o `intr` e o gravador do arquivo entram nos PRs seguintes da frente de depuração, sem mudar este leiaute.
+Com `has_trace` em `true`, o núcleo instancia a entidade `trace_pipe` (`src/trace/trace_pipe.vhd`), que leva os dados de cada instrução em paralelo ao pipeline, de ID até WB. Ela tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa a habilitação de cada um deles, então o dado na saída é o da instrução que o registrador MEM/WB guarda. A validade não passa pela entidade, e é a do pipeline (`memwb_valid`). Com `has_trace` em `false` a entidade não existe e o núcleo é o mesmo de antes.
+
+| Dado | Origem | Estágio em que entra |
+| :--- | :--- | :--- |
+| `insn` | Saída do registrador IF/ID | ID/EX |
+| `pc_rdata` | `pc` da instrução, saída do registrador IF/ID | ID/EX |
+| `rs1_addr`, `rs2_addr` | Índices que o estágio ID extrai da instrução | ID/EX |
+| `rs1_rdata`, `rs2_rdata` | Valores depois do adiantamento, os operandos que a instrução usa em EX | EX/MEM |
+| `pc_next` | Alvo do desvio ou do salto tomado, ou `pc + 4` | EX/MEM |
+| `mem_addr` | Endereço efetivo, a soma do somador da ULA, em bytes e sem alinhar | EX/MEM |
+| `mem_wdata`, `mem_wmask` | Dado alinhado e máscara de bytes do store | EX/MEM |
+
+O tipo `trace_wb_t` do `trace_pkg` reúne esses dados, e eles ainda não formam o registro da seção 2: os campos que dependem da instrução (zerar um registrador fonte que ela não lê, `rd_wdata`, as máscaras de load, o vetor de uma exceção e o `mepc` de um `MRET` em `pc_wdata`) entram com o registro.
+
+## 7. Estado do Registro
+
+A porta `o_trace` continua em zero. Existem o tipo, a constante `TRACE_NONE`, o generic, a porta e o caminho dos dados até WB. A retirada em WB, os campos de registrador, de memória e de fluxo, o `trap`, o `intr` e o gravador do arquivo entram nos PRs seguintes da frente de depuração, sem mudar o leiaute da seção 2.
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).

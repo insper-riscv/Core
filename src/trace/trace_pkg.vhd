@@ -91,4 +91,43 @@ package trace_pkg is
         mem_wdata => (others => '0')
     );
 
+    -- Dados da instrução que o núcleo leva em paralelo ao pipeline, de ID até WB, para montar o registro (trace_t).
+    -- São os valores como existem em EX; as regras de zerar campos e escolher o pc seguinte entram com o registro.
+    type trace_wb_t is record
+        -- Palavra da instrução, como foi buscada.
+        insn      : trace_insn_st;
+        -- Endereço da instrução.
+        pc_rdata  : word_st;
+        -- Endereço da instrução seguinte pelo fluxo de EX: o alvo do desvio ou do salto tomado, ou pc + 4.
+        pc_next   : word_st;
+        -- Índice do primeiro registrador fonte, como a instrução o codifica.
+        rs1_addr  : reg_field_st;
+        -- Índice do segundo registrador fonte, como a instrução o codifica.
+        rs2_addr  : reg_field_st;
+        -- Valor do primeiro fonte depois do adiantamento.
+        rs1_rdata : word_st;
+        -- Valor do segundo fonte depois do adiantamento.
+        rs2_rdata : word_st;
+        -- Endereço efetivo calculado em EX (a soma do somador da ULA), em bytes e sem alinhar.
+        mem_addr  : word_st;
+        -- Palavra alinhada que o store escreve.
+        mem_wdata : word_st;
+        -- Bytes que o store escreve, um bit por byte.
+        mem_wmask : byte_mask_st;
+    end record trace_wb_t;
+
+    -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com has_trace em false.
+    constant TRACE_WB_NONE : trace_wb_t := (
+        insn      => (others => '0'),
+        pc_rdata  => (others => '0'),
+        pc_next   => (others => '0'),
+        rs1_addr  => (others => '0'),
+        rs2_addr  => (others => '0'),
+        rs1_rdata => (others => '0'),
+        rs2_rdata => (others => '0'),
+        mem_addr  => (others => '0'),
+        mem_wdata => (others => '0'),
+        mem_wmask => (others => '0')
+    );
+
 end package trace_pkg;
