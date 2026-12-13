@@ -309,9 +309,9 @@ def is_excused(numbered: str, notes: bool, combinational: bool) -> bool:
 def split_generics(generics: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
     """Separa as constantes do config_pkg dos genéricos que sobram.
 
-    As constantes (-gisa_*, -gpriv_*, -gmem_* e -grve, escritas na forma de
-    genérico) viram a lista ``CONSTANTE=valor`` do config_variant.sh; o
-    resto vai ao GHDL.
+    As constantes (-gisa_*, -gpriv_*, -gmem_* e -grve, na forma de
+    genérico) viram a lista ``CONSTANTE=valor`` do config_variant.sh;
+    o resto vai ao GHDL.
     """
     sets = ""
     flags: list[str] = []
@@ -1185,7 +1185,9 @@ def csr_irq_proofs(formal: Formal) -> None:
             ),
         ),
     )
-    formal.netlist(Unit(csr, "csr_file", "csrio", ("-gpriv_m_interrupts=false",)))
+    formal.netlist(
+        Unit(csr, "csr_file", "csrio", ("-gpriv_m_interrupts=false",))
+    )
     formal.check(
         "without the generic the lines are ignored: mip and mie read zero,"
         " writes change nothing, pending is 0 (induction)",
