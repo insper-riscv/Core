@@ -59,7 +59,7 @@ Nos dois casos o conversor do comparador deriva o tamanho e o valor do acesso do
 
 ## 3. Arquivo do Testbench
 
-O testbench cocotb grava o registro num arquivo de texto, e o gravador entra no PR 4 da frente de depuração (este PR só fixa o contrato).
+O testbench cocotb grava o registro num arquivo de texto, com o gravador de `tests/python/utils/rvfi.py`.
 
 | Item | Regra |
 | :--- | :--- |
@@ -68,6 +68,33 @@ O testbench cocotb grava o registro num arquivo de texto, e o gravador entra no 
 | `order` | Contador de linhas do testbench, de 0 em diante, em 16 dígitos hexadecimais |
 | Números | Hexadecimal em minúsculas, sem prefixo `0x`, preenchido com zeros à esquerda até os dígitos da coluna Hex da seção 2 |
 | Exemplo | `0000000000000000 1 00500093 0 0 0 3 1 00 00 00000000 00000000 01 00000005 00000000 00000004 00000000 0 0 00000000 00000000` |
+
+### 3.1. Como Gravar
+
+O gravador observa a porta `o_trace` enquanto o programa roda e escreve o arquivo no fim. O núcleo precisa de `has_trace` em `true` (parâmetro da entrada em `tests/python/tests.json`).
+
+```python
+recorder = TraceRecorder(dut)
+await run_program(dut, program, boot_fetch=True, drain=DRAIN_CYCLES)
+write_trace(Path("hw.trace"), recorder.stop())
+```
+
+A opção `boot_fetch` entrega a instrução do endereço 0 ainda no reset, sem a qual o arquivo começa com a exceção de uma palavra zero. A opção `drain` deixa as instruções que estão no pipeline no fim do programa chegarem ao arquivo.
+
+### 3.2. Como Comparar com o Spike
+
+1. Montar o programa num ELF que rode nos dois lados, num endereço que o Spike aceite como memória (os endereços abaixo de `0x1000` são dele).
+2. Rodar o ELF no Spike, com o mapa de memória do núcleo, gravando o log de commits.
+3. Rodar o mesmo binário no testbench e gravar o arquivo, começando no endereço de entrada do ELF.
+4. Comparar os dois.
+
+```bash
+spike --isa=rv32im_zicsr_zicclsm -m0x2000:0x6000,0x8000:0x8000 --pc=0x2000 \
+  -l --log=spike.log --log-commits programa.elf
+riscv-tools trace-compare --spike-log spike.log --hw-trace hw.trace --hw-format rvfi
+```
+
+O Spike executa antes um trecho próprio de inicialização a partir de `0x1000`, então as linhas do log anteriores à primeira do endereço de entrada são removidas antes da comparação.
 
 ## 4. Mapa para o Spike (`--log-commits`)
 
@@ -92,6 +119,7 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 | `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | Contam ciclos e eventos do hardware, que o Spike não modela | Ignorar o valor lido dos contadores de ciclo e de eventos |
 | Interrupções assíncronas (`MTIP`, `MSIP`, `MEIP`) | A interrupção chega num ciclo do hardware e o Spike não a recebe no mesmo ponto do programa | Só comparar programas sem interrupção assíncrona, ou injetar a interrupção no Spike no mesmo `pc` |
 | Exceções | O Spike não escreve linha para a instrução que gera a exceção (sem `-l`) e mostra o tratador em seguida | Tratar `trap = 1` como instrução sem linha no Spike e conferir `pc_wdata` contra o `pc` da linha seguinte |
+| `--mask-interrupts` | O comparador pula o tratador de todo registro com `intr`, que aqui marca também o tratador de exceção | Usar a opção só em programas sem exceção |
 | Falhas de acesso (`HAS_ACCESS_FAULTS`) | O mapa de memória do núcleo difere do do Spike, que tem o seu próprio | Rodar o Spike com o mesmo mapa ou evitar o acesso fora dele |
 
 ## 6. Caminho dos Dados até o Registro
@@ -112,6 +140,13 @@ Com `has_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`
 A validade não passa pela `trace_pipe`, e é a do pipeline (`memwb_valid`, no primeiro ciclo da instrução em WB). A exceção é a parte que o pipeline descarta, então a `trace_pipe` a marca com um pulso próprio de um ciclo. A exceção de EX viaja com os dados até WB. A de MEM limpa o registrador MEM/WB mesmo com o pipeline parado, então os dados dela vão para WB no mesmo ciclo.
 
 A `trace_retire` decide pela instrução quais campos ficam em zero: os fontes que ela não lê, o destino quando nada é escrito e os campos de memória fora de loads e stores.
+
+## 7. Verificação
+
+| Onde | O que confere |
+| :--- | :--- |
+| Testes por entidade (`make test`) | O caminho até WB, a montagem do registro, os campos de cada classe de instrução, a sequência inteira sob interrupções e o formato do arquivo |
+| Provas formais (`make formal`) | As regras dos campos na `trace_retire`, por indução, e o caminho, as marcas `trap` e `intr` na `trace_pipe`, limitadas a 8 ciclos ([FORMAL.md](../formal/FORMAL.md)) |
 
 ---
 

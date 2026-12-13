@@ -22,6 +22,8 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `zicond_unit` | `zicond_props.sv` | induction, cover |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
 | `core` with Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
+| `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
+| `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
 
 Each deliberate defect of the VHDL (a mutant) must make a proof fail, and that wanted result is `fail`. A proof by induction or by BMC wants `pass`, and a cover wants `pass` when the goal is reachable. The mutants are in `formal/mutants.json`, one per entry, with the `sed` expression that applies the defect to a copy of the file.
 
@@ -35,7 +37,7 @@ The engine is chosen by the `FORMAL_ENGINE` variable.
 | `yices` | SMT solver, through the `smtbmc` engine | yes | yes | yes | 376 s |
 | `abc-bmc3` | the bounded model checker of ABC, through the `abc bmc3` engine | no | yes | no | 346 s |
 
-`abc-bmc3` only checks bounded properties of designs with registers. It skips the proofs by induction, the covers and the combinational blocks (`alu`, `trap_unit` and the Zicond blocks, which ABC refuses), which leaves 97 of the 164 proofs without an answer from it. A skip is not a failure: it is a proof the engine does not do. The induction proofs of `mip`, `mie` and `mstatus.MIE` therefore have one more bounded form of 6 cycles (`csri_bounded`), the only one it answers.
+`abc-bmc3` only checks bounded properties of designs with registers. It skips the proofs by induction, the covers and the combinational blocks (`alu`, `trap_unit` and the Zicond blocks, which ABC refuses), which leaves 69 of the 183 proofs without an answer from it. A skip is not a failure: it is a proof the engine does not do. The induction proofs of `mip`, `mie` and `mstatus.MIE` therefore have one more bounded form of 6 cycles (`csri_bounded`), the only one it answers.
 
 The times are from one run with 4 CPUs and 8 GB, on a lab workstation with other jobs running in parallel.
 
