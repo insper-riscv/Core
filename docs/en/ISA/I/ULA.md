@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-The ALU runs, combinationally in the EX stage, every integer operation of the RV32I base, the target address calculation of `JALR`, the immediate load of `LUI` and the evaluation of the six conditional branches. The data result leaves on `o_d` and the branch condition on `o_branch`.
+The ALU runs, combinationally in the EX stage, every integer operation of the RV32I base, the target address calculation of `JALR`, the immediate load of `LUI` and the evaluation of the six conditional branches. The data result leaves on `o_d` and the branch condition on `o_branch`. The pipeline decides branches with a dedicated comparator of the EX stage (section 5) and does not use `o_branch`.
 
 One rule shapes the organization: the operation code is already the hardware decision. It has the same structure as the `funct3` field of the instructions, so the ALU picks the result straight from the bits of the code with no re-encoding, and the decoder of the ID stage delivers the code ready. A single adder-subtractor serves every operation that depends on a sum or a magnitude comparison.
 
@@ -83,7 +83,7 @@ In the six branches, the class bit and the inversion bit are `1`, and the select
 | `110` | `BLTU` | unsigned less-than |
 | `111` | `BGEU` | negation of unsigned less-than |
 
-The branch target address is computed by dedicated adders in the EX stage, and `o_branch` only decides whether it is taken.
+In the pipeline, a dedicated comparator of the EX stage evaluates the same table from `funct3`, straight from the forwarded operands, without going through the adder-subtractor. The branch target address is computed by a dedicated adder of the EX stage, and the condition of that comparator only decides whether it is taken.
 
 ## 6. Shifters
 

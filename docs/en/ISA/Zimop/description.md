@@ -46,7 +46,7 @@ The zero follows the same path as the result of an arithmetic instruction. It cr
 | :--- | :--- |
 | RV32E | Bit 4 of `rd` set makes the instruction illegal, as for any instruction that writes `rd` |
 | Zicsr | No CSR is read or written, and no exception is raised |
-| Load hazard | The MOP counts as a reader of `rs1`, so a `load` right before it to the same register causes a one-cycle stall |
+| Load hazard | The MOP counts as a reader of `rs1`, so a `load` right before it to the same register causes the load-dependence stall, of two cycles |
 
 ## 6. Verification
 

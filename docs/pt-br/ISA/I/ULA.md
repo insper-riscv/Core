@@ -2,7 +2,7 @@
 
 ## 1. Visão geral
 
-A ULA executa em um único estágio (EX), de forma combinacional, todas as operações inteiras da base RV32I, o cálculo do endereço-alvo de `JALR`, a carga de imediato de `LUI` e a avaliação dos seis desvios condicionais. O resultado de dados sai em `o_d`, e a condição de desvio sai em `o_branch`.
+A ULA executa em um único estágio (EX), de forma combinacional, todas as operações inteiras da base RV32I, o cálculo do endereço-alvo de `JALR`, a carga de imediato de `LUI` e a avaliação dos seis desvios condicionais. O resultado de dados sai em `o_d`, e a condição de desvio sai em `o_branch`. O pipeline decide os desvios com um comparador próprio do estágio EX (seção 5) e não usa `o_branch`.
 
 A organização segue uma regra: o código da operação já é a decisão de hardware. Ele tem a mesma estrutura do campo `funct3` das instruções, de modo que a ULA escolhe o resultado direto dos bits do código, sem recodificação, e o decodificador do estágio ID entrega o código pronto. Um único somador-subtrator atende todas as operações que dependem de uma soma ou de uma comparação de magnitude.
 
@@ -83,7 +83,7 @@ Nos seis desvios, o bit de classe e o de inversão valem `1`, e o campo de sele�
 | `110` | `BLTU` | menor-que sem sinal |
 | `111` | `BGEU` | negação do menor-que sem sinal |
 
-O endereço-alvo do desvio é calculado por somadores próprios no estágio EX, e `o_branch` só decide se ele é tomado.
+No pipeline, um comparador próprio do estágio EX avalia a mesma tabela pelo `funct3`, direto dos operandos adiantados, sem passar pelo somador-subtrator. O endereço-alvo do desvio é calculado por um somador próprio do estágio EX, e a condição desse comparador só decide se ele é tomado.
 
 ## 6. Deslocadores
 

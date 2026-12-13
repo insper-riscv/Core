@@ -28,7 +28,7 @@ A `Zihintpause` define a dica `pause`, que sugere à implementação reduzir a t
 
 | Capítulo | Título |
 | :--- | :--- |
-| 13 | "Zihintpause" Extension for Pause Hint, Version 2.0 |
+| 8 | "Zihintpause" Extension for Pause Hint, Version 2.0 |
 
 ---
 

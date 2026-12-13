@@ -27,8 +27,8 @@ The datapath construction divides the base RV32I instructions into six progressi
 1. **Group 1 (non-branching U-type):** `LUI` and `AUIPC` validate sequential fetch ($\text{PC} + 4$), `EXT_IMM_U` extension, ALU pass/add, and register-file writeback.
 2. **Group 2 (arithmetic and logical I-type):** `ADDI`, `XORI`, `ORI`, `ANDI`, `SLTI`, `SLTIU`, `SLLI`, `SRLI`, and `SRAI` add reading `rs1`, `EXT_IMM_I` and `EXT_IMM_I_SHAMT` extensions, and shifters/comparators in the ALU.
 3. **Group 3 (full R-type):** `ADD`, `SUB`, `XOR`, `OR`, `AND`, `SLL`, `SRL`, `SRA`, `SLT`, and `SLTU` introduce the second read port (`rs2`) and `o_sel_rs2_imm` selection between register and immediate.
-4. **Group 4 (unconditional jumps):** `JAL` and `JALR` introduce writing $\text{PC} + 4$ into the link register (through the EX result, with `o_sel_pc4_alu`) and PC redirection (`PC_SRC_BRANCH` and `PC_SRC_JALR`).
-5. **Group 5 (conditional branches):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, and `BGEU` add `EXT_IMM_B` extension and the ALU `o_branch` flag for conditional branching.
+4. **Group 4 (unconditional jumps):** `JAL` and `JALR` introduce writing $\text{PC} + 4$ into the link register (through the EX result, with `o_sel_pc4_alu`) and PC redirection, registered in EX and applied in the following cycle.
+5. **Group 5 (conditional branches):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, and `BGEU` add `EXT_IMM_B` extension and the branch comparator of the EX stage.
 6. **Group 6 (loads and stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH`, and `SB` complete data-memory access with write alignment (`store_manager`) and read extension (`extender_ram`).
 
 ## 3. Breakdown of the Six Instruction Groups
@@ -111,7 +111,7 @@ The datapath construction divides the base RV32I instructions into six progressi
 ![Datapath Stage 5](../../../instructions/5.png)
 
 - **Immediate extender:** `EXT_IMM_B` reconstructs the signed 13-bit branch offset.
-- **ALU and Branch Target:** the ALU compares `rs1` and `rs2` (`ALU_BEQ`..`ALU_BGEU`) driving `o_branch`, while the dedicated adder `inst_branch_target_adder` in the EX stage computes $\text{PC} + \text{imm}$.
+- **Comparator and Branch Target:** a dedicated comparator in the EX stage compares `rs1` and `rs2` according to `funct3` (`ALU_BEQ`..`ALU_BGEU`), while the adder `inst_branch_target_adder` computes $\text{PC} + \text{imm}$.
 
 ### 3.6. Group 6: Memory Access (`LOAD` and `STORE`)
 

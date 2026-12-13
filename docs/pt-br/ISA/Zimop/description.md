@@ -46,7 +46,7 @@ O zero percorre o mesmo caminho do resultado de uma instrução aritmética. Ele
 | :--- | :--- |
 | RV32E | O bit 4 de `rd` em um torna a instrução ilegal, como em qualquer instrução que escreve `rd` |
 | Zicsr | Nenhum CSR é lido nem escrito, e nenhuma exceção é gerada |
-| Hazard de load | A MOP é tratada como leitora de `rs1`, então um `load` imediatamente anterior ao mesmo registrador causa um ciclo de parada |
+| Hazard de load | A MOP é tratada como leitora de `rs1`, então um `load` imediatamente anterior ao mesmo registrador causa a parada de dependência de load, de dois ciclos |
 
 ## 6. Verificação
 

@@ -27,8 +27,8 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 1. **Grupo 1 (U-type sem desvio):** `LUI` e `AUIPC` validam a busca sequencial ($\text{PC} + 4$), a extensão `EXT_IMM_U`, a passagem/soma na ULA e a escrita no banco de registradores.
 2. **Grupo 2 (I-type aritmético e lógico):** `ADDI`, `XORI`, `ORI`, `ANDI`, `SLTI`, `SLTIU`, `SLLI`, `SRLI` e `SRAI` acrescentam a leitura de `rs1`, as extensões `EXT_IMM_I` e `EXT_IMM_I_SHAMT` e os deslocadores/comparadores na ULA.
 3. **Grupo 3 (R-type completo):** `ADD`, `SUB`, `XOR`, `OR`, `AND`, `SLL`, `SRL`, `SRA`, `SLT` e `SLTU` introduzem a segunda porta de leitura (`rs2`) e a seleção `o_sel_rs2_imm` entre registrador e imediato.
-4. **Grupo 4 (Saltos incondicionais):** `JAL` e `JALR` introduzem a escrita de $\text{PC} + 4$ no registrador de retorno (pelo resultado de EX, com `o_sel_pc4_alu`) e o redirecionamento do PC (`PC_SRC_BRANCH` e `PC_SRC_JALR`).
-5. **Grupo 5 (Desvios condicionais):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU` e `BGEU` adicionam a extensão `EXT_IMM_B` e a flag `o_branch` da ULA para desvio condicional.
+4. **Grupo 4 (Saltos incondicionais):** `JAL` e `JALR` introduzem a escrita de $\text{PC} + 4$ no registrador de retorno (pelo resultado de EX, com `o_sel_pc4_alu`) e o redirecionamento do PC, registrado em EX e aplicado no ciclo seguinte.
+5. **Grupo 5 (Desvios condicionais):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU` e `BGEU` adicionam a extensão `EXT_IMM_B` e o comparador de desvio do estágio EX.
 6. **Grupo 6 (Loads e Stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH` e `SB` completam o acesso à memória de dados com alinhamento de escrita (`store_manager`) e extensão de leitura (`extender_ram`).
 
 ## 3. Detalhamento dos Seis Grupos de Instruções
@@ -111,7 +111,7 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 ![Datapath Etapa 5](../../../instructions/5.png)
 
 - **Extensor de imediato:** `EXT_IMM_B` reconstrói o deslocamento assinado de 13 bits.
-- **ULA e Alvo de Branch:** a ULA compara `rs1` e `rs2` (`ALU_BEQ`..`ALU_BGEU`) gerando `o_branch`, enquanto o somador `inst_branch_target_adder` no estágio EX calcula $\text{PC} + \text{imm}$.
+- **Comparador e Alvo de Branch:** um comparador próprio do estágio EX compara `rs1` e `rs2` conforme o `funct3` (`ALU_BEQ`..`ALU_BGEU`), enquanto o somador `inst_branch_target_adder` calcula $\text{PC} + \text{imm}$.
 
 ### 3.6. Grupo 6: Acesso à Memória (`LOAD` e `STORE`)
 
