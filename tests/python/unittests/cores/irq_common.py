@@ -942,7 +942,8 @@ async def run_sweep(
         Intervalos entre subidas das linhas, em ciclos.
     **options : dict
         Opções de build_sweep, mais ``held``, ``masked``,
-        ``max_cycles``, ``sdram_stall`` e ``ic_latency``.
+        ``max_cycles``, ``sdram_stall``, ``ic_latency``,
+        ``boot_fetch`` e ``drain``.
 
     Returns
     -------
@@ -961,7 +962,7 @@ async def run_sweep(
         "monitor": lines,
         "max_cycles": options.get("max_cycles", 12000),
     }
-    for name in ("sdram_stall", "ic_latency"):
+    for name in ("sdram_stall", "ic_latency", "boot_fetch", "drain"):
         if name in options:
             run_options[name] = options[name]
     if options.get("sdram"):
