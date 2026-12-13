@@ -8,15 +8,15 @@ This document describes how the Core implements the Sscofpmf extension (count ov
 | :--- | :--- |
 | Chapter | 14, "Sscofpmf" Extension for Count Overflow and Mode-Based Filtering, version 1.0 |
 | Source | Volume II of the RISC-V manual (privileged ISA, version 20260120), sections 3.1.9, 3.1.10 and 14.1 |
-| Conformance of the Core with the privileged volume | `docs/conformance/riscv-privilegiado.md` of Insper-RISC-V |
+| Conformance of the Core with the privileged volume | `docs/en/conformance/riscv-privilegiado.md` of Insper-RISC-V |
 
 ## 2. Parameters
 
-| Parameter | Entity | Default | Effect |
+| Parameter | Where it is defined | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `ISA_SSCOFPMF` | `core` | `false` | Turns the extension on; needs `ISA_ZIHPM` and `PRIV_M_INTERRUPTS` |
+| `ISA_SSCOFPMF` | `config_pkg` constant | `false` | Turns the extension on; needs `ISA_ZIHPM` and `PRIV_M_INTERRUPTS` |
 
-Elaboration fails if `ISA_SSCOFPMF` is on without the other two. The platform profile turns the extension on with `extras: [Sscofpmf]` in `platform.yaml`, which `riscv-tools` turns into `ISA_SSCOFPMF` in the VHDL package of the memory map. The extension is not part of the profile matrix of the Core, like the machine interrupts.
+Elaboration fails if `ISA_SSCOFPMF` is on without the other two. The platform profile turns the extension on with `extras: [Sscofpmf]` in `platform.yaml`, which `riscv-tools` turns into `ISA_SSCOFPMF` in the generated `config_pkg`. The extension is not part of the profile matrix of the Core, like the machine interrupts.
 
 ## 3. What the extension adds
 

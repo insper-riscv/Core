@@ -14,7 +14,7 @@ Seção 1.1.1 do manual.
 | `x1` a `x31` | 32 bits | Registradores de uso geral |
 | `pc` | 32 bits | Endereço da instrução em execução; é o único outro registrador não privilegiado |
 
-O manual não define ponteiro de pilha nem registrador de retorno; a convenção usa `x1` como endereço de retorno, `x5` como registrador de ligação alternativo e `x2` como ponteiro de pilha. A variante RV32E reduz o banco a 16 registradores (Capítulo 2 do manual) e é tratada em [RV32E.md](../E/description.md).
+O manual não define ponteiro de pilha nem registrador de retorno; a convenção usa `x1` como endereço de retorno, `x5` como registrador de ligação alternativo e `x2` como ponteiro de pilha. A variante RV32E reduz o banco a 16 registradores (Capítulo 2 do manual) e é tratada em [E/description.md](../E/description.md).
 
 No Core, `x0` não ocupa flip-flop. O banco armazena apenas `x1` a `x31`, e a porta de leitura do endereço 0 devolve a constante zero. Uma escrita com destino `x0` é descartada, e o adiantamento de dados ignora qualquer instrução cujo destino seja `x0`.
 
@@ -136,7 +136,7 @@ Seção 1.1.8 do manual. Ambas são instruções SYSTEM do formato I. `ECALL` so
 | Com a extensão Zicsr | Exceção de causa 11 (chamada de ambiente do modo M), com `mtval` igual a 0 e redirecionamento do `pc` para `mtvec` | Exceção de causa 3 (breakpoint), com `mtval` igual a 0 e redirecionamento do `pc` para `mtvec` |
 | Sem a extensão Zicsr | A saída `o_trap` do Core sinaliza a ocorrência, com a causa e o `pc` da instrução; o fluxo segue sem redirecionamento | Igual ao `ECALL`, com causa 3 |
 
-Qualquer outra instrução SYSTEM que não seja de acesso a CSR, `MRET` ou `WFI`, incluindo `ECALL` ou `EBREAK` com `rd` ou `rs1` diferentes de `x0`, é ilegal e gera a causa 2. Os detalhes do trap estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 3.2.
+Qualquer outra instrução SYSTEM que não seja de acesso a CSR, `MRET`, `WFI` ou, com `ISA_ZIMOP`, uma MOP, incluindo `ECALL` ou `EBREAK` com `rd` ou `rs1` diferentes de `x0`, é ilegal e gera a causa 2. Os detalhes do trap estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 3.2.
 
 ## 6. `NOP` e Instruções HINT
 

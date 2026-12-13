@@ -37,8 +37,8 @@ The `rv32_boot_trap` symbol is a safe handler, which never returns to the interr
 | Extension | State after the fragment | Manual section |
 | :--- | :--- | :--- |
 | Zicsr | `mstatus` cleared (`MIE` and `MPIE` at 0), `mie` cleared, `mscratch` cleared, `mtvec` with `BASE` at `rv32_boot_trap` and direct `MODE`. With `RV_PRIV_M_INTERRUPTS`, `mip` is also cleared | Volume II, 2.1.1.6, 2.1.1.7, 2.1.1.9 and 2.1.1.13 |
-| Zicntr | `mcycle`, `mcycleh`, `minstret` and `minstreth` at 0, and bits 0 and 2 of `mcountinhibit` at 0 (both counters run from the end of the fragment) | Volume I, chapter 6, section 6.1, and volume II, 2.1.1.10 and 2.1.1.12 |
-| Zihpm | `mhpmevent3` to `mhpmevent31` at 0, `mhpmcounter3` to `mhpmcounter31` and the high halves at 0, and bits 3 to 31 of `mcountinhibit` at 0 | Volume I, chapter 6, section 6.2, and volume II, 2.1.1.10 and 2.1.1.12 |
+| Zicntr | `mcycle`, `mcycleh`, `minstret` and `minstreth` at 0, and bits 0 and 2 of `mcountinhibit` at 0 (both counters run from the end of the fragment) | Volume I, chapter 6, section 6.1.1, and volume II, 2.1.1.10 and 2.1.1.12 |
+| Zihpm | `mhpmevent3` to `mhpmevent31` at 0, `mhpmcounter3` to `mhpmcounter31` and the high halves at 0, and bits 3 to 31 of `mcountinhibit` at 0 | Volume I, chapter 6, section 6.1.2, and volume II, 2.1.1.10 and 2.1.1.12 |
 | Sscofpmf | `mhpmevent3h` to `mhpmevent31h` at 0 (`OF` and `MINH` cleared) and bit 13 of `mip` (`LCOFIP`) at 0 | Volume II, chapter 14 and sections 3.1.9 and 3.1.10 |
 | Zifencei | No CSR. Executes `fence.i` | Volume I, chapter 4 |
 

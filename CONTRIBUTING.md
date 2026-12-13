@@ -137,7 +137,7 @@ O projeto segue a prática de *Design for Reuse* descrita no *Reuse Methodology 
 | 4 | **Portas enxutas:** a entidade expõe somente as portas e os generics que usa | Sinais ou generics "para uso futuro" não entram em uma entidade |
 | 5 | **Dependência apenas das portas:** o nível superior conhece a declaração da entidade, nunca detalhes internos de sua arquitetura | O topo nunca carrega lógica fina de implementação |
 | 6 | **Composição com blocos-folha já verificados:** reaproveitar primitivos existentes | Não reimplementar com processos ou operadores redundantes o que um primitivo ou um sinal já calculado fornece |
-| 7 | **Extensões como blocos opcionais:** cada extensão reside em diretório próprio, habilitada por uma constante booleana do `config_pkg` lida pelo `core`, e se comporta como `NOP` quando desabilitada | Contrato em [docs/pt-br/contracts/01-contrato-de-extensao.md](docs/pt-br/contracts/01-contrato-de-extensao.md); o topo `src/core/core.vhd` apenas conecta os cinco estágios e os quatro registradores de barreira |
+| 7 | **Extensões como blocos opcionais:** cada extensão reside em diretório próprio, habilitada por uma constante booleana do `config_pkg` lida pelo `core`, e, quando desabilitada, não gera lógica e as suas instruções não escrevem registrador nem memória | Contrato em [docs/pt-br/contracts/01-contrato-de-extensao.md](docs/pt-br/contracts/01-contrato-de-extensao.md); o topo `src/core/core.vhd` apenas conecta os cinco estágios e os quatro registradores de barreira |
 
 ## 6. Verificação Obrigatória Antes de Abrir Pull Request
 
@@ -145,6 +145,7 @@ Qualquer alteração em código, configuração ou documentação deve passar se
 
 ```bash
 make check     # Verifica a sintaxe VHDL-2008 de todos os fontes em ordem topológica
+riscv-tools --root . check-vhdl-style  # Cabeçalhos, portas, docstrings e nomes, como no job VHDL: Syntax
 make profiles  # Compila e elabora cada perfil em profiles/*.yaml no GHDL
 make test      # Executa os testes por entidade (cocotb + GHDL)
 make paths     # Confere os caminhos de paths.yaml e a árvore do repositório (riscv-tools check-tree)
@@ -159,6 +160,8 @@ Warning no formal é erro. O fluxo de verificação formal varre a saída do GHD
 O job `Python: Lint` do CI roda `ruff`, `pycodestyle`, `pydocstyle` (convenção NumPy), `pylint`, `pyright`, `pyrefly`, `deptry`, `complexipy`, `codeclone`, `semgrep` e `uv audit` sobre os arquivos Python, e o nome do job é o check que o ruleset da branch padrão exige, então renomeá-lo exige atualizar o ruleset Only-PR junto.
 
 Os jobs `Repository: Guides` e `Repository: Tree` rodam nos workflows `lint.yml` e `tree.yml`, sem passar pelo `CI: Reuse`, e o ruleset ainda não os exige. O `Repository: Guides` roda o `riscv-tools check-guides` sobre o Markdown e os scripts Bash (shellcheck, shfmt e o limite de 100 linhas por script), e o `Python: Lint` segue como o job do Python. O `Repository: Tree` roda o `riscv-tools check-tree --kind core`, que confere os arquivos padrão, o espelho entre `docs/pt-br` e `docs/en` e o `paths.yaml`. Antes do push, rode `riscv-tools --root . check-guides --lang markdown,bash` e corrija o que aparecer, sem suprimir o aviso.
+
+O job `Repository: Version-Bump`, do workflow `version-bump.yml`, exige que o pull request suba a versão do `pyproject.toml`, repetida no `uv.lock`, acima da versão da `main`. Ficam isentos os pull requests que só mudam ponteiro de submódulo, documentação ou arquivos de CI.
 
 Ao adicionar, renomear ou remover qualquer arquivo versionado, atualize imediatamente:
 - `profiles/*.yaml`

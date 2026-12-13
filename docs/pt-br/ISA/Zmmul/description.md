@@ -22,7 +22,15 @@ O divisor só é instanciado com `ISA_M`, de modo que `ISA_ZMMUL = true` com `IS
 
 O parâmetro de divisão do decodificador recebe o valor de `ISA_M`. Sem divisão, só os `funct3` com o bit 2 em zero são reivindicados, ou seja, as quatro multiplicações. Uma instrução com `funct7 = 0000001` e `funct3` de divisão não é reivindicada, e a unidade de controle a marca como ilegal. O restante da decodificação está em [M](../M/description.md).
 
-## 4. Multiplicador de Booth Radix-2
+## 4. Multiplicadores
+
+O generic `FAST_MULTIPLIER` da `multdiv` escolhe o multiplicador instanciado. O `core` usa o padrão, verdadeiro, e não expõe o generic. Os dois têm as mesmas portas e entregam o produto com sinal de 64 bits.
+
+### 4.1. Multiplicador DSP (padrão)
+
+Os operandos entram em registradores no ciclo do pulso de início, e o produto de 32 por 32 bits passa por mais dois registradores, que a síntese absorve nos blocos DSP. O resultado fica válido 3 ciclos depois do pulso.
+
+### 4.2. Multiplicador de Booth Radix-2
 
 O multiplicador faz a multiplicação com sinal de 32 por 32 bits e produz o produto de 64 bits. Mantém um acumulador de 33 bits, o multiplicador de 32 bits, um bit auxiliar à direita e o multiplicando estendido com sinal para 33 bits. A cada passo examina o par formado pelo bit menos significativo do multiplicador e pelo bit auxiliar.
 
@@ -34,6 +42,8 @@ O multiplicador faz a multiplicação com sinal de 32 por 32 bits e produz o pro
 
 Em seguida o conjunto é deslocado um bit à direita, de forma aritmética. Após 32 passos, o acumulador e o multiplicador formam as metades alta e baixa do produto. A latência é de 33 ciclos (1 de inicialização e 32 passos), e a faixa com sinal inclui $-2^{31}$.
 
+### 4.3. Metade Alta sem Sinal
+
 A metade baixa vale para qualquer interpretação de sinal. A metade alta sai interpretada como com sinal nos dois operandos, e a `multdiv` a corrige para os modos sem sinal com dois somadores de 32 bits.
 
 $$
@@ -44,7 +54,7 @@ Nessa expressão, $s_A$ e $s_B$ valem 1 quando o respectivo operando tem sinal. 
 
 ## 5. Parada do Pipeline
 
-A multiplicação tem latência de 33 ciclos na unidade, e o pipeline para por 35, porque a parada cobre também o estado de término e o ciclo em que o resultado é capturado. A lógica de parada e o custo das demais operações estão em [M](../M/description.md).
+Com o multiplicador DSP, a latência na unidade é de 3 ciclos e o pipeline para por 4. Com o de Booth, a latência é de 33 ciclos e o pipeline para por 35. A lógica de parada e o custo das demais operações estão em [M](../M/description.md).
 
 ---
 

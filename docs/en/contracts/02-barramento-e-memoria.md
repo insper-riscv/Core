@@ -22,7 +22,7 @@ The path of an access follows the region, not the role of the access:
 | RAM | Direct port with `RAM_ON_BUS` false, bus with it true |
 | Outside the three regions | Bus (external port); with no slave that takes the address, the external port answers an error |
 
-The role of the access only chooses the cache, and only when the region is on the bus: the fetch goes through the instruction cache and the load and store through the data cache. Each region comes from comparing the address with constant limits, and the bases that are powers of 2 become bit tests in synthesis. The core no longer has a peripheral window or an external window: the interconnect, outside the core, decodes the peripherals.
+The role of the access only chooses the cache, and only when the region is on the bus: the fetch goes through the instruction cache and the load and store through the data cache. Each region comes from comparing the address with constant limits, and the bases that are powers of 2 become bit tests in synthesis. The core has no peripheral window or external window: the interconnect, outside the core, decodes the peripherals.
 
 The Boot memory and the FLASH are read-only, so a store to them raises the store access fault (cause 7, with `PRIV_ACCESS_FAULTS`). An instruction fetch is valid only in the Boot memory, in the FLASH and, with `RAM_ON_BUS`, in the RAM (through the instruction cache); elsewhere, `PRIV_ACCESS_FAULTS` raises the instruction access fault (cause 1). The hardware misaligned access serves the main memory, which is everything that is neither the Boot memory nor the direct FLASH, and does not cross the end of a region with a path of its own.
 
@@ -33,12 +33,13 @@ The IF stage (`src/core/stage_if.vhd`) presents the current PC address on `o_if_
 | `core` top-level port | Direction | Address region | Description |
 | :--- | :--- | :--- | :--- |
 | `o_if_addr` | `out` (`addr_st`) | All | Byte address of the current Program Counter |
+| `o_if_addr_nx` | `out` (`addr_st`) | All | Address the instruction memories read on this cycle's edge (the next cycle's PC with the `early_addr` generic, otherwise the current PC) |
 | `o_if_rden` | `out` | All | Instruction read enable (fixed at `'1'`) |
 | `i_boot_memory_data` | `in` | Boot memory | 32-bit instruction word returned by the Boot memory |
 | `i_flash_data` | `in` | FLASH with `FLASH_ON_BUS` false | 32-bit instruction word returned by port 1 of the Flash memory |
 | `o_ic_sel` | `out` | Bus | Indicates that the current PC points to the region served by the external instruction cache (the FLASH with `FLASH_ON_BUS`, the RAM with `RAM_ON_BUS` and whatever lies outside the three regions) |
 | `i_ic_data` | `in` | Bus | 32-bit instruction word supplied by the external instruction cache |
-| `i_ic_ready` | `in` | Bus | Signals that `i_ic_data` holds the valid instruction for `o_if_addr`; while it is `'0'` with `o_ic_sel = '1'`, the PC freezes and `reg_if_id` receives a bubble (`i_valid = '0'`) |
+| `i_ic_ready` | `in` | Bus | Signals that `i_ic_data` holds the valid instruction for `o_if_addr`; while it is `'0'` with `o_ic_sel = '1'`, the PC goes back to fetching the same address and `reg_if_id` receives a bubble (`i_valid = '0'`) |
 | `o_ic_inval` | `out` | Cache control | 1-cycle pulse generated on the completion of a `FENCE.I` instruction to invalidate the external instruction cache |
 
 ## 3. Data Memory Interfaces (MEM and WB Stages)
@@ -84,6 +85,10 @@ Every read or write that the two direct ports do not serve uses the external mas
 | `i_ext_ready` | `in` | MEM | Logic level that indicates completion of the external transaction (`'0'` holds the pipeline; default `'1'` when unconnected) |
 | `i_ext_error` | `in` | MEM | Logic level raised together with `i_ext_ready` when no slave takes the address (default `'0'` when unconnected) |
 | `o_mem_advance` | `out` | Global | Indicates to the external slave that the MEM stage advanced on the current clock edge (`base_run = '1'`) |
+| `o_ext_is_mem` | `out` | MEM | The access falls in the FLASH or the RAM on the bus, decided in EX and registered in EX/MEM |
+| `o_ex_ea` | `out` (`addr_st`) | EX | Effective address of the access in EX, so a cache can read its RAMs one cycle earlier |
+| `o_ext_cross` | `out` | MEM | The access in MEM crosses the word and uses two addresses |
+| `o_ext_store` | `out` | MEM | The access in MEM is a store, without the trap gating |
 
 External handshake protocol rules:
 
@@ -100,7 +105,7 @@ Contract K1 is this external port. In it, the prefix of the ports is `ext` (`o_e
 The data bus always operates on 32-bit words accompanied by `byteena`:
 
 - **Naturally aligned accesses (`LB`/`LBU`/`SB` at any address, `LH`/`LHU`/`SH` at even addresses, `LW`/`SW` at multiples of 4):** on a store, `src/I-E/store_manager.vhd` replicates the byte or halfword across the byte lanes selected by `ea[1:0]` and asserts the corresponding bits of `o_byte_mask`; on a load, `src/I-E/extender_ram.vhd` extracts the slice selected by `ea[1:0]` and applies sign or zero extension in the WB stage.
-- **Misaligned accesses (`LW`/`SW` with `ea[1:0] /= "00"` or `LH`/`LHU`/`SH` with `ea[0] = '1'`):** with `ISA_ZICCLSM = true` (the Zicclsm extension), the hardware runs the access when it falls in the main memory, which is everything that is neither the Boot memory nor the direct FLASH. An access that fits in one word (`LH`, `LHU` and `SH` with `ea[1:0] = "01"`) completes in one cycle, and an access that spans two words (`LW` and `SW` at offsets 1 to 3, `LH`, `LHU` and `SH` at offset 3) runs in two steps in the `misaligned_unit`. In step 1 the pipeline waits and the unit presents the word of the first byte, in step 2 it presents the next word, and the WB stage joins the two words of a load. An access that crosses the word is not atomic, because the first half may have been written when the second fails. The two words must lie in the same region, and an access outside the main memory or between regions is an access that the hardware does not run. With `ISA_ZICSR = true`, `src/Zicsr/trap_unit.vhd` detects that access in the EX stage, annuls the instruction before it reaches the MEM stage (`flush_ex_mem = '1'`), and raises a synchronous exception with `mcause = 4` (Load Address Misaligned) or `mcause = 6` (Store Address Misaligned), writing the effective address `i_ea` to `mtval`. With `ISA_ZICCLSM = false` every misaligned access is an access that the hardware does not run, and that combination requires `ISA_ZICSR = true`, otherwise elaboration fails.
+- **Misaligned accesses (`LW`/`SW` with `ea[1:0] /= "00"` or `LH`/`LHU`/`SH` with `ea[0] = '1'`):** with `ISA_ZICCLSM = true` (the Zicclsm extension), the hardware runs the access when it falls in the main memory, which is everything that is neither the Boot memory nor the direct FLASH. An access that fits in one word (`LH`, `LHU` and `SH` with `ea[1:0] = "01"`) completes in one cycle, and an access that spans two words (`LW` and `SW` at offsets 1 to 3, `LH`, `LHU` and `SH` at offset 3) runs in two steps in the `misaligned_unit`. In step 1 the pipeline waits and the unit presents the word of the first byte, in step 2 it presents the next word, and the WB stage joins the two words of a load. An access that crosses the word is not atomic, because the first half may have been written when the second fails. The two words must lie in the same region, and an access outside the main memory or between regions is an access that the hardware does not run. With `ISA_ZICSR = true`, the instance of `src/Zicsr/trap_unit.vhd` in the MEM stage detects that access from the bits registered in EX/MEM, no memory access is issued, the instruction and the one in EX are discarded (`mem_trap_take`), and it raises a synchronous exception with `mcause = 4` (Load Address Misaligned) or `mcause = 6` (Store Address Misaligned), writing the effective address to `mtval`. With `ISA_ZICCLSM = false` every misaligned access is an access that the hardware does not run, and that combination requires `ISA_ZICSR = true`, otherwise elaboration fails.
 
 ## 5. Exceptions Without Zicsr
 

@@ -1,6 +1,6 @@
 # Zicclsm: Implementação no Core
 
-A Zicclsm é a extensão, definida na especificação de perfis do RISC-V, que exige loads e stores desalinhados executados sem exceção na memória principal. Este documento descreve como o Core executa esses acessos e qual é o caminho de uma instrução desalinhada pelo pipeline. O que a especificação exige, com as fontes, está em [instructions.md](instructions.md). O constante `ISA_ZICCLSM` (padrão `true`) liga e desliga a extensão.
+A Zicclsm é a extensão, definida na especificação de perfis do RISC-V, que exige loads e stores desalinhados executados sem exceção na memória principal. Este documento descreve como o Core executa esses acessos e qual é o caminho de uma instrução desalinhada pelo pipeline. O que a especificação exige, com as fontes, está em [instructions.md](instructions.md). A constante `ISA_ZICCLSM` (padrão `true`) liga e desliga a extensão.
 
 ## 1. Classificação dos Acessos
 

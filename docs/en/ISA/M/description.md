@@ -1,6 +1,6 @@
 # M Extension: Implementation in the Core
 
-This document describes how the Core executes the `M` instructions. What the manual requires (encoding and semantics) is in [instructions.md](instructions.md). Multiplication is shared with `Zmmul`, and the Booth multiplier is described in [Zmmul](../Zmmul/description.md).
+This document describes how the Core executes the `M` instructions. What the manual requires (encoding and semantics) is in [instructions.md](instructions.md). Multiplication is shared with `Zmmul`, and the multipliers are described in [Zmmul](../Zmmul/description.md).
 
 ## 1. Reference
 
@@ -26,7 +26,8 @@ The decoder and the execution unit are generated when `ISA_ZMMUL` is `true`, and
 | :--- | :--- | :--- |
 | ID | `m_decode` | Recognizes the extension instruction and drives the controls |
 | EX | `multdiv` | Coordinates the operation, selects the result and raises the pipeline stall |
-| EX | `booth_multiplier_rv32` | 64-bit product (multiplication instructions) |
+| EX | `dsp_multiplier_rv32` | 64-bit product in DSP blocks (multiplication instructions), the default |
+| EX | `booth_multiplier_rv32` | Sequential alternative to the previous one, with the `FAST_MULTIPLIER` generic of `multdiv` false |
 | EX | `non_restoring_divider_rv32` | 32-bit quotient and remainder (division instructions) |
 | EX | `muldiv_fusion` | Keeps the last operation for pair fusion |
 
@@ -58,7 +59,7 @@ The sign code derived from the kept `funct3` says which operands are signed.
 | `MULHSU` | Signed | Unsigned |
 | `MULHU`, `DIVU`, `REMU` | Unsigned | Unsigned |
 
-Multiplication uses the radix-2 Booth multiplier described in [Zmmul](../Zmmul/description.md), which produces the 64-bit product and delivers the low and high halves.
+Multiplication uses the multiplier chosen by the `FAST_MULTIPLIER` generic of `multdiv`, described in [Zmmul](../Zmmul/description.md), which produces the 64-bit product and delivers the low and high halves. The `core` does not expose this generic and uses the default, the DSP multiplier.
 
 ### 5.1. Non-Restoring Divider
 
@@ -101,12 +102,13 @@ The `core` combines this stall with the other conditions (see section 2.4 of [AR
 
 | Case | Latency of the unit | Stall cycles |
 | :--- | :---: | :---: |
-| Multiplication | 33 | 35 |
+| Multiplication (DSP, default) | 3 | 4 |
+| Multiplication (Booth) | 33 | 35 |
 | Normal division | 35 | 37 |
 | Division by zero or overflow | 2 | 4 |
 | Fused operation (section 7) | Not applicable | 3 |
 
-In every case the stall lasts the latency of the operator plus 2 cycles. The busy signal of the operator rises combinationally in the cycle of the start pulse and falls only after the final state, and the stall uses the registered busy signal, so it also covers the cycle in which the result is captured. Multiplication has a latency of 33 cycles (1 of load and 32 steps) and stalls for 35. Normal division has a latency of 35 cycles (1 of start, 32 iterations, 1 of correction and 1 of sign adjustment) and stalls for 37. In the special cases the latency is 2 cycles (start and detection) and the stall lasts 4.
+In every case the stall starts in the cycle of the start pulse and ends in the cycle in which the operator signals completion, when the result is captured. The busy signal of the operator rises combinationally in the pulse cycle, and the stall of the following cycles uses the registered busy signal. The DSP multiplication has a latency of 3 cycles and stalls for 4, and the Booth one has a latency of 33 cycles (1 of load and 32 steps) and stalls for 35. Normal division has a latency of 35 cycles (1 of start, 32 iterations, 1 of correction and 1 of sign adjustment) and stalls for 37. In the special cases the latency is 2 cycles (start and detection) and the stall lasts 4.
 
 The effect of the registered stall on the critical path is in [STALL_REGISTRADO_DO_MULTDIV.md](../../timing/STALL_REGISTRADO_DO_MULTDIV.md).
 

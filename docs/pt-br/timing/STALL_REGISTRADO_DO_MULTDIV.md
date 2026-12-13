@@ -14,7 +14,7 @@ A unidade de multiplicação e divisão (RV32M) segura o pipeline inteiro enquan
 
 ## 2. Como o stall do M funciona
 
-O M roda no estágio EX e precisa de vários ciclos: 33 para a multiplicação (Booth) e 34 para a divisão (sem restauração). Enquanto isso o estágio EX e os que vêm antes ficam parados.
+O M roda no estágio EX e precisa de vários ciclos: 3 para a multiplicação em DSP (33 no Booth, com `FAST_MULTIPLIER` falso) e 35 para a divisão (sem restauração). Enquanto isso o estágio EX e os que vêm antes ficam parados.
 
 | Ciclo | O que acontece na unidade | Stall |
 | :--- | :--- | :--- |
@@ -87,7 +87,7 @@ Verificação funcional:
 | Item | Valor |
 | :--- | :--- |
 | Hardware | 1 flip-flop |
-| Latência de uma operação M | 33 e 34 ciclos, a mesma |
+| Latência de uma operação M | 3 (DSP) ou 33 (Booth) e 35 ciclos, a mesma |
 | Sinais novos | nenhum no contrato do módulo; o stall continua sendo a saída `o_stall` |
 
 A mudança não eleva a frequência do core por si só: ela retira o M da lista de caminhos que violam o tempo. O limite passa a ser o caminho da leitura da RAM e o cruzamento entre os três clocks defasados do pipeline.

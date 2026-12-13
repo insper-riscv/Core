@@ -21,6 +21,9 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `csr_file` with Sscofpmf | `csr_ofp_props.sv` | BMC, cover, with `OF`, `MINH`, `LCOFIP`, `LCOFIE` and the timer priority over the overflow, on a symbolic index |
 | `zicond_unit` | `zicond_props.sv` | induction, cover |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
+| `zimop_decode` | `zimop_props.sv` | induction, cover |
+| `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
+| `zihintpause_decode` | `zihintpause_props.sv` | induction, cover |
 | `core` with Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
 | `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
@@ -92,7 +95,7 @@ The tests of the aggregator run with `uv run --script formal/check_aggregate.py`
 
 ## 6. In the CI
 
-The workflow has one job per engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result and the logs as an artifact. The `VHDL: Formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `VHDL: Formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `VHDL: Formal` are skipped together, like the other required checks.
+The workflow has one job per engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result as an artifact, plus the logs when it fails. The `VHDL: Formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `VHDL: Formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `VHDL: Formal` are skipped together, like the other required checks. Both are also skipped when the inputs of the proofs (the repository without the documentation, the metadata and the other workflows) already passed in an earlier run.
 
 The three `VHDL: Formal (<engine>)` jobs run by default on the self-hosted runners labelled `formal`, inside the `ci-vhdl` image container. The repository variable `RUNNERS_FORMAL` picks the runner of the engine jobs: absent or any value other than `hosted` uses the self-hosted one, and `hosted` uses `ubuntu-26.04`. A pull request from a fork always runs on the hosted runner, whatever the variable. The limit of each job is 120 minutes.
 
@@ -108,7 +111,7 @@ The tests of the guard run together with those of the aggregator, with `uv run -
 
 ## 8. Interrupt proofs by induction
 
-A property that keeps a model of a register of the unit outside it cannot be proven by induction alone, because the induction starts from any state of the unit and the model is free. The fix is an invariant saying that the model is the register. `formal/run.py` connects wires of `props` to nets of the flattened netlist (`PROBES`, the Yosys command `connect`), without changing the VHDL, and the proof asserts, at every cycle without reset, that the model is the register.
+A property that keeps a model of a register of the unit outside it cannot be proven by induction alone, because the induction starts from any state of the unit and the model is free. The fix is an invariant saying that the model is the register. `formal/run.py` connects wires of `props` to nets of the flattened netlist (`IRQ_PROBES`, the Yosys command `connect`), without changing the VHDL, and the proof asserts, at every cycle without reset, that the model is the register.
 
 | Proof | Registers connected | Property by induction |
 | :--- | :--- | :--- |

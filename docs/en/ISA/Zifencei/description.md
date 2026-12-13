@@ -47,7 +47,7 @@ Two Core parameters decide the behaviour.
 | `ISA_ZIFENCEI` | Behaviour of `FENCE.I` |
 | :--- | :--- |
 | False | Illegal instruction, with an exception of cause 2 when there is Zicsr |
-| True | Executes as in sections 4 and 5 |
+| True | Executes as in sections 5 and 6 |
 
 The ordinary `FENCE` instruction, with `funct3 = 000`, is not handled by this unit and behaves as a `NOP`.
 

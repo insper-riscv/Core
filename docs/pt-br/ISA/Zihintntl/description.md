@@ -16,7 +16,7 @@ Este documento descreve como o Core executa as quatro dicas da `Zihintntl`. As c
 | :--- | :--- | :--- |
 | `ISA_ZIHINTNTL` | `false` | Instancia no estágio ID o decodificador que reconhece as quatro dicas |
 
-Uma dica é um `ADD` válido em `x0`, então o núcleo a executa como `nop` com o genérico ligado ou desligado. A diferença é que, ligado, o estágio ID identifica a palavra como dica e desabilita a escrita em `rd`, de modo que nenhum registrador de destino chega aos estágios seguintes.
+Uma dica é um `ADD` válido em `x0`, então o núcleo a executa como `nop` com a constante ligada ou desligada. A diferença é que, ligada, o estágio ID identifica a palavra como dica e desabilita a escrita em `rd`, de modo que nenhum registrador de destino chega aos estágios seguintes.
 
 ## 3. Decodificação no Estágio ID
 

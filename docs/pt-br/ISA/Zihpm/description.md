@@ -6,17 +6,17 @@ Este documento descreve como o Core implementa os contadores de eventos do Zihpm
 
 | Item | Valor |
 | :--- | :--- |
-| Capítulo | 6, Zicntr and Zihpm Extensions for Counters, versão 2.0 (seção 6.2, Zihpm) |
+| Capítulo | 6, Zicntr and Zihpm Extensions for Counters, versão 2.0 (seção 6.1.2, Zihpm) |
 | Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), numeração sem a Introdução |
 | Requisitos do manual | [instructions.md](instructions.md) |
 
-## 2. Generics
+## 2. Configuração
 
-| Parâmetro | Entidade | Padrão | Efeito |
+| Parâmetro | Onde é definido | Padrão | Efeito |
 | :--- | :--- | :--- | :--- |
-| `ISA_ZIHPM` | `core` | `false` | Liga a extensão: os 29 endereços de cada faixa passam a existir; exige `ISA_ZICSR` |
-| `hpm_counters` | `core` | 29 | Quantidade de contadores reais, de 0 a 29, nos índices de 3 a $2+$`hpm_counters` |
-| `hpm_width` | `core` | 64 | Largura em bits de cada contador real, de 0 a 64 |
+| `ISA_ZIHPM` | constante do `config_pkg` | `false` | Liga a extensão: os 29 endereços de cada faixa passam a existir; exige `ISA_ZICSR` |
+| `hpm_counters` | generic do `core` | 29 | Quantidade de contadores reais, de 0 a 29, nos índices de 3 a $2+$`hpm_counters` |
+| `hpm_width` | generic do `core` | 64 | Largura em bits de cada contador real, de 0 a 64 |
 
 A elaboração falha se `ISA_ZIHPM` for ligado sem `ISA_ZICSR`. O Zihpm independe do Zicntr e funciona sem ele. Os dois parâmetros de quantidade e de largura pertencem ao manifesto do perfil, e o valor de `hpm_counters` e de `hpm_width` de cada perfil sai de lá.
 
@@ -55,7 +55,7 @@ O banco `hpm_counter_bank` tem, para cada contador real, um seletor de evento, u
 
 ## 5. Regra de contagem
 
-Um contador soma 1 em cada ciclo em que o bit do vetor de eventos escolhido pelo código vale `'1'`, o código não é zero e o bit de inibição do contador vale `'0'`. Um código fora da tabela de eventos não conta, mesmo que o bit do vetor valha `'1'`. Uma escrita explícita em uma metade vence o incremento do mesmo ciclo.
+Um contador soma 1 em cada ciclo em que o bit do vetor de eventos escolhido pelo código vale `'1'`, o código não é zero e o bit de inibição do contador vale `'0'`. Um código fora da tabela de eventos não conta, mesmo que o bit do vetor valha `'1'`. Uma escrita explícita em uma metade vence o incremento do mesmo ciclo. No Core o vetor de eventos passa por um registrador, então o contador soma no ciclo seguinte ao do evento, e a leitura do banco é registrada, dentro do ciclo de espera de toda instrução CSR (veja a seção 4.1 de [Zicsr](../Zicsr/description.md)).
 
 ## 6. Tabela de eventos
 
@@ -65,7 +65,7 @@ O vetor de eventos tem 16 bits, um por código, e o bit 0 é sempre zero.
 | :---: | :--- | :--- | :--- |
 | 0 | Nenhum | Nunca conta | Não se aplica |
 | 1 | Parada da multiplicação ou divisão | Ciclo em que a unidade M segura o pipeline | Core |
-| 2 | Espera por memória externa | Ciclo em que um acesso à RAM externa aguarda o sinal de pronto | Core |
+| 2 | Espera por memória externa | Ciclo em que um acesso de dados pela porta externa aguarda o sinal de pronto | Core |
 | 3 | Desvio ou salto tomado | Desvio condicional com condição verdadeira, `JAL` ou `JALR`, com o pipeline andando | Core |
 | 4 | Acesso desalinhado | Primeiro ciclo de um acesso desalinhado executado em duas etapas | Core |
 | 5 | Falha da cache de instruções | Pulso da cache de instruções, no bit 0 da entrada externa de eventos | Fora do Core |
@@ -92,8 +92,8 @@ Um contador inibido mantém o valor e continua legível e gravável.
 
 | Camada | O que garante |
 | :--- | :--- |
-| Teste de entidade do banco | Cada índice real conta o evento escolhido, o índice sem contador lê zero e ignora a escrita, a inibição age por bit, a escrita explícita vence o incremento, a metade alta avança no vai-um, a largura trunca os bits altos e o código fora da tabela conta zero, com 0, 1, 4 e 29 contadores e larguras de 1, 20, 32, 33, 40 e 64 bits |
-| Prova formal de `csr_file` com Zihpm | `formal/csr_hpm_props.sv`: os 29 índices das cinco faixas, a ilegalidade dos espelhos e dos endereços não definidos, a leitura zero além de `hpm_counters`, o modelo de cada contador e a decodificação sem sobreposição, com 29, 4, 2, 5 e 3 contadores e larguras de 64, 40, 20 e 0 bits, mais um mutante por propriedade |
+| Teste de entidade do banco | Cada índice real conta o evento escolhido, o índice sem contador lê zero e ignora a escrita, a inibição age por bit, a escrita explícita vence o incremento, a metade alta avança no vai-um, a largura trunca os bits altos e o código fora da tabela conta zero, com 0, 1, 3, 4 e 29 contadores e larguras de 0, 1, 32, 33, 40 e 64 bits |
+| Prova formal de `csr_file` com Zihpm | `formal/csr_hpm_props.sv`: os 29 índices das cinco faixas, a ilegalidade dos espelhos e dos endereços não definidos, a leitura zero além de `hpm_counters`, o modelo de cada contador e a decodificação sem sobreposição, com 29, 4, 2, 5 e 3 contadores e larguras de 33, 64, 40, 20 e 0 bits, mais um mutante por propriedade |
 | Prova formal de `counter64` (no Common-Components) | Valor ideal da largura escolhida, de 1 a 64 bits, com escrita truncada |
 
 O procedimento das provas está em [FORMAL.md](../../formal/FORMAL.md).
