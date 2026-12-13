@@ -1,6 +1,6 @@
 """Testa as falhas de acesso do trap_unit.
 
-trap_unit com HAS_ACCESS_FAULTS: a busca fora de região executável gera
+trap_unit com PRIV_ACCESS_FAULTS: a busca fora de região executável gera
 a causa 1 (mtval = PC) e o store que o mapa do núcleo não aceita
 escrever (BOOT_MEMORY e FLASH) gera a causa 7 (mtval = endereço
 efetivo). A falha de load e a de store por erro da porta externa (causas

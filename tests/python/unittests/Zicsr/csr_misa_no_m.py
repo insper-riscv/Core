@@ -1,4 +1,4 @@
-"""csr_file com HAS_M = false: misa anuncia apenas RV32I."""
+"""csr_file com ISA_M = false: misa anuncia apenas RV32I."""
 
 import cocotb
 

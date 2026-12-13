@@ -2,7 +2,7 @@
 -- Unidade integrada de multiplicação e divisão inteira (Extensão RV32M)
 --
 -- Coordena a execução das 8 instruções da extensão M no estágio EX (com
--- HAS_M falso, só as 4 multiplicações da extensão Zmmul, sem o divisor):
+-- ISA_M falso, só as 4 multiplicações da extensão Zmmul, sem o divisor):
 --   - Multiplicação (3 ciclos via dsp_multiplier_rv32, ou 33 via booth_multiplier_rv32 com FAST_MULTIPLIER falso):
 --     MUL (32 bits baixos), MULH (32 bits altos signed x signed),
 --     MULHSU (32 bits altos signed x unsigned) e MULHU (32 bits altos unsigned x unsigned).
@@ -284,7 +284,7 @@ begin
 
     -- Instância única do divisor não-restaurador de 32 bits (atende signed e unsigned).
 
-    gen_divider : if HAS_M generate
+    gen_divider : if ISA_M generate
 
         inst_divider : entity work.non_restoring_divider_rv32
             port map (

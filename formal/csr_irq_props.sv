@@ -1,5 +1,5 @@
 // Properties of mip and mie in csr_file, checked on the Verilog netlist that GHDL synthesizes from the VHDL.
-// With the interrupts on (the default of this file) or off (-DOFF, the generic has_interrupts false). The
+// With the interrupts on (the default of this file) or off (-DOFF, the generic priv_m_interrupts false). The
 // three lines of interrupt are free inputs, a model keeps the three mask bits of mie, and a bit of mip or of
 // mie is only at positions 3 (software), 7 (timer) and 11 (external). Whatever the CSR instructions do:
 //  1. mip reads exactly the three lines at their positions and zero elsewhere (with the interrupts off, zero);

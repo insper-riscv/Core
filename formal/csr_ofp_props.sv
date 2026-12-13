@@ -1,4 +1,4 @@
-// Properties of the Sscofpmf extension in csr_file (has_zihpm, has_interrupts and has_sscofpmf on), checked on the
+// Properties of the Sscofpmf extension in csr_file (isa_zihpm, priv_m_interrupts and isa_sscofpmf on), checked on the
 // Verilog netlist that GHDL synthesizes from the VHDL. NHPM is the number of real event counters, WIDTH their width in
 // bits (at most 32, so a counter is one half). A symbolic index k (any index from 3 to 31, fixed for the whole run)
 // stands for all counters. A model keeps what the extension defines for counter k, with the 32-bit CSR halves:

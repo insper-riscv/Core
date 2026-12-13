@@ -256,7 +256,7 @@ begin
             o_illegal     => cu_illegal
         );
 
-    gen_m_decode : if HAS_MULTIPLICATION generate
+    gen_m_decode : if ISA_ZMMUL generate
 
         inst_m_decode : entity work.m_decode
             port map (
@@ -272,7 +272,7 @@ begin
         m_sel_pc_rs1 <= '0';
     end generate gen_m_decode;
 
-    gen_zicond_decode : if HAS_ZICOND generate
+    gen_zicond_decode : if ISA_ZICOND generate
 
         inst_zicond_decode : entity work.zicond_decode
             port map (
@@ -290,7 +290,7 @@ begin
         zc_sel_pc_rs1 <= '0';
     end generate gen_zicond_decode;
 
-    gen_zimop_decode : if HAS_ZIMOP generate
+    gen_zimop_decode : if ISA_ZIMOP generate
 
         inst_zimop_decode : entity work.zimop_decode
             port map (
@@ -308,7 +308,7 @@ begin
         zimop_opcode <= OPCODE_OP_IMM;
     end generate gen_zimop_decode;
 
-    gen_zihintntl_decode : if HAS_ZIHINTNTL generate
+    gen_zihintntl_decode : if ISA_ZIHINTNTL generate
 
         inst_zihintntl_decode : entity work.zihintntl_decode
             port map (
@@ -320,7 +320,7 @@ begin
         id_is_ntl <= '0';
     end generate gen_zihintntl_decode;
 
-    gen_zihintpause_decode : if HAS_ZIHINTPAUSE generate
+    gen_zihintpause_decode : if ISA_ZIHINTPAUSE generate
 
         inst_zihintpause_decode : entity work.zihintpause_decode
             port map (
@@ -334,7 +334,7 @@ begin
 
     id_is_hint <= id_is_ntl or id_is_pause;
 
-    gen_csr_decode : if HAS_ZICSR generate
+    gen_csr_decode : if ISA_ZICSR generate
 
         inst_csr_decode : entity work.csr_decode
             port map (
@@ -352,7 +352,7 @@ begin
     end generate gen_csr_decode;
 
     o_is_muldiv   <= id_is_muldiv;
-    id_is_fencei  <= '1' when (HAS_ZIFENCEI and id_opcode = OPCODE_MISC_MEM and
+    id_is_fencei  <= '1' when (ISA_ZIFENCEI and id_opcode = OPCODE_MISC_MEM and
                                   i_instr(14 downto 12) = FUNCT3_FENCE_I) else
                      '0';
     -- No RV32E o bit mais alto de cada campo de registrador usado precisa ser zero.
@@ -368,7 +368,7 @@ begin
                      '0';
     id_uses_rs2   <= '1' when (id_opcode = OPCODE_BRANCH or id_opcode = OPCODE_STORE or id_opcode = OPCODE_OP) else
                      '0';
-    id_bad_reg    <= '1' when (IS_E and
+    id_bad_reg    <= '1' when (RVE and
                                   ((id_uses_rd = '1' and id_rd_idx(4) = '1') or
                                       (id_uses_rs1 = '1' and id_rs1_idx(4) = '1') or
                                       (id_uses_rs2 = '1' and id_rs2_idx(4) = '1'))) else

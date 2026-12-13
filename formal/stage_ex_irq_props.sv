@@ -1,4 +1,4 @@
-// Properties of the interrupt entry in stage_ex (has_zicsr and has_interrupts on), checked on the Verilog netlist
+// Properties of the interrupt entry in stage_ex (isa_zicsr and priv_m_interrupts on), checked on the Verilog netlist
 // GHDL synthesizes. The stage is the one that decides the entry: it joins the trap unit, the CSR bank and the
 // choice of the next PC, so what is proven here is what the program sees after an interrupt aborts the
 // instruction in EX at cycle t (the aborted instruction is a plain ADDI, or a CSR access to mscratch, mie or

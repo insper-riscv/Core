@@ -59,7 +59,7 @@ entity stage_mem is
         i_flag_main   : in    std_logic := '0';
         -- As duas palavras de um acesso que cruza ficam na mesma região (com flags_registered).
         i_flag_same   : in    std_logic := '0';
-        -- O endereço efetivo aceita escrita no mapa do núcleo (com HAS_ACCESS_FAULTS).
+        -- O endereço efetivo aceita escrita no mapa do núcleo (com PRIV_ACCESS_FAULTS).
         i_flag_ok_wr  : in    std_logic := '1';
         -- O acesso que cruza a palavra é exceção de endereço na última palavra da região da memória principal (com
         -- ea_ok_registered).
@@ -186,12 +186,12 @@ begin
     -- Com a decisão parcial registrada no EX/MEM, a exceção de endereço sai de um único nível de lógica sobre bits
     -- registrados, sem decodificar o funct3, os controles e o desalinhamento no caminho da escrita das memórias.
     gen_ea_registered : if (ea_ok_registered and flags_registered and check_ea) generate
-        gen_last : if HAS_ZICCLSM generate
+        gen_last : if ISA_ZICCLSM generate
             ea_trap_reg <= (i_flag_main and (not i_flag_same) and i_flag_xlast) or
                            ((not i_flag_main) and i_flag_unal) or ((not i_flag_ok_wr) and i_flag_stf);
         end generate gen_last;
 
-        gen_no_last : if not HAS_ZICCLSM generate
+        gen_no_last : if not ISA_ZICCLSM generate
             ea_trap_reg <= (i_flag_main and i_flag_xlast) or
                            ((not i_flag_main) and i_flag_unal) or ((not i_flag_ok_wr) and i_flag_stf);
         end generate gen_no_last;
@@ -211,7 +211,7 @@ begin
     -- caminho da exceção. O erro só existe com falhas de acesso e com a checagem de endereço neste estágio (CSRs); o
     -- acesso emitido já passou da exceção de endereço (access_valid), então as duas não se somam.
     ext_fault <= sdram_access and i_ext_error
-                 when (HAS_ACCESS_FAULTS and check_ea) else '0';
+                 when (PRIV_ACCESS_FAULTS and check_ea) else '0';
 
     o_trap_take  <= trap_take_int or ext_fault;
     o_trap_cause <= CAUSE_STORE_FAULT when (ext_fault = '1' and mem_opcode = OPCODE_STORE) else

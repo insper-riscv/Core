@@ -91,7 +91,7 @@ class TraceRecorder:
     Parameters
     ----------
     dut : Any
-        Núcleo sob teste, com ``has_trace`` em verdadeiro.
+        Núcleo sob teste, com ``dbg_trace`` em verdadeiro.
     """
 
     def __init__(self, dut: Any) -> None:

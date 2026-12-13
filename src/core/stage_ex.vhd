@@ -6,11 +6,11 @@
 -- unidades de extensão do estágio EX:
 --   1. Unidade de adiantamento (forwarding_unit) e muxes de operandos rs1/rs2.
 --   2. ULA principal (alu) e somadores de endereço-alvo de branch/JAL e JALR.
---   3. Unidade de multiplicação e divisão inteira (multdiv, quando HAS_M = true; só a multiplicação quando
---      HAS_ZMMUL = true).
---   4. Banco de CSRs e detector de exceções (csr_file e trap_unit, quando HAS_ZICSR = true).
---   5. Unidade de sincronização FENCE.I (fencei_unit, quando HAS_ZIFENCEI = true).
---   6. Unidade de condicionais zero (zicond_unit, quando HAS_ZICOND = true).
+--   3. Unidade de multiplicação e divisão inteira (multdiv, quando ISA_M = true; só a multiplicação quando
+--      ISA_ZMMUL = true).
+--   4. Banco de CSRs e detector de exceções (csr_file e trap_unit, quando ISA_ZICSR = true).
+--   5. Unidade de sincronização FENCE.I (fencei_unit, quando ISA_ZIFENCEI = true).
+--   6. Unidade de condicionais zero (zicond_unit, quando ISA_ZICOND = true).
 --   7. Gerenciador de alinhamento de escrita em memória (store_manager).
 -- =============================================================================
 
@@ -90,7 +90,7 @@ entity stage_ex is
         i_is_csr          : in    std_logic;
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf            : in    std_logic_vector(5 downto 0) := (others => '0');
-        -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com HAS_ZICSR).
+        -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
         i_illegal         : in    std_logic;
         -- Campo opcode da instrução no estágio EX.
         i_opcode          : in    opcode_st;
@@ -390,7 +390,7 @@ begin
     -- Extensão M: Multiplicação e Divisão Inteira (multdiv)
     -- =========================================================================
 
-    gen_m : if HAS_MULTIPLICATION generate
+    gen_m : if ISA_ZMMUL generate
 
         inst_muldiv : entity work.multdiv
             port map (
@@ -418,7 +418,7 @@ begin
     -- Extensão Zicond: Condicionais Zero (czero.eqz e czero.nez)
     -- =========================================================================
 
-    gen_zicond : if HAS_ZICOND generate
+    gen_zicond : if ISA_ZICOND generate
 
         inst_zicond : entity work.zicond_unit
             port map (
@@ -438,7 +438,7 @@ begin
     -- Extensão Zifencei: Sincronização de Memória de Instruções (FENCE.I)
     -- =========================================================================
 
-    gen_fencei : if HAS_ZIFENCEI generate
+    gen_fencei : if ISA_ZIFENCEI generate
 
         inst_fencei : entity work.fencei_unit
             port map (
@@ -463,7 +463,7 @@ begin
     -- Sem cache de dados a unidade de FENCE.I é puramente combinacional, então ela pode enxergar a instrução antes
     -- do descarte por uma exceção de MEM mais antiga. Com cache de dados ela guarda estado (flush pedido), e uma
     -- instrução descartada não pode armá-lo; por isso ali ela só enxerga a instrução válida de fato.
-    fencei_valid <= i_valid when HAS_DCACHE else i_valid_raw;
+    fencei_valid <= i_valid when MEM_L1D else i_valid_raw;
 
     -- Um FENCE.I descartado por uma exceção de MEM não redireciona o pipeline, mas ainda pode invalidar a cache de
     -- instruções: uma invalidação a mais só custa misses, e assim a invalidação não espera a conferência de
@@ -476,7 +476,7 @@ begin
     -- Extensão Zicsr e Detecção de Traps do Modo Máquina
     -- =========================================================================
 
-    gen_csr : if HAS_ZICSR generate
+    gen_csr : if ISA_ZICSR generate
         -- A exceção do estágio MEM é de uma instrução mais antiga: vale no lugar da deste estágio.
         csr_trap_take  <= trap_take_int or i_mem_trap_take;
         csr_trap_early <= trap_take_nocf or i_mem_trap_take;
@@ -591,7 +591,7 @@ begin
 
         -- A busca vale se o PC da instrução cai na BOOT_MEMORY, na FLASH ou na RAM no barramento; sai de um registrador, fora do caminho
         -- da ULA.
-        fetch_ok <= '1' when (not HAS_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
+        fetch_ok <= '1' when (not PRIV_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
 
         inst_trap_unit : entity work.trap_unit
             generic map (

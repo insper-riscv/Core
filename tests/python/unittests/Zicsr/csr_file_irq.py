@@ -1,4 +1,4 @@
-"""Testes do csr_file com HAS_INTERRUPTS.
+"""Testes do csr_file com PRIV_M_INTERRUPTS.
 
 O mip espelha as três linhas de interrupção e é só de leitura, o mie
 guarda os bits 3, 7 e 11, e a saída de pendência é as linhas sob a

@@ -1,6 +1,6 @@
 """Testes do csr_file sem interrupções.
 
-Sem HAS_INTERRUPTS (o padrão), as linhas de interrupção são ignoradas,
+Sem PRIV_M_INTERRUPTS (o padrão), as linhas de interrupção são ignoradas,
 mip e mie leem zero e ignoram escritas, e nada fica pendente.
 """
 
