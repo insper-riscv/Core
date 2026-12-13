@@ -18,23 +18,23 @@ A matriz é a fonte única dos perfis válidos. O comando `riscv-tools profiles 
 
 | Item | Constante | Observação |
 | :--- | :--- | :--- |
-| RV32I | `IS_E = false` | Base com 32 registradores |
-| RV32E | `IS_E = true` | Base com 16 registradores |
-| Zicclsm | `HAS_ZICCLSM` | Acessos desalinhados tratados no hardware |
-| Zicsr | `HAS_ZICSR` | Banco de CSRs e traps |
-| Zicntr | `HAS_ZICNTR` | Implica Zicsr |
-| Zihpm | `HAS_ZIHPM` | Implica Zicsr; parametrizado por `hpm_counters` e `hpm_width` |
-| Zifencei | `HAS_ZIFENCEI` | Instrução `FENCE.I` |
-| Zimop | `HAS_ZIMOP` | As 40 codificações `mop.r.n` e `mop.rr.n` |
-| Zicond | `HAS_ZICOND` | `czero.eqz` e `czero.nez` |
-| Zmmul | `HAS_ZMMUL` | Multiplicação sem divisão |
-| M | `HAS_M` | Multiplicação e divisão; implica Zmmul |
+| RV32I | `RVE = false` | Base com 32 registradores |
+| RV32E | `RVE = true` | Base com 16 registradores |
+| Zicclsm | `ISA_ZICCLSM` | Acessos desalinhados tratados no hardware |
+| Zicsr | `ISA_ZICSR` | Banco de CSRs e traps |
+| Zicntr | `ISA_ZICNTR` | Implica Zicsr |
+| Zihpm | `ISA_ZIHPM` | Implica Zicsr; parametrizado por `hpm_counters` e `hpm_width` |
+| Zifencei | `ISA_ZIFENCEI` | Instrução `FENCE.I` |
+| Zimop | `ISA_ZIMOP` | As 40 codificações `mop.r.n` e `mop.rr.n` |
+| Zicond | `ISA_ZICOND` | `czero.eqz` e `czero.nez` |
+| Zmmul | `ISA_ZMMUL` | Multiplicação sem divisão |
+| M | `ISA_M` | Multiplicação e divisão; implica Zmmul |
 
 ### 2.2. Regras entre extensões
 
 | Regra | Efeito |
 | :--- | :--- |
-| M e Zmmul são mutuamente exclusivas | O nome do perfil traz só uma das duas |
+| M e Zmmul não aparecem juntas no nome | A M liga a Zmmul, e o nome do perfil traz só a M |
 | Zicsr é exclusiva com Zicntr e com Zihpm | Os contadores são CSRs, então o nome do perfil com um deles não cita Zicsr |
 | Zicntr e Zihpm podem coexistir | O nome traz `zicntr_zihpm` |
 
@@ -46,7 +46,7 @@ O nome começa pela base (`rv32i` ou `rv32e`), com `m` anexado direto quando M e
 
 | Perfil | Extensões | Constantes e generics além dos de extensão |
 | :--- | :--- | :--- |
-| `rv32i` | I | `HAS_M = false` |
+| `rv32i` | I | `ISA_M = false` |
 | `rv32i_zmmul` | I, Zmmul | |
 | `rv32im` | I, M | |
 | `rv32im_zicsr` | I, M, Zicsr | |

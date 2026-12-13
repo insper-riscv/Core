@@ -17,7 +17,7 @@ With $m$ the main memory, $l$ the last word of the region, $x$ the access that c
 
 $$ e = m\,l\,x + \bar{m}\,u + \bar{w}\,s_f $$
 
-with Zicclsm, where $s_f$ is the store with `HAS_ACCESS_FAULTS`. Without Zicclsm, $x$ is replaced by $u$ and the last-word term does not exist. The three registered bits are $x$, $u$ and $s_f$, and all are zero without `HAS_ZICSR`.
+with Zicclsm, where $s_f$ is the store with `PRIV_ACCESS_FAULTS`. Without Zicclsm, $x$ is replaced by $u$ and the last-word term does not exist. The three registered bits are $x$, $u$ and $s_f$, and all are zero without `ISA_ZICSR`.
 
 | Region of the address | Access that is an exception |
 | :--- | :--- |

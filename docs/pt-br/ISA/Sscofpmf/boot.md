@@ -6,7 +6,7 @@ O fragmento `src/Sscofpmf/boot.inc` limpa o estado de estouro dos contadores de 
 
 | Item | Valor |
 | :--- | :--- |
-| Macro | `RV32_HAS_SSCOFPMF`, que o Core só aceita com `HAS_ZIHPM` e `HAS_INTERRUPTS` |
+| Macro | `RV_ISA_SSCOFPMF`, que o Core só aceita com `ISA_ZIHPM` e `PRIV_M_INTERRUPTS` |
 | Fonte | Volume II do manual do RISC-V (ISA privilegiada, versão 20260120), capítulo 14 e seções 3.1.9 e 3.1.10 |
 | Registrador temporário | `t0` |
 

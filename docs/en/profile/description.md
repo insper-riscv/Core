@@ -18,23 +18,23 @@ The matrix is the single source of the valid profiles. The command `riscv-tools 
 
 | Item | Constant | Note |
 | :--- | :--- | :--- |
-| RV32I | `IS_E = false` | Base with 32 registers |
-| RV32E | `IS_E = true` | Base with 16 registers |
-| Zicclsm | `HAS_ZICCLSM` | Misaligned accesses handled in hardware |
-| Zicsr | `HAS_ZICSR` | CSR bank and traps |
-| Zicntr | `HAS_ZICNTR` | Implies Zicsr |
-| Zihpm | `HAS_ZIHPM` | Implies Zicsr; parameterized by `hpm_counters` and `hpm_width` |
-| Zifencei | `HAS_ZIFENCEI` | `FENCE.I` instruction |
-| Zimop | `HAS_ZIMOP` | The 40 `mop.r.n` and `mop.rr.n` encodings |
-| Zicond | `HAS_ZICOND` | `czero.eqz` and `czero.nez` |
-| Zmmul | `HAS_ZMMUL` | Multiplication without division |
-| M | `HAS_M` | Multiplication and division; implies Zmmul |
+| RV32I | `RVE = false` | Base with 32 registers |
+| RV32E | `RVE = true` | Base with 16 registers |
+| Zicclsm | `ISA_ZICCLSM` | Misaligned accesses handled in hardware |
+| Zicsr | `ISA_ZICSR` | CSR bank and traps |
+| Zicntr | `ISA_ZICNTR` | Implies Zicsr |
+| Zihpm | `ISA_ZIHPM` | Implies Zicsr; parameterized by `hpm_counters` and `hpm_width` |
+| Zifencei | `ISA_ZIFENCEI` | `FENCE.I` instruction |
+| Zimop | `ISA_ZIMOP` | The 40 `mop.r.n` and `mop.rr.n` encodings |
+| Zicond | `ISA_ZICOND` | `czero.eqz` and `czero.nez` |
+| Zmmul | `ISA_ZMMUL` | Multiplication without division |
+| M | `ISA_M` | Multiplication and division; implies Zmmul |
 
 ### 2.2. Rules between extensions
 
 | Rule | Effect |
 | :--- | :--- |
-| M and Zmmul are mutually exclusive | The profile name carries only one of the two |
+| M and Zmmul never appear together in a name | M turns Zmmul on, and the profile name carries only M |
 | Zicsr is exclusive with Zicntr and with Zihpm | The counters are CSRs, so the name of a profile with either never cites Zicsr |
 | Zicntr and Zihpm can coexist | The name carries `zicntr_zihpm` |
 
@@ -46,7 +46,7 @@ The name starts with the base (`rv32i` or `rv32e`), with `m` appended directly w
 
 | Profile | Extensions | Constants and generics besides the extension ones |
 | :--- | :--- | :--- |
-| `rv32i` | I | `HAS_M = false` |
+| `rv32i` | I | `ISA_M = false` |
 | `rv32i_zmmul` | I, Zmmul | |
 | `rv32im` | I, M | |
 | `rv32im_zicsr` | I, M, Zicsr | |

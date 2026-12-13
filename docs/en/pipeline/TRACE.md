@@ -4,12 +4,12 @@ This document defines the record that the core exposes for each retired instruct
 
 ## 1. Port and Generic
 
-The core (`core`) has the generic `has_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
+The core (`core`) has the generic `dbg_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
 
 | Item | Rule |
 | :--- | :--- |
-| `has_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the core is the same as before and the port has no logic or register |
-| `has_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
+| `dbg_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the core is the same as before and the port has no logic or register |
+| `dbg_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
 | Retirement | `valid` at `'1'` in the first cycle of the instruction in WB, once per instruction and in program order, a few cycles after its `o_retire` pulse. `o_retire` pulses in EX and therefore also counts the instruction that later raises an exception in MEM, which comes out with `trap` |
 | Exception | The instruction that raises a synchronous exception comes out with `trap` at `'1'` and `valid` at `'0'`, and only `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` and `ixl` hold. The interrupted instruction does not appear in the record, because it is executed again |
 | `order` counter | It does not exist in the hardware: the testbench numbers the lines of the file of section 3 |
@@ -71,7 +71,7 @@ The cocotb testbench writes the record to a text file, with the writer of `tests
 
 ### 3.1. How to Record
 
-The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `has_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
+The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `dbg_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
 
 ```python
 recorder = TraceRecorder(dut)
@@ -120,11 +120,11 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 | Asynchronous interrupts (`MTIP`, `MSIP`, `MEIP`) | The interrupt arrives in a hardware cycle, and Spike does not take it at the same point of the program | Compare only programs with no asynchronous interrupt, or inject the interrupt in Spike at the same `pc` |
 | Exceptions | Spike writes no line for the instruction that raises the exception (without `-l`) and shows the handler next | Treat `trap = 1` as an instruction with no line in Spike and check `pc_wdata` against the `pc` of the next line |
 | `--mask-interrupts` | The comparator skips the handler of every record with `intr`, which here also marks the exception handler | Use the option only on programs with no exception |
-| Access faults (`HAS_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
+| Access faults (`PRIV_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
 
 ## 6. Data Path to the Record
 
-With `has_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `has_trace` at `false` neither exists.
+With `dbg_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `dbg_trace` at `false` neither exists.
 
 | Data | Source | Stage where it enters |
 | :--- | :--- | :--- |

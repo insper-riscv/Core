@@ -6,7 +6,7 @@ The `src/Zicsr/boot.inc` fragment leaves the machine state with no interrupt ena
 
 | Item | Value |
 | :--- | :--- |
-| Macro | `RV32_HAS_ZICSR`, with `RV32_HAS_INTERRUPTS` for `mip` |
+| Macro | `RV_ISA_ZICSR`, with `RV_PRIV_M_INTERRUPTS` for `mip` |
 | Source | Volume II of the RISC-V manual (privileged ISA, version 20260120), sections 2.1.1.6, 2.1.1.7, 2.1.1.9 and 2.1.1.13 |
 | Temporary register | `t0` |
 | External symbol | `rv32_boot_trap`, defined by the includer, aligned to 4 bytes |
@@ -19,13 +19,13 @@ The `src/Zicsr/boot.inc` fragment leaves the machine state with no interrupt ena
 | `mie` | 0 | No interrupt source enabled, including the `LCOFIE` of Sscofpmf |
 | `mscratch` | 0 | Known value for the first use by the application handler |
 | `mtvec` | Address of `rv32_boot_trap`, direct `MODE` | The address is a multiple of 4, so bits 1 and 0 are 0 and every trap goes to the safe handler |
-| `mip` | 0, only with `RV32_HAS_INTERRUPTS` | The program writes only the bits the hart lets it write, the others mirror the platform |
+| `mip` | 0, only with `RV_PRIV_M_INTERRUPTS` | The program writes only the bits the hart lets it write, the others mirror the platform |
 
-With `RV32_HAS_ACCESS_FAULTS` there is nothing more to initialize, because `mtvec` already covers the access fault trap.
+With `RV_PRIV_ACCESS_FAULTS` there is nothing more to initialize, because `mtvec` already covers the access fault trap.
 
 ## 3. Size
 
-It is 6 instructions (24 bytes), and 7 (28 bytes) with `RV32_HAS_INTERRUPTS`. The handler address is formed relative to `pc`, which does not depend on the address where the BOOT is assembled.
+It is 6 instructions (24 bytes), and 7 (28 bytes) with `RV_PRIV_M_INTERRUPTS`. The handler address is formed relative to `pc`, which does not depend on the address where the BOOT is assembled.
 
 ---
 

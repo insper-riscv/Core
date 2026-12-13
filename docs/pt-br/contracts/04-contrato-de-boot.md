@@ -12,11 +12,11 @@ O `boot_core.S` do Insper-RISC-V inclui os cinco arquivos sempre, depois do `boo
 
 | Arquivo | Macro que liga o fragmento | Sem a macro |
 | :--- | :--- | :--- |
-| `src/Zicsr/boot.inc` | `RV32_HAS_ZICSR` | Nenhuma instrução |
-| `src/Zicntr/boot.inc` | `RV32_HAS_ZICNTR` | Nenhuma instrução |
-| `src/Zihpm/boot.inc` | `RV32_HAS_ZIHPM` | Nenhuma instrução |
-| `src/Sscofpmf/boot.inc` | `RV32_HAS_SSCOFPMF` | Nenhuma instrução |
-| `src/Zifencei/boot.inc` | `RV32_HAS_ZIFENCEI` | Nenhuma instrução |
+| `src/Zicsr/boot.inc` | `RV_ISA_ZICSR` | Nenhuma instrução |
+| `src/Zicntr/boot.inc` | `RV_ISA_ZICNTR` | Nenhuma instrução |
+| `src/Zihpm/boot.inc` | `RV_ISA_ZIHPM` | Nenhuma instrução |
+| `src/Sscofpmf/boot.inc` | `RV_ISA_SSCOFPMF` | Nenhuma instrução |
+| `src/Zifencei/boot.inc` | `RV_ISA_ZIFENCEI` | Nenhuma instrução |
 
 A ordem de inclusão é fixa e é a da tabela. O fragmento do Zicsr vem primeiro porque desliga as interrupções antes de qualquer outro CSR mudar, e o do Zifencei vem por último porque o `fence.i` é a última instrução de inicialização.
 
@@ -28,7 +28,7 @@ Cada fragmento obedece a cinco regras.
 | Rótulos | Nenhum rótulo global. Os fragmentos de laço usam símbolos locais do montador que não vão para a tabela de símbolos |
 | Dados e pilha | Nenhum dado, nenhum acesso à memória, nenhuma pilha |
 | Símbolo externo | `rv32_boot_trap`, referenciado pelo fragmento do Zicsr e definido por quem inclui, em endereço múltiplo de 4 |
-| Base | Nenhuma dependência do `RV32_IS_E`, e nenhum registrador acima de `x15` |
+| Base | Nenhuma dependência do `RV_RVE`, e nenhum registrador acima de `x15` |
 
 O símbolo `rv32_boot_trap` é um tratador seguro, que nunca retorna ao código interrompido.
 
@@ -36,7 +36,7 @@ O símbolo `rv32_boot_trap` é um tratador seguro, que nunca retorna ao código 
 
 | Extensão | Estado depois do fragmento | Seção do manual |
 | :--- | :--- | :--- |
-| Zicsr | `mstatus` zerado (`MIE` e `MPIE` em 0), `mie` zerado, `mscratch` zerado, `mtvec` com `BASE` em `rv32_boot_trap` e `MODE` direto. Com `RV32_HAS_INTERRUPTS`, `mip` também zerado | Volume II, 2.1.1.6, 2.1.1.7, 2.1.1.9 e 2.1.1.13 |
+| Zicsr | `mstatus` zerado (`MIE` e `MPIE` em 0), `mie` zerado, `mscratch` zerado, `mtvec` com `BASE` em `rv32_boot_trap` e `MODE` direto. Com `RV_PRIV_M_INTERRUPTS`, `mip` também zerado | Volume II, 2.1.1.6, 2.1.1.7, 2.1.1.9 e 2.1.1.13 |
 | Zicntr | `mcycle`, `mcycleh`, `minstret` e `minstreth` em 0, e os bits 0 e 2 de `mcountinhibit` em 0 (os dois contadores correm a partir do fim do fragmento) | Volume I, capítulo 6, seção 6.1, e volume II, 2.1.1.10 e 2.1.1.12 |
 | Zihpm | `mhpmevent3` a `mhpmevent31` em 0, `mhpmcounter3` a `mhpmcounter31` e as metades altas em 0, e os bits 3 a 31 de `mcountinhibit` em 0 | Volume I, capítulo 6, seção 6.2, e volume II, 2.1.1.10 e 2.1.1.12 |
 | Sscofpmf | `mhpmevent3h` a `mhpmevent31h` em 0 (`OF` e `MINH` limpos) e o bit 13 de `mip` (`LCOFIP`) em 0 | Volume II, capítulo 14 e seções 3.1.9 e 3.1.10 |
@@ -49,7 +49,7 @@ A BOOT pode ser executada de novo sem reset do hardware, quando o ponto de esper
 | Valor | Escolha |
 | :--- | :--- |
 | `mstatus = 0` | Desliga as interrupções globais (`MIE`) e zera o `MPIE`, para um `mret` perdido não reabrir as interrupções. O `MPP` é fixo em máquina no Core |
-| `mtvec.MODE = 0` | O modo direto leva todo trap ao `BASE`, o que basta para um tratador que só trata falha. O modo vetorado só existe com `RV32_HAS_INTERRUPTS` |
+| `mtvec.MODE = 0` | O modo direto leva todo trap ao `BASE`, o que basta para um tratador que só trata falha. O modo vetorado só existe com `RV_PRIV_M_INTERRUPTS` |
 | `mip` | Os bits de software, temporizador e externo espelham a plataforma e não são escritos pelo programa. O fragmento escreve zero em `mip` só para os bits que o hart deixa escrever |
 | `mcounteren` | Não é escrito. O Core só tem o modo M, e o manual diz que nesse caso o registrador não deve existir |
 | `mcountinhibit` | O Zicntr inibe `mcycle` e `minstret` só durante a escrita das metades e libera os dois no fim, e o Zihpm libera os contadores de eventos no fim. Os dois fragmentos tocam bits disjuntos, de modo que a presença de um não depende do outro |
@@ -71,7 +71,7 @@ As extensões abaixo não têm estado a inicializar, e por isso o Core não tem 
 | Zicclsm | Só define o comportamento de acesso desalinhado, sem registrador |
 | Zicond e Zimop | Instruções sem estado arquitetural próprio |
 | Zihintntl e Zihintpause | Dicas que o núcleo executa como `NOP` |
-| Interrupções e falhas de acesso | O estado está nos CSRs do Zicsr. Com `RV32_HAS_INTERRUPTS` o fragmento do Zicsr zera `mip`, e com `RV32_HAS_ACCESS_FAULTS` o `mtvec` já cobre o que há a inicializar |
+| Interrupções e falhas de acesso | O estado está nos CSRs do Zicsr. Com `RV_PRIV_M_INTERRUPTS` o fragmento do Zicsr zera `mip`, e com `RV_PRIV_ACCESS_FAULTS` o `mtvec` já cobre o que há a inicializar |
 
 ## 5. Tamanho
 
@@ -79,8 +79,8 @@ O tamanho de cada fragmento com a sua macro ligada, em instruções de 4 bytes, 
 
 | Fragmento | Instruções | Bytes |
 | :--- | ---: | ---: |
-| Zicsr, sem `RV32_HAS_INTERRUPTS` | 6 | 24 |
-| Zicsr, com `RV32_HAS_INTERRUPTS` | 7 | 28 |
+| Zicsr, sem `RV_PRIV_M_INTERRUPTS` | 6 | 24 |
+| Zicsr, com `RV_PRIV_M_INTERRUPTS` | 7 | 28 |
 | Zicntr | 6 | 24 |
 | Zihpm | 89 | 356 |
 | Sscofpmf | 31 | 124 |

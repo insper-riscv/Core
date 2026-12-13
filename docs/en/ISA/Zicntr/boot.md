@@ -6,7 +6,7 @@ The `src/Zicntr/boot.inc` fragment clears the machine counters and leaves them c
 
 | Item | Value |
 | :--- | :--- |
-| Macro | `RV32_HAS_ZICNTR` |
+| Macro | `RV_ISA_ZICNTR` |
 | Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), chapter 6, section 6.1, and volume II, sections 2.1.1.10 and 2.1.1.12 |
 | Temporary register | None |
 

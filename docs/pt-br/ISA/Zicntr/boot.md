@@ -6,7 +6,7 @@ O fragmento `src/Zicntr/boot.inc` zera os contadores de máquina e os deixa cont
 
 | Item | Valor |
 | :--- | :--- |
-| Macro | `RV32_HAS_ZICNTR` |
+| Macro | `RV_ISA_ZICNTR` |
 | Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), capítulo 6, seção 6.1, e volume II, seções 2.1.1.10 e 2.1.1.12 |
 | Registrador temporário | Nenhum |
 

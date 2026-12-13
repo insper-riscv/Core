@@ -14,13 +14,13 @@ This document describes how the Core executes the `Zmmul` instructions. What the
 
 | Constant | Default | Effect |
 | :--- | :--- | :--- |
-| `HAS_ZMMUL` | `false` | Instantiates the decoder and the multiplier, without the divider (4 instructions) |
+| `ISA_ZMMUL` | `false` | Instantiates the decoder and the multiplier, without the divider (4 instructions) |
 
-The divider is instantiated only with `HAS_M`, so `HAS_ZMMUL = true` with `HAS_M = false` gives the profile without division. Valid profiles never combine the two extensions (see the [README](../../../../README.en.md)).
+The divider is instantiated only with `ISA_M`, so `ISA_ZMMUL = true` with `ISA_M = false` gives the profile without division. `ISA_M` requires `ISA_ZMMUL`, and profile names never carry the two extensions together (see the [README](../../../../README.en.md)).
 
 ## 3. Decoding without Division
 
-The division parameter of the decoder receives the value of `HAS_M`. Without division, only the `funct3` values with bit 2 at zero are claimed, that is, the four multiplications. An instruction with `funct7 = 0000001` and a division `funct3` is not claimed, and the control unit marks it illegal. The rest of the decoding is in [M](../M/description.md).
+The division parameter of the decoder receives the value of `ISA_M`. Without division, only the `funct3` values with bit 2 at zero are claimed, that is, the four multiplications. An instruction with `funct7 = 0000001` and a division `funct3` is not claimed, and the control unit marks it illegal. The rest of the decoding is in [M](../M/description.md).
 
 ## 4. Radix-2 Booth Multiplier
 

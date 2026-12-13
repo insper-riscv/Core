@@ -14,13 +14,13 @@ Este documento descreve como o Core executa as instruções da `Zmmul`. O que o 
 
 | Constante | Padrão | Efeito |
 | :--- | :--- | :--- |
-| `HAS_ZMMUL` | `false` | Instancia o decodificador e o multiplicador, sem o divisor (4 instruções) |
+| `ISA_ZMMUL` | `false` | Instancia o decodificador e o multiplicador, sem o divisor (4 instruções) |
 
-O divisor só é instanciado com `HAS_M`, de modo que `HAS_ZMMUL = true` com `HAS_M = false` dá o perfil sem divisão. Os perfis válidos nunca combinam as duas extensões (ver o [README](../../../../README.md)).
+O divisor só é instanciado com `ISA_M`, de modo que `ISA_ZMMUL = true` com `ISA_M = false` dá o perfil sem divisão. `ISA_M` exige `ISA_ZMMUL`, e os nomes de perfil nunca trazem as duas extensões juntas (ver o [README](../../../../README.md)).
 
 ## 3. Decodificação sem Divisão
 
-O parâmetro de divisão do decodificador recebe o valor de `HAS_M`. Sem divisão, só os `funct3` com o bit 2 em zero são reivindicados, ou seja, as quatro multiplicações. Uma instrução com `funct7 = 0000001` e `funct3` de divisão não é reivindicada, e a unidade de controle a marca como ilegal. O restante da decodificação está em [M](../M/description.md).
+O parâmetro de divisão do decodificador recebe o valor de `ISA_M`. Sem divisão, só os `funct3` com o bit 2 em zero são reivindicados, ou seja, as quatro multiplicações. Uma instrução com `funct7 = 0000001` e `funct3` de divisão não é reivindicada, e a unidade de controle a marca como ilegal. O restante da decodificação está em [M](../M/description.md).
 
 ## 4. Multiplicador de Booth Radix-2
 
