@@ -20,32 +20,11 @@ from tests.python.unittests.cores.sdram_stall import (
     sw,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rvfi import FIELDS
 
 # Soma que o programa grava e menor número de retiradas esperado.
 SUM = 42
 MIN_RETIRED = 6
-FIELDS = (
-    "valid",
-    "insn",
-    "trap",
-    "halt",
-    "intr",
-    "mode",
-    "ixl",
-    "rs1_addr",
-    "rs2_addr",
-    "rs1_rdata",
-    "rs2_rdata",
-    "rd_addr",
-    "rd_wdata",
-    "pc_rdata",
-    "pc_wdata",
-    "mem_addr",
-    "mem_rmask",
-    "mem_wmask",
-    "mem_rdata",
-    "mem_wdata",
-)
 
 
 def build() -> list[int]:

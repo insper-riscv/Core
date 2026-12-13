@@ -53,6 +53,40 @@ def set_ex(dut: Dut, base: int) -> None:
     dut.i_ex_wmask.value = 0x5
 
 
+def idle(dut: Dut) -> None:
+    """Zera os pulsos de controle e o reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    """
+    for name in ("i_rst", "i_ex_retire", "i_ex_trap", "i_trap_enter"):
+        getattr(dut, name).value = 0
+    dut.i_mem_trap.value = 0
+    dut.i_trap_vector.value = 0
+
+
+async def reset(dut: Dut) -> None:
+    """Liga o clock, habilita os estágios e passa um ciclo em reset.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    """
+    cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
+    await Timer(SETTLE_NS, unit="ns")
+    idle(dut)
+    dut.i_idex_en.value = 1
+    dut.i_exmem_en.value = 1
+    dut.i_rst.value = 1
+    set_id(dut, INSN_A, PC_A, 0, 0)
+    set_ex(dut, 0)
+    await edge(dut)
+    dut.i_rst.value = 0
+
+
 def wb_fields(dut: Dut) -> dict[str, int]:
     """Lê os campos da saída o_wb.
 
@@ -78,6 +112,7 @@ def wb_fields(dut: Dut) -> dict[str, int]:
         "mem_addr",
         "mem_wdata",
         "mem_wmask",
+        "intr",
     )
     return {name: int(getattr(wb, name).value) for name in names}
 
@@ -97,10 +132,7 @@ async def edge(dut: Dut) -> None:
 @cocotb.test()
 async def test_three_stage_delay(dut: Dut) -> None:
     """Verifica que o dado chega a o_wb três bordas depois."""
-    cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
-    await Timer(SETTLE_NS, unit="ns")
-    dut.i_idex_en.value = 1
-    dut.i_exmem_en.value = 1
+    await reset(dut)
     set_id(dut, INSN_A, PC_A, 11, 12)
     set_ex(dut, 0x1000)
     await edge(dut)
@@ -121,10 +153,7 @@ async def test_three_stage_delay(dut: Dut) -> None:
 @cocotb.test()
 async def test_enables_hold_the_data(dut: Dut) -> None:
     """Verifica que sem habilitação o dado em WB não muda."""
-    cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
-    await Timer(SETTLE_NS, unit="ns")
-    dut.i_idex_en.value = 1
-    dut.i_exmem_en.value = 1
+    await reset(dut)
     set_id(dut, INSN_A, PC_A, 1, 2)
     set_ex(dut, 0)
     for _ in range(4):
@@ -137,3 +166,70 @@ async def test_enables_hold_the_data(dut: Dut) -> None:
     for _ in range(4):
         await edge(dut)
     check_equal(wb_fields(dut), before, "WB mudou sem habilitacao")
+
+
+@cocotb.test()
+async def test_ex_trap_is_one_pulse(dut: Dut) -> None:
+    """Verifica o pulso de exceção de EX, um só, com os dados dela.
+
+    O pipeline para com a exceção em MEM e em WB; o pulso só sai quando
+    os dados chegam a WB, e uma vez.
+    """
+    await reset(dut)
+    set_id(dut, INSN_A, PC_A, 1, 2)
+    await edge(dut)
+    set_id(dut, INSN_B, PC_B, 3, 4)
+    dut.i_ex_trap.value = 1
+    await edge(dut)
+    dut.i_ex_trap.value = 0
+    dut.i_exmem_en.value = 0
+    for _ in range(3):
+        await edge(dut)
+        check_equal(int(dut.o_trap.value), 0, "pulso com o pipeline parado")
+    dut.i_exmem_en.value = 1
+    await edge(dut)
+    check_equal(int(dut.o_trap.value), 1, "pulso na chegada a WB")
+    check_equal(wb_fields(dut)["insn"], INSN_A, "instrução da exceção")
+    dut.i_exmem_en.value = 0
+    await edge(dut)
+    check_equal(int(dut.o_trap.value), 0, "pulso repetido")
+
+
+@cocotb.test()
+async def test_mem_trap_while_stalled(dut: Dut) -> None:
+    """Verifica a exceção de MEM com os estágios parados."""
+    await reset(dut)
+    set_id(dut, INSN_A, PC_A, 1, 2)
+    await edge(dut)
+    set_id(dut, INSN_B, PC_B, 3, 4)
+    await edge(dut)
+    dut.i_idex_en.value = 0
+    dut.i_exmem_en.value = 0
+    dut.i_mem_trap.value = 1
+    dut.i_trap_vector.value = 0x400
+    await edge(dut)
+    dut.i_mem_trap.value = 0
+    check_equal(int(dut.o_trap.value), 1, "pulso da exceção de MEM")
+    out = wb_fields(dut)
+    check_equal(out["insn"], INSN_A, "instrução da exceção")
+    check_equal(out["pc_next"], 0x400, "tratador")
+    await edge(dut)
+    check_equal(int(dut.o_trap.value), 0, "pulso repetido")
+
+
+@cocotb.test()
+async def test_intr_marks_the_first_after_a_trap(dut: Dut) -> None:
+    """Verifica que só a primeira instrução depois do trap leva intr."""
+    await reset(dut)
+    set_id(dut, INSN_A, PC_A, 1, 2)
+    dut.i_trap_enter.value = 1
+    await edge(dut)
+    dut.i_trap_enter.value = 0
+    await edge(dut)
+    dut.i_ex_retire.value = 1
+    seen: list[int] = []
+    for _ in range(4):
+        await edge(dut)
+        seen.append(wb_fields(dut)["intr"])
+    # O primeiro 1 é o da bolha que passava por EX, que não é retirada.
+    check_equal(seen, [1, 1, 0, 0], "intr por ciclo em WB")

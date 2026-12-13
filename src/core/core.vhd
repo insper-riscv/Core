@@ -36,7 +36,7 @@ entity core is
         -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
         early_addr    : boolean                      := false;
         -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
-        -- núcleo é o mesmo de antes (o registro em si entra nos PRs seguintes).
+        -- núcleo é o mesmo de antes.
         has_trace     : boolean                      := false
     );
     port (
@@ -382,8 +382,17 @@ architecture rtl of core is
     signal ex_trace_rs1      : word_st;
     -- Valor de rs2 depois do adiantamento, na instrução em EX (alimenta o registro de trace).
     signal ex_trace_rs2      : word_st;
-    -- Endereço da instrução seguinte pelo fluxo de EX: o alvo do desvio ou do salto tomado, ou pc + 4.
+    -- Endereço da instrução seguinte pelo fluxo de EX: o tratador de um trap, mepc num MRET, o alvo do desvio ou
+    -- do salto tomado, ou pc + 4.
     signal ex_pc_next        : word_st;
+    -- O trap tomado em EX é uma interrupção.
+    signal trap_irq          : std_logic;
+    -- A instrução em EX gera uma exceção síncrona, tratada em mtvec ou apenas sinalizada (sem Zicsr).
+    signal ex_trace_trap     : std_logic;
+    -- A instrução em WB gerou uma exceção (pulso de um ciclo, TRACE).
+    signal trace_trap        : std_logic;
+    -- Primeiro ciclo de uma instrução válida em WB, o da retirada no registro de trace.
+    signal trace_retired     : std_logic;
     -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com has_trace em false).
     signal trace_wb          : trace_wb_t;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
@@ -585,20 +594,24 @@ begin
         others => '0'
     );
     o_retire   <= retire_pulse;
-    o_trace    <= TRACE_NONE;
 
-    -- Pc seguinte pelo fluxo de EX; o vetor de uma exceção e o mepc de um MRET entram com o registro.
-    ex_pc_next <= ex_branch_target when ex_branch_taken = '1' else
+    -- Pc seguinte pelo fluxo de EX: um trap ou um MRET valem sobre o desvio ou o salto da mesma instrução.
+    ex_pc_next <= ex_redirect_pc when (trap_take = '1' or mret_take = '1') else
+                  ex_branch_target when ex_branch_taken = '1' else
                   ex_jalr_target when ex_jalr_taken = '1' else
                   ex_pc4;
 
-    -- Dados do registro de trace: só existem com has_trace em true.
+    ex_trace_trap <= (trap_take and (not trap_irq)) or trap_sig;
+    trace_retired <= memwb_valid and (not wb_repeat);
+
+    -- Registro de trace: só existe com has_trace em true.
     gen_trace : if has_trace generate
     begin
 
         inst_trace_pipe : entity work.trace_pipe
             port map (
                 i_clk         => i_clk,
+                i_rst         => i_rst,
                 i_idex_en     => pipe_run,
                 i_exmem_en    => base_run,
                 i_id_insn     => ifid_instr,
@@ -611,7 +624,24 @@ begin
                 i_ex_ea       => ex_ea,
                 i_ex_wdata    => ex_store_data,
                 i_ex_wmask    => ex_store_byteena,
-                o_wb          => trace_wb
+                i_ex_retire   => retire_pulse,
+                i_ex_trap     => ex_trace_trap,
+                i_trap_enter  => any_trap_take,
+                i_mem_trap    => mem_trap_take,
+                i_trap_vector => ex_redirect_pc,
+                o_wb          => trace_wb,
+                o_trap        => trace_trap
+            );
+
+        inst_trace_retire : entity work.trace_retire
+            port map (
+                i_wb      => trace_wb,
+                i_retired => trace_retired,
+                i_trap    => trace_trap,
+                i_rd_we   => wb_we,
+                i_rd_idx  => wb_rd,
+                i_rd_data => wb_data,
+                o_trace   => o_trace
             );
 
     end generate gen_trace;
@@ -619,7 +649,9 @@ begin
     gen_no_trace : if not has_trace generate
     begin
 
-        trace_wb <= TRACE_WB_NONE;
+        trace_wb   <= TRACE_WB_NONE;
+        trace_trap <= '0';
+        o_trace    <= TRACE_NONE;
 
     end generate gen_no_trace;
 
@@ -905,6 +937,7 @@ begin
             o_jalr_target     => ex_jalr_target,
             o_redirect_pc     => ex_redirect_pc,
             o_trap_take       => trap_take,
+            o_trap_irq        => trap_irq,
             o_trap_sig        => trap_sig,
             o_trap_sig_cause  => o_trap_cause,
             o_trap_sig_pc     => o_trap_pc,
