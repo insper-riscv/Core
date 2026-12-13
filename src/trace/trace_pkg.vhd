@@ -22,6 +22,11 @@ package trace_pkg is
     -- Largura do registrador de usuário (campo ixl do RVFI): 1 é XLEN de 32 bits.
     subtype trace_ixl_st is std_logic_vector(1 downto 0);
 
+    -- Valor do campo mode: modo máquina.
+    constant TRACE_MODE_MACHINE : trace_mode_st := "11";
+    -- Valor do campo ixl: XLEN de 32 bits.
+    constant TRACE_IXL_32 : trace_ixl_st := "01";
+
     -- Uma instrução retirada, com os campos e a ordem do RVFI.
     type trace_t is record
         -- Há uma instrução retirada neste ciclo, a mesma de o_retire; os demais campos só valem com ele em '1'.
@@ -114,6 +119,8 @@ package trace_pkg is
         mem_wdata : word_st;
         -- Bytes que o store escreve, um bit por byte.
         mem_wmask : byte_mask_st;
+        -- A instrução é a primeira a sair de EX depois de um trap tomado, a primeira do tratador.
+        intr      : std_logic;
     end record trace_wb_t;
 
     -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com has_trace em false.
@@ -127,7 +134,8 @@ package trace_pkg is
         rs2_rdata => (others => '0'),
         mem_addr  => (others => '0'),
         mem_wdata => (others => '0'),
-        mem_wmask => (others => '0')
+        mem_wmask => (others => '0'),
+        intr      => '0'
     );
 
 end package trace_pkg;

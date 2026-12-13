@@ -6,6 +6,12 @@
 -- Tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa as mesmas habilitações deles, então
 -- o dado em o_wb é o da instrução que o registrador MEM/WB guarda. A validade da instrução não passa aqui:
 -- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade só com has_trace em true.
+--
+-- Duas marcas acompanham os dados, porque o pipeline não as guarda:
+--   1. trap: a instrução gerou uma exceção e foi descartada antes de chegar a WB. o_trap vale um único ciclo, o
+--      ciclo em que os dados dela estão em o_wb. A exceção de EX viaja com os dados por EX/MEM e MEM/WB; a de MEM
+--      descarta o registrador MEM/WB mesmo com o pipeline parado, então os dados dela vão para WB na hora.
+--   2. intr: um trap tomado arma a marca, e a próxima instrução que sai de EX (retirada ou com exceção) a leva.
 -- =============================================================================
 
 library ieee;
@@ -19,6 +25,8 @@ entity trace_pipe is
     port (
         -- Sinal de clock principal do processador.
         i_clk         : in    std_logic;
+        -- Sinal de reset ativo em '1', síncrono como o dos registradores de pipeline.
+        i_rst         : in    std_logic;
         -- Habilitação do registrador ID/EX (a mesma dele).
         i_idex_en     : in    std_logic;
         -- Habilitação dos registradores EX/MEM e MEM/WB (a mesma deles).
@@ -43,8 +51,20 @@ entity trace_pipe is
         i_ex_wdata    : in    word_st;
         -- Máscara de bytes de store, na instrução em EX.
         i_ex_wmask    : in    byte_mask_st;
+        -- Pulso: a instrução em EX é retirada neste ciclo.
+        i_ex_retire   : in    std_logic;
+        -- Pulso: a instrução em EX gera uma exceção síncrona neste ciclo (uma interrupção não conta).
+        i_ex_trap     : in    std_logic;
+        -- Pulso: o núcleo toma um trap com tratador (exceção de EX ou de MEM, ou interrupção).
+        i_trap_enter  : in    std_logic;
+        -- Pulso: a instrução em MEM gera uma exceção neste ciclo e não segue para WB.
+        i_mem_trap    : in    std_logic;
+        -- Endereço do tratador da exceção de MEM, o pc seguinte da instrução que a gerou.
+        i_trap_vector : in    word_st;
         -- Dados da instrução que está em WB.
-        o_wb          : out   trace_wb_t
+        o_wb          : out   trace_wb_t;
+        -- Pulso de um ciclo: os dados em o_wb são de uma instrução que gerou uma exceção.
+        o_trap        : out   std_logic
     );
 end entity trace_pipe;
 
@@ -56,8 +76,30 @@ architecture rtl of trace_pipe is
     signal mem_q : trace_wb_t := TRACE_WB_NONE;
     -- Dados da instrução em WB, registrados em MEM/WB.
     signal wb_q  : trace_wb_t := TRACE_WB_NONE;
+    -- Um trap foi tomado e nenhuma instrução saiu de EX depois dele.
+    signal intr_q     : std_logic := '0';
+    -- A instrução em MEM gerou a exceção em EX.
+    signal mem_trap_q : std_logic := '0';
+    -- Pulso de exceção junto dos dados em WB.
+    signal wb_trap_q  : std_logic := '0';
 
 begin
+
+    -- Marca da primeira instrução do tratador: o trap a arma, e a próxima instrução que sai de EX a consome.
+    proc_intr : process (i_clk) is
+    begin
+
+        if rising_edge(i_clk) then
+            if i_rst = '1' then
+                intr_q <= '0';
+            elsif i_trap_enter = '1' then
+                intr_q <= '1';
+            elsif i_ex_retire = '1' or i_ex_trap = '1' then
+                intr_q <= '0';
+            end if;
+        end if;
+
+    end process proc_intr;
 
     -- ID/EX: a palavra, o pc e os índices dos fontes.
     proc_idex : process (i_clk) is
@@ -87,23 +129,39 @@ begin
                 mem_q.mem_addr  <= i_ex_ea;
                 mem_q.mem_wdata <= i_ex_wdata;
                 mem_q.mem_wmask <= i_ex_wmask;
+                mem_q.intr      <= intr_q;
+            end if;
+            if i_rst = '1' then
+                mem_trap_q <= '0';
+            elsif i_exmem_en = '1' then
+                mem_trap_q <= i_ex_trap;
             end if;
         end if;
 
     end process proc_exmem;
 
-    -- MEM/WB: só repassa.
+    -- MEM/WB: repassa. Na exceção de MEM os dados vão para WB mesmo com o pipeline parado, com o tratador como pc
+    -- seguinte, e o pulso de exceção vale o ciclo em que chegam.
     proc_memwb : process (i_clk) is
     begin
 
         if rising_edge(i_clk) then
-            if i_exmem_en = '1' then
+            if i_exmem_en = '1' or i_mem_trap = '1' then
                 wb_q <= mem_q;
+                if i_mem_trap = '1' then
+                    wb_q.pc_next <= i_trap_vector;
+                end if;
+            end if;
+            if i_rst = '1' then
+                wb_trap_q <= '0';
+            else
+                wb_trap_q <= i_mem_trap or (mem_trap_q and i_exmem_en);
             end if;
         end if;
 
     end process proc_memwb;
 
-    o_wb <= wb_q;
+    o_wb   <= wb_q;
+    o_trap <= wb_trap_q;
 
 end architecture rtl;

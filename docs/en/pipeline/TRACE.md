@@ -9,9 +9,9 @@ The core (`core`) has the generic `has_trace` (default `false`) and the output p
 | Item | Rule |
 | :--- | :--- |
 | `has_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the core is the same as before and the port has no logic or register |
-| `has_trace = true` | `o_trace` carries one instruction per cycle, retired with `valid` at `'1'` or excepted with `trap` at `'1'` (arrives in the next PRs of the debug front) |
-| Retirement | `valid` at `'1'` matches the `o_retire` pulse, once per instruction, in program order |
-| Exception | The instruction that raises a synchronous exception comes out with `trap` at `'1'` and `valid` at `'0'`, on an output separate from `o_retire`, and only `insn` and `pc_rdata` hold |
+| `has_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
+| Retirement | `valid` at `'1'` in the first cycle of the instruction in WB, once per instruction and in program order, a few cycles after its `o_retire` pulse. `o_retire` pulses in EX and therefore also counts the instruction that later raises an exception in MEM, which comes out with `trap` |
+| Exception | The instruction that raises a synchronous exception comes out with `trap` at `'1'` and `valid` at `'0'`, and only `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` and `ixl` hold. The interrupted instruction does not appear in the record, because it is executed again |
 | `order` counter | It does not exist in the hardware: the testbench numbers the lines of the file of section 3 |
 
 ## 2. Record Layout
@@ -20,11 +20,11 @@ The fields follow the order and the names of RVFI, without `order`, and the orde
 
 | # | Field | Width | Hex | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `valid` | 1 | 1 | An instruction is retired in this cycle, the same as `o_retire`, and the other fields only hold with it at `'1'` |
+| 1 | `valid` | 1 | 1 | An instruction is retired in this cycle. Without it and without `trap`, every field is zero |
 | 2 | `insn` | 32 | 8 | Word of the instruction, as fetched |
 | 3 | `trap` | 1 | 1 | The instruction raised a synchronous exception and wrote neither a register nor memory, and comes out with `valid` at `'0'` |
 | 4 | `halt` | 1 | 1 | Always zero, because the core never halts |
-| 5 | `intr` | 1 | 1 | The instruction is the first of the handler of an interrupt or an exception |
+| 5 | `intr` | 1 | 1 | The instruction is the first of the handler of an interrupt or an exception (only with Zicsr, which provides the handler) |
 | 6 | `mode` | 2 | 1 | Privilege mode, always 3 (machine mode) |
 | 7 | `ixl` | 2 | 1 | Width of `XLEN`, always 1 (32 bits) |
 | 8 | `rs1_addr` | 5 | 2 | Index of the first source register, zero if the instruction does not read it |
@@ -36,12 +36,26 @@ The fields follow the order and the names of RVFI, without `order`, and the orde
 | 14 | `pc_rdata` | `XLEN` | 8 | Address of the instruction |
 | 15 | `pc_wdata` | `XLEN` | 8 | Address of the next instruction in execution order (the target of a taken branch, the vector of an exception or `mepc` on an `MRET`) |
 | 16 | `mem_addr` | `XLEN` | 8 | Effective address of the access, in bytes and unaligned, zero with no access |
-| 17 | `mem_rmask` | 4 | 1 | Bytes read of the word that contains `mem_addr`, one bit per byte |
-| 18 | `mem_wmask` | 4 | 1 | Bytes written of the word that contains `mem_addr`, one bit per byte |
-| 19 | `mem_rdata` | `XLEN` | 8 | Word read that contains `mem_addr`, valid in the bytes of `mem_rmask` |
-| 20 | `mem_wdata` | `XLEN` | 8 | Word written that contains `mem_addr`, valid in the bytes of `mem_wmask` |
+| 17 | `mem_rmask` | 4 | 1 | Bytes read, one bit per byte (section 2.1) |
+| 18 | `mem_wmask` | 4 | 1 | Bytes written, one bit per byte (section 2.1) |
+| 19 | `mem_rdata` | `XLEN` | 8 | Data read, valid in the bytes of `mem_rmask` and zero in the others |
+| 20 | `mem_wdata` | `XLEN` | 8 | Data written, valid in the bytes of `mem_wmask` |
 
-The converter of the comparator derives the size and the value of the access from the masks: the size is the number of bits at `'1'` in the mask, and the value is that of the word shifted by the lowest bit of the mask. A misaligned access that crosses the word (Zicclsm) appears as a single record, with the `mem_addr` of the first byte, and the mask and the data cover only the first word; the PR that records memory fixes how the bytes of the next word enter.
+### 2.1. Mask and Data of the Access
+
+| Access | Bit 0 of the mask | Data |
+| :--- | :--- | :--- |
+| Fits in one word, aligned or not | Byte of lowest address of the word that contains `mem_addr` | The word, with each byte in its position |
+| Crosses the word boundary (Zicclsm) | Byte of `mem_addr` | The value accessed, from bit 0 |
+
+In both cases the converter of the comparator derives the size and the value of the access the same way: the size is the number of bits at `'1'` in the mask, and the value is that of the data shifted by the lowest bit of the mask. The access that crosses the word comes out as a single record, with the mask `0x3` or `0xf`, and the data of a crossing store comes from the value of `rs2`.
+
+### 2.2. Interrupt and Exception in the Sequence
+
+| Event | What the record shows |
+| :--- | :--- |
+| Exception | One record with `trap`, with the vector in `pc_wdata`, followed by the first record of the handler with `intr` |
+| Interrupt | No record of the interrupted instruction. The first record of the handler has `intr`, and the `pc_wdata` of the previous record is the return address (`mepc`), different from the `pc_rdata` of the handler |
 
 ## 3. Testbench File
 
@@ -80,9 +94,9 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 | Exceptions | Spike writes no line for the instruction that raises the exception (without `-l`) and shows the handler next | Treat `trap = 1` as an instruction with no line in Spike and check `pc_wdata` against the `pc` of the next line |
 | Access faults (`HAS_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
 
-## 6. Data Path to WB
+## 6. Data Path to the Record
 
-With `has_trace` at `true`, the core instantiates the entity `trace_pipe` (`src/trace/trace_pipe.vhd`), which carries the data of each instruction alongside the pipeline, from ID to WB. It has one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and uses the enable of each one, so the data on the output is that of the instruction the MEM/WB register holds. The validity does not go through the entity, and it is the pipeline's own (`memwb_valid`). With `has_trace` at `false` the entity does not exist and the core is the same as before.
+With `has_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `has_trace` at `false` neither exists.
 
 | Data | Source | Stage where it enters |
 | :--- | :--- | :--- |
@@ -90,15 +104,14 @@ With `has_trace` at `true`, the core instantiates the entity `trace_pipe` (`src/
 | `pc_rdata` | `pc` of the instruction, output of the IF/ID register | ID/EX |
 | `rs1_addr`, `rs2_addr` | Indices that the ID stage extracts from the instruction | ID/EX |
 | `rs1_rdata`, `rs2_rdata` | Values after forwarding, the operands the instruction uses in EX | EX/MEM |
-| `pc_next` | Target of the taken branch or jump, or `pc + 4` | EX/MEM |
+| `pc_wdata` | Trap vector, `mepc` on an `MRET`, target of the taken branch or jump, or `pc + 4` | EX/MEM |
 | `mem_addr` | Effective address, the sum of the ALU adder, in bytes and unaligned | EX/MEM |
 | `mem_wdata`, `mem_wmask` | Aligned data and byte mask of the store | EX/MEM |
+| `intr` | Mark that a trap arms and the next instruction to leave EX takes | EX/MEM |
 
-The type `trace_wb_t` of `trace_pkg` gathers this data, and it does not yet form the record of section 2: the fields that depend on the instruction (zeroing a source register it does not read, `rd_wdata`, the load masks, the vector of an exception and the `mepc` of an `MRET` in `pc_wdata`) arrive with the record.
+Validity does not go through `trace_pipe`, and it is the pipeline's own (`memwb_valid`, in the first cycle of the instruction in WB). The exception is what the pipeline discards, so `trace_pipe` marks it with a pulse of its own, one cycle long. The EX exception travels with the data to WB. The MEM one clears the MEM/WB register even with the pipeline stopped, so its data goes to WB in the same cycle.
 
-## 7. State of the Record
-
-The `o_trace` port stays at zero. The type, the constant `TRACE_NONE`, the generic, the port and the data path to WB exist. The retirement in WB, the register, memory and flow fields, `trap`, `intr` and the writer of the file arrive in the next PRs of the debug front, without changing the layout of section 2.
+`trace_retire` decides from the instruction which fields stay at zero: the sources it does not read, the destination when nothing is written and the memory fields outside loads and stores.
 
 ---
 

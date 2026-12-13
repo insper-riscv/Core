@@ -9,9 +9,9 @@ O núcleo (`core`) tem o generic `has_trace` (padrão `false`) e a porta de saí
 | Item | Regra |
 | :--- | :--- |
 | `has_trace = false` | `o_trace` vale `TRACE_NONE` (todos os campos em zero) em todo ciclo, o núcleo é o mesmo de antes e a porta não tem lógica nem registrador |
-| `has_trace = true` | `o_trace` traz uma instrução por ciclo, retirada com `valid` em `'1'` ou com exceção com `trap` em `'1'` (entra nos PRs seguintes da frente de depuração) |
-| Retirada | `valid` em `'1'` coincide com o pulso `o_retire`, uma vez por instrução, na ordem do programa |
-| Exceção | A instrução que gera uma exceção síncrona sai com `trap` em `'1'` e `valid` em `'0'`, em saída separada de `o_retire`, e só `insn` e `pc_rdata` valem |
+| `has_trace = true` | `o_trace` traz no máximo uma instrução por ciclo, a que está em WB, retirada com `valid` em `'1'` ou com exceção com `trap` em `'1'` |
+| Retirada | `valid` em `'1'` no primeiro ciclo da instrução em WB, uma vez por instrução e na ordem do programa, alguns ciclos depois do pulso `o_retire` dela. O `o_retire` pulsa em EX e por isso também conta a instrução que depois gera uma exceção em MEM, que sai com `trap` |
+| Exceção | A instrução que gera uma exceção síncrona sai com `trap` em `'1'` e `valid` em `'0'`, e só `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` e `ixl` valem. A instrução interrompida não sai no registro, porque é executada de novo |
 | Contador `order` | Não existe no hardware: o testbench numera as linhas do arquivo da seção 3 |
 
 ## 2. Leiaute do Registro
@@ -20,11 +20,11 @@ Os campos seguem a ordem e os nomes do RVFI, sem o `order`, e a ordem da tabela 
 
 | # | Campo | Largura | Hex | Significado |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | `valid` | 1 | 1 | Há uma instrução retirada neste ciclo, a mesma de `o_retire`, e os demais campos só valem com ele em `'1'` |
+| 1 | `valid` | 1 | 1 | Há uma instrução retirada neste ciclo. Sem ele e sem `trap`, todos os campos valem zero |
 | 2 | `insn` | 32 | 8 | Palavra da instrução, como foi buscada |
 | 3 | `trap` | 1 | 1 | A instrução gerou uma exceção síncrona e não escreveu registrador nem memória, e sai com `valid` em `'0'` |
 | 4 | `halt` | 1 | 1 | Sempre zero, porque o núcleo não para |
-| 5 | `intr` | 1 | 1 | A instrução é a primeira do tratador de uma interrupção ou de uma exceção |
+| 5 | `intr` | 1 | 1 | A instrução é a primeira do tratador de uma interrupção ou de uma exceção (só com Zicsr, que dá o tratador) |
 | 6 | `mode` | 2 | 1 | Modo de privilégio, sempre 3 (modo máquina) |
 | 7 | `ixl` | 2 | 1 | Largura de `XLEN`, sempre 1 (32 bits) |
 | 8 | `rs1_addr` | 5 | 2 | Índice do primeiro registrador fonte, zero se a instrução não o lê |
@@ -36,12 +36,26 @@ Os campos seguem a ordem e os nomes do RVFI, sem o `order`, e a ordem da tabela 
 | 14 | `pc_rdata` | `XLEN` | 8 | Endereço da instrução |
 | 15 | `pc_wdata` | `XLEN` | 8 | Endereço da instrução seguinte na ordem de execução (o alvo de um desvio tomado, o vetor de uma exceção ou `mepc` num `MRET`) |
 | 16 | `mem_addr` | `XLEN` | 8 | Endereço efetivo do acesso, em bytes e sem alinhar, zero sem acesso |
-| 17 | `mem_rmask` | 4 | 1 | Bytes lidos da palavra que contém `mem_addr`, um bit por byte |
-| 18 | `mem_wmask` | 4 | 1 | Bytes escritos da palavra que contém `mem_addr`, um bit por byte |
-| 19 | `mem_rdata` | `XLEN` | 8 | Palavra lida que contém `mem_addr`, válida nos bytes de `mem_rmask` |
-| 20 | `mem_wdata` | `XLEN` | 8 | Palavra escrita que contém `mem_addr`, válida nos bytes de `mem_wmask` |
+| 17 | `mem_rmask` | 4 | 1 | Bytes lidos, um bit por byte (seção 2.1) |
+| 18 | `mem_wmask` | 4 | 1 | Bytes escritos, um bit por byte (seção 2.1) |
+| 19 | `mem_rdata` | `XLEN` | 8 | Dado lido, válido nos bytes de `mem_rmask` e zero nos outros |
+| 20 | `mem_wdata` | `XLEN` | 8 | Dado escrito, válido nos bytes de `mem_wmask` |
 
-O conversor do comparador deriva o tamanho e o valor do acesso das máscaras: o tamanho é o número de bits em `'1'` da máscara, e o valor é o da palavra deslocado pelo menor bit da máscara. Um acesso desalinhado que cruza a palavra (Zicclsm) aparece como um registro só, com `mem_addr` do primeiro byte, e a máscara e os dados cobrem só a primeira palavra; o PR que grava o registro da memória fixa como os bytes da palavra seguinte entram.
+### 2.1. Máscara e Dado do Acesso
+
+| Acesso | Bit 0 da máscara | Dado |
+| :--- | :--- | :--- |
+| Cabe numa palavra, alinhado ou não | Byte de menor endereço da palavra que contém `mem_addr` | A palavra, com cada byte na sua posição |
+| Cruza o limite da palavra (Zicclsm) | Byte de `mem_addr` | O valor acessado, a partir do bit 0 |
+
+Nos dois casos o conversor do comparador deriva o tamanho e o valor do acesso do mesmo modo: o tamanho é o número de bits em `'1'` da máscara, e o valor é o do dado deslocado pelo menor bit da máscara. O acesso que cruza a palavra sai num registro só, com a máscara `0x3` ou `0xf`, e o dado de um store que cruza vem do valor de `rs2`.
+
+### 2.2. Interrupção e Exceção na Sequência
+
+| Evento | O que o registro mostra |
+| :--- | :--- |
+| Exceção | Um registro com `trap`, com o vetor em `pc_wdata`, seguido do primeiro registro do tratador com `intr` |
+| Interrupção | Nenhum registro da instrução interrompida. O primeiro registro do tratador tem `intr`, e o `pc_wdata` do registro anterior é o endereço de retorno (`mepc`), diferente do `pc_rdata` do tratador |
 
 ## 3. Arquivo do Testbench
 
@@ -80,9 +94,9 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 | Exceções | O Spike não escreve linha para a instrução que gera a exceção (sem `-l`) e mostra o tratador em seguida | Tratar `trap = 1` como instrução sem linha no Spike e conferir `pc_wdata` contra o `pc` da linha seguinte |
 | Falhas de acesso (`HAS_ACCESS_FAULTS`) | O mapa de memória do núcleo difere do do Spike, que tem o seu próprio | Rodar o Spike com o mesmo mapa ou evitar o acesso fora dele |
 
-## 6. Caminho dos Dados até WB
+## 6. Caminho dos Dados até o Registro
 
-Com `has_trace` em `true`, o núcleo instancia a entidade `trace_pipe` (`src/trace/trace_pipe.vhd`), que leva os dados de cada instrução em paralelo ao pipeline, de ID até WB. Ela tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa a habilitação de cada um deles, então o dado na saída é o da instrução que o registrador MEM/WB guarda. A validade não passa pela entidade, e é a do pipeline (`memwb_valid`). Com `has_trace` em `false` a entidade não existe e o núcleo é o mesmo de antes.
+Com `has_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`src/trace/trace_pipe.vhd`) leva os dados de cada instrução em paralelo ao pipeline, de ID até WB, com um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e a habilitação de cada um deles. A `trace_retire` (`src/trace/trace_retire.vhd`) é combinacional e monta o registro em WB, com esses dados e com a escrita que o estágio WB faz no banco de registradores. Com `has_trace` em `false` as duas não existem.
 
 | Dado | Origem | Estágio em que entra |
 | :--- | :--- | :--- |
@@ -90,15 +104,14 @@ Com `has_trace` em `true`, o núcleo instancia a entidade `trace_pipe` (`src/tra
 | `pc_rdata` | `pc` da instrução, saída do registrador IF/ID | ID/EX |
 | `rs1_addr`, `rs2_addr` | Índices que o estágio ID extrai da instrução | ID/EX |
 | `rs1_rdata`, `rs2_rdata` | Valores depois do adiantamento, os operandos que a instrução usa em EX | EX/MEM |
-| `pc_next` | Alvo do desvio ou do salto tomado, ou `pc + 4` | EX/MEM |
-| `mem_addr` | Endereço efetivo, a soma do somador da ULA, em bytes e sem alinhar | EX/MEM |
+| `pc_wdata` | Vetor do trap, `mepc` num `MRET`, alvo do desvio ou do salto tomado, ou `pc + 4` | EX/MEM |
+| `mem_addr` | Efetivo, a soma do somador da ULA, em bytes e sem alinhar | EX/MEM |
 | `mem_wdata`, `mem_wmask` | Dado alinhado e máscara de bytes do store | EX/MEM |
+| `intr` | Marca que um trap arma e a próxima instrução a sair de EX leva | EX/MEM |
 
-O tipo `trace_wb_t` do `trace_pkg` reúne esses dados, e eles ainda não formam o registro da seção 2: os campos que dependem da instrução (zerar um registrador fonte que ela não lê, `rd_wdata`, as máscaras de load, o vetor de uma exceção e o `mepc` de um `MRET` em `pc_wdata`) entram com o registro.
+A validade não passa pela `trace_pipe`, e é a do pipeline (`memwb_valid`, no primeiro ciclo da instrução em WB). A exceção é a parte que o pipeline descarta, então a `trace_pipe` a marca com um pulso próprio de um ciclo. A exceção de EX viaja com os dados até WB. A de MEM limpa o registrador MEM/WB mesmo com o pipeline parado, então os dados dela vão para WB no mesmo ciclo.
 
-## 7. Estado do Registro
-
-A porta `o_trace` continua em zero. Existem o tipo, a constante `TRACE_NONE`, o generic, a porta e o caminho dos dados até WB. A retirada em WB, os campos de registrador, de memória e de fluxo, o `trap`, o `intr` e o gravador do arquivo entram nos PRs seguintes da frente de depuração, sem mudar o leiaute da seção 2.
+A `trace_retire` decide pela instrução quais campos ficam em zero: os fontes que ela não lê, o destino quando nada é escrito e os campos de memória fora de loads e stores.
 
 ---
 

@@ -42,6 +42,8 @@ class RunOptions(TypedDict, total=False):
     flash_port_value: int | None
     ic_latency: Latency | None
     sdram_error: Callable[[int], bool] | None
+    boot_fetch: bool
+    drain: int
 
 
 OPTIONS = {
@@ -53,6 +55,8 @@ OPTIONS = {
     "flash_port_value",
     "ic_latency",
     "sdram_error",
+    "boot_fetch",
+    "drain",
 }
 DATA_PORTS = (
     "i_ext_rdata",
@@ -211,7 +215,7 @@ def _models(
     return imem, memories, slave
 
 
-async def _start(dut: Dut, with_sdram: bool) -> None:
+async def _start(dut: Dut, with_sdram: bool, first_word: int = 0) -> None:
     """Reseta o núcleo com o clock rodando e as portas de dados zeradas.
 
     Parameters
@@ -220,10 +224,14 @@ async def _start(dut: Dut, with_sdram: bool) -> None:
         Módulo sob teste.
     with_sdram : bool
         Verdadeiro se há escravo da SDRAM (``i_ext_ready`` começa em 0).
+    first_word : int
+        Palavra entregue nas portas de instrução durante o reset.
     """
     dut.i_rst.value = 1
     for port in DATA_PORTS:
         getattr(dut, port).value = 0
+    for port in ("i_boot_memory_data", "i_flash_data"):
+        getattr(dut, port).value = first_word
     dut.i_ext_ready.value = 0 if with_sdram else 1
     dut.i_ext_error.value = 0
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -254,6 +262,32 @@ def _drive_fetch(
     dut.i_ic_data.value = word
 
 
+async def _serve(
+    dut: Dut,
+    memories: _DataMemories,
+    slave: SdramSlave | None,
+    ic_wait: _IcWait | None,
+) -> None:
+    """Atende a cache de instruções e os dados deste ciclo.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    memories : _DataMemories
+        Modelos da RAM interna e da porta 2 da flash.
+    slave : SdramSlave or None
+        Escravo da SDRAM, quando há.
+    ic_wait : _IcWait or None
+        Cache de instruções com espera, quando há.
+    """
+    if ic_wait is not None:
+        ic_wait.drive(dut)
+    memories.capture(dut)
+    if slave is not None:
+        await slave.step()
+
+
 async def run_program(
     dut: Dut,
     program: list[int],
@@ -279,6 +313,10 @@ async def run_program(
     avançar e confirma o dado lido depois disso, como a ponte da placa.
     ``ic_latency(n)`` dá os ciclos de espera do n-ésimo endereço novo
     buscado pela porta da cache de instruções (``i_ic_ready``).
+    ``boot_fetch`` entrega a palavra do endereço 0 ainda no reset; sem
+    ela o núcleo executa primeiro uma palavra zero. ``drain`` mantém os
+    modelos por mais esses ciclos depois do fim, para as instruções que
+    ainda estão no pipeline saírem.
 
     Parameters
     ----------
@@ -301,8 +339,11 @@ async def run_program(
     ic_latency = options.get("ic_latency")
     ic_wait = None if ic_latency is None else _IcWait(ic_latency)
 
-    await _start(dut, slave is not None)
-    for _ in range(max_cycles):
+    first_word = imem.get(0, 0) if options.get("boot_fetch") else 0
+    await _start(dut, slave is not None, first_word)
+    drain = options.get("drain", 0)
+    end = max_cycles
+    for cycle in range(max_cycles + drain):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         memories.present(dut)
@@ -311,14 +352,12 @@ async def run_program(
             imem,
             options.get("flash_port_value"),
         )
-        if ic_wait is not None:
-            ic_wait.drive(dut)
-        memories.capture(dut)
-        if slave is not None:
-            await slave.step()
+        await _serve(dut, memories, slave, ic_wait)
         if monitor is not None:
             monitor(dut)
-        if memories.ram.get(DONE_ADDR) == 1:
+        if end == max_cycles and memories.ram.get(DONE_ADDR) == 1:
+            end = cycle + drain
+        if cycle >= end:
             break
 
     check_equal(memories.ram.get(DONE_ADDR), 1, "the program did not finish")
