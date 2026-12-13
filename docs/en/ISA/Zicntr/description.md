@@ -6,17 +6,17 @@ This document describes how the Core implements the base counters `cycle`, `time
 
 | Item | Value |
 | :--- | :--- |
-| Chapter | 6, Zicntr and Zihpm Extensions for Counters, version 2.0 (section 6.1, Zicntr) |
+| Chapter | 6, Zicntr and Zihpm Extensions for Counters, version 2.0 (section 6.1.1, Zicntr) |
 | Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), numbered without the Introduction |
 | Manual requirements | [instructions.md](instructions.md) |
 
-## 2. Generics
+## 2. Configuration
 
-| Parameter | Entity | Default | Effect |
+| Parameter | Where it is defined | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `HAS_ZICNTR` | `core` | `false` | Instantiates `mcycle`, `minstret` and `time` with their mirrors, and the `mcountinhibit` register; requires `HAS_ZICSR` |
-| `tick_cycles` | `core` | 50 | Clock cycles per `time` tick (50 gives 1 MHz at 50 MHz) |
-| `time_external` | `core` | `false` | `time` mirrors the `mtime` of the `i_mtime` port (the CLINT) in place of the own counter |
+| `HAS_ZICNTR` | `config_pkg` constant | `false` | Instantiates `mcycle`, `minstret` and `time` with their mirrors, and the `mcountinhibit` register; requires `HAS_ZICSR` |
+| `tick_cycles` | `core` generic | 50 | Clock cycles per `time` tick (50 gives 1 MHz at 50 MHz) |
+| `time_external` | `core` generic | `false` | `time` mirrors the `mtime` of the `i_mtime` port (the CLINT) in place of the own counter |
 
 Elaboration fails if `HAS_ZICNTR` is on without `HAS_ZICSR`. Zicntr is independent of Zihpm.
 
@@ -52,12 +52,12 @@ Addresses `0xB01` and `0xB81` do not exist, and `time` has no machine form. An e
 
 ### 4.2. Instruction retirement
 
-The instruction in EX retires when it is valid, the pipeline advances and there is no exception. The retire pulse stays pending for one cycle, so that a load or store exception taken in MEM cancels it, and the failing access does not count in `minstret`.
+The instruction in EX retires when it is valid, the pipeline advances and there is no exception. The retire pulse stays pending until the MEM stage advances (one cycle, with no stalls), so that a load or store exception taken in MEM cancels it, and the failing access does not count in `minstret`.
 
 | Situation | Effect on `minstret` |
 | :--- | :--- |
-| Pending retirement | A read of `minstret` and `instret` already adds the pending retirement, and the actual addition happens in the next cycle |
-| MEM exception in the next cycle | The retirement is canceled and does not count |
+| Pending retirement | A read of `minstret` and `instret` already adds the pending retirement, and the actual addition happens when the MEM stage advances |
+| MEM exception while the retirement is pending | The retirement is canceled and does not count |
 | Write to `minstret` in the same cycle | The retirement of the writing instruction itself is dropped |
 | Instruction that raises an exception in EX | Produces no retire pulse |
 

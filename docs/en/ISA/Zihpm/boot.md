@@ -7,7 +7,7 @@ The `src/Zihpm/boot.inc` fragment leaves the 29 event counters with no event sel
 | Item | Value |
 | :--- | :--- |
 | Macro | `RV32_HAS_ZIHPM` |
-| Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), chapter 6, section 6.2, and volume II, sections 2.1.1.10 and 2.1.1.12 |
+| Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), chapter 6, section 6.1.2, and volume II, sections 2.1.1.10 and 2.1.1.12 |
 | Temporary register | `t0` |
 
 ## 2. State left

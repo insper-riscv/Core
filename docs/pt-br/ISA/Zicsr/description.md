@@ -10,7 +10,7 @@ Este documento descreve como o Core implementa a extensão `Zicsr` e o tratament
 | Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), numeração sem a Introdução |
 | Requisitos do manual | [instructions.md](instructions.md) |
 | Capítulos do volume privilegiado | 2, Control and Status Registers (CSRs), e 3, Machine-Level ISA, nas seções 3.1.6 a 3.1.16 (CSRs de trap), 3.3 (`ECALL`, `EBREAK`, `MRET`, `WFI`) e a Tabela 17 (prioridade das exceções) |
-| Conformidade com o volume privilegiado | `docs/conformance/riscv-privilegiado.md` do Insper-RISC-V |
+| Conformidade com o volume privilegiado | `docs/pt-br/conformance/riscv-privilegiado.md` do Insper-RISC-V |
 
 ## 2. Visão Geral
 
@@ -34,7 +34,7 @@ O `csr_decode` examina `opcode` e `funct3` da instrução.
 | `opcode = SYSTEM` e `funct3` igual a `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) ou `100` (reservado) | `0` | `0` | `1` |
 | Qualquer outro `opcode` | `0` | `0` | `0` |
 
-O sinal `o_use_imm_i` obriga o extensor de imediato a produzir o campo tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O sinal `o_we_reg` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e insere um ciclo de parada quando um load imediatamente anterior produz esse registrador.
+O sinal `o_use_imm_i` obriga o extensor de imediato a produzir o campo tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O sinal `o_we_reg` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e segura o fetch enquanto o load que produz esse registrador está em EX ou em MEM, o que dá dois ciclos de parada quando o load é a instrução imediatamente anterior.
 
 ## 4. Execução no Estágio EX
 
@@ -51,7 +51,7 @@ A escrita é efetivada na borda de subida do clock em que a instrução é váli
 
 $$\text{commit} = \text{is\_csr} \land \text{valid} \land \text{pipe\_run}$$
 
-O valor antigo sai do banco por leitura combinacional e entra no mesmo multiplexador de resultado da ULA e do multiplicador, de modo que atravessa `EX/MEM` e `MEM/WB` e é adiantado como qualquer resultado de ULA, sem ciclos extras. A instrução seguinte lê o CSR já atualizado.
+O valor antigo sai do banco por um registrador, de modo que toda instrução de acesso a CSR para o pipeline por um ciclo em EX, enquanto a leitura e o reconhecimento do endereço são capturados. Depois o valor entra no mesmo multiplexador de resultado da ULA e do multiplicador, atravessa `EX/MEM` e `MEM/WB` e é adiantado como qualquer resultado de ULA. A instrução seguinte lê o CSR já atualizado.
 
 ### 4.2. Regras de Escrita
 
@@ -83,14 +83,14 @@ Todos os CSRs valem zero após o reset, exceto `misa` e a parte fixa de `mstatus
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | `0x300` | `mstatus` | L/E | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | `MPP` (bits 12 e 11) fixo em `11`, `MPIE` (bit 7), `MIE` (bit 3); demais bits zero | Só `MIE` e `MPIE` são gravados; os demais bits são ignorados |
 | `0x301` | `misa` | L/E | [2.1.1.1](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#misa) | `0x40000100` (`MXL = 1`, extensão `I`); com `HAS_M`, `0x40001100` (soma o bit 12, extensão `M`); com `IS_E` verdadeiro (RV32E), o bit 4 (extensão `E`) substitui o bit 8, e o valor é `0x40000010` ou, com `HAS_M`, `0x40001010` | Ignorada |
-| `0x304` | `mie` | L/E | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; com `HAS_INTERRUPTS`, as máscaras `MSIE`, `MTIE` e `MEIE` (bits 3, 7 e 11) | Com `HAS_INTERRUPTS`, grava os bits 3, 7 e 11; os demais são ignorados |
+| `0x304` | `mie` | L/E | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; com `HAS_INTERRUPTS`, as máscaras `MSIE`, `MTIE` e `MEIE` (bits 3, 7 e 11), mais `LCOFIE` (bit 13) com Sscofpmf | Com `HAS_INTERRUPTS`, grava os bits 3, 7 e 11, mais o 13 com Sscofpmf; os demais são ignorados |
 | `0x305` | `mtvec` | L/E | [2.1.1.7](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-7-machine-trap-vector-base-address-mtvec-register) | `BASE` nos bits `[31:2]` e `MODE` no bit 0 (`0` direto, `1` vetorado); o bit 1 lê zero. Sem `HAS_INTERRUPTS`, `MODE` lê sempre zero | Grava `BASE` e, com `HAS_INTERRUPTS`, `MODE`; no modo vetorado os bits `[5:2]` de `BASE` são gravados em zero (alinhamento de 64 bytes) |
 | `0x310` | `mstatush` | L/E | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | Zero | Ignorada |
 | `0x340` | `mscratch` | L/E | [2.1.1.13](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-13-machine-scratch-mscratch-register) | Valor gravado, 32 bits | Grava os 32 bits |
 | `0x341` | `mepc` | L/E | [2.1.1.14](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-14-machine-exception-program-counter-mepc-register) | PC salvo, com os bits `[1:0]` em zero | Grava os bits `[31:2]` |
 | `0x342` | `mcause` | L/E | [2.1.1.15](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#mcause) | Código da última exceção, 32 bits | Grava os 32 bits |
 | `0x343` | `mtval` | L/E | [2.1.1.16](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-16-machine-trap-value-mtval-register) | Valor associado à última exceção, 32 bits | Grava os 32 bits |
-| `0x344` | `mip` | L/E | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; com `HAS_INTERRUPTS`, o nível das linhas `MSIP`, `MTIP` e `MEIP` (bits 3, 7 e 11) | Ignorada |
+| `0x344` | `mip` | L/E | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; com `HAS_INTERRUPTS`, o nível das linhas `MSIP`, `MTIP` e `MEIP` (bits 3, 7 e 11), mais `LCOFIP` (bit 13) com Sscofpmf | Ignorada, exceto o bit 13 com Sscofpmf |
 | `0xF11` | `mvendorid` | L | [2.1.1.2](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-2-machine-vendor-id-mvendorid-register) | Zero | Escrita efetiva é ilegal |
 | `0xF12` | `marchid` | L | [2.1.1.3](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-3-machine-architecture-id-marchid-register) | Zero | Escrita efetiva é ilegal |
 | `0xF13` | `mimpid` | L | [2.1.1.4](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-4-machine-implementation-id-mimpid-register) | Zero | Escrita efetiva é ilegal |
@@ -109,7 +109,7 @@ A constante `HAS_INTERRUPTS` (padrão `false`, exige `HAS_ZICSR`) liga as três 
 | `i_irq_timer` | Timer de máquina (`MTIP`, `MTIE`) | 7 |
 | `i_irq_external` | Externa de máquina (`MEIP`, `MEIE`) | 11 |
 
-O registrador `mip` é somente leitura e lê o nível atual das três linhas nos bits 3, 7 e 11; os demais bits leem zero. Uma escrita em `mip` é legal e não altera nada. O registrador `mie` guarda os bits 3, 7 e 11; os demais bits leem zero e ignoram a escrita, e o valor após o reset é zero. A escrita em `mie` segue as regras gerais da seção 4.2 e não ocorre no ciclo de um trap ou de um `MRET`.
+Os bits 3, 7 e 11 do `mip` são somente leitura e leem o nível atual das três linhas; os demais bits leem zero. Uma escrita em `mip` é legal e não altera esses bits. O registrador `mie` guarda os bits 3, 7 e 11; os demais bits leem zero e ignoram a escrita, e o valor após o reset é zero. A escrita em `mie` segue as regras gerais da seção 4.2 e não ocorre no ciclo de um trap ou de um `MRET`.
 
 O `csr_file` entrega a decisão de interrupção em três saídas. `o_irq_pending` indica interrupção pendente e habilitada em `mie`, sem considerar `mstatus.MIE`, e `o_irq_take` acrescenta `mstatus.MIE`. `o_irq_cause` traz o `mcause` da interrupção de maior prioridade entre as pendentes e habilitadas.
 
@@ -122,7 +122,8 @@ $$\text{o\_irq\_pending} = \left(\text{mip} \land \text{mie}\right) \ne 0 \qquad
 | Timer (`MTIP` e `MTIE`), sem as duas anteriores | `0x80000007` |
 | Estouro de contador (`LCOFIP` e `LCOFIE`, só com Sscofpmf), sem as três anteriores | `0x8000000D` |
 
-A interrupção de estouro de contador pertence à extensão [Sscofpmf](../Sscofpmf/description.md), que acrescenta o bit 13 a `mip` e a `mie`.
+A interrupção de estouro de contador pertence à extensão [Sscofpmf](../Sscofpmf/description.md), que acrescenta o bit 13 a `mip` (leitura e escrita) e a `mie`.
+
 Com `HAS_INTERRUPTS = false`, as portas são ignoradas, `mie` e `mip` leem zero e ignoram escritas, `o_irq_pending` e `o_irq_take` valem `0` e `MODE` de `mtvec` lê zero. As posições dos bits e os códigos de `mcause` de cada interrupção ficam no pacote `irq_consts`.
 
 ## 6. Exceções Síncronas
@@ -145,7 +146,7 @@ A `trap_unit` avalia a instrução no estágio EX e sinaliza no máximo uma exce
 
 As instruções `ECALL`, `EBREAK`, `MRET` e `WFI` só são reconhecidas com `funct3 = 000`, `rd = x0` e `rs1 = x0`. Qualquer outra instrução `SYSTEM` que não seja de acesso a CSR, inclusive `funct3 = 100`, `SRET` e `SFENCE.VMA`, é ilegal. O decodificador do estágio ID também marca como ilegal um registrador com índice acima de 15 quando o perfil é RV32E.
 
-Um desalinhamento de load ou store é definido pelas regras da extensão `Zicclsm`: o hardware executa o acesso desalinhado dentro da memória principal (tudo o que não é a Memória de boot nem a FLASH direta) quando `HAS_ZICCLSM = true`, e qualquer outro desalinhamento gera as causas 4 e 6. Com `HAS_ZICSR = true`, essas duas causas são verificadas no estágio MEM por uma segunda instância da `trap_unit`, que lê o endereço efetivo já registrado em `EX/MEM`, e a instância do estágio EX não confere o endereço efetivo.
+Um desalinhamento de load ou store é definido pelas regras da extensão `Zicclsm`: o hardware executa o acesso desalinhado dentro da memória principal (tudo o que não é a Memória de boot nem a FLASH direta) quando `HAS_ZICCLSM = true`, desde que um acesso que ocupa duas palavras não cruze o limite de uma região do mapa, e qualquer outro desalinhamento gera as causas 4 e 6. Com `HAS_ZICSR = true`, essas duas causas são verificadas no estágio MEM por uma segunda instância da `trap_unit`, que lê o endereço efetivo já registrado em `EX/MEM`, e a instância do estágio EX não confere o endereço efetivo.
 
 ### 6.2. Prioridade
 
@@ -190,7 +191,7 @@ O PC de redirecionamento é escolhido entre `mepc` (em `MRET`), `PC + 4` (em `FE
 
 ### 6.6. Latência
 
-A exceção de EX é detectada de forma combinacional no ciclo em que a instrução está em EX e o pipeline avança. Os CSRs e o PC são gravados na borda de clock que encerra esse ciclo, de modo que a primeira instrução do tratador é buscada no ciclo seguinte. Duas instruções mais novas (nos estágios IF e ID) são descartadas, além da própria instrução faltante. A exceção de load ou store é detectada no ciclo em que o acesso chega a MEM, um ciclo depois da instrução ter passado por EX.
+A exceção de EX é detectada de forma combinacional no ciclo em que a instrução está em EX e o pipeline avança. O `mstatus` e o PC são gravados na borda de clock que encerra esse ciclo, de modo que a primeira instrução do tratador é buscada no ciclo seguinte, e `mepc`, `mcause` e `mtval` são gravados na borda depois dela. Uma instrução CSR ilegal só levanta a exceção depois do ciclo de espera da seção 4.1, e um desvio condicional com o bit 1 do imediato em `1` gasta um ciclo a mais em EX antes de a exceção de alvo desalinhado ser decidida. Duas instruções mais novas (nos estágios IF e ID) são descartadas, além da própria instrução faltante. A exceção de load ou store é detectada no ciclo em que o acesso chega a MEM, um ciclo depois da instrução ter passado por EX.
 
 A retirada de uma instrução em EX soma em `minstret` um ciclo depois, e uma exceção de MEM cancela essa soma, de modo que o acesso que falha não conta como retirado. Enquanto o estágio MEM está parado, a soma fica pendente e só se completa no ciclo em que ele avança, para que o erro da porta externa, que chega depois de ciclos de espera, ainda a cancele. Detalhes dos contadores estão em [Zicntr](../Zicntr/description.md) e [Zihpm](../Zihpm/description.md).
 
@@ -276,13 +277,14 @@ Uma linha que sobe de novo antes de a primeira instrução do programa retirar r
 | `0` (direto) | `BASE` | `BASE` |
 | `1` (vetorado) | $\text{BASE} + 4 \times \text{causa}$ | `BASE` |
 
-Os modos `2` e `3` são reservados, e o bit 1 lê zero. No modo vetorado `BASE` tem alinhamento de 64 bytes, pois a maior causa de interrupção implementada é 11 e a tabela ocupa 16 entradas de 4 bytes. Com esse alinhamento a soma é a troca dos bits `[5:2]` de `BASE` pelos quatro bits baixos da causa, sem somador. A `ECALL` tem causa 11 e vai a `BASE`, porque o vetor vale só para interrupção.
+Os modos `2` e `3` são reservados, e o bit 1 lê zero. No modo vetorado `BASE` tem alinhamento de 64 bytes, pois a maior causa de interrupção implementada é 13 e a tabela ocupa 16 entradas de 4 bytes. Com esse alinhamento a soma é a troca dos bits `[5:2]` de `BASE` pelos quatro bits baixos da causa, sem somador. A `ECALL` tem causa 11 e vai a `BASE`, porque o vetor vale só para interrupção.
 
 | Causa | Posição na tabela |
 | :---: | :---: |
 | 3 (software) | `BASE + 12` |
 | 7 (timer) | `BASE + 28` |
 | 11 (externa) | `BASE + 44` |
+| 13 (estouro de contador, com Sscofpmf) | `BASE + 52` |
 
 ### 7.6. MRET e WFI
 
@@ -303,7 +305,7 @@ Nesse modo, toda instrução de acesso a CSR é ilegal (causa 2), `ECALL` gera a
 
 A saída `o_trap_take` existe nos dois modos. Com Zicsr, ela pulsa no ciclo em que o Core desvia o PC para `mtvec`, quando `o_trap` fica em `0`, e é o sinal que um topo de síntese usa para mostrar a exceção, por exemplo num LED. Sem Zicsr, ela pulsa junto de `o_trap`. A interrupção de máquina, ao ser tomada, também deve pulsar `o_trap_take`.
 
-Um perfil exige `Zicsr` ou `Zicclsm`, porque sem os dois um acesso desalinhado não teria trap nem execução em hardware, e a elaboração falha. `Zicntr` e `Zihpm` exigem `Zicsr`.
+Um núcleo sem `Zicsr` e sem `Zicclsm` é válido: o acesso desalinhado só é sinalizado em `o_trap`. `Zicntr` e `Zihpm` exigem `Zicsr`, e a elaboração falha sem ele.
 
 ---
 

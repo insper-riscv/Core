@@ -37,8 +37,8 @@ O símbolo `rv32_boot_trap` é um tratador seguro, que nunca retorna ao código 
 | Extensão | Estado depois do fragmento | Seção do manual |
 | :--- | :--- | :--- |
 | Zicsr | `mstatus` zerado (`MIE` e `MPIE` em 0), `mie` zerado, `mscratch` zerado, `mtvec` com `BASE` em `rv32_boot_trap` e `MODE` direto. Com `RV32_HAS_INTERRUPTS`, `mip` também zerado | Volume II, 2.1.1.6, 2.1.1.7, 2.1.1.9 e 2.1.1.13 |
-| Zicntr | `mcycle`, `mcycleh`, `minstret` e `minstreth` em 0, e os bits 0 e 2 de `mcountinhibit` em 0 (os dois contadores correm a partir do fim do fragmento) | Volume I, capítulo 6, seção 6.1, e volume II, 2.1.1.10 e 2.1.1.12 |
-| Zihpm | `mhpmevent3` a `mhpmevent31` em 0, `mhpmcounter3` a `mhpmcounter31` e as metades altas em 0, e os bits 3 a 31 de `mcountinhibit` em 0 | Volume I, capítulo 6, seção 6.2, e volume II, 2.1.1.10 e 2.1.1.12 |
+| Zicntr | `mcycle`, `mcycleh`, `minstret` e `minstreth` em 0, e os bits 0 e 2 de `mcountinhibit` em 0 (os dois contadores correm a partir do fim do fragmento) | Volume I, capítulo 6, seção 6.1.1, e volume II, 2.1.1.10 e 2.1.1.12 |
+| Zihpm | `mhpmevent3` a `mhpmevent31` em 0, `mhpmcounter3` a `mhpmcounter31` e as metades altas em 0, e os bits 3 a 31 de `mcountinhibit` em 0 | Volume I, capítulo 6, seção 6.1.2, e volume II, 2.1.1.10 e 2.1.1.12 |
 | Sscofpmf | `mhpmevent3h` a `mhpmevent31h` em 0 (`OF` e `MINH` limpos) e o bit 13 de `mip` (`LCOFIP`) em 0 | Volume II, capítulo 14 e seções 3.1.9 e 3.1.10 |
 | Zifencei | Nenhum CSR. Executa `fence.i` | Volume I, capítulo 4 |
 

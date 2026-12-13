@@ -7,7 +7,7 @@ O fragmento `src/Zihpm/boot.inc` deixa os 29 contadores de eventos sem evento es
 | Item | Valor |
 | :--- | :--- |
 | Macro | `RV32_HAS_ZIHPM` |
-| Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), capítulo 6, seção 6.2, e volume II, seções 2.1.1.10 e 2.1.1.12 |
+| Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), capítulo 6, seção 6.1.2, e volume II, seções 2.1.1.10 e 2.1.1.12 |
 | Registrador temporário | `t0` |
 
 ## 2. Estado deixado
