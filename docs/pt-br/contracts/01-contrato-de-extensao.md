@@ -2,9 +2,9 @@
 
 ## 1. Escopo do Contrato
 
-A especificação RISC-V define a semântica arquitetural de cada instrução (opcodes, campos `funct3`/`funct7` e efeito nos registradores). O contrato de extensão define como o hardware de uma extensão (`M/`, `Zicsr/`, `Zifencei/`) se conecta aos estágios do pipeline (`core/`) sem acoplar a lógica base (`common/` e `I/`) aos detalhes internos de cada extensão.
+A especificação RISC-V define a semântica arquitetural de cada instrução (opcodes, campos `funct3`/`funct7` e efeito nos registradores). O contrato de extensão define como o hardware de uma extensão (`M/`, `Zicsr/`, `Zifencei/`) se conecta aos estágios do pipeline (`core/`) sem acoplar a lógica base (`src/shared/` e `src/I-E/`) aos detalhes internos de cada extensão.
 
-Cada extensão reside em sua própria pasta e é habilitada no topo `src/core/core.vhd` por uma constante booleana do `config_pkg` (`HAS_M`, `HAS_ZMMUL`, `HAS_ZICSR`, `HAS_ZIFENCEI`, `HAS_ZICOND`, `HAS_DCACHE`). Quando a constante correspondente vale `false`, as instruções daquela extensão comportam-se como `NOP` (sem escrita em registrador, sem acesso à memória e sem parada do pipeline).
+Cada extensão reside em sua própria pasta e é habilitada por uma constante booleana do `config_pkg` (`HAS_M`, `HAS_ZMMUL`, `HAS_ZICSR`, `HAS_ZIFENCEI`, `HAS_ZICOND`, `HAS_ZIMOP`, `HAS_ZIHINTNTL`, `HAS_ZIHINTPAUSE`, `HAS_DCACHE`, entre outras). Quando a constante correspondente vale `false`, as instruções que só aquela extensão define são encodings ilegais (causa 2 com Zicsr; sem Zicsr, seção 5 do [contrato 2](02-barramento-e-memoria.md)). As dicas de `Zihintntl` e `Zihintpause` são instruções do RV32I e continuam sem efeito.
 
 Os estágios instanciam as unidades de cada extensão diretamente por `entity work`, sem declaração `component`. Por isso todo perfil analisa os arquivos de todas as extensões, e a constante em `false` retira a unidade da elaboração.
 
@@ -23,25 +23,25 @@ A unidade de controle base (`src/shared/control_unit.vhd`) decodifica exclusivam
 | `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = "0000000"`, `funct3 = "000"`, `rd` e `rs1` em `x0` e `rs2` de `x2` a `x5` (ver [Zihintntl](../ISA/Zihintntl/instructions.md)) | `o_is_hint = '1'`; o estágio ID desabilita a escrita em `rd` |
 | `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | A palavra `0x0100000F` (ver [Zihintpause](../ISA/Zihintpause/instructions.md)) | `o_is_hint = '1'`; o estágio ID desabilita a escrita em `rd` |
 
-O estágio ID combina as habilitações de escrita por disjunção lógica (`cu_we_reg <= base_we_reg or m_we_reg or csr_we_reg or zc_we_reg`) e propaga os indicadores `o_is_muldiv` e `o_is_csr` pelo registrador de barreira `reg_id_ex` até o estágio EX.
+O estágio ID combina as habilitações de escrita por disjunção lógica (`cu_we_reg <= (base_we_reg or m_we_reg or csr_we_reg or zimop_we_reg or zc_we_reg) and (not id_is_hint)`) e propaga os indicadores `o_is_muldiv` e `o_is_csr` pelo registrador de barreira `reg_id_ex` até o estágio EX.
 
 ### 2.2. Efeitos Permitidos no Pipeline
 
 Uma extensão interage com o controle global do pipeline em `src/core/core.vhd` exclusivamente por três mecanismos:
 
-1. **Parada por ocupação multiciclo (`o_muldiv_stall` / `o_fencei_busy`):** congela os estágios anteriores enquanto a operação aguarda conclusão.
+1. **Parada por ocupação multiciclo (`o_muldiv_stall`, `o_fencei_busy`, `o_csr_wait` e o `mis_stall` do Zicclsm):** congela os estágios anteriores enquanto a operação aguarda conclusão.
 2. **Descarte e redirecionamento de fluxo (`o_fencei_take`, `o_mret_take`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`.
 3. **Exceção síncrona ou interrupção (`o_trap_take`):** além de esvaziar `reg_if_id` e `reg_id_ex` e redirecionar o PC para `mtvec`, aplica flush em `reg_ex_mem` para impedir que a instrução faltante altere registradores ou memória.
 
 ### 2.3. Caminho de Resultado e Forwarding
 
-No estágio EX (`src/core/stage_ex.vhd`), o resultado produzido pela extensão (`ex_muldiv_result` quando `i_is_muldiv = '1'` ou `csr_rdata` quando `i_is_csr = '1'`) é multiplexado em `ex_alu_mux_result` junto com `ex_alu_result`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
+No estágio EX (`src/core/stage_ex.vhd`), o resultado produzido pela extensão (`ex_muldiv_result` quando `i_is_muldiv = '1'` ou `csr_rdata` quando `i_is_csr = '1'`) é reunido em `o_final_result` com `ex_alu_result`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
 
 ## 3. Especificação por Extensão
 
 ### 3.1. Extensão M (`src/M/multdiv.vhd`)
 
-A unidade `multdiv` encapsula o multiplicador de Booth radix-2 (`booth_multiplier_rv32`), o divisor não-restaurador de 34 bits (`non_restoring_divider_rv32`) e a lógica de controle de partida e retenção:
+A unidade `multdiv` encapsula o multiplicador (`dsp_multiplier_rv32`, em bloco DSP, com o generic `FAST_MULTIPLIER` verdadeiro, que é o padrão, ou o de Booth radix-2 `booth_multiplier_rv32` com ele falso), o divisor não-restaurador de 34 bits (`non_restoring_divider_rv32`) e a lógica de controle de partida e retenção:
 
 | Porta de `multdiv` | Direção | Comportamento |
 | :--- | :--- | :--- |
@@ -61,7 +61,7 @@ O perfil `rv32im_zicsr` habilita `HAS_ZICSR = true`. O banco de CSRs e a unidade
 
 | Aspecto | Especificação |
 | :--- | :--- |
-| Leitura de CSR | Combinacional em `o_rdata`, retornando o valor anterior à escrita da instrução |
+| Leitura de CSR | Registrada: toda instrução CSR espera um ciclo em EX (`o_csr_wait`), e `o_rdata` retorna o valor anterior à escrita da instrução |
 | Escrita em CSR | Efetivada na borda de subida quando `i_commit = i_is_csr and i_valid and i_pipe_run = '1'` sem exceção ativa; `CSRRW`/`CSRRWI` sempre escrevem, enquanto `CSRRS`/`CSRRC` e suas formas imediatas só escrevem se `i_src_zero = '0'` |
 | Operando de escrita | `ex_fwd_rs1_val` para instruções por registrador (`i_funct3(2) = '0'`) ou o índice `i_rs1_idx` estendido com zero para 32 bits nas formas imediatas (`i_funct3(2) = '1'`) |
 | Hazard load-use | A `hazard_detection_unit` inclui `OPCODE_SYSTEM` entre os leitores de `rs1`, inserindo 1 ciclo de stall quando precedido por um load para o mesmo registrador |
@@ -90,7 +90,7 @@ Registradores CSR implementados no modo máquina:
 | Endereço | Nome | Acesso | Valor de Reset | Máscara / Campos implementados |
 | :--- | :--- | :--- | :--- | :--- |
 | `0x300` | `mstatus` | Leitura e escrita | `0x00001800` | `MPP` (bits `[12:11]`) fixo em `"11"`; bits `MIE` (bit 3) e `MPIE` (bit 7) graváveis |
-| `0x301` | `misa` | Somente leitura | `0x40001100` | RV32 (`MXL = 1`) com extensões `I` e `M`; com `IS_E` verdadeiro a base é a `E` e o valor é `0x40001010` |
+| `0x301` | `misa` | Somente leitura | `0x40000100` | RV32 (`MXL = 1`) com a extensão `I`; `HAS_M` soma o bit 12 (`0x40001100`); com `IS_E` verdadeiro a base é a `E` (`0x40000010`, ou `0x40001010` com `M`) |
 | `0x304`, `0x344` | `mie`, `mip` | `mie` RW, `mip` RO | `0x00000000` | Com `HAS_INTERRUPTS`, bits 3, 7 e 11 (`mie` grava, `mip` espelha as linhas); os demais fixos em zero. Sem a constante, todos fixos em zero |
 | `0x305` | `mtvec` | Leitura e escrita | `0x00000000` | `BASE` nos bits `[31:2]` e `MODE` no bit 0, que só grava com `HAS_INTERRUPTS` (vetorado); o bit 1 é fixo em `0`. No modo vetorado os bits `[5:2]` de `BASE` leem zero |
 | `0x723` a `0x73F` | `mhpmevent3h` a `mhpmevent31h` | Leitura e escrita | `0x00000000` | Só com `HAS_SSCOFPMF`: `OF` (bit 31) e `MINH` (bit 30) do contador de mesmo índice; sem a constante o endereço é inexistente. O bit 13 de `mie` e de `mip` é `LCOFIE` e `LCOFIP` ([Sscofpmf](../ISA/Sscofpmf/description.md)) |
@@ -105,7 +105,7 @@ O perfil `rv32im_zicsr_zifencei` habilita `HAS_ZIFENCEI = true`:
 
 | Aspecto | Comportamento |
 | :--- | :--- |
-| Busca de instruções em região atendida pelo barramento (FLASH com `FLASH_ON_BUS`, RAM com `RAM_ON_BUS` ou fora das três regiões) | O estágio IF asserta `o_ic_sel = '1'` e lê `i_ic_data`. Enquanto `i_ic_ready = '0'`, o PC permanece congelado e `o_instr_valid = '0'` injeta bolhas em `reg_if_id`, enquanto EX, MEM e WB continuam avançando |
+| Busca de instruções em região atendida pelo barramento (FLASH com `FLASH_ON_BUS`, RAM com `RAM_ON_BUS` ou fora das três regiões) | O estágio IF asserta `o_ic_sel = '1'` e lê `i_ic_data`. Enquanto `i_ic_ready = '0'`, o PC volta a buscar o mesmo endereço e `o_instr_valid = '0'` injeta bolhas em `reg_if_id`, enquanto EX, MEM e WB continuam avançando |
 | Execução de `FENCE.I` sem D-cache (`HAS_DCACHE = false`) | Quando `FENCE.I` está válida em EX e `i_base_run = '1'`, `o_take` pulsa por 1 ciclo, acionando `o_ic_inval = '1'`, limpando `IF/ID` e `ID/EX` e redirecionando o PC para $\text{PC} + 4$ |
 | Execução de `FENCE.I` com D-cache write-back (`HAS_DCACHE = true`) | A unidade retém a instrução em EX por um ciclo, para que os stores anteriores deixem MEM e cheguem à cache, emite um pulso em `o_dc_flush` (`o_flush_req`) e mantém `o_busy = '1'` (congelando PC, `IF/ID` e `ID/EX` e injetando bolhas em `EX/MEM`) até receber `i_dc_done = '1'`, que a cache pode levantar no próprio ciclo do pulso em `o_dc_flush` ou em qualquer ciclo depois, momento em que pulsa `o_take = '1'` e invalida a I-cache |
 

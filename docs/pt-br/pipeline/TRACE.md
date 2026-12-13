@@ -8,7 +8,7 @@ O núcleo (`core`) tem o generic `has_trace` (padrão `false`) e a porta de saí
 
 | Item | Regra |
 | :--- | :--- |
-| `has_trace = false` | `o_trace` vale `TRACE_NONE` (todos os campos em zero) em todo ciclo, o núcleo é o mesmo de antes e a porta não tem lógica nem registrador |
+| `has_trace = false` | `o_trace` vale `TRACE_NONE` (todos os campos em zero) em todo ciclo, a porta não gera lógica nem registrador |
 | `has_trace = true` | `o_trace` traz no máximo uma instrução por ciclo, a que está em WB, retirada com `valid` em `'1'` ou com exceção com `trap` em `'1'` |
 | Retirada | `valid` em `'1'` no primeiro ciclo da instrução em WB, uma vez por instrução e na ordem do programa, alguns ciclos depois do pulso `o_retire` dela. O `o_retire` pulsa em EX e por isso também conta a instrução que depois gera uma exceção em MEM, que sai com `trap` |
 | Exceção | A instrução que gera uma exceção síncrona sai com `trap` em `'1'` e `valid` em `'0'`, e só `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` e `ixl` valem. A instrução interrompida não sai no registro, porque é executada de novo |
@@ -54,7 +54,7 @@ Nos dois casos o conversor do comparador deriva o tamanho e o valor do acesso do
 
 | Evento | O que o registro mostra |
 | :--- | :--- |
-| Exceção | Um registro com `trap`, com o vetor em `pc_wdata`, seguido do primeiro registro do tratador com `intr` |
+| Exceção | Um registro com `trap`, com o vetor em `pc_wdata`, seguido do primeiro registro do tratador com `intr`. Sem Zicsr não há tratador, e `pc_wdata` traz o endereço que segue a instrução |
 | Interrupção | Nenhum registro da instrução interrompida. O primeiro registro do tratador tem `intr`, e o `pc_wdata` do registro anterior é o endereço de retorno (`mepc`), diferente do `pc_rdata` do tratador |
 
 ## 3. Arquivo do Testbench
@@ -94,7 +94,7 @@ spike --isa=rv32im_zicsr_zicclsm -m0x2000:0x6000,0x8000:0x8000 --pc=0x2000 \
 riscv-tools trace-compare --spike-log spike.log --hw-trace hw.trace --hw-format rvfi
 ```
 
-O Spike executa antes um trecho próprio de inicialização a partir de `0x1000`, então as linhas do log anteriores à primeira do endereço de entrada são removidas antes da comparação.
+O Spike executa antes um trecho próprio de inicialização a partir de `0x1000`, e o comparador não o descarta; antes de comparar, remova do log as linhas anteriores à primeira do endereço de entrada.
 
 ## 4. Mapa para o Spike (`--log-commits`)
 
@@ -115,10 +115,10 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 
 | Diferença | Motivo | Como o comparador trata |
 | :--- | :--- | :--- |
-| `time`, `timeh` e `mtime` | O Spike avança o `mtime` pelo tempo do simulador, e o núcleo lê o `mtime` da plataforma ou o seu contador, então o valor lido diverge | Ignorar o valor lido (e o `rd_wdata` dependente dele) em `csrr` de `time` e `timeh` |
-| `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | Contam ciclos e eventos do hardware, que o Spike não modela | Ignorar o valor lido dos contadores de ciclo e de eventos |
+| `time`, `timeh` e `mtime` | O Spike avança o `mtime` pelo tempo do simulador, e o núcleo lê o `mtime` da plataforma ou o seu contador, então o valor lido diverge | Passar `--mask-csr time,timeh`, que ignora o valor lido e o que for calculado a partir dele (o `mtime` mapeado em memória pede `--mask-mmio BASE:TAMANHO`) |
+| `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | Contam ciclos e eventos do hardware, que o Spike não modela | Passar em `--mask-csr` os contadores que o programa lê, por nome (`mcycle`, `cycle`) ou por número |
 | Interrupções assíncronas (`MTIP`, `MSIP`, `MEIP`) | A interrupção chega num ciclo do hardware e o Spike não a recebe no mesmo ponto do programa | Só comparar programas sem interrupção assíncrona, ou injetar a interrupção no Spike no mesmo `pc` |
-| Exceções | O Spike não escreve linha para a instrução que gera a exceção (sem `-l`) e mostra o tratador em seguida | Tratar `trap = 1` como instrução sem linha no Spike e conferir `pc_wdata` contra o `pc` da linha seguinte |
+| Exceções | O Spike não escreve linha de commit para a instrução que gera a exceção e mostra o tratador em seguida | Descarta o registro com `trap = 1`, conta o descarte e confere o `pc` do registro seguinte |
 | `--mask-interrupts` | O comparador pula o tratador de todo registro com `intr`, que aqui marca também o tratador de exceção | Usar a opção só em programas sem exceção |
 | Falhas de acesso (`HAS_ACCESS_FAULTS`) | O mapa de memória do núcleo difere do do Spike, que tem o seu próprio | Rodar o Spike com o mesmo mapa ou evitar o acesso fora dele |
 

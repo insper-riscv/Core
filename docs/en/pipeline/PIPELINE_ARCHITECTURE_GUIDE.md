@@ -6,13 +6,13 @@ This guide details the inputs, outputs, internal components, and control encodin
 
 ![Pipeline overview](../../figuras/pipeline.svg)
 
-The processor is divided into five stage entities located in `core/` and four barrier registers in `common/`, interconnected by the top level `src/core/core.vhd`:
+The processor is divided into five stage entities located in `core/` and four barrier registers in `shared/`, interconnected by the top level `src/core/core.vhd`:
 
 | Order | Entity | File | Primary function |
 | :--- | :--- | :--- | :--- |
 | 1 | `stage_if` | `src/core/stage_if.vhd` | Next-PC source selection, $\text{PC} + 4$ increment, code-region decoding (Boot memory, direct Flash, bus instruction cache), and fetch-wait control |
 | Barrier 1 | `reg_if_id` | `src/shared/reg_if_id.vhd` | Synchronous registration of `o_valid`, `o_pc`, `o_pc4`, and `o_inst` between IF and ID |
-| 2 | `stage_id` | `src/core/stage_id.vhd` | RV32I + `M`/`Zicsr` decoding, immediate extension, register-file read/write, load-use hazard detection, and bubble insertion |
+| 2 | `stage_id` | `src/core/stage_id.vhd` | RV32I and active-extension decoding, immediate extension, register-file read/write, load-use hazard detection, and bubble insertion |
 | Barrier 2 | `reg_id_ex` | `src/shared/reg_id_ex.vhd` | Synchronous registration of operands, immediate, register indices, and control signals between ID and EX |
 | 3 | `stage_ex` | `src/core/stage_ex.vhd` | Operand forwarding, ALU execution, MulDiv unit, CSR file and Trap Unit, `FENCE.I` unit, branch target calculation, and store alignment |
 | Barrier 3 | `reg_ex_mem` | `src/shared/reg_ex_mem.vhd` | Synchronous registration of EX result, store data and byte mask, destination `rd`, and memory/WB controls between EX and MEM |
@@ -35,23 +35,25 @@ The IF stage selects the next instruction address through the `pc_src` code (`pc
 | `PC_SRC_JALR` | `"10"` | `i_jalr_target` ($((\text{rs1} + \text{imm}) \land \texttt{0xFFFFFFFE})$, for `JALR`) |
 | `PC_SRC_REDIRECT` | `"11"` | `i_redirect_pc` (`mepc` on `MRET`, $\text{PC} + 4$ on `FENCE.I`, or `mtvec` on exception) |
 
+`stage_if` drives only `PC_SRC_PC4` and `PC_SRC_REDIRECT` on `pc_src`. A taken branch or jump arrives registered on the `i_late_take` signal, which overrides the multiplexer when there is no redirection. When the instruction cache did not have the instruction, the `PC + 4` input carries its address, and the PC fetches it again.
+
 Instruction fetch address (`if_pc`) decoding uses the bounds from `src/shared/mem_map_consts.vhd`:
 
 | Address range (`if_pc`) | Selected region | Word delivered on `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Boot memory | `i_boot_memory_data` |
 | `[FLASH_BASE, FLASH_END)` with `FLASH_ON_BUS` false | Flash memory (port 1) | `i_flash_data` |
-| Outside the Boot memory and the direct Flash | Bus instruction cache (`o_ic_sel = '1'`) | `i_ic_data` (freezes the PC and clears `o_instr_valid` while `i_ic_ready = '0'`) |
+| On the bus (FLASH with `FLASH_ON_BUS`, RAM with `RAM_ON_BUS`) or outside the three regions | Bus instruction cache (`o_ic_sel = '1'`) | `i_ic_data` (with `i_ic_ready = '0'`, clears `o_instr_valid` and the PC repeats the fetch) |
 
 ### 2.2. Stage 2: Instruction Decode and Register Read (`stage_id`)
 
 ![ID stage](../../figuras/id.svg)
 
-The ID stage comprises seven sub-blocks:
+The ID stage comprises the sub-blocks below:
 
 1. **Base control unit (`control_unit`):** decodes `i_inst` to produce `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_we_reg`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_sel_pc_rs1`, `o_alu_op`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_opcode`, and `o_funct3`.
-2. **RV32M decoder (`m_decode`, when `HAS_M = true`):** asserts `o_is_muldiv = '1'`, `o_we_reg = '1'`, and `o_sel_pc_rs1 = '1'` when `opcode = OPCODE_OP` and `funct7 = FUNCT7_MULDIV`.
-3. **Zicsr decoder (`csr_decode`, when `HAS_ZICSR = true`):** asserts `o_use_imm_i = '1'` for the entire `OPCODE_SYSTEM` class and asserts `o_is_csr = '1'` and `o_we_reg = '1'` when `funct3` is neither `"000"` nor `"100"`.
+2. **RV32M decoder (`m_decode`, when `HAS_M` or `HAS_ZMMUL` is `true`):** asserts `o_is_muldiv = '1'`, `o_we_reg = '1'`, and `o_sel_pc_rs1 = '1'` when `opcode = OPCODE_OP` and `funct7 = FUNCT7_MULDIV`.
+3. **Zicsr decoder (`csr_decode`, when `HAS_ZICSR = true`):** asserts `o_use_imm_i = '1'` for the entire `OPCODE_SYSTEM` class and asserts `o_is_csr = '1'` and `o_we_reg = '1'` when `funct3` is neither `"000"` nor `"100"`. The `zicond_decode`, `zimop_decode`, `zihintntl_decode` and `zihintpause_decode` decoders each come with the constant of their extension.
 4. **Immediate extender (`extender_imm`):** reconstructs the 32-bit immediate according to `src/shared/ext_imm_consts.vhd`, as the table below shows.
 
 | Constant | Code | Format and extension operation |
@@ -103,7 +105,7 @@ In the EX stage:
 The encoding of the operation code and the shared adder-subtractor are described in [ULA.md](../ISA/I/ULA.md).
 
 4. **EX result selection:** the sources other than the ALU are gathered in parallel, with the priority PC + 4 (`JAL` and `JALR`), multiplier and divider, CSR and Zicond. The ALU result, the last to be ready, enters only a final AND-OR, enabled when none of the other sources applies.
-5. **Store alignment (`store_manager`):** shifts `ex_fwd_rs2_val` into the byte lanes matching `ex_alu_result(1 downto 0)` and produces the 4-bit mask `o_store_byte_mask` (`"1111"` for `SW`, `"0011"`/`"1100"` for `SH`, and `"0001"`/`"0010"`/`"0100"`/`"1000"` for `SB`).
+5. **Store alignment (`store_manager`):** shifts `ex_fwd_rs2_val` into the byte lanes matching bits `[1:0]` of the effective address (the ALU adder output) and produces the 4-bit mask `o_store_byte_mask` (`"1111"` for `SW`, `"0011"`/`"1100"` for `SH`, and `"0001"`/`"0010"`/`"0100"`/`"1000"` for `SB`).
 
 ### 2.4. Stage 4: Data Memory Access (`stage_mem`)
 
@@ -113,7 +115,7 @@ The MEM stage decodes the effective address `i_alu_out` using the bounds in `src
 
 | Address range (`i_alu_out`) | Triggered memory subsystem | Active signals |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` and `[FLASH_BASE, FLASH_END)` with `FLASH_ON_BUS` false | Flash memory (port 2, read-only) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and i_valid` |
+| `< BOOT_MEMORY_END` and `[FLASH_BASE, FLASH_END)` with `FLASH_ON_BUS` false | Flash memory (port 2, read-only) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and access_valid and is_flash_data` |
 | `[RAM_BASE, RAM_END)` with `RAM_ON_BUS` false | Direct RAM (1-cycle latency) | `o_ram_addr`, `o_ram_wdata`, `o_ram_byteena`, `o_ram_en`, `o_ram_wren`, `o_ram_rden` |
 | The rest: the Flash and the RAM on the bus and everything outside the three regions | External port | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
@@ -121,7 +123,7 @@ The MEM stage decodes the effective address `i_alu_out` using the bounds in `src
 
 ![WB stage](../../figuras/wb.svg)
 
-In the WB stage, the word read in the previous cycle is selected from `i_flash_data2`, `i_ext_rdata`, or `i_ram_rdata` based on the address `i_alu_out`. The `extender_ram` module extracts the byte or halfword indicated by `i_ext_off`, the position that MEM/WB registers decoded and applies the extension mode defined in `src/shared/ext_ram_consts.vhd`:
+In the WB stage, the word read in the previous cycle is selected from `i_flash_data2`, `i_ext_rdata`, or `i_ram_rdata` by the region bits `i_is_flash` and `i_is_sdram` registered in MEM/WB (a load that crosses the word is joined with `i_first_word`). The `extender_ram` module extracts the byte or halfword indicated by `i_ext_off`, the position that MEM/WB registers decoded and applies the extension mode defined in `src/shared/ext_ram_consts.vhd`:
 
 | Constant | Code (`i_ext_ram_op`) | Alignment and extension operation |
 | :--- | :--- | :--- |

@@ -2,9 +2,9 @@
 
 ## 1. Contract Scope
 
-The RISC-V specification defines the architectural semantics of each instruction (opcodes, `funct3`/`funct7` fields, and register effects). The extension contract defines how the hardware of an extension (`M/`, `Zicsr/`, `Zifencei/`) connects to the pipeline stages (`core/`) without coupling the base logic (`common/` and `I/`) to the internal details of each extension.
+The RISC-V specification defines the architectural semantics of each instruction (opcodes, `funct3`/`funct7` fields, and register effects). The extension contract defines how the hardware of an extension (`M/`, `Zicsr/`, `Zifencei/`) connects to the pipeline stages (`core/`) without coupling the base logic (`src/shared/` and `src/I-E/`) to the internal details of each extension.
 
-Each extension resides in its own folder and is enabled at the top level `src/core/core.vhd` by a boolean constant of the `config_pkg` (`HAS_M`, `HAS_ZMMUL`, `HAS_ZICSR`, `HAS_ZIFENCEI`, `HAS_ZICOND`, `HAS_DCACHE`). When the corresponding generic is `false`, the instructions of that extension behave as `NOP` (no register write, no memory access, and no pipeline stall).
+Each extension resides in its own folder and is enabled by a boolean constant of the `config_pkg` (`HAS_M`, `HAS_ZMMUL`, `HAS_ZICSR`, `HAS_ZIFENCEI`, `HAS_ZICOND`, `HAS_ZIMOP`, `HAS_ZIHINTNTL`, `HAS_ZIHINTPAUSE`, `HAS_DCACHE`, among others). When the corresponding constant is `false`, the instructions that only that extension defines are illegal encodings (cause 2 with Zicsr; without Zicsr, section 5 of [contract 2](02-barramento-e-memoria.md)). The `Zihintntl` and `Zihintpause` hints are RV32I instructions and remain without effect.
 
 The stages instantiate the unit of each extension directly with `entity work`, without a `component` declaration. For that reason every profile analyzes the files of all extensions, and a generic set to `false` removes the unit from the elaboration.
 
@@ -23,25 +23,25 @@ The base control unit (`src/shared/control_unit.vhd`) decodes exclusively the RV
 | `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = "0000000"`, `funct3 = "000"`, `rd` and `rs1` at `x0` and `rs2` from `x2` to `x5` (see [Zihintntl](../ISA/Zihintntl/instructions.md)) | `o_is_hint = '1'`; the ID stage disables the write to `rd` |
 | `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | The word `0x0100000F` (see [Zihintpause](../ISA/Zihintpause/instructions.md)) | `o_is_hint = '1'`; the ID stage disables the write to `rd` |
 
-The ID stage combines write enables by logical disjunction (`cu_we_reg <= base_we_reg or m_we_reg or csr_we_reg or zc_we_reg`) and propagates the `o_is_muldiv` and `o_is_csr` indicators through the `reg_id_ex` barrier register into the EX stage.
+The ID stage combines write enables by logical disjunction (`cu_we_reg <= (base_we_reg or m_we_reg or csr_we_reg or zimop_we_reg or zc_we_reg) and (not id_is_hint)`) and propagates the `o_is_muldiv` and `o_is_csr` indicators through the `reg_id_ex` barrier register into the EX stage.
 
 ### 2.2. Permitted Pipeline Effects
 
 An extension interacts with global pipeline control in `src/core/core.vhd` exclusively through three mechanisms:
 
-1. **Multi-cycle busy stall (`o_muldiv_stall` / `o_fencei_busy`):** freezes earlier stages while the operation awaits completion.
+1. **Multi-cycle busy stall (`o_muldiv_stall`, `o_fencei_busy`, `o_csr_wait` and the Zicclsm `mis_stall`):** freezes earlier stages while the operation awaits completion.
 2. **Flow discard and redirection (`o_fencei_take`, `o_mret_take`):** flushes `reg_if_id` and `reg_id_ex` and redirects the PC to `o_redirect_pc`.
 3. **Synchronous exception or interrupt (`o_trap_take`):** in addition to flushing `reg_if_id` and `reg_id_ex` and redirecting the PC to `mtvec`, flushes `reg_ex_mem` to prevent the faulting instruction from modifying registers or memory.
 
 ### 2.3. Result Path and Forwarding
 
-In the EX stage (`src/core/stage_ex.vhd`), the result produced by the extension (`ex_muldiv_result` when `i_is_muldiv = '1'` or `csr_rdata` when `i_is_csr = '1'`) is multiplexed into `ex_alu_mux_result` alongside `ex_alu_result`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
+In the EX stage (`src/core/stage_ex.vhd`), the result produced by the extension (`ex_muldiv_result` when `i_is_muldiv = '1'` or `csr_rdata` when `i_is_csr = '1'`) is merged into `o_final_result` with `ex_alu_result`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
 
 ## 3. Specification per Extension
 
 ### 3.1. M Extension (`src/M/multdiv.vhd`)
 
-The `multdiv` unit encapsulates the radix-2 Booth multiplier (`booth_multiplier_rv32`), the 34-bit non-restoring divider (`non_restoring_divider_rv32`), and the start and hold control logic:
+The `multdiv` unit encapsulates the multiplier (`dsp_multiplier_rv32`, on DSP blocks, with the generic `FAST_MULTIPLIER` true, which is the default, or the radix-2 Booth `booth_multiplier_rv32` with it false), the 34-bit non-restoring divider (`non_restoring_divider_rv32`), and the start and hold control logic:
 
 | `multdiv` port | Direction | Behavior |
 | :--- | :--- | :--- |
@@ -61,7 +61,7 @@ The `rv32im_zicsr` profile enables `HAS_ZICSR = true`. The CSR file and trap uni
 
 | Aspect | Specification |
 | :--- | :--- |
-| CSR read | Combinational on `o_rdata`, returning the value prior to the instruction's write |
+| CSR read | Registered: every CSR instruction waits one cycle in EX (`o_csr_wait`), and `o_rdata` returns the value prior to the instruction's write |
 | CSR write | Committed on the rising clock edge when `i_commit = i_is_csr and i_valid and i_pipe_run = '1'` with no active exception; `CSRRW`/`CSRRWI` always write, whereas `CSRRS`/`CSRRC` and their immediate forms write only if `i_src_zero = '0'` |
 | Write operand | `ex_fwd_rs1_val` for register instructions (`i_funct3(2) = '0'`) or the 5-bit `i_rs1_idx` zero-extended to 32 bits for immediate forms (`i_funct3(2) = '1'`) |
 | Load-use hazard | The `hazard_detection_unit` includes `OPCODE_SYSTEM` among `rs1` readers, inserting a 1-cycle stall when preceded by a load to the same register |
@@ -90,7 +90,7 @@ Machine-mode CSRs implemented:
 | Address | Name | Access | Reset Value | Mask / Implemented fields |
 | :--- | :--- | :--- | :--- | :--- |
 | `0x300` | `mstatus` | Read-write | `0x00001800` | `MPP` (bits `[12:11]`) hardwired to `"11"`; `MIE` (bit 3) and `MPIE` (bit 7) writable |
-| `0x301` | `misa` | Read-only | `0x40001100` | RV32 (`MXL = 1`) with `I` and `M` extensions; with `IS_E` true the base is `E` and the value is `0x40001010` |
+| `0x301` | `misa` | Read-only | `0x40000100` | RV32 (`MXL = 1`) with the `I` extension; `HAS_M` adds bit 12 (`0x40001100`); with `IS_E` true the base is `E` (`0x40000010`, or `0x40001010` with `M`) |
 | `0x304`, `0x344` | `mie`, `mip` | `mie` RW, `mip` RO | `0x00000000` | With `HAS_INTERRUPTS`, bits 3, 7 and 11 (`mie` writes, `mip` mirrors the lines); the others hardwired to zero. Without the generic, all bits hardwired to zero |
 | `0x305` | `mtvec` | Read-write | `0x00000000` | `BASE` in bits `[31:2]` and `MODE` in bit 0, which only writes with `HAS_INTERRUPTS` (vectored); bit 1 is hardwired to `0`. In vectored mode bits `[5:2]` of `BASE` read zero |
 | `0x723` to `0x73F` | `mhpmevent3h` to `mhpmevent31h` | Read and write | `0x00000000` | Only with `HAS_SSCOFPMF`: `OF` (bit 31) and `MINH` (bit 30) of the counter with the same index; without the constant the address is nonexistent. Bit 13 of `mie` and `mip` is `LCOFIE` and `LCOFIP` ([Sscofpmf](../ISA/Sscofpmf/description.md)) |
@@ -105,7 +105,7 @@ The `rv32im_zicsr_zifencei` profile enables `HAS_ZIFENCEI = true`:
 
 | Aspect | Behavior |
 | :--- | :--- |
-| Instruction fetch from a region served by the bus (FLASH with `FLASH_ON_BUS`, RAM with `RAM_ON_BUS`, or outside the three regions) | The IF stage asserts `o_ic_sel = '1'` and reads `i_ic_data`. While `i_ic_ready = '0'`, the PC stays frozen and `o_instr_valid = '0'` injects bubbles into `reg_if_id`, while EX, MEM, and WB continue advancing |
+| Instruction fetch from a region served by the bus (FLASH with `FLASH_ON_BUS`, RAM with `RAM_ON_BUS`, or outside the three regions) | The IF stage asserts `o_ic_sel = '1'` and reads `i_ic_data`. While `i_ic_ready = '0'`, the PC goes back to fetching the same address and `o_instr_valid = '0'` injects bubbles into `reg_if_id`, while EX, MEM, and WB continue advancing |
 | `FENCE.I` execution without D-cache (`HAS_DCACHE = false`) | When `FENCE.I` is valid in EX and `i_base_run = '1'`, `o_take` pulses for 1 cycle, asserting `o_ic_inval = '1'`, flushing `IF/ID` and `ID/EX`, and redirecting the PC to $\text{PC} + 4$ |
 | `FENCE.I` execution with write-back D-cache (`HAS_DCACHE = true`) | The unit holds the instruction in EX for one cycle, so that the older stores leave MEM and reach the cache, emits a pulse on `o_dc_flush` (`o_flush_req`) and holds `o_busy = '1'` (freezing PC, `IF/ID`, and `ID/EX` and injecting bubbles into `EX/MEM`) until `i_dc_done = '1'` is received, which the cache may raise in the very cycle of the pulse on `o_dc_flush` or in any later cycle, at which point it pulses `o_take = '1'` and invalidates the I-cache |
 
