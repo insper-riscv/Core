@@ -1,12 +1,12 @@
 # Sources of the rv32i profile (I only), in GHDL dependency order.
-# Same top as rv32im, built with the generic HAS_M => false: the M instructions are a NOP.
+# Same top as rv32im, built with the generic ISA_M => false: the M instructions are a NOP.
 # Every extension unit that core instantiates directly is analyzed, and the disabled ones
 # are removed when the generate statements are elaborated.
 # Paths are relative to the root of this repository.
 profile: rv32i
 extensions: [I]
 top: core
-config: {HAS_M: false, HAS_ZICCLSM: false}
+config: {ISA_M: false, ISA_ZICCLSM: false}
 generics: {}
 sources:
   - src/common/src/utils_pkg.vhd

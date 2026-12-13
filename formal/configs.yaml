@@ -14,70 +14,70 @@ rom_after_boot: FLASH_ON_BUS=true
 # Mapa pequeno das falhas de acesso: FLASH de 2 KiB, um buraco de 2 KiB e a RAM de 8 a 16 KiB.
 faults_map: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000
 # Mapa pequeno das falhas de acesso com as falhas ligadas.
-faults_map_access_faults: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 HAS_ACCESS_FAULTS=true
+faults_map_access_faults: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 PRIV_ACCESS_FAULTS=true
 # Mapa pequeno das falhas de acesso com Zicsr e as falhas ligadas, para a exceção de endereço registrada no EX/MEM.
-addr_ok: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 HAS_ZICSR=true HAS_ACCESS_FAULTS=true
+addr_ok: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Zicsr, Zicclsm e falhas de acesso com a FLASH no barramento logo depois da BOOT_MEMORY, para a exceção de endereço registrada no EX/MEM.
-addr_ok_flash_bus: FLASH_ON_BUS=true HAS_ZICSR=true HAS_ACCESS_FAULTS=true
+addr_ok_flash_bus: FLASH_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Cache de dados, com a RAM no barramento de 0x8000 a 0x40000000.
-dcache: HAS_DCACHE=true RAM_ON_BUS=true
+dcache: MEM_L1D=true RAM_ON_BUS=true
 
 # Variantes dos testes por entidade: as extensões que diferem do config_pkg padrão, uma por combinação. As que levam
 # o prefixo m_ têm a extensão M.
 # Com M.
-m: HAS_M=true
+m: ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com M.
-m_interrupts: HAS_INTERRUPTS=true HAS_M=true
+m_interrupts: PRIV_M_INTERRUPTS=true ISA_M=true ISA_ZMMUL=true
 # Com zicntr, com M.
-m_zicntr: HAS_ZICNTR=true HAS_M=true
+m_zicntr: ISA_ZICNTR=true ISA_M=true ISA_ZMMUL=true
 # Com zicntr, com zihpm, com M.
-m_zicntr_zihpm: HAS_ZICNTR=true HAS_ZIHPM=true HAS_M=true
+m_zicntr_zihpm: ISA_ZICNTR=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com access_faults.
-access_faults: HAS_ACCESS_FAULTS=true
+access_faults: PRIV_ACCESS_FAULTS=true
 # Sem zicclsm.
-no_zicclsm: HAS_ZICCLSM=false
+no_zicclsm: ISA_ZICCLSM=false
 # Com zifencei.
-zifencei: HAS_ZIFENCEI=true
+zifencei: ISA_ZIFENCEI=true
 # Com dcache, com zifencei, com a RAM no barramento.
-dcache_zifencei: HAS_DCACHE=true RAM_ON_BUS=true HAS_ZIFENCEI=true
+dcache_zifencei: MEM_L1D=true RAM_ON_BUS=true ISA_ZIFENCEI=true
 # Com zicntr, com zicsr, com zihpm.
-zicntr_zicsr_zihpm: HAS_ZICNTR=true HAS_ZICSR=true HAS_ZIHPM=true
+zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true
 # Com a base E.
-e: IS_E=true
+e: RVE=true
 # Com zicntr, com zicsr, com zihpm, com falhas de acesso.
-zicntr_zicsr_zihpm_access_faults: HAS_ZICNTR=true HAS_ZICSR=true HAS_ZIHPM=true HAS_ACCESS_FAULTS=true
+zicntr_zicsr_zihpm_access_faults: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true PRIV_ACCESS_FAULTS=true
 # Com zicsr, com zmmul.
-zicsr_zmmul: HAS_ZICSR=true HAS_ZMMUL=true
+zicsr_zmmul: ISA_ZICSR=true ISA_ZMMUL=true
 # Com zicsr, com zimop.
-zicsr_zimop: HAS_ZICSR=true HAS_ZIMOP=true
+zicsr_zimop: ISA_ZICSR=true ISA_ZIMOP=true
 # Com zicsr, com zihintntl, com zihintpause.
-zicsr_zihintntl_zihintpause: HAS_ZICSR=true HAS_ZIHINTNTL=true HAS_ZIHINTPAUSE=true
+zicsr_zihintntl_zihintpause: ISA_ZICSR=true ISA_ZIHINTNTL=true ISA_ZIHINTPAUSE=true
 # Com zicsr.
-zicsr: HAS_ZICSR=true
+zicsr: ISA_ZICSR=true
 # Com zicsr, sem zicclsm.
-zicsr_no_zicclsm: HAS_ZICSR=true HAS_ZICCLSM=false
+zicsr_no_zicclsm: ISA_ZICSR=true ISA_ZICCLSM=false
 # Com zicsr, com zifencei.
-zicsr_zifencei: HAS_ZICSR=true HAS_ZIFENCEI=true
+zicsr_zifencei: ISA_ZICSR=true ISA_ZIFENCEI=true
 # Com zicond.
-zicond: HAS_ZICOND=true
+zicond: ISA_ZICOND=true
 # Com zicsr, com M.
-m_zicsr: HAS_ZICSR=true HAS_M=true
+m_zicsr: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
 # Com a base E, com zicsr, com M.
-m_e_zicsr: IS_E=true HAS_ZICSR=true HAS_M=true
+m_e_zicsr: RVE=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com M.
-m_zihpm: HAS_ZIHPM=true HAS_M=true
+m_zihpm: ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com sscofpmf, com zihpm, com M.
-m_interrupts_sscofpmf_zihpm: HAS_INTERRUPTS=true HAS_SSCOFPMF=true HAS_ZIHPM=true HAS_M=true
+m_interrupts_sscofpmf_zihpm: PRIV_M_INTERRUPTS=true ISA_SSCOFPMF=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zihpm, com M.
-m_interrupts_zihpm: HAS_INTERRUPTS=true HAS_ZIHPM=true HAS_M=true
+m_interrupts_zihpm: PRIV_M_INTERRUPTS=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zicsr, com M.
-m_interrupts_zicsr: HAS_INTERRUPTS=true HAS_ZICSR=true HAS_M=true
+m_interrupts_zicsr: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zicsr, com zifencei, com M.
-m_interrupts_zicsr_zifencei: HAS_INTERRUPTS=true HAS_ZICSR=true HAS_ZIFENCEI=true HAS_M=true
+m_interrupts_zicsr_zifencei: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zicsr, com zifencei, com M.
-m_zicsr_zifencei: HAS_ZICSR=true HAS_ZIFENCEI=true HAS_M=true
+m_zicsr_zifencei: ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com zicsr, com zicntr, com M.
-m_zicntr_zicsr_zihpm: HAS_ZICNTR=true HAS_ZICSR=true HAS_ZIHPM=true HAS_M=true
+m_zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 
 # RV64 com endereço físico de 40 bits: o Core ainda não executa RV64, mas todas as fontes analisam com esta variante (make check-rv64).
-rv64: IS_64=true ADDR_BITS=40
+rv64: RV64=true ADDR_BITS=40

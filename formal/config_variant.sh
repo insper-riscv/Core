@@ -8,7 +8,7 @@
 #
 # Uso, na raiz do repositório:
 #   bash formal/config_variant.sh <nome> <arquivo>
-#   bash formal/config_variant.sh --set "HAS_ZICSR=true HAS_M=false" <arquivo>
+#   bash formal/config_variant.sh --set "ISA_ZICSR=true ISA_M=false" <arquivo>
 #
 # Saídas: o arquivo de saída; mensagens de erro em stderr, com código 1.
 set -euo pipefail
