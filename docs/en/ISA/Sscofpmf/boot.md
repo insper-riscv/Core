@@ -6,7 +6,7 @@ The `src/Sscofpmf/boot.inc` fragment clears the overflow state of the event coun
 
 | Item | Value |
 | :--- | :--- |
-| Macro | `RV32_HAS_SSCOFPMF`, which the Core accepts only with `HAS_ZIHPM` and `HAS_INTERRUPTS` |
+| Macro | `RV_ISA_SSCOFPMF`, which the Core accepts only with `ISA_ZIHPM` and `PRIV_M_INTERRUPTS` |
 | Source | Volume II of the RISC-V manual (privileged ISA, version 20260120), chapter 14 and sections 3.1.9 and 3.1.10 |
 | Temporary register | `t0` |
 

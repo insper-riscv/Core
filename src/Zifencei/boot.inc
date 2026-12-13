@@ -5,11 +5,11 @@
  * o carregador gravaram. É a última instrução de inicialização da BOOT.
  *
  * Incluído por boot_core.S depois de todos os outros fragmentos, sempre, sem #if
- * de quem inclui. Sem RV32_HAS_ZIFENCEI não gera nenhuma instrução (num núcleo
+ * de quem inclui. Sem RV_ISA_ZIFENCEI não gera nenhuma instrução (num núcleo
  * sem a extensão o fence.i é instrução ilegal). Não usa registrador, não define
  * rótulo, dado nem pilha.
  * ============================================================================= */
 
-#if RV32_HAS_ZIFENCEI
+#if RV_ISA_ZIFENCEI
     fence.i
 #endif

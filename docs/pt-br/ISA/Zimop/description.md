@@ -14,9 +14,9 @@ Este documento descreve como o Core executa as 40 instruções da `Zimop`. O que
 
 | Constante | Padrão | Efeito |
 | :--- | :--- | :--- |
-| `HAS_ZIMOP` | `false` | Instancia o decodificador no estágio ID e passa a executar `mop.r.n` e `mop.rr.n` |
+| `ISA_ZIMOP` | `false` | Instancia o decodificador no estágio ID e passa a executar `mop.r.n` e `mop.rr.n` |
 
-Com `HAS_ZIMOP = false`, o decodificador não existe na elaboração e as 40 codificações seguem o caminho de qualquer instrução `SYSTEM` não suportada. Com `HAS_ZICSR = true`, isso gera exceção de instrução ilegal (causa 2), e sem `HAS_ZICSR` o sinal de exceção do núcleo sobe. O restante do núcleo não muda com a extensão ligada ou desligada.
+Com `ISA_ZIMOP = false`, o decodificador não existe na elaboração e as 40 codificações seguem o caminho de qualquer instrução `SYSTEM` não suportada. Com `ISA_ZICSR = true`, isso gera exceção de instrução ilegal (causa 2), e sem `ISA_ZICSR` o sinal de exceção do núcleo sobe. O restante do núcleo não muda com a extensão ligada ou desligada.
 
 ## 3. Decodificação no Estágio ID
 
@@ -46,7 +46,7 @@ O zero percorre o mesmo caminho do resultado de uma instrução aritmética. Ele
 | :--- | :--- |
 | RV32E | O bit 4 de `rd` em um torna a instrução ilegal, como em qualquer instrução que escreve `rd` |
 | Zicsr | Nenhum CSR é lido nem escrito, e nenhuma exceção é gerada |
-| Hazard de load | A MOP é tratada como leitora de `rs1`, então um `load` imediatamente anterior ao mesmo registrador causa um ciclo de parada |
+| Hazard de load | A MOP é tratada como leitora de `rs1`, então um `load` imediatamente anterior ao mesmo registrador causa a parada de dependência de load, de dois ciclos |
 
 ## 6. Verificação
 

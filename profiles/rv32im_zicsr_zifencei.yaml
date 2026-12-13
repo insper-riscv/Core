@@ -5,7 +5,7 @@
 profile: rv32im_zicsr_zifencei
 extensions: [I, M, Zicsr, Zifencei]
 top: core
-config: {HAS_M: true, HAS_ZICSR: true, HAS_ZIFENCEI: true, HAS_ZICCLSM: false}
+config: {ISA_M: true, ISA_ZMMUL: true, ISA_ZICSR: true, ISA_ZIFENCEI: true, ISA_ZICCLSM: false}
 generics: {}
 sources:
   - src/common/src/utils_pkg.vhd

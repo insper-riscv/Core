@@ -16,7 +16,7 @@ use work.pipeline_types.all;
 package csr_value_consts is
 
     -- Campo MXL do misa, nos dois bits mais altos da palavra: 1 para XLEN 32 e 2 para XLEN 64.
-    constant MISA_MXL : word_st := std_logic_vector(shift_left(to_unsigned(pick(IS_64, 2, 1), XLEN), XLEN - 2));
+    constant MISA_MXL : word_st := std_logic_vector(shift_left(to_unsigned(pick(RV64, 2, 1), XLEN), XLEN - 2));
 
     -- Valor do registrador misa com o MXL de XLEN e a extensão I; a extensão M soma o bit 12.
     constant MISA_BASE     : word_st := MISA_MXL or std_logic_vector(to_unsigned(256, XLEN));

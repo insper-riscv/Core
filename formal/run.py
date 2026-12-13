@@ -309,17 +309,15 @@ def is_excused(numbered: str, notes: bool, combinational: bool) -> bool:
 def split_generics(generics: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
     """Separa as constantes do config_pkg dos genéricos que sobram.
 
-    As constantes (-ghas_* e -gbase_e, os nomes que o core tinha como
-    genéricos) viram a lista ``CONSTANTE=valor`` do config_variant.sh; o
-    resto vai ao GHDL.
+    As constantes (-gisa_*, -gpriv_*, -gmem_* e -grve, na forma de
+    genérico) viram a lista ``CONSTANTE=valor`` do config_variant.sh;
+    o resto vai ao GHDL.
     """
     sets = ""
     flags: list[str] = []
     for flag in generics:
         key, _, value = flag.removeprefix("-g").partition("=")
-        if key.lower() in ("has_e", "base_e"):
-            sets += f" IS_E={value}"
-        elif key.lower().startswith("has_"):
+        if key.lower().startswith(("rve", "isa_", "priv_", "mem_")):
             sets += f" {key.upper()}={value}"
         else:
             flags.append(flag)
@@ -779,7 +777,7 @@ def trap_unit_proofs(formal: Formal) -> None:
         ),
     )
     formal.netlist(
-        Unit(trap, "trap_unit", "trap_off", ("-gHAS_ZICCLSM=false",))
+        Unit(trap, "trap_unit", "trap_off", ("-gISA_ZICCLSM=false",))
     )
     formal.check(
         "no Zicclsm: every misaligned access traps (induction)",
@@ -840,7 +838,7 @@ def trap_access_fault_proofs(formal: Formal, trap: Path) -> None:
     print("trap_unit with access faults")
     props = FORMAL / "trap_af_props.sv"
     formal.prove_unit(
-        Unit(trap, "trap_unit", "trap_af", ("-ghas_access_faults=true",)),
+        Unit(trap, "trap_unit", "trap_af", ("-gpriv_access_faults=true",)),
         (
             "fetch fault is cause 1 with the PC and beats everything, a load"
             " or store the map refuses is cause 5 or 7 with the address,"
@@ -865,7 +863,7 @@ def stage_mem_proofs(formal: Formal) -> None:
     mem = SRC / "core/stage_mem.vhd"
     props = FORMAL / "ext_error_props.sv"
     trap = (SRC / "Zicsr/trap_unit.vhd",)
-    gens = ("-ghas_access_faults=true", "-gflags_registered=true")
+    gens = ("-gpriv_access_faults=true", "-gflags_registered=true")
     formal.prove_unit(
         Unit(mem, "stage_mem", "mem_err", gens, extra=trap),
         (
@@ -892,7 +890,7 @@ def stage_mem_proofs(formal: Formal) -> None:
     )
     formal.netlist(off)
     formal.check(
-        "without has_access_faults the error is ignored and cause 5 never"
+        "without priv_access_faults the error is ignored and cause 5 never"
         " occurs (induction)",
         "PASS",
         Proof(
@@ -1000,7 +998,7 @@ def counter_proofs(formal: Formal) -> None:
     csr = SRC / "Zicsr/csr_file.vhd"
     print("csr_file with Zicntr")
     cntr = FORMAL / "csr_cntr_props.sv"
-    gens = ("-ghas_zicntr=true", "-gtick_cycles=3")
+    gens = ("-gisa_zicntr=true", "-gtick_cycles=3")
     # O estado dos contadores é interno à unidade que o counter64 já
     # prova, então esta prova é limitada a partir do reset: confere a
     # fiação (endereços, metades, caminho de escrita, legalidade).
@@ -1033,7 +1031,7 @@ def hpm_proofs(formal: Formal, csr: Path) -> None:
     """
     print("csr_file with Zihpm")
     props = FORMAL / "csr_hpm_props.sv"
-    base = "-ghas_zihpm=true"
+    base = "-gisa_zihpm=true"
     formal.netlist(
         Unit(
             csr,
@@ -1083,7 +1081,7 @@ def hpm_proofs(formal: Formal, csr: Path) -> None:
 
 def hpm_width_proofs(formal: Formal, csr: Path, props: Path) -> None:
     """Provas do Zihpm com larguras que truncam ou zeram a contagem."""
-    base = "-ghas_zihpm=true"
+    base = "-gisa_zihpm=true"
     formal.netlist(
         Unit(
             csr,
@@ -1093,7 +1091,7 @@ def hpm_width_proofs(formal: Formal, csr: Path, props: Path) -> None:
                 base,
                 "-ghpm_counters=2",
                 "-ghpm_width=40",
-                "-ghas_zicntr=true",
+                "-gisa_zicntr=true",
                 "-gtick_cycles=3",
             ),
         )
@@ -1156,7 +1154,7 @@ def csr_irq_proofs(formal: Formal) -> None:
     print("csr_file with interrupts")
     props = FORMAL / "csr_irq_props.sv"
     formal.prove_unit(
-        Unit(csr, "csr_file", "csri", ("-ghas_interrupts=true",)),
+        Unit(csr, "csr_file", "csri", ("-gpriv_m_interrupts=true",)),
         (
             "mip reads the three lines, mie keeps bits 3, 7 and 11, a write to"
             " mip changes nothing, pending is lines and mask, take needs MIE,"
@@ -1187,7 +1185,9 @@ def csr_irq_proofs(formal: Formal) -> None:
             ),
         ),
     )
-    formal.netlist(Unit(csr, "csr_file", "csrio", ("-ghas_interrupts=false",)))
+    formal.netlist(
+        Unit(csr, "csr_file", "csrio", ("-gpriv_m_interrupts=false",))
+    )
     formal.check(
         "without the generic the lines are ignored: mip and mie read zero,"
         " writes change nothing, pending is 0 (induction)",
@@ -1203,7 +1203,7 @@ def csr_time_ofp_proofs(formal: Formal) -> None:
     csr = SRC / "Zicsr/csr_file.vhd"
     print("csr_file with time_external")
     props = FORMAL / "csr_time_props.sv"
-    gens = ("-ghas_zicntr=true", "-gtime_external=true")
+    gens = ("-gisa_zicntr=true", "-gtime_external=true")
     formal.prove_unit(
         Unit(csr, "csr_file", "csrt", gens),
         (
@@ -1227,11 +1227,11 @@ def csr_time_ofp_proofs(formal: Formal) -> None:
             "csr_file",
             "csrof",
             (
-                "-ghas_zihpm=true",
+                "-gisa_zihpm=true",
                 "-ghpm_counters=2",
                 "-ghpm_width=3",
-                "-ghas_interrupts=true",
-                "-ghas_sscofpmf=true",
+                "-gpriv_m_interrupts=true",
+                "-gisa_sscofpmf=true",
             ),
         ),
         (
@@ -1270,7 +1270,7 @@ def stage_ex_proofs(formal: Formal) -> None:
     """Provas do stage_ex com interrupções, sobre a árvore de fontes."""
     print("stage_ex with interrupts")
     props = FORMAL / "stage_ex_irq_props.sv"
-    gens = ("-ghas_zicsr=true", "-ghas_interrupts=true")
+    gens = ("-gisa_zicsr=true", "-gpriv_m_interrupts=true")
     formal.netlist_tree("stage_irq", gens)
     formal.check_all(
         (
@@ -1377,7 +1377,7 @@ def core_alu_proofs(formal: Formal) -> None:
     """Provas do o_trap_take do core inteiro e da ALU."""
     print("core: o_trap_take")
     props = FORMAL / "core_trap_take_props.sv"
-    formal.core_netlist("core_take", ("-ghas_zicsr=true",), None)
+    formal.core_netlist("core_take", ("-gisa_zicsr=true",), None)
     formal.check_all(
         (
             "Zicsr: o_trap stays low, a take retires nothing and never repeats"

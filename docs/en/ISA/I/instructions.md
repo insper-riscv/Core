@@ -14,7 +14,7 @@ Manual section 1.1.1.
 | `x1` to `x31` | 32 bits | General-purpose registers |
 | `pc` | 32 bits | Address of the executing instruction; it is the only other unprivileged register |
 
-The manual defines no stack pointer or link register; the convention uses `x1` as the return address, `x5` as an alternate link register, and `x2` as the stack pointer. The RV32E variant reduces the file to 16 registers (manual Chapter 2) and is covered in [RV32E.md](../E/description.md).
+The manual defines no stack pointer or link register; the convention uses `x1` as the return address, `x5` as an alternate link register, and `x2` as the stack pointer. The RV32E variant reduces the file to 16 registers (manual Chapter 2) and is covered in [E/description.md](../E/description.md).
 
 In the Core, `x0` has no flip-flop. The register file stores only `x1` to `x31`, and the read port returns the constant zero for address 0. A write to `x0` is discarded, and data forwarding ignores any instruction whose destination is `x0`.
 
@@ -111,7 +111,7 @@ Manual section 1.1.6.
 
 The Core uses little-endian order. In the 32-bit word, the byte at address $4k + i$ occupies bits $[8i + 7 : 8i]$, and the store manager and the load extender use the two low bits of the effective address to select the byte lane. A load with destination `x0` accesses memory and goes through the same alignment check; it only skips writing the result.
 
-Misaligned accesses within main memory run in hardware when the `HAS_ZICCLSM` constant is enabled (default); all others raise the misaligned load or store exception (causes 4 and 6). The cases are in [Zicclsm/description.md](../Zicclsm/description.md).
+Misaligned accesses within main memory run in hardware when the `ISA_ZICCLSM` constant is enabled (default); all others raise the misaligned load or store exception (causes 4 and 6). The cases are in [Zicclsm/description.md](../Zicclsm/description.md).
 
 ## 5. `FENCE`, `ECALL`, and `EBREAK`
 
@@ -124,7 +124,7 @@ Manual section 1.1.7. The instruction orders device I/O and memory operations, a
 | Decoding | Legal when `opcode` is `0001111` and `funct3` is `000`, without examining `fm`, predecessor, successor, `rs1`, or `rd` |
 | Effect | None; the decoder delivers the signals of a `NOP` (no register write and no memory access) |
 | `FENCE.TSO` and reserved values | Execute as the plain `FENCE`, because the decoder examines only `opcode` and `funct3` |
-| `FENCE.I` | Belongs to the Zifencei extension and is illegal when the `HAS_ZIFENCEI` constant is disabled ([Zifencei/description.md](../Zifencei/description.md)) |
+| `FENCE.I` | Belongs to the Zifencei extension and is illegal when the `ISA_ZIFENCEI` constant is disabled ([Zifencei/description.md](../Zifencei/description.md)) |
 
 ### 5.2. `ECALL` and `EBREAK`
 
@@ -136,7 +136,7 @@ Manual section 1.1.8. Both are I-format SYSTEM instructions. `ECALL` requests a 
 | With the Zicsr extension | Exception with cause 11 (machine-mode environment call), `mtval` equal to 0, and `pc` redirected to `mtvec` | Exception with cause 3 (breakpoint), `mtval` equal to 0, and `pc` redirected to `mtvec` |
 | Without the Zicsr extension | The Core `o_trap` output flags the event, with the cause and the instruction `pc`; execution continues without redirection | Same as `ECALL`, with cause 3 |
 
-Any other SYSTEM instruction that is not a CSR access, `MRET`, or `WFI`, including `ECALL` or `EBREAK` with `rd` or `rs1` different from `x0`, is illegal and raises cause 2. The trap details are in [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 3.2.
+Any other SYSTEM instruction that is not a CSR access, `MRET`, `WFI` or, with `ISA_ZIMOP`, a MOP, including `ECALL` or `EBREAK` with `rd` or `rs1` different from `x0`, is illegal and raises cause 2. The trap details are in [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 3.2.
 
 ## 6. `NOP` and HINT Instructions
 

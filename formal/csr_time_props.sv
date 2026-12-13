@@ -1,4 +1,4 @@
-// Properties of the CSR time with time_external (has_zicntr and time_external on), checked on the Verilog netlist
+// Properties of the CSR time with time_external (isa_zicntr and time_external on), checked on the Verilog netlist
 // GHDL synthesizes from the VHDL. The platform delivers mtime in a 64-bit port. Whatever the CSR instructions do:
 //  1. a read of time (0xC01) gives the low half of mtime and a read of timeh (0xC81) the high half, in the same cycle;
 //  2. a write to time or timeh is illegal, a read is not, and mcycle (0xB00) is not affected by mtime.

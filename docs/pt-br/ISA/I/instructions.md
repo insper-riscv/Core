@@ -14,7 +14,7 @@ Seção 1.1.1 do manual.
 | `x1` a `x31` | 32 bits | Registradores de uso geral |
 | `pc` | 32 bits | Endereço da instrução em execução; é o único outro registrador não privilegiado |
 
-O manual não define ponteiro de pilha nem registrador de retorno; a convenção usa `x1` como endereço de retorno, `x5` como registrador de ligação alternativo e `x2` como ponteiro de pilha. A variante RV32E reduz o banco a 16 registradores (Capítulo 2 do manual) e é tratada em [RV32E.md](../E/description.md).
+O manual não define ponteiro de pilha nem registrador de retorno; a convenção usa `x1` como endereço de retorno, `x5` como registrador de ligação alternativo e `x2` como ponteiro de pilha. A variante RV32E reduz o banco a 16 registradores (Capítulo 2 do manual) e é tratada em [E/description.md](../E/description.md).
 
 No Core, `x0` não ocupa flip-flop. O banco armazena apenas `x1` a `x31`, e a porta de leitura do endereço 0 devolve a constante zero. Uma escrita com destino `x0` é descartada, e o adiantamento de dados ignora qualquer instrução cujo destino seja `x0`.
 
@@ -111,7 +111,7 @@ Seção 1.1.6 do manual.
 
 O Core usa a ordem little-endian. Na palavra de 32 bits, o byte de endereço $4k + i$ ocupa os bits $[8i + 7 : 8i]$, e o gerenciador de stores e o extensor de leitura usam os dois bits baixos do endereço efetivo para escolher a faixa de bytes. Um load com destino `x0` acessa a memória e passa pela mesma verificação de alinhamento, apenas não grava o resultado.
 
-Acessos desalinhados que ficam na memória principal são executados em hardware quando a constante `HAS_ZICCLSM` está ativo (padrão); os demais geram a exceção de load ou store desalinhado (causas 4 e 6). Os casos estão em [Zicclsm/description.md](../Zicclsm/description.md).
+Acessos desalinhados que ficam na memória principal são executados em hardware quando a constante `ISA_ZICCLSM` está ativo (padrão); os demais geram a exceção de load ou store desalinhado (causas 4 e 6). Os casos estão em [Zicclsm/description.md](../Zicclsm/description.md).
 
 ## 5. `FENCE`, `ECALL` e `EBREAK`
 
@@ -124,7 +124,7 @@ Seção 1.1.7 do manual. A instrução ordena operações de entrada e saída e 
 | Decodificação | Legal quando `opcode` é `0001111` e `funct3` é `000`, sem examinar `fm`, predecessor, sucessor, `rs1` nem `rd` |
 | Efeito | Nenhum; o decodificador entrega os sinais de um `NOP` (sem escrita em registrador nem acesso à memória) |
 | `FENCE.TSO` e valores reservados | Executam como o `FENCE` comum, porque o decodificador examina apenas `opcode` e `funct3` |
-| `FENCE.I` | Pertence à extensão Zifencei e é ilegal quando a constante `HAS_ZIFENCEI` está desativado ([Zifencei/description.md](../Zifencei/description.md)) |
+| `FENCE.I` | Pertence à extensão Zifencei e é ilegal quando a constante `ISA_ZIFENCEI` está desativado ([Zifencei/description.md](../Zifencei/description.md)) |
 
 ### 5.2. `ECALL` e `EBREAK`
 
@@ -136,7 +136,7 @@ Seção 1.1.8 do manual. Ambas são instruções SYSTEM do formato I. `ECALL` so
 | Com a extensão Zicsr | Exceção de causa 11 (chamada de ambiente do modo M), com `mtval` igual a 0 e redirecionamento do `pc` para `mtvec` | Exceção de causa 3 (breakpoint), com `mtval` igual a 0 e redirecionamento do `pc` para `mtvec` |
 | Sem a extensão Zicsr | A saída `o_trap` do Core sinaliza a ocorrência, com a causa e o `pc` da instrução; o fluxo segue sem redirecionamento | Igual ao `ECALL`, com causa 3 |
 
-Qualquer outra instrução SYSTEM que não seja de acesso a CSR, `MRET` ou `WFI`, incluindo `ECALL` ou `EBREAK` com `rd` ou `rs1` diferentes de `x0`, é ilegal e gera a causa 2. Os detalhes do trap estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 3.2.
+Qualquer outra instrução SYSTEM que não seja de acesso a CSR, `MRET`, `WFI` ou, com `ISA_ZIMOP`, uma MOP, incluindo `ECALL` ou `EBREAK` com `rd` ou `rs1` diferentes de `x0`, é ilegal e gera a causa 2. Os detalhes do trap estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 3.2.
 
 ## 6. `NOP` e Instruções HINT
 

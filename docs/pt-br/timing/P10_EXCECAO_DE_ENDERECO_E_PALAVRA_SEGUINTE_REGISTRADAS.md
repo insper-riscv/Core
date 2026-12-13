@@ -17,7 +17,7 @@ Com $m$ a memória principal, $l$ a última palavra da região, $x$ o acesso que
 
 $$ e = m\,l\,x + \bar{m}\,u + \bar{w}\,s_f $$
 
-com Zicclsm, onde $s_f$ é o store com `HAS_ACCESS_FAULTS`. Sem Zicclsm, $x$ é substituído por $u$ e o termo da última palavra deixa de existir. Os três bits registrados são $x$, $u$ e $s_f$, e todos valem zero sem `HAS_ZICSR`.
+com Zicclsm, onde $s_f$ é o store com `PRIV_ACCESS_FAULTS`. Sem Zicclsm, $x$ é substituído por $u$ e o termo da última palavra deixa de existir. Os três bits registrados são $x$, $u$ e $s_f$, e todos valem zero sem `ISA_ZICSR`.
 
 | Região do endereço | Acesso que é exceção |
 | :--- | :--- |

@@ -4,12 +4,12 @@ This document defines the record that the core exposes for each retired instruct
 
 ## 1. Port and Generic
 
-The core (`core`) has the generic `has_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
+The core (`core`) has the generic `dbg_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
 
 | Item | Rule |
 | :--- | :--- |
-| `has_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the core is the same as before and the port has no logic or register |
-| `has_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
+| `dbg_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the port generates no logic or register |
+| `dbg_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
 | Retirement | `valid` at `'1'` in the first cycle of the instruction in WB, once per instruction and in program order, a few cycles after its `o_retire` pulse. `o_retire` pulses in EX and therefore also counts the instruction that later raises an exception in MEM, which comes out with `trap` |
 | Exception | The instruction that raises a synchronous exception comes out with `trap` at `'1'` and `valid` at `'0'`, and only `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` and `ixl` hold. The interrupted instruction does not appear in the record, because it is executed again |
 | `order` counter | It does not exist in the hardware: the testbench numbers the lines of the file of section 3 |
@@ -54,7 +54,7 @@ In both cases the converter of the comparator derives the size and the value of 
 
 | Event | What the record shows |
 | :--- | :--- |
-| Exception | One record with `trap`, with the vector in `pc_wdata`, followed by the first record of the handler with `intr` |
+| Exception | One record with `trap`, with the vector in `pc_wdata`, followed by the first record of the handler with `intr`. Without Zicsr there is no handler, and `pc_wdata` holds the address that follows the instruction |
 | Interrupt | No record of the interrupted instruction. The first record of the handler has `intr`, and the `pc_wdata` of the previous record is the return address (`mepc`), different from the `pc_rdata` of the handler |
 
 ## 3. Testbench File
@@ -71,7 +71,7 @@ The cocotb testbench writes the record to a text file, with the writer of `tests
 
 ### 3.1. How to Record
 
-The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `has_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
+The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `dbg_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
 
 ```python
 recorder = TraceRecorder(dut)
@@ -94,7 +94,7 @@ spike --isa=rv32im_zicsr_zicclsm -m0x2000:0x6000,0x8000:0x8000 --pc=0x2000 \
 riscv-tools trace-compare --spike-log spike.log --hw-trace hw.trace --hw-format rvfi
 ```
 
-Spike first runs an initialization stretch of its own from `0x1000`, so the lines of the log before the first one of the entry address are removed before the comparison.
+Spike first runs an initialization stretch of its own from `0x1000`, and the comparator does not drop it; before comparing, remove from the log the lines before the first one of the entry address.
 
 ## 4. Map to Spike (`--log-commits`)
 
@@ -115,16 +115,16 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 
 | Difference | Reason | How the comparator treats it |
 | :--- | :--- | :--- |
-| `time`, `timeh` and `mtime` | Spike advances `mtime` by the time of the simulator, and the core reads the `mtime` of the platform or its own counter, so the value read differs | Ignore the value read (and the `rd_wdata` that depends on it) in `csrr` of `time` and `timeh` |
-| `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | They count cycles and events of the hardware, which Spike does not model | Ignore the value read of the cycle and event counters |
+| `time`, `timeh` and `mtime` | Spike advances `mtime` by the time of the simulator, and the core reads the `mtime` of the platform or its own counter, so the value read differs | Pass `--mask-csr time,timeh`, which ignores the value read and whatever is computed from it (the memory-mapped `mtime` takes `--mask-mmio BASE:SIZE`) |
+| `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | They count cycles and events of the hardware, which Spike does not model | Pass to `--mask-csr` the counters the program reads, by name (`mcycle`, `cycle`) or number |
 | Asynchronous interrupts (`MTIP`, `MSIP`, `MEIP`) | The interrupt arrives in a hardware cycle, and Spike does not take it at the same point of the program | Compare only programs with no asynchronous interrupt, or inject the interrupt in Spike at the same `pc` |
-| Exceptions | Spike writes no line for the instruction that raises the exception (without `-l`) and shows the handler next | Treat `trap = 1` as an instruction with no line in Spike and check `pc_wdata` against the `pc` of the next line |
+| Exceptions | Spike writes no commit line for the instruction that raises the exception and shows the handler next | Drops the record with `trap = 1`, counts the drop and checks the `pc` of the next record |
 | `--mask-interrupts` | The comparator skips the handler of every record with `intr`, which here also marks the exception handler | Use the option only on programs with no exception |
-| Access faults (`HAS_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
+| Access faults (`PRIV_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
 
 ## 6. Data Path to the Record
 
-With `has_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `has_trace` at `false` neither exists.
+With `dbg_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `dbg_trace` at `false` neither exists.
 
 | Data | Source | Stage where it enters |
 | :--- | :--- | :--- |

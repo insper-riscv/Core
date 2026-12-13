@@ -37,7 +37,7 @@ entity core is
         early_addr    : boolean                      := false;
         -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
         -- núcleo é o mesmo de antes.
-        has_trace     : boolean                      := false
+        dbg_trace     : boolean                      := false
     );
     port (
         -- Sinal de clock principal do processador.
@@ -137,7 +137,7 @@ entity core is
         o_trap_take      : out   std_logic;
         -- Pulso de um ciclo: uma instrução foi retirada em EX (válida, com o pipeline andando e sem exceção).
         o_retire         : out   std_logic;
-        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com has_trace em false.
+        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com dbg_trace em false.
         o_trace          : out   trace_t;
         -- Eventos das caches e da FLASH para os contadores do Zihpm: bit 0 falha da cache de instruções (evento 5),
         -- bit 1 falha da cache de dados (6), bit 2 ciclo de espera por FLASH (7); pulsos de um ciclo.
@@ -393,7 +393,7 @@ architecture rtl of core is
     signal trace_trap        : std_logic;
     -- Primeiro ciclo de uma instrução válida em WB, o da retirada no registro de trace.
     signal trace_retired     : std_logic;
-    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com has_trace em false).
+    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com dbg_trace em false).
     signal trace_wb          : trace_wb_t;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
     signal ex_branch_taken   : std_logic;
@@ -604,8 +604,8 @@ begin
     ex_trace_trap <= (trap_take and (not trap_irq)) or trap_sig;
     trace_retired <= memwb_valid and (not wb_repeat);
 
-    -- Registro de trace: só existe com has_trace em true.
-    gen_trace : if has_trace generate
+    -- Registro de trace: só existe com dbg_trace em true.
+    gen_trace : if dbg_trace generate
     begin
 
         inst_trace_pipe : entity work.trace_pipe
@@ -646,7 +646,7 @@ begin
 
     end generate gen_trace;
 
-    gen_no_trace : if not has_trace generate
+    gen_no_trace : if not dbg_trace generate
     begin
 
         trace_wb   <= TRACE_WB_NONE;
@@ -1039,7 +1039,7 @@ begin
 
     inst_stage_mem : entity work.stage_mem
         generic map (
-            check_ea         => HAS_ZICSR,
+            check_ea         => ISA_ZICSR,
             flags_registered => true,
             ea_ok_registered => true
         )

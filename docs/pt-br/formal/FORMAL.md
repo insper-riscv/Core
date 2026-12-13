@@ -13,7 +13,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `stage_ex` com interrupções | `stage_ex_irq_props.sv` | indução, cover, com `mepc`, `mcause`, `MIE`, o PC seguinte e o efeito nulo do acesso a CSR abortado |
 | `alu` | `alu_props.sv` | equivalência combinacional, cover |
 | `trap_unit` com falhas de acesso | `trap_af_props.sv` | indução, cover, com os mutantes da ordem e do `mtval` |
-| `stage_mem` com erro da porta externa | `ext_error_props.sv` | indução, cover, com e sem `HAS_ACCESS_FAULTS`, com os mutantes do erro ignorado, fora da porta externa, da causa e do `mtval` |
+| `stage_mem` com erro da porta externa | `ext_error_props.sv` | indução, cover, com e sem `PRIV_ACCESS_FAULTS`, com os mutantes do erro ignorado, fora da porta externa, da causa e do `mtval` |
 | `csr_file` com `time_external` | `csr_time_props.sv` | BMC, cover |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` com Zicntr | `csr_cntr_props.sv` | BMC, cover |
@@ -21,6 +21,9 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `csr_file` com Sscofpmf | `csr_ofp_props.sv` | BMC, cover, com `OF`, `MINH`, `LCOFIP`, `LCOFIE` e a prioridade do timer sobre o estouro, em um índice simbólico |
 | `zicond_unit` | `zicond_props.sv` | indução, cover |
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
+| `zimop_decode` | `zimop_props.sv` | indução, cover |
+| `zihintntl_decode` | `zihintntl_props.sv` | indução, cover |
+| `zihintpause_decode` | `zihintpause_props.sv` | indução, cover |
 | `core` com Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
 | `trace_retire` | `trace_retire_props.sv` | indução, cover, com os campos zerados, o destino `x0` e o acesso que cruza a palavra |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, com as habilitações do pipeline, a marca `intr` e o pulso de exceção de um ciclo |
@@ -92,7 +95,7 @@ Os testes do agregador rodam com `uv run --script formal/check_aggregate.py`.
 
 ## 6. No CI
 
-O workflow tem um job por engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` e `abc-bmc3`), que roda `make formal FORMAL_ENGINE=<engine>` e sobe o resultado e os logs como artefato. O job `VHDL: Formal` espera todos eles, baixa os artefatos e roda o agregador. Só o job `VHDL: Formal` é check obrigatório do ruleset da branch padrão, então um engine que quebra não bloqueia o merge enquanto outro decide, e um contraexemplo achado por qualquer engine bloqueia. Num push para a `main` que reaproveita o resultado de um PR já aprovado, os engines e o `VHDL: Formal` são pulados juntos, como os demais checks obrigatórios.
+O workflow tem um job por engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` e `abc-bmc3`), que roda `make formal FORMAL_ENGINE=<engine>` e sobe o resultado como artefato, mais os logs quando falha. O job `VHDL: Formal` espera todos eles, baixa os artefatos e roda o agregador. Só o job `VHDL: Formal` é check obrigatório do ruleset da branch padrão, então um engine que quebra não bloqueia o merge enquanto outro decide, e um contraexemplo achado por qualquer engine bloqueia. Num push para a `main` que reaproveita o resultado de um PR já aprovado, os engines e o `VHDL: Formal` são pulados juntos, como os demais checks obrigatórios. Os dois também são pulados quando as entradas da prova (o repositório sem a documentação, os metadados e os outros workflows) já passaram numa execução anterior.
 
 Os três jobs `VHDL: Formal (<engine>)` rodam por padrão nos runners self-hosted com o rótulo `formal`, dentro do contêiner da imagem `ci-vhdl`. A variável de repositório `RUNNERS_FORMAL` escolhe o runner dos jobs de engine: ausente ou qualquer valor diferente de `hosted` usa o self-hosted, e `hosted` usa o `ubuntu-26.04`. Um pull request vindo de fork roda sempre no runner hospedado, seja qual for a variável. O limite de cada job é de 120 minutos.
 
@@ -108,12 +111,12 @@ Os testes da guarda rodam junto com os do agregador, em `uv run --script formal/
 
 ## 8. Provas de interrupção por indução
 
-Uma propriedade que guarda um modelo de um registrador da unidade fora dela não se prova por indução sozinha, porque a indução parte de qualquer estado da unidade e o modelo é livre. A correção é uma invariante que diz que o modelo é o registrador. O `formal/run.py` liga fios de `props` a redes da netlist achatada (`PROBES`, comando `connect` do Yosys), sem alterar o VHDL, e a prova afirma, a cada ciclo sem reset, que o modelo é o registrador.
+Uma propriedade que guarda um modelo de um registrador da unidade fora dela não se prova por indução sozinha, porque a indução parte de qualquer estado da unidade e o modelo é livre. A correção é uma invariante que diz que o modelo é o registrador. O `formal/run.py` liga fios de `props` a redes da netlist achatada (`IRQ_PROBES`, comando `connect` do Yosys), sem alterar o VHDL, e a prova afirma, a cada ciclo sem reset, que o modelo é o registrador.
 
 | Prova | Registradores ligados | Propriedade por indução |
 | :--- | :--- | :--- |
 | `csri_safety` | máscaras de `mie`, `mstatus.MIE` e `MPIE`, BASE e MODE de `mtvec` | `mip` lê as três linhas nas posições 3, 7 e 11, `mie` guarda só esses bits, escrever em `mip` não muda nada, `o_irq_pending` é linhas e máscara, `o_irq_take` exige `mstatus.MIE`, a causa tem prioridade externa, software, timer, e `mtvec` guarda BASE e MODE |
-| `csrio_safety` | os mesmos | sem `HAS_INTERRUPTS` as linhas são ignoradas e `mip` e `mie` leem zero |
+| `csrio_safety` | os mesmos | sem `PRIV_M_INTERRUPTS` as linhas são ignoradas e `mip` e `mie` leem zero |
 
 A tomada em si é provada pelo `stage_ex_irq_props.sv` e pelo `trap_unit_props.sv` (ambos por indução): `mepc` é o endereço da instrução abortada, `mcause` leva a causa e a linha, `MIE` vai a 0 e `MPIE` a 1, o PC seguinte é BASE ou o vetor, e a interrupção vence toda exceção e o `MRET`. A restauração de `MIE` pelo `MRET` é provada por indução em `csr_mstatus`. As provas de contadores (`csr_cntr_props.sv`, `csr_hpm_props.sv`) e a fusão continuam limitadas, e o motivo está nos comentários de cada arquivo.
 

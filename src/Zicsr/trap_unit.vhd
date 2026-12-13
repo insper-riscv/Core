@@ -23,7 +23,7 @@
 --                    | hardware não executa                    |
 --         11         | Chamada de ambiente do modo M (ECALL)   | 0x00000000
 --          1         | Falha de acesso de instrução (busca fora   | i_pc
---                    | de região executável, com HAS_ACCESS_FAULTS)|
+--                    | de região executável, com PRIV_ACCESS_FAULTS)|
 --          5         | Falha de acesso de load (resposta de erro  | i_ea
 --                    | da porta externa, gerada no estágio MEM)   |
 --          7         | Falha de acesso de store (região só de     | i_ea
@@ -78,11 +78,11 @@ entity trap_unit is
         i_ea_main        : in    std_logic := '0';
         -- As duas palavras de um acesso que cruza estão na mesma região da memória principal (com ea_flags_external).
         i_ea_same_region : in    std_logic := '0';
-        -- A busca da instrução em EX veio de região executável do mapa ('0' gera a causa 1 com HAS_ACCESS_FAULTS).
+        -- A busca da instrução em EX veio de região executável do mapa ('0' gera a causa 1 com PRIV_ACCESS_FAULTS).
         i_fetch_ok       : in    std_logic := '1';
         -- PC da instrução em EX (mtval da falha de acesso de instrução).
         i_pc             : in    word_st    := (others => '0');
-        -- O endereço efetivo aceita escrita no mapa do núcleo (um store com '0' gera a causa 7 com HAS_ACCESS_FAULTS).
+        -- O endereço efetivo aceita escrita no mapa do núcleo (um store com '0' gera a causa 7 com PRIV_ACCESS_FAULTS).
         i_ea_wr_ok       : in    std_logic := '1';
         -- Indica que um desvio condicional, JAL ou JALR foi tomado no estágio EX.
         i_cf_taken       : in    std_logic;
@@ -220,7 +220,7 @@ begin
                    '1' when is_main_addr(unsigned(i_ea)) else
                    '0';
 
-    misal_in_word <= '1' when (HAS_ZICCLSM and in_main_mem = '1' and i_ea(1 downto 0) = BYTE_OFFSET_1 and
+    misal_in_word <= '1' when (ISA_ZICCLSM and in_main_mem = '1' and i_ea(1 downto 0) = BYTE_OFFSET_1 and
                                   (i_funct3 = FUNCT3_LH or i_funct3 = FUNCT3_LHU or i_funct3 = FUNCT3_SH)) else
                      '0';
 
@@ -237,7 +237,7 @@ begin
     same_region <= i_ea_same_region when ea_flags_external else (in_main_mem and (not last_word));
 
     misal_exec <= '1' when (misal_in_word = '1' or
-                               (HAS_ZICCLSM and crosses_word = '1' and same_region = '1' and
+                               (ISA_ZICCLSM and crosses_word = '1' and same_region = '1' and
                                    (i_opcode = OPCODE_LOAD or i_opcode = OPCODE_STORE))) else
                   '0';
 
@@ -248,10 +248,10 @@ begin
     -- manual, que mantém a causa 4 ou 6 do acesso desalinhado fora da memória principal); o desalinhamento que ele
     -- executa só passa se o endereço for válido, e a falha é do endereço da primeira palavra. A falha de load e a de
     -- store por resposta de erro da porta externa saem do estágio MEM (stage_mem), depois do acesso.
-    st_fault    <= '1' when (HAS_ACCESS_FAULTS and check_ea and i_opcode = OPCODE_STORE and i_ea_wr_ok = '0' and
+    st_fault    <= '1' when (PRIV_ACCESS_FAULTS and check_ea and i_opcode = OPCODE_STORE and i_ea_wr_ok = '0' and
                                 st_misal = '0') else
                    '0';
-    fetch_fault <= '1' when (HAS_ACCESS_FAULTS and i_fetch_ok = '0') else '0';
+    fetch_fault <= '1' when (PRIV_ACCESS_FAULTS and i_fetch_ok = '0') else '0';
 
     any_illegal <= i_illegal or sys_illegal or (is_csr and i_csr_illegal);
 

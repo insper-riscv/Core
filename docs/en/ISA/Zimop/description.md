@@ -14,9 +14,9 @@ This document describes how the Core executes the 40 `Zimop` instructions. What 
 
 | Constant | Default | Effect |
 | :--- | :--- | :--- |
-| `HAS_ZIMOP` | `false` | Instantiates the decoder in the ID stage and executes `mop.r.n` and `mop.rr.n` |
+| `ISA_ZIMOP` | `false` | Instantiates the decoder in the ID stage and executes `mop.r.n` and `mop.rr.n` |
 
-With `HAS_ZIMOP = false` the decoder is absent from the elaboration and the 40 encodings follow the path of any unsupported `SYSTEM` instruction. With `HAS_ZICSR = true` this raises an illegal-instruction exception (cause 2), and without `HAS_ZICSR` the exception signal of the core goes high. The rest of the core does not change with the extension on or off.
+With `ISA_ZIMOP = false` the decoder is absent from the elaboration and the 40 encodings follow the path of any unsupported `SYSTEM` instruction. With `ISA_ZICSR = true` this raises an illegal-instruction exception (cause 2), and without `ISA_ZICSR` the exception signal of the core goes high. The rest of the core does not change with the extension on or off.
 
 ## 3. Decoding in the ID Stage
 
@@ -46,7 +46,7 @@ The zero follows the same path as the result of an arithmetic instruction. It cr
 | :--- | :--- |
 | RV32E | Bit 4 of `rd` set makes the instruction illegal, as for any instruction that writes `rd` |
 | Zicsr | No CSR is read or written, and no exception is raised |
-| Load hazard | The MOP counts as a reader of `rs1`, so a `load` right before it to the same register causes a one-cycle stall |
+| Load hazard | The MOP counts as a reader of `rs1`, so a `load` right before it to the same register causes the load-dependence stall, of two cycles |
 
 ## 6. Verification
 

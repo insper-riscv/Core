@@ -18,23 +18,23 @@ A matriz é a fonte única dos perfis válidos. O comando `riscv-tools profiles 
 
 | Item | Constante | Observação |
 | :--- | :--- | :--- |
-| RV32I | `IS_E = false` | Base com 32 registradores |
-| RV32E | `IS_E = true` | Base com 16 registradores |
-| Zicclsm | `HAS_ZICCLSM` | Acessos desalinhados tratados no hardware |
-| Zicsr | `HAS_ZICSR` | Banco de CSRs e traps |
-| Zicntr | `HAS_ZICNTR` | Implica Zicsr |
-| Zihpm | `HAS_ZIHPM` | Implica Zicsr; parametrizado por `hpm_counters` e `hpm_width` |
-| Zifencei | `HAS_ZIFENCEI` | Instrução `FENCE.I` |
-| Zimop | `HAS_ZIMOP` | As 40 codificações `mop.r.n` e `mop.rr.n` |
-| Zicond | `HAS_ZICOND` | `czero.eqz` e `czero.nez` |
-| Zmmul | `HAS_ZMMUL` | Multiplicação sem divisão |
-| M | `HAS_M` | Multiplicação e divisão; implica Zmmul |
+| RV32I | `RVE = false` | Base com 32 registradores |
+| RV32E | `RVE = true` | Base com 16 registradores |
+| Zicclsm | `ISA_ZICCLSM` | Acessos desalinhados tratados no hardware |
+| Zicsr | `ISA_ZICSR` | Banco de CSRs e traps |
+| Zicntr | `ISA_ZICNTR` | Implica Zicsr |
+| Zihpm | `ISA_ZIHPM` | Implica Zicsr; parametrizado por `hpm_counters` e `hpm_width` |
+| Zifencei | `ISA_ZIFENCEI` | Instrução `FENCE.I` |
+| Zimop | `ISA_ZIMOP` | As 40 codificações `mop.r.n` e `mop.rr.n` |
+| Zicond | `ISA_ZICOND` | `czero.eqz` e `czero.nez` |
+| Zmmul | `ISA_ZMMUL` | Multiplicação sem divisão |
+| M | `ISA_M` | Multiplicação e divisão; implica Zmmul |
 
 ### 2.2. Regras entre extensões
 
 | Regra | Efeito |
 | :--- | :--- |
-| M e Zmmul são mutuamente exclusivas | O nome do perfil traz só uma das duas |
+| M e Zmmul não aparecem juntas no nome | A M liga a Zmmul, e o nome do perfil traz só a M |
 | Zicsr é exclusiva com Zicntr e com Zihpm | Os contadores são CSRs, então o nome do perfil com um deles não cita Zicsr |
 | Zicntr e Zihpm podem coexistir | O nome traz `zicntr_zihpm` |
 
@@ -46,33 +46,34 @@ O nome começa pela base (`rv32i` ou `rv32e`), com `m` anexado direto quando M e
 
 | Perfil | Extensões | Constantes e generics além dos de extensão |
 | :--- | :--- | :--- |
-| `rv32i` | I | `HAS_M = false` |
-| `rv32i_zmmul` | I, Zmmul | |
-| `rv32im` | I, M | |
-| `rv32im_zicsr` | I, M, Zicsr | |
-| `rv32im_zicsr_zifencei` | I, M, Zicsr, Zifencei | |
+| `rv32i` | I | `ISA_M = false`, `ISA_ZICCLSM = false` |
+| `rv32i_zmmul` | I, Zmmul | `ISA_M = false`, `ISA_ZICCLSM = false` |
+| `rv32im` | I, M | `ISA_ZICCLSM = false` |
+| `rv32im_zicsr` | I, M, Zicsr | `ISA_ZICCLSM = false` |
+| `rv32im_zicsr_irq` | I, M, Zicsr | `ISA_ZICCLSM = false`, `PRIV_M_INTERRUPTS = true` |
+| `rv32im_zicsr_zifencei` | I, M, Zicsr, Zifencei | `ISA_ZICCLSM = false` |
 | `rv32im_zicclsm_zicntr_zifencei` | I, M, Zicclsm, Zicntr, Zifencei | |
 | `rv32im_zicclsm_zicntr_zihpm_zifencei` | I, M, Zicclsm, Zicntr, Zihpm, Zifencei | `hpm_counters => 29`, `hpm_width => 64` |
 | `rv32im_zicclsm_zicntr_zihpm_zifencei_reduced` | as mesmas | `hpm_counters => 4`, `hpm_width => 40` |
-| `rv32im_zimop` | I, M, Zimop | |
-| `rv32im_zicond` | I, M, Zicond | |
+| `rv32im_zimop` | I, M, Zimop | `ISA_ZICCLSM = false` |
+| `rv32im_zicond` | I, M, Zicond | `ISA_ZICCLSM = false` |
 
 Todos os perfis de referência têm `top: core` e analisam as mesmas unidades de extensão que o `core` instancia diretamente. As unidades desligadas pela constante saem da elaboração quando as instruções `generate` são avaliadas, então a lista `sources` não muda com a constante.
 
 ## 4. Componentes de `src/`
 
-A seção `provides` de `paths.yaml` divide `src/` em componentes, um por pasta, mais o componente `constants`, que reúne os pacotes de constantes de todas as pastas porque os decodificadores e as unidades de uma pasta leem as constantes das outras.
+A seção `provides` de `paths.yaml` divide `src/` em componentes, um por pasta com fontes VHDL, mais o componente `constants`, que reúne os pacotes de constantes das pastas porque os decodificadores e as unidades de uma pasta leem as constantes das outras, e o componente `boot`, que reúne os fragmentos de assembly (`boot.inc`).
 
 | Componente | Depende de |
 | :--- | :--- |
-| `constants` | nenhum |
-| `shared`, `I-E`, `M`, `Zicclsm`, `Zicntr`, `Zicond`, `Zifencei`, `Zimop` | `constants` |
+| `constants`, `boot` | nenhum |
+| `shared`, `I-E`, `M`, `Zicclsm`, `Zicntr`, `Zicond`, `Zifencei`, `Zimop`, `Zihintntl`, `Zihintpause`, `trace` | `constants` |
 | `Zihpm` | `constants`, `Zicntr` |
 | `Zicsr` | `constants`, `Zicntr`, `Zihpm` |
-| `core` | todos os anteriores |
+| `core` | todos os anteriores, menos `boot` (`Zicntr` e `Zihpm` entram por `Zicsr`) |
 
 Cada componente declara em `requires` os blocos de `src/common/` (submódulo Common-Components) que usa, no formato `Common-Components/<componente>`, e `riscv-tools sources core` os resolve no manifesto do submódulo. A ordem das fontes dentro de cada componente é a ordem de dependência do GHDL, e o `check-paths` confere que cada arquivo listado existe.
 
 ---
 
-Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../LICENSE).
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../LICENSE).

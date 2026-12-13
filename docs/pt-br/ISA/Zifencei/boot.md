@@ -6,7 +6,7 @@ O fragmento `src/Zifencei/boot.inc` executa `fence.i`, para a busca de instruç�
 
 | Item | Valor |
 | :--- | :--- |
-| Macro | `RV32_HAS_ZIFENCEI` |
+| Macro | `RV_ISA_ZIFENCEI` |
 | Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), capítulo 4 |
 | Registrador temporário | Nenhum |
 
@@ -14,7 +14,7 @@ O fragmento `src/Zifencei/boot.inc` executa `fence.i`, para a busca de instruç�
 
 Nenhum CSR muda. O `fence.i` é a última instrução de inicialização da BOOT, de modo que a busca seguinte, a do salto para a aplicação, já enxerga a memória como a inicialização a deixou.
 
-Num núcleo sem Zifencei o `fence.i` é uma instrução ilegal, por isso o fragmento só gera a instrução com `RV32_HAS_ZIFENCEI`. Quando o núcleo não tem cache de instruções nem janela externa de instrução, o `fence.i` não tem efeito e a plataforma pode dispensar a extensão. O comportamento da instrução no pipeline está em [description.md](description.md).
+Num núcleo sem Zifencei o `fence.i` é uma instrução ilegal, por isso o fragmento só gera a instrução com `RV_ISA_ZIFENCEI`. Quando o núcleo não tem cache de instruções nem janela externa de instrução, o `fence.i` não tem efeito e a plataforma pode dispensar a extensão. O comportamento da instrução no pipeline está em [description.md](description.md).
 
 ## 3. Tamanho
 

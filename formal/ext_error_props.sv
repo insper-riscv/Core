@@ -1,6 +1,6 @@
 // Properties of the access fault by external error of stage_mem, checked on the Verilog netlist GHDL synthesizes
 // (stage_mem with the address check on and the classification registered, the way the core instantiates it), with
-// the default map of the config_pkg and has_access_faults on. The external port answers a transaction with ready and,
+// the default map of the config_pkg and priv_access_faults on. The external port answers a transaction with ready and,
 // when no slave takes the address, with error, and the slave never raises the error without the ready (the contract of
 // the port, which lets the stage decide the fault from the error alone, with no ready in the path). Whatever the
 // access is:
@@ -13,7 +13,7 @@
 //     external port, on an instruction that is not valid, or on a bubble, and cause 5 comes only from the error;
 //  4. an access that ends with ready and no error takes no exception, and the pipeline waits (o_ext_wait) while the
 //     slave does not answer.
-// With -DNO_FAULTS (has_access_faults off) the error is ignored and the stage never raises cause 5.
+// With -DNO_FAULTS (priv_access_faults off) the error is ignored and the stage never raises cause 5.
 module props (input clk);
   (* anyseq *) wire valid, ready, error, flag_flash, flag_sdram, flag_main, flag_same, flag_ok_wr;
   (* anyseq *) wire we_ram, re_ram;

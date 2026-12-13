@@ -13,7 +13,7 @@ RISC-V RV32 processor in VHDL-2008 organized as an in-order 5-stage pipeline (IF
 - [ISA/I/construcao-incremental.md](docs/en/ISA/I/construcao-incremental.md): 32-bit RISC-V instruction formats and incremental datapath progression for the 37 base RV32I instructions.
 - [ISA/I/ULA.md](docs/en/ISA/I/ULA.md): operation code, shared adder-subtractor, branches, shifters, and result selection of the ALU.
 - [ARCHITECTURE.md](docs/en/pipeline/ARCHITECTURE.md): 5-stage pipeline microarchitecture, per-stage responsibilities, forwarding paths, load-use hazard detection, stall, flush, and support for the `M`, `Zicsr`, and `Zifencei` extensions.
-- [TRACE.md](docs/en/pipeline/TRACE.md): retired instruction record in the RVFI format (the `o_trace` port and the `has_trace` generic), the layout of each field, the testbench file, the map to the `--log-commits` of Spike and what does not match it.
+- [TRACE.md](docs/en/pipeline/TRACE.md): retired instruction record in the RVFI format (the `o_trace` port and the `dbg_trace` generic), the layout of each field, the testbench file, the map to the `--log-commits` of Spike and what does not match it.
 - [PIPELINE_ARCHITECTURE_GUIDE.md](docs/en/pipeline/PIPELINE_ARCHITECTURE_GUIDE.md): detailed reference of inter-stage interconnect signals, synchronous barriers (`IF/ID`, `ID/EX`, `EX/MEM`, `MEM/WB`), stall and flush equations, and branch resolution.
 - [ISA/I/DECODER.md](docs/en/ISA/I/DECODER.md): decoding table of the base control unit, with the control signals of the 37 base RV32I instructions and the behavior of any other instruction as a `NOP`.
 - [contracts/01-contrato-de-extensao.md](docs/en/contracts/01-contrato-de-extensao.md): extension directory contract, profile manifests (`profiles/*.yaml`), and single integration point for new extensions in the top-level entity.
@@ -23,7 +23,7 @@ RISC-V RV32 processor in VHDL-2008 organized as an in-order 5-stage pipeline (IF
 - [ISA/Zicclsm/instructions.md](docs/en/ISA/Zicclsm/instructions.md) and [ISA/Zicclsm/description.md](docs/en/ISA/Zicclsm/description.md): what the profiles specification requires of Zicclsm and the hardware execution of misaligned loads and stores, access classification, regions covered in each memory map, and the two-step access that crosses a word.
 - [FORMAL.md](docs/en/formal/FORMAL.md): formal proofs, solver engines, the result file of each engine and the rule of the aggregator that decides the `formal` CI check.
 - [ISA/E/instructions.md](docs/en/ISA/E/instructions.md): what the manual requires of the RV32E base, which only reduces the integer registers to 16.
-- [ISA/E/description.md](docs/en/ISA/E/description.md): the `IS_E` constant that chooses the 32-register file (RV32I) or the 16-register file (RV32E), the illegal instruction with `x16` to `x31`, and the `ilp32e` ABI.
+- [ISA/E/description.md](docs/en/ISA/E/description.md): the `RVE` constant that chooses the 32-register file (RV32I) or the 16-register file (RV32E), the illegal instruction with `x16` to `x31`, and the `ilp32e` ABI.
 - [ISA/Zicsr/instructions.md](docs/en/ISA/Zicsr/instructions.md) and [ISA/Zicsr/description.md](docs/en/ISA/Zicsr/description.md): the Zicsr extension, with the instructions, encoding and read/write rules required by the manual, and the Core implementation (CSR file, synchronous exceptions, `MRET`, redirection and behavior without Zicsr).
 - [ISA/Zicsr/boot.md](docs/en/ISA/Zicsr/boot.md): the Zicsr boot fragment, which leaves the machine state with no interrupt enabled or pending and with a safe trap handler.
 - [ISA/Zicntr/instructions.md](docs/en/ISA/Zicntr/instructions.md) and [ISA/Zicntr/description.md](docs/en/ISA/Zicntr/description.md): the base counters `cycle`, `time` and `instret` (Zicntr), with what the manual requires, the 64-bit counter block, instruction retirement, the tick divider and `mcountinhibit`.
@@ -52,7 +52,7 @@ RISC-V RV32 processor in VHDL-2008 organized as an in-order 5-stage pipeline (IF
 - [ISA/M/instructions.md](docs/en/ISA/M/instructions.md): instructions of the `M` extension according to the RISC-V manual (chapter 11), with encoding, division, division by zero and overflow.
 - [ISA/M/description.md](docs/en/ISA/M/description.md): how the Core executes `M`, with the decoder, the non-restoring divider, the pipeline stall, pair fusion and formal verification.
 - [ISA/Zmmul/instructions.md](docs/en/ISA/Zmmul/instructions.md): instructions of the `Zmmul` extension (multiplication only, section 11.1.3 of the manual), with encoding and semantics.
-- [ISA/Zmmul/description.md](docs/en/ISA/Zmmul/description.md): how the Core executes `Zmmul`, with the configuration, decoding without division and the Booth multiplier.
+- [ISA/Zmmul/description.md](docs/en/ISA/Zmmul/description.md): how the Core executes `Zmmul`, with the configuration, decoding without division and the multiplier (DSP blocks by default, radix-2 Booth as the alternative).
 - [ISA/Zicond/instructions.md](docs/en/ISA/Zicond/instructions.md) and [ISA/Zicond/description.md](docs/en/ISA/Zicond/description.md): `Zicond` extension (`czero.eqz` and `czero.nez`, chapter 10 of the manual), encoding, semantics and the execution in the Core.
 - [ISA/Zifencei/instructions.md](docs/en/ISA/Zifencei/instructions.md) and [ISA/Zifencei/description.md](docs/en/ISA/Zifencei/description.md): the Zifencei extension (`FENCE.I`), manual requirements, regions that go through the instruction cache, execution with and without a write-back data cache, effect on the pipeline and the caches, and cost. The boot fragment is in [ISA/Zifencei/boot.md](docs/en/ISA/Zifencei/boot.md).
 - [ISA/Zimop/instructions.md](docs/en/ISA/Zimop/instructions.md) and [ISA/Zimop/description.md](docs/en/ISA/Zimop/description.md): the Zimop extension (`mop.r.n` and `mop.rr.n`), manual requirements, encoding of the 40 instructions, decoding in the ID stage and verification.
@@ -67,10 +67,10 @@ RISC-V RV32 processor in VHDL-2008 organized as an in-order 5-stage pipeline (IF
 
 | Path | Contents |
 | :--- | :--- |
-| `src/common/` | Submodule [Common-Components](https://github.com/insper-riscv/Common-Components): the generic blocks (adder, flip-flop, registers, multiplexers and one-hot decoder) the Core imports |
+| `src/common/` | Submodule [Common-Components](https://github.com/insper-riscv/Common-Components): the `config_pkg` and `utils_pkg` packages and the generic blocks (adder, flip-flop, registers, 64-bit counter, multiplexers and one-hot decoder) the Core imports |
 | `src/shared/` | Core parts used by every profile: type and constant packages, inter-stage barrier registers, base control unit, register file, forwarding and hazard units and PC generator |
 | `src/I-E/` | Blocks shared by the RV32I and RV32E bases (the RV32E only cuts the register file to 16), comprising the ALU, immediate extender, memory read extender, and store alignment manager |
-| `src/M/` | Integer multiplication and division extension RV32M, containing a dedicated decoder, sequential radix-2 Booth multiplier, 34-bit non-restoring divider, and integration unit |
+| `src/M/` | Integer multiplication and division extension RV32M, containing a dedicated decoder, a multiplier in DSP blocks (default) or sequential radix-2 Booth, 34-bit non-restoring divider, pair fusion record, and integration unit |
 | `src/Zicsr/` | Machine-mode Control and Status Registers (CSRs) extension and synchronous exception and trap-return (`MRET`) detection unit |
 | `src/Zihpm/` | Extension of the `hpmcounter3` to `hpmcounter31` event counters, with the counter bank and the table of core events |
 | `src/Zicntr/` | Counters extension: `mcycle`, `minstret`, `time` and the mirrors `cycle`, `instret`, `time`, with the 64-bit counter and the time divider |
@@ -84,7 +84,7 @@ RISC-V RV32 processor in VHDL-2008 organized as an in-order 5-stage pipeline (IF
 | `src/core/` | Entities for the 5 pipeline stages (`stage_if`, `stage_id`, `stage_ex`, `stage_mem`, `stage_wb`) and the processor structural top level (`core`) |
 | `src/trace/` | Package `trace_pkg` with the `trace_t` type of the retired instruction record (RVFI), on the `o_trace` port of `core`, the entity `trace_pipe`, which carries the instruction data to WB, and `trace_retire`, which assembles the record ([documentation](docs/en/pipeline/TRACE.md)) |
 | `profiles/` | The profile specification (`matrix.yaml`) and the source manifests of the profiles that prove the core builds without the optional directories (`rv32i.yaml`, `rv32i_zmmul.yaml`, `rv32im.yaml`, `rv32im_zicsr.yaml`, `rv32im_zicsr_irq.yaml`, `rv32im_zicond.yaml`, `rv32im_zimop.yaml`, `rv32im_zicsr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei.yaml`, `rv32im_zicclsm_zicntr_zihpm_zifencei_reduced.yaml`) in dependency order |
-| `formal/` | SystemVerilog properties (`csr_file_props.sv`, `trap_unit_props.sv`), the variants of `config_pkg` (`configs.yaml`), the formal verification script via GHDL + Yosys + SymbiYosys (`run.py`) and the aggregator of the engines (`aggregate.py`) ([documentation](docs/en/formal/FORMAL.md)) |
+| `formal/` | SystemVerilog properties (`*_props.sv`), the variants of `config_pkg` (`configs.yaml`), the formal verification script via GHDL + Yosys + SymbiYosys (`run.py`) and the aggregator of the engines (`aggregate.py`) ([documentation](docs/en/formal/FORMAL.md)) |
 | `tests/python/` | Per-entity and top-level integration unit tests in cocotb/GHDL ([documentation](tests/python/README.en.md)) |
 | `tests/boot/` | Boot fragment verification: assembly of every macro combination and the run on Spike ([contract](docs/en/contracts/04-contrato-de-boot.md)) |
 
@@ -94,41 +94,42 @@ The structural top level `core` reads one boolean constant per extension from th
 
 | Extension | Constant | Default | With the constant false |
 | :--- | :--- | :--- | :--- |
-| M | `HAS_M` | `false` | M instructions are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
-| Zmmul | `HAS_ZMMUL` | `false` | Multiplication instructions are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
-| Zicsr | `HAS_ZICSR` | `false` | No CSRs and no traps; the core signals the exception on `o_trap` |
-| Zicntr | `HAS_ZICNTR` | `false` | No `cycle`, `time` and `instret` counters; requires Zicsr |
-| Zihpm | `HAS_ZIHPM` | `false` | No `hpmcounter3` to `hpmcounter31` event counters; requires Zicsr, and `hpm_counters` and `hpm_width` size the bank |
-| Zifencei | `HAS_ZIFENCEI` | `false` | `FENCE.I` is illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
-| Zimop | `HAS_ZIMOP` | `false` | The 40 encodings of `mop.r.n` and `mop.rr.n` are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
-| Zihintntl | `HAS_ZIHINTNTL` | `false` | The four `ntl.*` hints remain an `ADD` to `x0`, which is also a `nop` |
-| Zihintpause | `HAS_ZIHINTPAUSE` | `false` | `pause` remains a `FENCE`, which is also a `nop` |
-| Zicclsm | `HAS_ZICCLSM` | `true` | Every misaligned access traps |
-| Zicond | `HAS_ZICOND` | `false` | `czero.eqz` and `czero.nez` are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
-| Sscofpmf | `HAS_SSCOFPMF` | `false` | No count overflow; requires Zihpm and the machine interrupts |
-| Machine interrupts | `HAS_INTERRUPTS` | `false` | `mip` and `mie` are inert and `mtvec` has no vectored mode; requires Zicsr |
-| Access faults | `HAS_ACCESS_FAULTS` | `false` | No access faults (causes 1, 5 and 7) outside the valid map; requires Zicsr |
+| M | `ISA_M` | `false` | M instructions are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
+| Zmmul | `ISA_ZMMUL` | `false` | Multiplication instructions are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
+| Zicsr | `ISA_ZICSR` | `false` | No CSRs and no traps; the core signals the exception on `o_trap` |
+| Zicntr | `ISA_ZICNTR` | `false` | No `cycle`, `time` and `instret` counters; requires Zicsr |
+| Zihpm | `ISA_ZIHPM` | `false` | No `hpmcounter3` to `hpmcounter31` event counters; requires Zicsr, and `hpm_counters` and `hpm_width` size the bank |
+| Zifencei | `ISA_ZIFENCEI` | `false` | `FENCE.I` is illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
+| Zimop | `ISA_ZIMOP` | `false` | The 40 encodings of `mop.r.n` and `mop.rr.n` are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
+| Zihintntl | `ISA_ZIHINTNTL` | `false` | The four `ntl.*` hints remain an `ADD` to `x0`, which is also a `nop` |
+| Zihintpause | `ISA_ZIHINTPAUSE` | `false` | `pause` remains a `FENCE`, which is also a `nop` |
+| Zicclsm | `ISA_ZICCLSM` | `true` | Every misaligned access traps |
+| Zicond | `ISA_ZICOND` | `false` | `czero.eqz` and `czero.nez` are illegal (cause 2 with Zicsr, `o_trap` without Zicsr) |
+| Sscofpmf | `ISA_SSCOFPMF` | `false` | No count overflow; requires Zihpm and the machine interrupts |
+| Machine interrupts | `PRIV_M_INTERRUPTS` | `false` | `mip` and `mie` are inert and `mtvec` has no vectored mode; requires Zicsr |
+| Access faults | `PRIV_ACCESS_FAULTS` | `false` | No access faults (causes 1, 5 and 7) outside the valid map; requires Zicsr |
 
 The constants of the memory system and of the base also come from the `config_pkg`, and the generics of `core` set how it is built:
 
 | Name | Default | Meaning |
 | :--- | :--- | :--- |
-| `IS_E` | `false` | RV32E base (16 registers) when true, RV32I (32) when false |
-| `HAS_ICACHE` | `false` | There is an instruction cache; requires `FLASH_ON_BUS` |
+| `RVE` | `false` | RV32E base (16 registers) when true, RV32I (32) when false |
+| `MEM_L1I` | `false` | There is an instruction cache; requires `FLASH_ON_BUS` |
 | `FLASH_ON_BUS` | `false` | The FLASH is reached through the bus when true, through the direct port of the core when false |
 | `RAM_ON_BUS` | `false` | The RAM is reached through the bus when true, through the direct port of the core when false |
-| `HAS_DCACHE` | `false` | There is a data cache; requires `RAM_ON_BUS` |
+| `MEM_L1D` | `false` | There is a data cache; requires `RAM_ON_BUS` |
 | `time_external` | `false` | The `time` CSR mirrors the `i_mtime` port of the platform (CLINT) instead of the own counter |
 | `tick_cycles` | `50` | Core clock cycles per tick of the `time` counter |
 | `hpm_counters` | `29` | Number of real event counters of Zihpm, the others read zero |
 | `hpm_width` | `64` | Width in bits of each real event counter, from 0 to 64 |
 | `early_addr` | `false` | The instruction memories read the address one cycle ahead (`o_if_addr_nx`) |
+| `dbg_trace` | `false` | Turns on the retired instruction record on the `o_trace` port ([TRACE.md](docs/en/pipeline/TRACE.md)) |
 
-A profile is a combination of those extensions, and two rules define the valid combinations: M and Zmmul never coexist, because M already includes the multiplication of Zmmul, and Zicntr and Zihpm imply Zicsr, because the counters are CSRs. A core with neither Zicsr nor Zicclsm is also valid: the misaligned access is only signalled on `o_trap`. The base is RV32I (`IS_E` false) or RV32E (`IS_E` true, see [ISA/E/description.md](docs/en/ISA/E/description.md)), and each base accepts all 240 combinations of extensions, which gives 480 profiles. The list of profiles comes from `profiles/matrix.yaml`, which expands Zimop and Zicond like the others and leaves out Zihintntl, Zihintpause, Sscofpmf, the machine interrupts and the access faults; the `rv32im_zicond` and `rv32im_zimop` reference profiles turn each one on alone in the GHDL build:
+A profile is a combination of those extensions, and two rules define the valid combinations: a profile name never carries M and Zmmul together, because M already includes the multiplication of Zmmul and turns the `ISA_ZMMUL` constant on, and Zicntr and Zihpm imply Zicsr, because the counters are CSRs. A core with neither Zicsr nor Zicclsm is also valid: the misaligned access is only signalled on `o_trap`. The base is RV32I (`RVE` false) or RV32E (`RVE` true, see [ISA/E/description.md](docs/en/ISA/E/description.md)), and each base accepts all 240 combinations of extensions, which gives 480 profiles. The list of profiles comes from `profiles/matrix.yaml`, which expands Zimop and Zicond like the others and leaves out Zihintntl, Zihintpause, Sscofpmf, the machine interrupts and the access faults; the `rv32im_zicond` and `rv32im_zimop` reference profiles turn each one on alone in the GHDL build:
 
 ```bash
 riscv-tools profiles --spec profiles/matrix.yaml                    # one name per line
-riscv-tools profiles --spec profiles/matrix.yaml --format generics  # name and constants (-ghas_x=value, which the Makefile turns into HAS_X)
+riscv-tools profiles --spec profiles/matrix.yaml --format generics  # name and constants (-gisa_x=value and -grve=value, which the Makefile turns into ISA_X and RVE)
 make profile-matrix                                                        # elaborate each profile with its config_pkg
 ```
 
@@ -152,6 +153,8 @@ make check-rv64     # Analyze the sources with the RV64 config_pkg
 make test-boot      # Assemble the boot fragments and run them on Spike (needs the ci-elf image)
 make formal         # Run formal proofs (SymbiYosys) with the engine of FORMAL_ENGINE (bitwuzla by default)
 ```
+
+The `check`, `check-rv64`, `profiles` and `paths` targets call `riscv-tools`, which `uv sync` does not install. It comes in the image of section 4.2 and is published by [insper-riscv/Tools](https://github.com/insper-riscv/Tools).
 
 ### 4.2. Execution via Docker
 

@@ -13,7 +13,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `stage_ex` with interrupts | `stage_ex_irq_props.sv` | induction, cover, with `mepc`, `mcause`, `MIE`, the next PC and the null effect of an aborted CSR access |
 | `alu` | `alu_props.sv` | combinational equivalence, cover |
 | `trap_unit` with access faults | `trap_af_props.sv` | induction, cover, with the order and `mtval` mutants |
-| `stage_mem` with an error of the external port | `ext_error_props.sv` | induction, cover, with and without `HAS_ACCESS_FAULTS`, with the mutants of the ignored error, off the external port, of the cause and of `mtval` |
+| `stage_mem` with an error of the external port | `ext_error_props.sv` | induction, cover, with and without `PRIV_ACCESS_FAULTS`, with the mutants of the ignored error, off the external port, of the cause and of `mtval` |
 | `csr_file` with `time_external` | `csr_time_props.sv` | BMC, cover |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` with Zicntr | `csr_cntr_props.sv` | BMC, cover |
@@ -21,6 +21,9 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `csr_file` with Sscofpmf | `csr_ofp_props.sv` | BMC, cover, with `OF`, `MINH`, `LCOFIP`, `LCOFIE` and the timer priority over the overflow, on a symbolic index |
 | `zicond_unit` | `zicond_props.sv` | induction, cover |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
+| `zimop_decode` | `zimop_props.sv` | induction, cover |
+| `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
+| `zihintpause_decode` | `zihintpause_props.sv` | induction, cover |
 | `core` with Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
 | `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
@@ -92,7 +95,7 @@ The tests of the aggregator run with `uv run --script formal/check_aggregate.py`
 
 ## 6. In the CI
 
-The workflow has one job per engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result and the logs as an artifact. The `VHDL: Formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `VHDL: Formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `VHDL: Formal` are skipped together, like the other required checks.
+The workflow has one job per engine, `VHDL: Formal (<engine>)` (`yices`, `bitwuzla` and `abc-bmc3`), which runs `make formal FORMAL_ENGINE=<engine>` and uploads the result as an artifact, plus the logs when it fails. The `VHDL: Formal` job waits for all of them, downloads the artifacts and runs the aggregator. Only the `VHDL: Formal` job is a required check of the default-branch ruleset, so an engine that breaks does not block the merge while another one decides, and a counterexample found by any engine blocks it. In a push to `main` that reuses the result of a pull request that already passed, the engines and `VHDL: Formal` are skipped together, like the other required checks. Both are also skipped when the inputs of the proofs (the repository without the documentation, the metadata and the other workflows) already passed in an earlier run.
 
 The three `VHDL: Formal (<engine>)` jobs run by default on the self-hosted runners labelled `formal`, inside the `ci-vhdl` image container. The repository variable `RUNNERS_FORMAL` picks the runner of the engine jobs: absent or any value other than `hosted` uses the self-hosted one, and `hosted` uses `ubuntu-26.04`. A pull request from a fork always runs on the hosted runner, whatever the variable. The limit of each job is 120 minutes.
 
@@ -108,12 +111,12 @@ The tests of the guard run together with those of the aggregator, with `uv run -
 
 ## 8. Interrupt proofs by induction
 
-A property that keeps a model of a register of the unit outside it cannot be proven by induction alone, because the induction starts from any state of the unit and the model is free. The fix is an invariant saying that the model is the register. `formal/run.py` connects wires of `props` to nets of the flattened netlist (`PROBES`, the Yosys command `connect`), without changing the VHDL, and the proof asserts, at every cycle without reset, that the model is the register.
+A property that keeps a model of a register of the unit outside it cannot be proven by induction alone, because the induction starts from any state of the unit and the model is free. The fix is an invariant saying that the model is the register. `formal/run.py` connects wires of `props` to nets of the flattened netlist (`IRQ_PROBES`, the Yosys command `connect`), without changing the VHDL, and the proof asserts, at every cycle without reset, that the model is the register.
 
 | Proof | Registers connected | Property by induction |
 | :--- | :--- | :--- |
 | `csri_safety` | mask bits of `mie`, `mstatus.MIE` and `MPIE`, BASE and MODE of `mtvec` | `mip` reads the three lines at positions 3, 7 and 11, `mie` keeps only those bits, a write to `mip` changes nothing, `o_irq_pending` is lines and mask, `o_irq_take` needs `mstatus.MIE`, the cause has the priority external, software, timer, and `mtvec` keeps BASE and MODE |
-| `csrio_safety` | the same | without `HAS_INTERRUPTS` the lines are ignored and `mip` and `mie` read zero |
+| `csrio_safety` | the same | without `PRIV_M_INTERRUPTS` the lines are ignored and `mip` and `mie` read zero |
 
 The entry itself is proven by `stage_ex_irq_props.sv` and `trap_unit_props.sv` (both by induction): `mepc` is the address of the aborted instruction, `mcause` carries the cause and the line, `MIE` goes to 0 and `MPIE` to 1, the next PC is BASE or the vector, and the interrupt wins over every exception and `MRET`. The restore of `MIE` by `MRET` is proven by induction in `csr_mstatus`. The proofs of the counters (`csr_cntr_props.sv`, `csr_hpm_props.sv`) and of the fusion stay bounded, and the reason is in the comments of each file.
 

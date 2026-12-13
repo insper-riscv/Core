@@ -61,6 +61,8 @@ $$
 
 While the pipeline is stalled, the branch stays in EX without being flushed. When the pipeline resumes, the branch is captured by EX/MEM and both the flush and the PC redirection happen together, just as in the zero-wait case. For the muldiv unit the condition is equivalent to the previous one, because muldiv occupies the EX stage and a branch cannot be there at the same time.
 
+In `core`, the branch decision and target are registered when the pipeline advances and there is no trap, and on the next cycle the PC loads the target and IF/ID, ID/EX and EX/MEM are flushed.
+
 ## 6. How the Test Proves the Fix
 
 The entity test runs the core against a simulated SDRAM that responds after 0 to 9 wait cycles. The program executes an SDRAM load followed immediately by a taken branch that skips **three** instructions.

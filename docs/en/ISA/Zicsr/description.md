@@ -10,11 +10,11 @@ This document describes how the Core implements the `Zicsr` extension and the ma
 | Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), numbered without the Introduction |
 | Manual requirements | [instructions.md](instructions.md) |
 | Chapters of the privileged volume | 2, Control and Status Registers (CSRs), and 3, Machine-Level ISA, in sections 3.1.6 to 3.1.16 (trap CSRs), 3.3 (`ECALL`, `EBREAK`, `MRET`, `WFI`) and Table 17 (exception priority) |
-| Conformance with the privileged volume | `docs/conformance/riscv-privilegiado.md` of Insper-RISC-V |
+| Conformance with the privileged volume | `docs/en/conformance/riscv-privilegiado.md` of Insper-RISC-V |
 
 ## 2. Overview
 
-The extension is enabled by the `HAS_ZICSR` constant of the `config_pkg` (default `false`) and brings together three blocks.
+The extension is enabled by the `ISA_ZICSR` constant of the `config_pkg` (default `false`) and brings together three blocks.
 
 | Block | Stage | Function |
 | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_const
 | `opcode = SYSTEM` and `funct3` equal to `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) or `100` (reserved) | `0` | `0` | `1` |
 | Any other `opcode` | `0` | `0` | `0` |
 
-The `o_use_imm_i` signal forces the immediate extender to produce the I-type field (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `o_we_reg` signal enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and inserts one stall cycle when an immediately preceding load produces that register.
+The `o_use_imm_i` signal forces the immediate extender to produce the I-type field (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `o_we_reg` signal enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and holds the fetch while the load that produces that register is in EX or in MEM, which gives two stall cycles when the load is the immediately preceding instruction.
 
 ## 4. Execution in the EX Stage
 
@@ -51,7 +51,7 @@ The write is committed on the clock rising edge in which the instruction is vali
 
 $$\text{commit} = \text{is\_csr} \land \text{valid} \land \text{pipe\_run}$$
 
-The old value leaves the file through a combinational read and enters the same result multiplexer as the ALU and the multiplier, so it crosses `EX/MEM` and `MEM/WB` and is forwarded like any ALU result, with no extra cycles. The next instruction reads the already updated CSR.
+The old value leaves the file through a register, so every CSR access instruction stalls the pipeline for one cycle in EX while the read and the address recognition are captured. The value then enters the same result multiplexer as the ALU and the multiplier, crosses `EX/MEM` and `MEM/WB` and is forwarded like any ALU result. The next instruction reads the already updated CSR.
 
 ### 4.2. Write Rules
 
@@ -82,26 +82,26 @@ All CSRs are zero after reset, except `misa` and the fixed part of `mstatus`, wh
 | Address | CSR | Access | Definition | Read | Write |
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | `0x300` | `mstatus` | R/W | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | `MPP` (bits 12 and 11) fixed at `11`, `MPIE` (bit 7), `MIE` (bit 3); other bits zero | Only `MIE` and `MPIE` are stored; other bits are ignored |
-| `0x301` | `misa` | R/W | [2.1.1.1](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#misa) | `0x40000100` (`MXL = 1`, extension `I`); with `HAS_M`, `0x40001100` (adds bit 12, extension `M`); with `IS_E` true (RV32E), bit 4 (extension `E`) replaces bit 8, and the value is `0x40000010` or, with `HAS_M`, `0x40001010` | Ignored |
-| `0x304` | `mie` | R/W | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; with `HAS_INTERRUPTS`, the masks `MSIE`, `MTIE` and `MEIE` (bits 3, 7 and 11) | With `HAS_INTERRUPTS`, writes bits 3, 7 and 11; the other bits are ignored |
-| `0x305` | `mtvec` | R/W | [2.1.1.7](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-7-machine-trap-vector-base-address-mtvec-register) | `BASE` in bits `[31:2]` and `MODE` in bit 0 (`0` direct, `1` vectored); bit 1 reads zero. Without `HAS_INTERRUPTS`, `MODE` always reads zero | Stores `BASE` and, with `HAS_INTERRUPTS`, `MODE`; in vectored mode bits `[5:2]` of `BASE` are stored as zero (64-byte alignment) |
+| `0x301` | `misa` | R/W | [2.1.1.1](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#misa) | `0x40000100` (`MXL = 1`, extension `I`); with `ISA_M`, `0x40001100` (adds bit 12, extension `M`); with `RVE` true (RV32E), bit 4 (extension `E`) replaces bit 8, and the value is `0x40000010` or, with `ISA_M`, `0x40001010` | Ignored |
+| `0x304` | `mie` | R/W | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; with `PRIV_M_INTERRUPTS`, the masks `MSIE`, `MTIE` and `MEIE` (bits 3, 7 and 11), plus `LCOFIE` (bit 13) with Sscofpmf | With `PRIV_M_INTERRUPTS`, writes bits 3, 7 and 11, plus bit 13 with Sscofpmf; the other bits are ignored |
+| `0x305` | `mtvec` | R/W | [2.1.1.7](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-7-machine-trap-vector-base-address-mtvec-register) | `BASE` in bits `[31:2]` and `MODE` in bit 0 (`0` direct, `1` vectored); bit 1 reads zero. Without `PRIV_M_INTERRUPTS`, `MODE` always reads zero | Stores `BASE` and, with `PRIV_M_INTERRUPTS`, `MODE`; in vectored mode bits `[5:2]` of `BASE` are stored as zero (64-byte alignment) |
 | `0x310` | `mstatush` | R/W | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | Zero | Ignored |
 | `0x340` | `mscratch` | R/W | [2.1.1.13](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-13-machine-scratch-mscratch-register) | Stored value, 32 bits | Stores all 32 bits |
 | `0x341` | `mepc` | R/W | [2.1.1.14](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-14-machine-exception-program-counter-mepc-register) | Saved PC, with bits `[1:0]` at zero | Stores bits `[31:2]` |
 | `0x342` | `mcause` | R/W | [2.1.1.15](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#mcause) | Code of the last exception, 32 bits | Stores all 32 bits |
 | `0x343` | `mtval` | R/W | [2.1.1.16](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-16-machine-trap-value-mtval-register) | Value associated with the last exception, 32 bits | Stores all 32 bits |
-| `0x344` | `mip` | R/W | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; with `HAS_INTERRUPTS`, the level of the `MSIP`, `MTIP` and `MEIP` lines (bits 3, 7 and 11) | Ignored |
+| `0x344` | `mip` | R/W | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; with `PRIV_M_INTERRUPTS`, the level of the `MSIP`, `MTIP` and `MEIP` lines (bits 3, 7 and 11), plus `LCOFIP` (bit 13) with Sscofpmf | Ignored, except bit 13 with Sscofpmf |
 | `0xF11` | `mvendorid` | R | [2.1.1.2](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-2-machine-vendor-id-mvendorid-register) | Zero | Effective write is illegal |
 | `0xF12` | `marchid` | R | [2.1.1.3](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-3-machine-architecture-id-marchid-register) | Zero | Effective write is illegal |
 | `0xF13` | `mimpid` | R | [2.1.1.4](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-4-machine-implementation-id-mimpid-register) | Zero | Effective write is illegal |
 | `0xF14` | `mhartid` | R | [2.1.1.5](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-5-hart-id-mhartid-register) | Zero | Effective write is illegal |
 | `0xF15` | `mconfigptr` | R | [2.1.1.17](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-17-machine-configuration-pointer-mconfigptr-register) | Zero | Effective write is illegal |
 
-The counter addresses (`mcountinhibit`, `mhpmeventN`, `mcycle`, `minstret`, `mhpmcounterN`, `cycle`, `time`, `instret` and the high halves) also come from the table of the privileged manual, and exist only when the profile includes `Zicntr` or `Zihpm`, described in [Zicntr](../Zicntr/description.md) and [Zihpm](../Zihpm/description.md). Without them, those addresses are not known and the access is illegal. Any other address is also not known. Without `HAS_INTERRUPTS`, `mie` and `mip` read zero and ignore writes.
+The counter addresses (`mcountinhibit`, `mhpmeventN`, `mcycle`, `minstret`, `mhpmcounterN`, `cycle`, `time`, `instret` and the high halves) also come from the table of the privileged manual, and exist only when the profile includes `Zicntr` or `Zihpm`, described in [Zicntr](../Zicntr/description.md) and [Zihpm](../Zihpm/description.md). Without them, those addresses are not known and the access is illegal. Any other address is also not known. Without `PRIV_M_INTERRUPTS`, `mie` and `mip` read zero and ignore writes.
 
 ### 5.1. Machine Interrupts
 
-The `HAS_INTERRUPTS` constant (default `false`, requires `HAS_ZICSR`) turns on the three machine interrupt lines of the `core` and makes `mip` and `mie` work. The lines are level signals in the clock domain of the core; a source in another domain goes first through a `synchronizer` of `Common-Components`.
+The `PRIV_M_INTERRUPTS` constant (default `false`, requires `ISA_ZICSR`) turns on the three machine interrupt lines of the `core` and makes `mip` and `mie` work. The lines are level signals in the clock domain of the core; a source in another domain goes first through a `synchronizer` of `Common-Components`.
 
 | Port | Interrupt | Bit in `mip` and `mie` |
 | :--- | :--- | :---: |
@@ -109,7 +109,7 @@ The `HAS_INTERRUPTS` constant (default `false`, requires `HAS_ZICSR`) turns on t
 | `i_irq_timer` | Machine timer (`MTIP`, `MTIE`) | 7 |
 | `i_irq_external` | Machine external (`MEIP`, `MEIE`) | 11 |
 
-The `mip` register is read-only and reads the current level of the three lines at bits 3, 7 and 11; the other bits read zero. A write to `mip` is legal and changes nothing. The `mie` register holds bits 3, 7 and 11; the other bits read zero and ignore the write, and the value after reset is zero. A write to `mie` follows the general rules of section 4.2 and does not happen in the cycle of a trap or an `MRET`.
+Bits 3, 7 and 11 of `mip` are read-only and read the current level of the three lines; the other bits read zero. A write to `mip` is legal and does not change these bits. The `mie` register holds bits 3, 7 and 11; the other bits read zero and ignore the write, and the value after reset is zero. A write to `mie` follows the general rules of section 4.2 and does not happen in the cycle of a trap or an `MRET`.
 
 The `csr_file` delivers the interrupt decision on three outputs. `o_irq_pending` tells that an interrupt is pending and enabled in `mie`, regardless of `mstatus.MIE`, and `o_irq_take` adds `mstatus.MIE`. `o_irq_cause` carries the `mcause` of the highest-priority interrupt among those pending and enabled.
 
@@ -122,8 +122,9 @@ $$\text{o\_irq\_pending} = \left(\text{mip} \land \text{mie}\right) \ne 0 \qquad
 | Timer (`MTIP` and `MTIE`), without the two above | `0x80000007` |
 | Counter overflow (`LCOFIP` and `LCOFIE`, Sscofpmf only), without the three above | `0x8000000D` |
 
-The counter-overflow interrupt belongs to the [Sscofpmf](../Sscofpmf/description.md) extension, which adds bit 13 to `mip` and `mie`.
-With `HAS_INTERRUPTS = false`, the ports are ignored, `mie` and `mip` read zero and ignore writes, `o_irq_pending` and `o_irq_take` are `0` and the `MODE` of `mtvec` reads zero. The bit positions and the `mcause` code of each interrupt are in the `irq_consts` package.
+The counter-overflow interrupt belongs to the [Sscofpmf](../Sscofpmf/description.md) extension, which adds bit 13 to `mip` (read and write) and to `mie`.
+
+With `PRIV_M_INTERRUPTS = false`, the ports are ignored, `mie` and `mip` read zero and ignore writes, `o_irq_pending` and `o_irq_take` are `0` and the `MODE` of `mtvec` reads zero. The bit positions and the `mcause` code of each interrupt are in the `irq_consts` package.
 
 ## 6. Synchronous Exceptions
 
@@ -136,16 +137,16 @@ With `HAS_INTERRUPTS = false`, the ports are ignored, `mie` and `mip` read zero 
 | 0 | Instruction address misaligned | Taken branch, `JAL` or `JALR` with target bits `[1:0]` different from `00` | Target address |
 | 2 | Illegal instruction | Undefined encoding flagged by the ID-stage decoder, unsupported `SYSTEM` instruction, or illegal CSR access (section 4.3) | Zero |
 | 3 | Breakpoint | `EBREAK` (`funct12 = 0x001`) | Zero |
-| 1 | Instruction access fault | Instruction fetch outside the executable regions of the map, with `HAS_ACCESS_FAULTS` (section 6.7) | Instruction PC |
+| 1 | Instruction access fault | Instruction fetch outside the executable regions of the map, with `PRIV_ACCESS_FAULTS` (section 6.7) | Instruction PC |
 | 4 | Load address misaligned | Misaligned load that the hardware does not execute | Effective address |
-| 5 | Load access fault | Load whose access to the external port ends with an error, with `HAS_ACCESS_FAULTS` (section 6.7) | Effective address |
+| 5 | Load access fault | Load whose access to the external port ends with an error, with `PRIV_ACCESS_FAULTS` (section 6.7) | Effective address |
 | 6 | Store address misaligned | Misaligned store that the hardware does not execute | Effective address |
-| 7 | Store access fault | Store to the Boot memory or the FLASH, or whose access to the external port ends with an error, with `HAS_ACCESS_FAULTS` (section 6.7) | Effective address |
+| 7 | Store access fault | Store to the Boot memory or the FLASH, or whose access to the external port ends with an error, with `PRIV_ACCESS_FAULTS` (section 6.7) | Effective address |
 | 11 | Machine-mode environment call | `ECALL` (`funct12 = 0x000`) | Zero |
 
 The `ECALL`, `EBREAK`, `MRET` and `WFI` instructions are recognized only with `funct3 = 000`, `rd = x0` and `rs1 = x0`. Any other non-CSR `SYSTEM` instruction, including `funct3 = 100`, `SRET` and `SFENCE.VMA`, is illegal. The ID-stage decoder also flags as illegal a register index above 15 when the profile is RV32E.
 
-A load or store misalignment is defined by the rules of the `Zicclsm` extension: the hardware executes the misaligned access inside main memory (everything that is neither the Boot memory nor the direct FLASH) when `HAS_ZICCLSM = true`, and any other misalignment raises causes 4 and 6. With `HAS_ZICSR = true`, these two causes are checked in the MEM stage by a second `trap_unit` instance, which reads the effective address already registered in `EX/MEM`, and the EX-stage instance does not check the effective address.
+A load or store misalignment is defined by the rules of the `Zicclsm` extension: the hardware executes the misaligned access inside main memory (everything that is neither the Boot memory nor the direct FLASH) when `ISA_ZICCLSM = true`, provided that an access spanning two words does not cross the boundary of a map region, and any other misalignment raises causes 4 and 6. With `ISA_ZICSR = true`, these two causes are checked in the MEM stage by a second `trap_unit` instance, which reads the effective address already registered in `EX/MEM`, and the EX-stage instance does not check the effective address.
 
 ### 6.2. Priority
 
@@ -153,7 +154,7 @@ For the EX-stage instance, the priority is the one in the table, from top to bot
 
 | Priority | `mcause` |
 | :---: | :---: |
-| 1 | 1 (fetch fault, with `HAS_ACCESS_FAULTS`) |
+| 1 | 1 (fetch fault, with `PRIV_ACCESS_FAULTS`) |
 | 2 | 2 |
 | 3 | 0 |
 | 4 | 3 |
@@ -190,13 +191,13 @@ The redirect PC is chosen among `mepc` (on `MRET`), `PC + 4` (on `FENCE.I`), the
 
 ### 6.6. Latency
 
-The EX exception is detected combinationally in the cycle in which the instruction is in EX and the pipeline advances. The CSRs and the PC are written at the clock edge that ends that cycle, so the first handler instruction is fetched in the following cycle. Two younger instructions (in the IF and ID stages) are discarded, besides the faulting instruction itself. The load or store exception is detected in the cycle in which the access reaches MEM, one cycle after the instruction passed through EX.
+The EX exception is detected combinationally in the cycle in which the instruction is in EX and the pipeline advances. `mstatus` and the PC are written at the clock edge that ends that cycle, so the first handler instruction is fetched in the following cycle, and `mepc`, `mcause` and `mtval` are written at the edge after it. An illegal CSR instruction raises the exception only after the wait cycle of section 4.1, and a conditional branch with bit 1 of the immediate at `1` spends one more cycle in EX before the misaligned-target exception is decided. Two younger instructions (in the IF and ID stages) are discarded, besides the faulting instruction itself. The load or store exception is detected in the cycle in which the access reaches MEM, one cycle after the instruction passed through EX.
 
 The retirement of an instruction in EX adds to `minstret` one cycle later, and a MEM exception cancels that addition, so the failing access does not count as retired. While the MEM stage is stalled, the addition stays pending and completes only in the cycle in which it advances, so that the error of the external port, which arrives after wait cycles, still cancels it. Counter details are in [Zicntr](../Zicntr/description.md) and [Zihpm](../Zihpm/description.md).
 
 ### 6.7. Access Faults
 
-The `HAS_ACCESS_FAULTS` constant (default `false`, needs `HAS_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory, the FLASH and the RAM (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` and `FLASH_ON_BUS`, `RAM_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
+The `PRIV_ACCESS_FAULTS` constant (default `false`, needs `ISA_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory, the FLASH and the RAM (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` and `FLASH_ON_BUS`, `RAM_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
 
 | Cause | Origin of the fault | Who decides |
 | :---: | :--- | :--- |
@@ -213,7 +214,7 @@ The `HAS_ACCESS_FAULTS` constant (default `false`, needs `HAS_ZICSR`) turns on c
 | RAM on the bus | Yes | Yes | Yes |
 | Outside the three regions | Through the external port | Through the external port | No |
 
-The write validity of the effective address is decided in the EX stage, from the ALU result, next to the address classification that `reg_ex_mem` already registers, and the MEM stage only checks the registered bit. The fetch validity comes from the PC of the instruction in EX, from a register, off the ALU path. With `HAS_ACCESS_FAULTS = false` the validities are always `1`, the error answer is ignored and none of this is synthesized.
+The write validity of the effective address is decided in the EX stage, from the ALU result, next to the address classification that `reg_ex_mem` already registers, and the MEM stage only checks the registered bit. The fetch validity comes from the PC of the instruction in EX, from a register, off the ALU path. With `PRIV_ACCESS_FAULTS = false` the validities are always `1`, the error answer is ignored and none of this is synthesized.
 
 The fault by external error leaves the MEM stage in the cycle in which the external port completes the access with `i_ext_error`. In that cycle the MEM stage raises cause 5 (load) or 7 (store) with the effective address in `mtval`, through the same path as the address exception: the EX instruction is discarded, the load writes no register, the store has no effect on the slave and the `minstret` retirement of the failing access is cancelled, even when it waited cycles for the port. In a misaligned access that spans two words, the error of either word raises the fault of the access.
 
@@ -276,13 +277,14 @@ A line that rises again before the first program instruction retires repeats the
 | `0` (direct) | `BASE` | `BASE` |
 | `1` (vectored) | $\text{BASE} + 4 \times \text{cause}$ | `BASE` |
 
-Modes `2` and `3` are reserved, and bit 1 reads zero. In vectored mode `BASE` has 64-byte alignment, because the largest implemented interrupt cause is 11 and the table has 16 entries of 4 bytes. With that alignment the sum is the replacement of bits `[5:2]` of `BASE` by the four low bits of the cause, with no adder. `ECALL` has cause 11 and goes to `BASE`, because the vector applies to interrupts only.
+Modes `2` and `3` are reserved, and bit 1 reads zero. In vectored mode `BASE` has 64-byte alignment, because the largest implemented interrupt cause is 13 and the table has 16 entries of 4 bytes. With that alignment the sum is the replacement of bits `[5:2]` of `BASE` by the four low bits of the cause, with no adder. `ECALL` has cause 11 and goes to `BASE`, because the vector applies to interrupts only.
 
 | Cause | Table position |
 | :---: | :---: |
 | 3 (software) | `BASE + 12` |
 | 7 (timer) | `BASE + 28` |
 | 11 (external) | `BASE + 44` |
+| 13 (counter overflow, with Sscofpmf) | `BASE + 52` |
 
 ### 7.6. MRET and WFI
 
@@ -290,7 +292,7 @@ Modes `2` and `3` are reserved, and bit 1 reads zero. In vectored mode `BASE` ha
 
 ## 8. Core without Zicsr
 
-With `HAS_ZICSR = false`, `csr_file` and `csr_decode` are not instantiated and there are no trap registers. The Core keeps a cause detector that only flags the exception on its outputs and does not redirect the PC.
+With `ISA_ZICSR = false`, `csr_file` and `csr_decode` are not instantiated and there are no trap registers. The Core keeps a cause detector that only flags the exception on its outputs and does not redirect the PC.
 
 | Output | Value |
 | :--- | :--- |

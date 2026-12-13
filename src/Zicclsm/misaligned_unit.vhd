@@ -131,7 +131,7 @@ begin
     -- Com os flags registrados o cruzamento já vem decidido de EX; sem eles sai dos controles do acesso em MEM.
     access_cross <= i_cross_flag when flags_registered else is_cross_access(i_re, i_we, i_ext_op, i_byte_mask, offset);
 
-    cross <= (i_valid and i_en and access_cross) when HAS_ZICCLSM else '0';
+    cross <= (i_valid and i_en and access_cross) when ISA_ZICCLSM else '0';
 
     is_sdram <= i_is_sdram when flags_registered else
                 '1' when is_external_addr(unsigned(i_addr)) else

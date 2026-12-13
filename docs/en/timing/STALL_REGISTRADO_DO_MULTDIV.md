@@ -14,7 +14,7 @@ The multiply and divide unit (RV32M) holds the whole pipeline while it computes.
 
 ## 2. How the M stall works
 
-The M unit runs in the EX stage and needs several cycles: 33 for multiplication (Booth) and 34 for division (non-restoring). During that time EX and the stages before it stay stopped.
+The M unit runs in the EX stage and needs several cycles: 3 for a DSP multiplication (33 with Booth, `FAST_MULTIPLIER` false) and 35 for division (non-restoring). During that time EX and the stages before it stay stopped.
 
 | Cycle | What the unit does | Stall |
 | :--- | :--- | :--- |
@@ -87,7 +87,7 @@ Functional verification:
 | Item | Value |
 | :--- | :--- |
 | Hardware | 1 flip-flop |
-| Latency of an M operation | 33 and 34 cycles, unchanged |
+| Latency of an M operation | 3 (DSP) or 33 (Booth) and 35 cycles, unchanged |
 | New signals | none in the module contract; the stall remains the `o_stall` output |
 
 The change does not raise the core frequency by itself: it removes M from the list of paths that violate timing. The limit becomes the RAM read path and the crossing between the three phase-shifted pipeline clocks.

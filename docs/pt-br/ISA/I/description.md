@@ -75,7 +75,7 @@ Os desvios e saltos são resolvidos em EX, sob a política de assumir desvio nã
 | :--- | :--- | :--- |
 | `JAL` | $\text{pc} + \text{imm}_J$, no somador de desvio | Sempre tomado |
 | `JALR` | $(x[rs1] + \text{imm}_I) \land \texttt{0xFFFFFFFE}$, na ULA | Sempre tomado |
-| `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, no somador de desvio | `o_branch` da ULA |
+| `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, no somador de desvio | Comparador de desvio do estágio EX |
 
 `JAL` e `JALR` gravam $\text{pc} + 4$ em `rd` pelo caminho normal do resultado de EX. Quando um desvio ou salto é tomado, os registradores IF/ID, ID/EX e EX/MEM são descartados no ciclo seguinte, o que custa três ciclos. O seletor de `pc` e sua prioridade estão em [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.3.
 
@@ -117,7 +117,7 @@ O dado final de um load só existe ao fim de WB. Por isso o adiantamento de um l
 | `x0` | Constante zero, sem registrador; a escrita nunca o habilita |
 | Reset | Assíncrono, nos registradores `x1` a `x31` |
 | Leitura no ciclo da escrita | Um multiplexador entrega o dado que está sendo escrito quando o registrador lido é o mesmo, exceto `x0` |
-| Tamanho | 32 registradores; a constante `IS_E` verdadeiro seleciona o RV32E ([E/description.md](../E/description.md)) |
+| Tamanho | 32 registradores; a constante `RVE` verdadeiro seleciona o RV32E ([E/description.md](../E/description.md)) |
 
 ## 9. Adiantamento e Hazards
 
@@ -125,17 +125,17 @@ O dado final de um load só existe ao fim de WB. Por isso o adiantamento de um l
 | :--- | :--- | :--- | :--- |
 | Dependência de dados entre instruções próximas | Adiantamento para os operandos de EX a partir de EX/MEM, MEM/WB e WB2, com prioridade ao estágio mais próximo de EX; `x0` nunca é adiantado | Nenhum | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.1 |
 | Uso do resultado de um load | Parada de ID com bolha em ID/EX | 2 ciclos se a dependência é imediata, 1 se há uma instrução entre os dois | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.2 |
-| Desvio ou salto tomado | Descarte de IF/ID e ID/EX | 2 ciclos | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.3 |
+| Desvio ou salto tomado | Descarte de IF/ID, ID/EX e EX/MEM | 3 ciclos | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.3 |
 | Espera de memória lenta | Congelamento global do pipeline | Tempo de espera | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), seção 2.4 |
 
-## 10. Genéricos que Afetam a Base
+## 10. Constantes que Afetam a Base
 
-| Genérico | Efeito sobre a base RV32I |
+| Constante do `config_pkg` | Efeito sobre a base RV32I |
 | :--- | :--- |
-| `IS_E` | Falso, 32 registradores; verdadeiro, 16 registradores e a instrução que usa `x16` a `x31` é ilegal |
-| `HAS_ZICSR` | Ativa a exceção síncrona (ilegal, `ECALL`, `EBREAK`, alvo desalinhado) com redirecionamento para `mtvec`; desativado, o Core apenas sinaliza `o_trap` |
-| `HAS_ZICCLSM` | Executa em hardware os loads e stores desalinhados da memória principal; desativado, todo acesso desalinhado gera exceção |
-| `HAS_ZIFENCEI` | Torna `FENCE.I` legal; `FENCE` é sempre legal |
+| `RVE` | Falso, 32 registradores; verdadeiro, 16 registradores e a instrução que usa `x16` a `x31` é ilegal |
+| `ISA_ZICSR` | Ativa a exceção síncrona (ilegal, `ECALL`, `EBREAK`, alvo desalinhado) com redirecionamento para `mtvec`; desativado, o Core apenas sinaliza `o_trap` |
+| `ISA_ZICCLSM` | Executa em hardware os loads e stores desalinhados da memória principal; desativado, todo acesso desalinhado gera exceção |
+| `ISA_ZIFENCEI` | Torna `FENCE.I` legal; `FENCE` é sempre legal |
 
 ## 11. Casos Limite
 

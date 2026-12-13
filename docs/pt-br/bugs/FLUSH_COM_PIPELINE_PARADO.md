@@ -80,6 +80,8 @@ acontecem juntos, como no caso sem espera. Com o muldiv a condição é
 equivalente à anterior, porque o muldiv ocupa o estágio EX e um desvio não pode
 estar ali ao mesmo tempo.
 
+No `core`, a decisão e o alvo do desvio são registrados quando o pipeline anda e não há trap, e no ciclo seguinte o PC carrega o alvo e IF/ID, ID/EX e EX/MEM recebem flush.
+
 ## 6. Como o teste prova a correção
 
 O teste de entidade roda o core contra uma SDRAM simulada que responde depois de

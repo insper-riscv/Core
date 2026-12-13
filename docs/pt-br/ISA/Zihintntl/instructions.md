@@ -33,7 +33,7 @@ As formas comprimidas (`c.ntl.*`) pertencem à extensão `C`, que o Core não im
 
 | Capítulo | Título |
 | :--- | :--- |
-| 12 | "Zihintntl" Extension for Non-Temporal Locality Hints, Version 1.0 |
+| 7 | "Zihintntl" Extension for Non-Temporal Locality Hints, Version 1.0 |
 
 ---
 

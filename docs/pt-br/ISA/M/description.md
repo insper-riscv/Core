@@ -1,6 +1,6 @@
 # Extensão M: Implementação no Core
 
-Este documento descreve como o Core executa as instruções da `M`. O que o manual exige (codificação e semântica) está em [instructions.md](instructions.md). A multiplicação é compartilhada com a `Zmmul`, e o multiplicador de Booth está descrito em [Zmmul](../Zmmul/description.md).
+Este documento descreve como o Core executa as instruções da `M`. O que o manual exige (codificação e semântica) está em [instructions.md](instructions.md). A multiplicação é compartilhada com a `Zmmul`, e os multiplicadores estão descritos em [Zmmul](../Zmmul/description.md).
 
 ## 1. Referência
 
@@ -12,13 +12,13 @@ Este documento descreve como o Core executa as instruções da `M`. O que o manu
 
 ## 2. Configuração
 
-O constante `HAS_M` do `core` escolhe o que é instanciado.
+A constante `ISA_M` do `config_pkg` escolhe o que é instanciado.
 
 | Constante | Padrão | Efeito |
 | :--- | :--- | :--- |
-| `HAS_M` | `false` | Instancia o decodificador, o multiplicador e o divisor (8 instruções) |
+| `ISA_M` | `false` | Instancia o decodificador, o multiplicador e o divisor (8 instruções) |
 
-O decodificador e a unidade de execução são gerados quando `HAS_M` ou `HAS_ZMMUL` vale `true`, e o divisor só quando `HAS_M` vale `true`. Assim, `HAS_M` já inclui a multiplicação, e o perfil sem divisão usa só a constante `HAS_ZMMUL`, descrito em [Zmmul](../Zmmul/description.md). Os perfis válidos nunca combinam as duas extensões (ver o [README](../../../../README.md)).
+O decodificador e a unidade de execução são gerados quando `ISA_ZMMUL` vale `true`, e o divisor só quando `ISA_M` vale `true`. Como a M contém a Zmmul, `ISA_M` exige `ISA_ZMMUL`, e a elaboração falha sem ela. O perfil sem divisão liga só `ISA_ZMMUL`, descrito em [Zmmul](../Zmmul/description.md). Os nomes de perfil nunca trazem as duas extensões juntas (ver o [README](../../../../README.md)).
 
 ## 3. Estrutura
 
@@ -26,7 +26,8 @@ O decodificador e a unidade de execução são gerados quando `HAS_M` ou `HAS_ZM
 | :--- | :--- | :--- |
 | ID | `m_decode` | Reconhece a instrução da extensão e ativa os controles |
 | EX | `multdiv` | Coordena a operação, escolhe o resultado e gera a parada do pipeline |
-| EX | `booth_multiplier_rv32` | Produto de 64 bits (instruções de multiplicação) |
+| EX | `dsp_multiplier_rv32` | Produto de 64 bits em blocos DSP (instruções de multiplicação), o padrão |
+| EX | `booth_multiplier_rv32` | Alternativa sequencial ao anterior, com o generic `FAST_MULTIPLIER` da `multdiv` falso |
 | EX | `non_restoring_divider_rv32` | Quociente e resto de 32 bits (instruções de divisão) |
 | EX | `muldiv_fusion` | Guarda a última operação para a fusão de pares |
 
@@ -40,7 +41,7 @@ O decodificador reivindica a instrução quando o `opcode` é o de operações e
 | Escrita em `rd` | `1` | O resultado é gravado no banco de registradores |
 | Operando A | `rs1` | O primeiro operando vem de `rs1` |
 
-O parâmetro de divisão do decodificador recebe o valor de `HAS_M`. Sem divisão (perfil `Zmmul`), só os `funct3` com o bit 2 em zero são reivindicados, ou seja, as quatro multiplicações.
+O parâmetro de divisão do decodificador recebe o valor de `ISA_M`. Sem divisão (perfil `Zmmul`), só os `funct3` com o bit 2 em zero são reivindicados, ou seja, as quatro multiplicações.
 
 ### 4.1. Instruções Desligadas
 
@@ -58,7 +59,7 @@ O código de sinal derivado do `funct3` guardado diz quais operandos têm sinal.
 | `MULHSU` | Com sinal | Sem sinal |
 | `MULHU`, `DIVU`, `REMU` | Sem sinal | Sem sinal |
 
-A multiplicação usa o multiplicador de Booth radix-2 descrito em [Zmmul](../Zmmul/description.md), que produz o produto de 64 bits e entrega as metades baixa e alta.
+A multiplicação usa o multiplicador escolhido pelo generic `FAST_MULTIPLIER` da `multdiv`, descrito em [Zmmul](../Zmmul/description.md), que produz o produto de 64 bits e entrega as metades baixa e alta. O `core` não expõe esse generic e usa o padrão, o multiplicador DSP.
 
 ### 5.1. Divisor Não-Restaurador
 
@@ -101,12 +102,13 @@ O `core` combina essa parada com as demais condições (ver a seção 2.4 de [AR
 
 | Caso | Latência da unidade | Ciclos de parada |
 | :--- | :---: | :---: |
-| Multiplicação | 33 | 35 |
+| Multiplicação (DSP, padrão) | 3 | 4 |
+| Multiplicação (Booth) | 33 | 35 |
 | Divisão normal | 35 | 37 |
 | Divisão por zero ou estouro | 2 | 4 |
 | Operação fundida (seção 7) | Não se aplica | 3 |
 
-Em todos os casos a parada dura a latência do operador mais 2 ciclos. O ocupado do operador sobe de forma combinacional no ciclo do pulso de início e só cai depois do estado de término, e a parada usa o ocupado registrado, de modo que ela cobre também o ciclo em que o resultado é capturado. A multiplicação tem latência de 33 ciclos (1 de carga e 32 passos) e para por 35. A divisão normal tem latência de 35 ciclos (1 de início, 32 iterações, 1 de correção e 1 de ajuste de sinal) e para por 37. Nos casos especiais a latência é de 2 ciclos (início e detecção) e a parada dura 4.
+Em todos os casos a parada começa no ciclo do pulso de início e termina no ciclo em que o operador sinaliza a conclusão, quando o resultado é capturado. O ocupado do operador sobe de forma combinacional no ciclo do pulso, e a parada dos ciclos seguintes usa o ocupado registrado. A multiplicação DSP tem latência de 3 ciclos e para por 4, e a de Booth tem latência de 33 ciclos (1 de carga e 32 passos) e para por 35. A divisão normal tem latência de 35 ciclos (1 de início, 32 iterações, 1 de correção e 1 de ajuste de sinal) e para por 37. Nos casos especiais a latência é de 2 ciclos (início e detecção) e a parada dura 4.
 
 O efeito da parada registrada no caminho crítico está em [STALL_REGISTRADO_DO_MULTDIV.md](../../timing/STALL_REGISTRADO_DO_MULTDIV.md).
 

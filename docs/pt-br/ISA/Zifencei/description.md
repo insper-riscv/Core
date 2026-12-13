@@ -41,13 +41,13 @@ Dois parâmetros do Core decidem o comportamento.
 
 | Parâmetro | Significado |
 | :--- | :--- |
-| `HAS_ZIFENCEI` | Liga a extensão. É ligado pelos perfis cujo nome inclui `zifencei` |
-| `HAS_DCACHE` | Indica uma cache de dados write-back, que exige descarga antes da invalidação |
+| `ISA_ZIFENCEI` | Liga a extensão. É ligado pelos perfis cujo nome inclui `zifencei` |
+| `MEM_L1D` | Indica uma cache de dados write-back, que exige descarga antes da invalidação |
 
-| `HAS_ZIFENCEI` | Comportamento do `FENCE.I` |
+| `ISA_ZIFENCEI` | Comportamento do `FENCE.I` |
 | :--- | :--- |
 | Falso | Instrução ilegal, com exceção de causa 2 quando há Zicsr |
-| Verdadeiro | Executa conforme as seções 4 e 5 |
+| Verdadeiro | Executa conforme as seções 5 e 6 |
 
 A instrução `FENCE` comum, com `funct3 = 000`, não é tratada por esta unidade e se comporta como `NOP`.
 
@@ -85,7 +85,7 @@ A confirmação pode chegar no ciclo do pulso de descarga, para uma cache que re
 | EX/MEM | Recebe bolha enquanto a unidade segura a instrução, para a instrução não avançar duas vezes |
 | Estágios anteriores | Congelados enquanto a unidade está ocupada |
 | Saída para a cache de instruções | Pulso de invalidação de um ciclo, no ciclo do pulso de conclusão |
-| Saída para a cache de dados | Pulso de descarga de um ciclo, só com `HAS_DCACHE` |
+| Saída para a cache de dados | Pulso de descarga de um ciclo, só com `MEM_L1D` |
 
 As duas instruções descartadas são buscadas de novo a partir de $\text{PC} + 4$, já com a cache de instruções vazia.
 

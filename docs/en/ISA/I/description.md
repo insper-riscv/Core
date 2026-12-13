@@ -75,7 +75,7 @@ Branches and jumps resolve in EX, under the assume-not-taken policy.
 | :--- | :--- | :--- |
 | `JAL` | $\text{pc} + \text{imm}_J$, in the branch adder | Always taken |
 | `JALR` | $(x[rs1] + \text{imm}_I) \land \texttt{0xFFFFFFFE}$, in the ALU | Always taken |
-| `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, in the branch adder | ALU `o_branch` |
+| `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, `BGEU` | $\text{pc} + \text{imm}_B$, in the branch adder | Branch comparator of the EX stage |
 
 `JAL` and `JALR` write $\text{pc} + 4$ to `rd` through the normal EX result path. When a branch or jump is taken, the IF/ID, ID/EX and EX/MEM registers are discarded in the following cycle, which costs three cycles. The `pc` selector and its priority are in [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.3.
 
@@ -117,7 +117,7 @@ The final data of a load exists only at the end of WB. For this reason load forw
 | `x0` | Constant zero, without a register; a write never enables it |
 | Reset | Asynchronous, on registers `x1` to `x31` |
 | Read in the write cycle | A multiplexer delivers the data being written when the register read is the same one, except `x0` |
-| Size | 32 registers; the `IS_E` constant set to true selects RV32E ([E/description.md](../E/description.md)) |
+| Size | 32 registers; the `RVE` constant set to true selects RV32E ([E/description.md](../E/description.md)) |
 
 ## 9. Forwarding and Hazards
 
@@ -125,17 +125,17 @@ The final data of a load exists only at the end of WB. For this reason load forw
 | :--- | :--- | :--- | :--- |
 | Data dependence between nearby instructions | Forwarding to the EX operands from EX/MEM, MEM/WB, and WB2, with priority to the stage closest to EX; `x0` is never forwarded | None | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.1 |
 | Use of a load result | ID stall with a bubble in ID/EX | 2 cycles if the dependence is immediate, 1 if one instruction sits between them | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.2 |
-| Taken branch or jump | Discard of IF/ID and ID/EX | 2 cycles | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.3 |
+| Taken branch or jump | Discard of IF/ID, ID/EX and EX/MEM | 3 cycles | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.3 |
 | Slow-memory wait | Global pipeline freeze | Wait time | [ARCHITECTURE.md](../../pipeline/ARCHITECTURE.md), section 2.4 |
 
-## 10. Generics That Affect the Base
+## 10. Constants That Affect the Base
 
-| Generic | Effect on the RV32I base |
+| `config_pkg` constant | Effect on the RV32I base |
 | :--- | :--- |
-| `IS_E` | False, 32 registers; true, 16 registers and an instruction that uses `x16` to `x31` is illegal |
-| `HAS_ZICSR` | Enables the synchronous exception (illegal, `ECALL`, `EBREAK`, misaligned target) with redirect to `mtvec`; disabled, the Core only flags `o_trap` |
-| `HAS_ZICCLSM` | Runs misaligned main-memory loads and stores in hardware; disabled, every misaligned access raises an exception |
-| `HAS_ZIFENCEI` | Makes `FENCE.I` legal; `FENCE` is always legal |
+| `RVE` | False, 32 registers; true, 16 registers and an instruction that uses `x16` to `x31` is illegal |
+| `ISA_ZICSR` | Enables the synchronous exception (illegal, `ECALL`, `EBREAK`, misaligned target) with redirect to `mtvec`; disabled, the Core only flags `o_trap` |
+| `ISA_ZICCLSM` | Runs misaligned main-memory loads and stores in hardware; disabled, every misaligned access raises an exception |
+| `ISA_ZIFENCEI` | Makes `FENCE.I` legal; `FENCE` is always legal |
 
 ## 11. Corner Cases
 

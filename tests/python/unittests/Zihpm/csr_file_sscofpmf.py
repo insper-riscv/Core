@@ -3,7 +3,7 @@
 Cobre os bits OF e MINH de mhpmeventNh, o
 pedido de interrupção de estouro (LCOFI, causa 13), os bits 13 de mip e
 mie e a prioridade da interrupção. As constantes vêm do config_pkg da
-entrada do tests.json: com HAS_SSCOFPMF desligado os endereços de
+entrada do tests.json: com ISA_SSCOFPMF desligado os endereços de
 mhpmeventNh são inexistentes e o bit 13 lê zero.
 """
 
@@ -31,7 +31,7 @@ WORD_BITS = 32
 
 
 async def _generics(dut: Dut) -> tuple[bool, int, int]:
-    """Devolve (HAS_SSCOFPMF, hpm_counters, hpm_width) do DUT.
+    """Devolve (ISA_SSCOFPMF, hpm_counters, hpm_width) do DUT.
 
     A extensão é uma constante do config_pkg, então ela é sondada:
     mhpmeventNh é um endereço de CSR ilegal sem ela.

@@ -1,4 +1,4 @@
-// Properties of the access faults of trap_unit (has_access_faults on), checked on the Verilog netlist GHDL
+// Properties of the access faults of trap_unit (priv_access_faults on), checked on the Verilog netlist GHDL
 // synthesizes from the VHDL. Two flags come from the memory map: the fetch of the instruction is from an
 // executable region (fetch_ok) and the effective address accepts a write (wr_ok). The load fault (cause 5) does not
 // come from this unit: it is the error answer of the external port, raised in the MEM stage (stage_mem), so here a

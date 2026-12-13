@@ -28,7 +28,7 @@ This document gathers what the RISC-V manual requires of the `Zihintpause` exten
 
 | Chapter | Title |
 | :--- | :--- |
-| 13 | "Zihintpause" Extension for Pause Hint, Version 2.0 |
+| 8 | "Zihintpause" Extension for Pause Hint, Version 2.0 |
 
 ---
 

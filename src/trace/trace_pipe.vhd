@@ -5,7 +5,7 @@
 -- valores dos registradores fonte, o pc seguinte pelo fluxo de EX, o endereço efetivo e o dado de store.
 -- Tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa as mesmas habilitações deles, então
 -- o dado em o_wb é o da instrução que o registrador MEM/WB guarda. A validade da instrução não passa aqui:
--- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade só com has_trace em true.
+-- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade só com dbg_trace em true.
 --
 -- Duas marcas acompanham os dados, porque o pipeline não as guarda:
 --   1. trap: a instrução gerou uma exceção e foi descartada antes de chegar a WB. o_trap vale um único ciclo, o

@@ -6,13 +6,13 @@ Este guia detalha as entradas, saídas, componentes internos e códigos de contr
 
 ![Visão geral do pipeline](../../figuras/pipeline.svg)
 
-O processador é dividido em cinco entidades de estágio localizadas em `core/` e quatro registradores de barreira em `common/`, interconectados pelo topo `src/core/core.vhd`:
+O processador é dividido em cinco entidades de estágio localizadas em `core/` e quatro registradores de barreira em `shared/`, interconectados pelo topo `src/core/core.vhd`:
 
 | Ordem | Entidade | Arquivo | Função principal |
 | :--- | :--- | :--- | :--- |
 | 1 | `stage_if` | `src/core/stage_if.vhd` | Seleção de fonte do próximo PC, incremento $\text{PC} + 4$, decodificação de região de código (Memória de boot, Flash direta, cache de instruções do barramento) e controle de espera de busca |
 | Barreira 1 | `reg_if_id` | `src/shared/reg_if_id.vhd` | Registro síncrono de `o_valid`, `o_pc`, `o_pc4` e `o_inst` entre IF e ID |
-| 2 | `stage_id` | `src/core/stage_id.vhd` | Decodificação RV32I + extensões `M`/`Zicsr`, extensão de imediato, leitura/escrita do banco de registradores, detecção de hazard load-use e inserção de bolha |
+| 2 | `stage_id` | `src/core/stage_id.vhd` | Decodificação RV32I e das extensões ativas, extensão de imediato, leitura/escrita do banco de registradores, detecção de hazard load-use e inserção de bolha |
 | Barreira 2 | `reg_id_ex` | `src/shared/reg_id_ex.vhd` | Registro síncrono de operandos, imediato, índices de registradores e sinais de controle entre ID e EX |
 | 3 | `stage_ex` | `src/core/stage_ex.vhd` | Forwarding de operandos, execução na ULA, unidade MulDiv, banco de CSRs e Trap Unit, unidade `FENCE.I`, cálculo de desvios e alinhamento de store |
 | Barreira 3 | `reg_ex_mem` | `src/shared/reg_ex_mem.vhd` | Registro síncrono do resultado de EX, dados e máscara de bytes de store, destino `rd` e controles de memória/WB entre EX e MEM |
@@ -35,23 +35,25 @@ O estágio IF seleciona o próximo endereço de instrução por meio do código 
 | `PC_SRC_JALR` | `"10"` | `i_jalr_target` ($((\text{rs1} + \text{imm}) \land \texttt{0xFFFFFFFE})$, para `JALR`) |
 | `PC_SRC_REDIRECT` | `"11"` | `i_redirect_pc` (`mepc` em `MRET`, $\text{PC} + 4$ em `FENCE.I` ou `mtvec` em exceção) |
 
+O `stage_if` gera em `pc_src` só `PC_SRC_PC4` e `PC_SRC_REDIRECT`. O desvio e o salto tomados chegam registrados pelo sinal `i_late_take`, que vence o multiplexador quando não há redirecionamento. Quando a cache de instruções não tinha a instrução, a entrada de `PC + 4` leva o endereço dela, e o PC a busca de novo.
+
 A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/shared/mem_map_consts.vhd`:
 
 | Faixa de endereço (`if_pc`) | Região selecionada | Palavra entregue em `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Memória de boot | `i_boot_memory_data` |
 | `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória Flash (porta 1) | `i_flash_data` |
-| Fora da Memória de boot e da Flash direta | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (congela o PC e anula `o_instr_valid` enquanto `i_ic_ready = '0'`) |
+| No barramento (FLASH com `FLASH_ON_BUS`, RAM com `RAM_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
 
 ### 2.2. Estágio 2: Decodificação e Leitura de Registradores (`stage_id`)
 
 ![Estágio ID](../../figuras/id.svg)
 
-O estágio ID reúne sete subblocos:
+O estágio ID reúne os subblocos abaixo:
 
 1. **Unidade de controle base (`control_unit`):** decodifica `i_inst` gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_we_reg`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_sel_pc_rs1`, `o_alu_op`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_opcode` e `o_funct3`.
-2. **Decodificador RV32M (`m_decode`, quando `HAS_M = true`):** ativa `o_is_muldiv = '1'`, `o_we_reg = '1'` e `o_sel_pc_rs1 = '1'` quando `opcode = OPCODE_OP` e `funct7 = FUNCT7_MULDIV`.
-3. **Decodificador Zicsr (`csr_decode`, quando `HAS_ZICSR = true`):** ativa `o_use_imm_i = '1'` para toda a classe `OPCODE_SYSTEM` e ativa `o_is_csr = '1'` e `o_we_reg = '1'` quando `funct3` é diferente de `"000"` e `"100"`.
+2. **Decodificador RV32M (`m_decode`, quando `ISA_ZMMUL` vale `true`):** ativa `o_is_muldiv = '1'`, `o_we_reg = '1'` e `o_sel_pc_rs1 = '1'` quando `opcode = OPCODE_OP` e `funct7 = FUNCT7_MULDIV`.
+3. **Decodificador Zicsr (`csr_decode`, quando `ISA_ZICSR = true`):** ativa `o_use_imm_i = '1'` para toda a classe `OPCODE_SYSTEM` e ativa `o_is_csr = '1'` e `o_we_reg = '1'` quando `funct3` é diferente de `"000"` e `"100"`. Os decodificadores `zicond_decode`, `zimop_decode`, `zihintntl_decode` e `zihintpause_decode` entram cada um com a constante da sua extensão.
 4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`, como mostra a tabela abaixo.
 
 | Constante | Código | Formato e operação de extensão |
@@ -103,7 +105,7 @@ No estágio EX:
 A codificação do código de operação e o somador-subtrator compartilhado estão descritos em [ULA.md](../ISA/I/ULA.md).
 
 4. **Seleção do resultado de EX:** as fontes que não são a ULA são reunidas em paralelo, com a prioridade PC + 4 (`JAL` e `JALR`), multiplicador e divisor, CSR e Zicond. O resultado da ULA, o último a ficar pronto, entra só num E-OU final, habilitado quando nenhuma das outras fontes vale.
-5. **Alinhamento de Store (`store_manager`):** desloca `ex_fwd_rs2_val` para as lanes de byte correspondentes a `ex_alu_result(1 downto 0)` e gera a máscara de 4 bits `o_store_byte_mask` (`"1111"` para `SW`, `"0011"`/`"1100"` para `SH` e `"0001"`/`"0010"`/`"0100"`/`"1000"` para `SB`).
+5. **Alinhamento de Store (`store_manager`):** desloca `ex_fwd_rs2_val` para as lanes de byte correspondentes aos bits `[1:0]` do endereço efetivo (a saída do somador da ULA) e gera a máscara de 4 bits `o_store_byte_mask` (`"1111"` para `SW`, `"0011"`/`"1100"` para `SH` e `"0001"`/`"0010"`/`"0100"`/`"1000"` para `SB`).
 
 ### 2.4. Estágio 4: Acesso à Memória de Dados (`stage_mem`)
 
@@ -113,7 +115,7 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
 
 | Faixa de endereço (`i_alu_out`) | Subsistema de memória acionado | Sinais ativos |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` e `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória Flash (porta 2, somente leitura) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and i_valid` |
+| `< BOOT_MEMORY_END` e `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória Flash (porta 2, somente leitura) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and access_valid and is_flash_data` |
 | `[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso | Memória RAM direta (1 ciclo de latência) | `o_ram_addr`, `o_ram_wdata`, `o_ram_byteena`, `o_ram_en`, `o_ram_wren`, `o_ram_rden` |
 | O restante: a Flash e a RAM no barramento e tudo fora das três regiões | Porta externa | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
@@ -121,7 +123,7 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
 
 ![Estágio WB](../../figuras/wb.svg)
 
-No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_data2`, `i_ext_rdata` e `i_ram_rdata` a partir do endereço `i_alu_out`. O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
+No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_data2`, `i_ext_rdata` e `i_ram_rdata` pelos bits de região `i_is_flash` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
 
 | Constante | Código (`i_ext_ram_op`) | Operação de alinhamento e extensão |
 | :--- | :--- | :--- |

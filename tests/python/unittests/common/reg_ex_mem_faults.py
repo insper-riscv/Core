@@ -1,4 +1,4 @@
-"""Testes de reg_ex_mem com HAS_ACCESS_FAULTS.
+"""Testes de reg_ex_mem com PRIV_ACCESS_FAULTS.
 
 A validade do endereço para escrita no mapa do núcleo é registrada junto
 com a classificação.

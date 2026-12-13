@@ -5,7 +5,7 @@
 profile: rv32im_zicsr
 extensions: [I, M, Zicsr]
 top: core
-config: {HAS_M: true, HAS_ZICSR: true, HAS_ZICCLSM: false}
+config: {ISA_M: true, ISA_ZMMUL: true, ISA_ZICSR: true, ISA_ZICCLSM: false}
 generics: {}
 sources:
   - src/common/src/utils_pkg.vhd

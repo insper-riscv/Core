@@ -3,7 +3,7 @@
 --
 -- Tipo da porta de trace do núcleo (o_trace), uma instrução retirada por vez, no
 -- formato do RISC-V Formal Interface (RVFI) e na ordem dos campos dele. Com o
--- generic has_trace em false o núcleo mantém a porta em TRACE_NONE (tudo em zero);
+-- generic dbg_trace em false o núcleo mantém a porta em TRACE_NONE (tudo em zero);
 -- o conteúdo e a regra de cada campo estão em docs/pt-br/pipeline/TRACE.md.
 -- =============================================================================
 
@@ -72,7 +72,7 @@ package trace_pkg is
         mem_wdata : word_st;
     end record trace_t;
 
-    -- Registro sem instrução retirada: todos os campos em zero. É o valor da porta com has_trace em false.
+    -- Registro sem instrução retirada: todos os campos em zero. É o valor da porta com dbg_trace em false.
     constant TRACE_NONE : trace_t := (
         valid     => '0',
         insn      => (others => '0'),
@@ -123,7 +123,7 @@ package trace_pkg is
         intr      : std_logic;
     end record trace_wb_t;
 
-    -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com has_trace em false.
+    -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com dbg_trace em false.
     constant TRACE_WB_NONE : trace_wb_t := (
         insn      => (others => '0'),
         pc_rdata  => (others => '0'),

@@ -3,14 +3,14 @@
 --
 -- Executa a instrução FENCE.I (opcode OPCODE_MISC_MEM, funct3 FUNCT3_FENCE_I)
 -- no estágio EX do pipeline:
---   1. Com cache de dados (HAS_DCACHE = true): retém a instrução em EX por um
+--   1. Com cache de dados (MEM_L1D = true): retém a instrução em EX por um
 --      ciclo, para que os stores anteriores deixem o estágio MEM e cheguem ao
 --      cache, e então solicita o flush da cache de dados (o_flush_req = '1' por
 --      um ciclo). A instrução fica retida (o_busy = '1') até receber a
 --      confirmação de conclusão (i_dc_done = '1'), que pode vir no ciclo do
 --      pulso (cache que responde combinacionalmente) ou em qualquer ciclo
 --      depois dele.
---   2. Ao concluir (ou imediatamente quando HAS_DCACHE = false), garante
+--   2. Ao concluir (ou imediatamente quando MEM_L1D = false), garante
 --      o_take = '1' por um ciclo para que o core invalide a cache de instruções,
 --      esvazie os estágios IF/ID e ID/EX e redirecione o PC para PC + 4.
 --
@@ -72,7 +72,7 @@ begin
 
     is_fencei <= '1' when (i_ex_valid = '1' and i_opcode = OPCODE_MISC_MEM and i_funct3 = FUNCT3_FENCE_I) else '0';
 
-    gen_dc : if HAS_DCACHE generate
+    gen_dc : if MEM_L1D generate
 
         -- Ciclo de chegada: o FENCE.I está em EX com o pipeline avançando e nada pedido ainda. O store
         -- logo atrás dele ainda está em MEM neste ciclo e só chega à cache na borda seguinte.
