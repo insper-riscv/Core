@@ -2,7 +2,7 @@
 
 🌐 [Português](README.md) · [English](README.en.md)
 
-Suíte de testbenches em Python (cocotb) que exercita individualmente as entidades VHDL do processador (`alu`, `reg_file`, `control_unit`, `hazard_detection_unit`, `forwarding_unit`, `bubble_mux`, `extender_imm`, `extender_ram`, `store_manager`, `m_decode`, `non_restoring_divider_rv32`, `csr_decode`, `csr_file`, `trap_unit` e o topo `core`), conduzindo as portas diretamente a partir do simulador GHDL.
+Suíte de testbenches em Python (cocotb) que exercita individualmente as entidades VHDL do processador e o topo `core`, conduzindo as portas diretamente a partir do simulador GHDL.
 
 ## 1. Estrutura de Diretórios
 
@@ -11,13 +11,21 @@ tests/python/
 ├── runner.py                    # Carregador do catálogo e executor cocotb/GHDL
 ├── tests.json                   # Catálogo de alvos: nome -> {toplevel, sources, test_module, parameters}
 ├── unittests/
-│   ├── common/                  # Testes das entidades de common/ e tabela de referência (data/riscv_opcodes.csv)
-│   ├── I/                       # Testes das entidades da extensão base I/
-│   ├── M/                       # Testes do decodificador e divisor da extensão M/
-│   ├── Zicntr/                  # Testes do tick_divider e do csr_file com Zicntr
-│   ├── Zicsr/                   # Testes de csr_decode, csr_file e trap_unit
-│   ├── Zihpm/                   # Testes do hpm_counter_bank e do csr_file com os 29 índices do Zihpm
-│   └── cores/                   # Testes de integração do topo core (stalls de SDRAM, I-cache e FENCE.I)
+│   ├── common/                  # Entidades de src/shared/ e src/trace/ e tabela de referência (data/riscv_opcodes.csv)
+│   ├── core/                    # Estágios do pipeline
+│   ├── I/                       # Entidades das bases I e E
+│   ├── M/                       # Decodificador, multiplicadores, divisor, fusão e unidade M
+│   ├── Zicclsm/                 # misaligned_unit
+│   ├── Zicntr/                  # tick_divider e csr_file com e sem Zicntr
+│   ├── Zicond/                  # zicond_decode e zicond_unit
+│   ├── Zicsr/                   # csr_decode, csr_file e trap_unit
+│   ├── Zifencei/                # fencei_unit
+│   ├── Zihintntl/               # zihintntl_decode
+│   ├── Zihintpause/             # zihintpause_decode
+│   ├── Zihpm/                   # hpm_counter_bank e csr_file com o Zihpm e o Sscofpmf
+│   ├── Zimop/                   # zimop_decode
+│   └── cores/                   # Testes de integração do topo core
+├── utils/                       # Coleta do registro RVFI (rvfi.py)
 └── sim_build/                   # Artefatos gerados por simulação (<grupo>/<nome>/waves.ghw)
 ```
 
