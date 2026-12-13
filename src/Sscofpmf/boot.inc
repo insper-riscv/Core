@@ -10,11 +10,11 @@
  *
  * Exige Zihpm e interrupções na plataforma (o bloco core do platform.yaml já
  * as impõe). Incluído por boot_core.S depois do fragmento do Zihpm, sempre, sem
- * #if de quem inclui. Sem RV32_HAS_SSCOFPMF não gera nenhuma instrução. Usa só
+ * #if de quem inclui. Sem RV_ISA_SSCOFPMF não gera nenhuma instrução. Usa só
  * t0, não define rótulo global, dado nem pilha.
  * ============================================================================= */
 
-#if RV32_HAS_SSCOFPMF
+#if RV_ISA_SSCOFPMF
     .set    .Lrv32_hpm, 3
     .rept   29
     csrw    0x720 + .Lrv32_hpm, zero

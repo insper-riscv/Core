@@ -38,21 +38,21 @@ DEFAULT_ABI = "ilp32"
 # Todas as macros que boot_config.h define, na ordem em que o Tools as
 # escreve.
 BOOT_MACROS = (
-    "RV32_HAS_M",
-    "RV32_HAS_ZMMUL",
-    "RV32_HAS_ZICSR",
-    "RV32_HAS_ZICNTR",
-    "RV32_HAS_ZIHPM",
-    "RV32_HAS_ZIFENCEI",
-    "RV32_HAS_ZICCLSM",
-    "RV32_HAS_ZIMOP",
-    "RV32_HAS_ZICOND",
-    "RV32_HAS_ZIHINTNTL",
-    "RV32_HAS_ZIHINTPAUSE",
-    "RV32_HAS_INTERRUPTS",
-    "RV32_HAS_SSCOFPMF",
-    "RV32_HAS_ACCESS_FAULTS",
-    "RV32_IS_E",
+    "RV_ISA_M",
+    "RV_ISA_ZMMUL",
+    "RV_ISA_ZICSR",
+    "RV_ISA_ZICNTR",
+    "RV_ISA_ZIHPM",
+    "RV_ISA_ZIFENCEI",
+    "RV_ISA_ZICCLSM",
+    "RV_ISA_ZIMOP",
+    "RV_ISA_ZICOND",
+    "RV_ISA_ZIHINTNTL",
+    "RV_ISA_ZIHINTPAUSE",
+    "RV_PRIV_M_INTERRUPTS",
+    "RV_ISA_SSCOFPMF",
+    "RV_PRIV_ACCESS_FAULTS",
+    "RV_RVE",
     "RV32_TEST_WAIT",
 )
 
@@ -69,18 +69,18 @@ SOLO_COUNT = {
     "Zifencei": 1,
 }
 SOLO_MACRO = {
-    "Zicsr": "RV32_HAS_ZICSR",
-    "Zicntr": "RV32_HAS_ZICNTR",
-    "Zihpm": "RV32_HAS_ZIHPM",
-    "Sscofpmf": "RV32_HAS_SSCOFPMF",
-    "Zifencei": "RV32_HAS_ZIFENCEI",
+    "Zicsr": "RV_ISA_ZICSR",
+    "Zicntr": "RV_ISA_ZICNTR",
+    "Zihpm": "RV_ISA_ZIHPM",
+    "Sscofpmf": "RV_ISA_SSCOFPMF",
+    "Zifencei": "RV_ISA_ZIFENCEI",
 }
 
 # Macros das extensões sem estado e do ambiente, que não mudam a saída.
 EXTRA_MACROS = (
-    "RV32_HAS_M=1 RV32_HAS_ZMMUL=1 RV32_HAS_ZICCLSM=1 RV32_HAS_ZIMOP=1 "
-    "RV32_HAS_ZICOND=1 RV32_HAS_ZIHINTNTL=1 RV32_HAS_ZIHINTPAUSE=1 "
-    "RV32_HAS_ACCESS_FAULTS=1 RV32_TEST_WAIT=1"
+    "RV_ISA_M=1 RV_ISA_ZMMUL=1 RV_ISA_ZICCLSM=1 RV_ISA_ZIMOP=1 "
+    "RV_ISA_ZICOND=1 RV_ISA_ZIHINTNTL=1 RV_ISA_ZIHINTPAUSE=1 "
+    "RV_PRIV_ACCESS_FAULTS=1 RV32_TEST_WAIT=1"
 )
 
 # Registradores permitidos: x0 e t0 a t2.
@@ -406,7 +406,7 @@ def solo_fragment(suite: Suite, fragment: str) -> None:
         "gera instrução",
     )
     on = suite.build(
-        f"on_{fragment}", f"{macro}=1 RV32_HAS_INTERRUPTS=1", [fragment]
+        f"on_{fragment}", f"{macro}=1 RV_PRIV_M_INTERRUPTS=1", [fragment]
     )
     count = SOLO_COUNT[fragment]
     suite.expect(
@@ -426,7 +426,7 @@ def zicsr_cases(suite: Suite) -> None:
     suite : Suite
         Contadores e pasta de trabalho.
     """
-    no_irq = suite.build("zicsr_no_irq", "RV32_HAS_ZICSR=1", ["Zicsr"])
+    no_irq = suite.build("zicsr_no_irq", "RV_ISA_ZICSR=1", ["Zicsr"])
     suite.expect(
         text_size(no_irq) == NO_IRQ_LENGTH,
         "Zicsr sem interrupções não tem 6 instruções",
@@ -436,14 +436,14 @@ def zicsr_cases(suite: Suite) -> None:
         "Zicsr sem interrupções escreve mip",
     )
     irq = suite.build(
-        "zicsr_irq", "RV32_HAS_ZICSR=1 RV32_HAS_INTERRUPTS=1", ["Zicsr"]
+        "zicsr_irq", "RV_ISA_ZICSR=1 RV_PRIV_M_INTERRUPTS=1", ["Zicsr"]
     )
     suite.expect(
         any(re.search("csrw mip,x0", i) for i in instructions(irq)),
         "Zicsr com interrupções não zera mip",
     )
     access = suite.build(
-        "zicsr_af", "RV32_HAS_ZICSR=1 RV32_HAS_ACCESS_FAULTS=1", ["Zicsr"]
+        "zicsr_af", "RV_ISA_ZICSR=1 RV_PRIV_ACCESS_FAULTS=1", ["Zicsr"]
     )
     suite.expect(
         text_size(access) == NO_IRQ_LENGTH,
@@ -489,12 +489,12 @@ def combo_macros(bits: int) -> str:
         Lista ``NOME=valor`` separada por espaço.
     """
     names = (
-        "RV32_HAS_ZICSR",
-        "RV32_HAS_ZICNTR",
-        "RV32_HAS_ZIHPM",
-        "RV32_HAS_SSCOFPMF",
-        "RV32_HAS_INTERRUPTS",
-        "RV32_HAS_ZIFENCEI",
+        "RV_ISA_ZICSR",
+        "RV_ISA_ZICNTR",
+        "RV_ISA_ZIHPM",
+        "RV_ISA_SSCOFPMF",
+        "RV_PRIV_M_INTERRUPTS",
+        "RV_ISA_ZIFENCEI",
     )
     values = [f"{name}={(bits >> n) & 1}" for n, name in enumerate(names)]
     return " ".join(values)
@@ -540,7 +540,7 @@ def combination(suite: Suite, bits: int) -> None:
     # RV32E: a mesma saída com o -march e o -mabi do RV32E.
     rv32e = suite.build_for(
         f"{name}_e",
-        f"{macros} RV32_IS_E=1",
+        f"{macros} RV_RVE=1",
         fragments,
         "rv32e_zicsr_zifencei",
         "ilp32e",

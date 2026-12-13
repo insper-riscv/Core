@@ -12,11 +12,11 @@
  * baixa não avançar entre uma escrita e a outra.
  *
  * Incluído por boot_core.S depois do fragmento do Zicsr, sempre, sem #if de
- * quem inclui. Sem RV32_HAS_ZICNTR não gera nenhuma instrução. Não usa
+ * quem inclui. Sem RV_ISA_ZICNTR não gera nenhuma instrução. Não usa
  * registrador, não define rótulo, dado nem pilha.
  * ============================================================================= */
 
-#if RV32_HAS_ZICNTR
+#if RV_ISA_ZICNTR
     csrsi   mcountinhibit, 5
     csrw    mcycle, zero
     csrw    mcycleh, zero

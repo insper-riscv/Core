@@ -25,25 +25,25 @@
     .section .text.init, "ax"
     .globl  _start
 _start:
-#if RV32_HAS_ZICSR
+#if RV_ISA_ZICSR
     lla     t0, dirty_trap
     csrw    mtvec, t0
     li      t0, -1
     csrw    mscratch, t0
     li      t0, 0x888
     csrw    mie, t0
-#if RV32_HAS_SSCOFPMF
+#if RV_ISA_SSCOFPMF
     li      t0, 0x20080
 #else
     li      t0, 0x20088
 #endif
     csrw    mstatus, t0
 #endif
-#if RV32_HAS_ZICNTR || RV32_HAS_ZIHPM
+#if RV_ISA_ZICNTR || RV_ISA_ZIHPM
     li      t0, -1
     csrw    mcountinhibit, t0
 #endif
-#if RV32_HAS_ZICNTR
+#if RV_ISA_ZICNTR
     li      t0, 0xFFFFFFF0
     csrw    mcycle, t0
     csrw    minstret, t0
@@ -51,7 +51,7 @@ _start:
     csrw    mcycleh, t0
     csrw    minstreth, t0
 #endif
-#if RV32_HAS_ZIHPM
+#if RV_ISA_ZIHPM
     li      t0, 0xDEADBEEF
     .set    .Ldirty, 3
     .rept   29
@@ -61,7 +61,7 @@ _start:
     .set    .Ldirty, .Ldirty + 1
     .endr
 #endif
-#if RV32_HAS_SSCOFPMF
+#if RV_ISA_SSCOFPMF
     li      t0, 0xC0000000
     .set    .Ldirty, 3
     .rept   29
@@ -81,7 +81,7 @@ _start:
     sentinel a5, 0x5F5F5F5F
     sentinel s0, 0x60606060
     sentinel s1, 0x71717171
-#if !RV32_IS_E
+#if !RV_RVE
     sentinel a6, 0x16161616
     sentinel a7, 0x17171717
     sentinel s2, 0x18181818
@@ -110,7 +110,7 @@ _start:
 #include "Sscofpmf/boot.inc"
 #include "Zifencei/boot.inc"
 
-#if RV32_HAS_ZICSR
+#if RV_ISA_ZICSR
     csrr    t0, mstatus
     li      t1, 0x20088
     and     t0, t0, t1
@@ -124,20 +124,20 @@ _start:
     xor     t0, t0, t1
     expect_zero 4
 #endif
-#if RV32_HAS_SSCOFPMF
+#if RV_ISA_SSCOFPMF
     csrr    t0, mip
     li      t1, 1 << 13
     and     t0, t0, t1
     expect_zero 5
 #endif
-#if RV32_HAS_ZICNTR || RV32_HAS_ZIHPM
+#if RV_ISA_ZICNTR || RV_ISA_ZIHPM
     csrr    t0, mcountinhibit
 /* Só os bits que o fragmento ligado limpa: 0 e 2 do Zicntr, 3 a 31 do Zihpm. */
-    li      t1, (RV32_HAS_ZICNTR * 5) | (RV32_HAS_ZIHPM * -8)
+    li      t1, (RV_ISA_ZICNTR * 5) | (RV_ISA_ZIHPM * -8)
     and     t0, t0, t1
     expect_zero 6
 #endif
-#if RV32_HAS_ZICNTR
+#if RV_ISA_ZICNTR
     csrr    t0, mcycleh
     expect_zero 7
     csrr    t0, minstreth
@@ -149,7 +149,7 @@ _start:
     srli    t0, t0, 12
     expect_zero 10
 #endif
-#if RV32_HAS_ZIHPM
+#if RV_ISA_ZIHPM
     li      s1, 0
     .set    .Lcheck, 3
     .rept   29
@@ -164,7 +164,7 @@ _start:
     mv      t0, s1
     expect_zero 11
 #endif
-#if RV32_HAS_SSCOFPMF
+#if RV_ISA_SSCOFPMF
     li      s1, 0
     .set    .Lcheck, 3
     .rept   29
@@ -189,7 +189,7 @@ _start:
     keep    a4, 0x4E4E4E4E
     keep    a5, 0x5F5F5F5F
     keep    s0, 0x60606060
-#if !RV32_IS_E
+#if !RV_RVE
     keep    a6, 0x16161616
     keep    a7, 0x17171717
     keep    s2, 0x18181818

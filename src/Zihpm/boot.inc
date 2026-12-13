@@ -14,11 +14,11 @@
  * exceção. O fragmento escreve os 29 índices sem consultar a quantidade.
  *
  * Incluído por boot_core.S depois do fragmento do Zicntr, sempre, sem #if de
- * quem inclui. Sem RV32_HAS_ZIHPM não gera nenhuma instrução. Usa só t0, não
+ * quem inclui. Sem RV_ISA_ZIHPM não gera nenhuma instrução. Usa só t0, não
  * define rótulo global (o símbolo .Lrv32_hpm é local do montador), dado nem pilha.
  * ============================================================================= */
 
-#if RV32_HAS_ZIHPM
+#if RV_ISA_ZIHPM
     .set    .Lrv32_hpm, 3
     .rept   29
     csrw    0x320 + .Lrv32_hpm, zero
