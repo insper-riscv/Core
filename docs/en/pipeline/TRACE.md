@@ -59,7 +59,7 @@ In both cases the converter of the comparator derives the size and the value of 
 
 ## 3. Testbench File
 
-The cocotb testbench writes the record to a text file, and the writer arrives in PR 4 of the debug front (this PR only fixes the contract).
+The cocotb testbench writes the record to a text file, with the writer of `tests/python/utils/rvfi.py`.
 
 | Item | Rule |
 | :--- | :--- |
@@ -68,6 +68,33 @@ The cocotb testbench writes the record to a text file, and the writer arrives in
 | `order` | Line counter of the testbench, from 0 on, in 16 hexadecimal digits |
 | Numbers | Lowercase hexadecimal, no `0x` prefix, padded with leading zeros to the digits of the Hex column of section 2 |
 | Example | `0000000000000000 1 00500093 0 0 0 3 1 00 00 00000000 00000000 01 00000005 00000000 00000004 00000000 0 0 00000000 00000000` |
+
+### 3.1. How to Record
+
+The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `has_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
+
+```python
+recorder = TraceRecorder(dut)
+await run_program(dut, program, boot_fetch=True, drain=DRAIN_CYCLES)
+write_trace(Path("hw.trace"), recorder.stop())
+```
+
+The `boot_fetch` option delivers the instruction of address 0 during the reset, without which the file starts with the exception of a zero word. The `drain` option lets the instructions that are in the pipeline at the end of the program reach the file.
+
+### 3.2. How to Compare with Spike
+
+1. Build the program into an ELF that runs on both sides, at an address that Spike accepts as memory (the addresses below `0x1000` are its own).
+2. Run the ELF on Spike, with the memory map of the core, recording the commit log.
+3. Run the same binary in the testbench and write the file, starting at the entry address of the ELF.
+4. Compare the two.
+
+```bash
+spike --isa=rv32im_zicsr_zicclsm -m0x2000:0x6000,0x8000:0x8000 --pc=0x2000 \
+  -l --log=spike.log --log-commits program.elf
+riscv-tools trace-compare --spike-log spike.log --hw-trace hw.trace --hw-format rvfi
+```
+
+Spike first runs an initialization stretch of its own from `0x1000`, so the lines of the log before the first one of the entry address are removed before the comparison.
 
 ## 4. Map to Spike (`--log-commits`)
 
@@ -92,6 +119,7 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 | `mcycle`, `cycle`, `mhpmcounter`, `hpmcounter` | They count cycles and events of the hardware, which Spike does not model | Ignore the value read of the cycle and event counters |
 | Asynchronous interrupts (`MTIP`, `MSIP`, `MEIP`) | The interrupt arrives in a hardware cycle, and Spike does not take it at the same point of the program | Compare only programs with no asynchronous interrupt, or inject the interrupt in Spike at the same `pc` |
 | Exceptions | Spike writes no line for the instruction that raises the exception (without `-l`) and shows the handler next | Treat `trap = 1` as an instruction with no line in Spike and check `pc_wdata` against the `pc` of the next line |
+| `--mask-interrupts` | The comparator skips the handler of every record with `intr`, which here also marks the exception handler | Use the option only on programs with no exception |
 | Access faults (`HAS_ACCESS_FAULTS`) | The memory map of the core differs from that of Spike, which has its own | Run Spike with the same map or avoid the access outside it |
 
 ## 6. Data Path to the Record
@@ -112,6 +140,13 @@ With `has_trace` at `true`, the core instantiates two entities. `trace_pipe` (`s
 Validity does not go through `trace_pipe`, and it is the pipeline's own (`memwb_valid`, in the first cycle of the instruction in WB). The exception is what the pipeline discards, so `trace_pipe` marks it with a pulse of its own, one cycle long. The EX exception travels with the data to WB. The MEM one clears the MEM/WB register even with the pipeline stopped, so its data goes to WB in the same cycle.
 
 `trace_retire` decides from the instruction which fields stay at zero: the sources it does not read, the destination when nothing is written and the memory fields outside loads and stores.
+
+## 7. Verification
+
+| Where | What it checks |
+| :--- | :--- |
+| Per-entity tests (`make test`) | The path to WB, the assembly of the record, the fields of each instruction class, the whole sequence under interrupts and the file format |
+| Formal proofs (`make formal`) | The field rules in `trace_retire`, by induction, and the path and the `trap` and `intr` marks in `trace_pipe`, bounded to 8 cycles ([FORMAL.md](../formal/FORMAL.md)) |
 
 ---
 

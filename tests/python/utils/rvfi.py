@@ -2,10 +2,12 @@
 
 O ``TraceRecorder`` amostra ``o_trace`` na borda de descida de cada
 ciclo, com os sinais estáveis, e guarda um registro por ciclo com
-``valid`` ou ``trap`` em '1'. O leiaute dos campos está em
-docs/pt-br/pipeline/TRACE.md.
+``valid`` ou ``trap`` em '1'. O ``write_trace`` grava os registros no
+arquivo de texto que o ``riscv-tools trace-compare`` lê. O leiaute dos
+campos e o formato do arquivo estão em docs/pt-br/pipeline/TRACE.md.
 """
 
+from pathlib import Path
 from typing import Any
 
 import cocotb
@@ -34,11 +36,53 @@ FIELDS = (
     "mem_rdata",
     "mem_wdata",
 )
+# Dígitos hexadecimais de cada coluna do arquivo, na ordem de FIELDS.
+HEX_DIGITS = (1, 8, 1, 1, 1, 1, 1, 2, 2, 8, 8, 2, 8, 8, 8, 8, 1, 1, 8, 8)
+# Dígitos da coluna order, o contador de linhas.
+ORDER_DIGITS = 16
 # Ciclos que o arnês roda depois do fim para as instruções que ainda
 # estão no pipeline chegarem a WB (opção ``drain``).
 DRAIN_CYCLES = 8
 
 type Record = dict[str, int]
+
+
+def format_line(order: int, record: Record) -> str:
+    """Monta a linha do arquivo de um registro.
+
+    Parameters
+    ----------
+    order : int
+        Número da linha, a partir de 0.
+    record : dict[str, int]
+        Registro amostrado da porta.
+
+    Returns
+    -------
+    str
+        As 21 colunas em hexadecimal, separadas por um espaço, sem o
+        fim de linha.
+    """
+    columns = [f"{order:0{ORDER_DIGITS}x}"]
+    columns += [
+        f"{record[name]:0{digits}x}"
+        for name, digits in zip(FIELDS, HEX_DIGITS, strict=True)
+    ]
+    return " ".join(columns)
+
+
+def write_trace(path: Path, records: list[Record]) -> None:
+    """Grava o arquivo de trace, uma linha por registro.
+
+    Parameters
+    ----------
+    path : Path
+        Arquivo de saída, sobrescrito se existir.
+    records : list[dict[str, int]]
+        Registros na ordem de retirada.
+    """
+    lines = (format_line(order, rec) for order, rec in enumerate(records))
+    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
 class TraceRecorder:
