@@ -18,7 +18,9 @@ FENCE_I = 0x0000100F
 async def _is_hint(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
-    check_equal(int(signal(dut, "o_dec.claim").value), 0, "dica nao reivindica")
+    check_equal(
+        int(signal(dut, "o_dec.claim").value), 0, "dica nao reivindica"
+    )
     return int(signal(dut, "o_dec.hint").value)
 
 

@@ -2,8 +2,9 @@
 
 O PC é carregado por redirecionamento (trap, MRET, FENCE.I), JALR ou
 desvio, nessa prioridade, ou avança de 4 em 4; o endereço escolhe a
-fonte da instrução (BOOT_MEMORY, FLASH ou I-cache da região SDRAM) e a
-falta da I-cache faz o PC voltar à instrução que ficou sem resposta.
+fonte da instrução (BOOT_MEMORY, memória de instruções ou I-cache da
+região SDRAM) e a falta da I-cache faz o PC voltar à instrução que ficou
+sem resposta.
 """
 
 import cocotb

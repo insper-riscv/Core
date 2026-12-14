@@ -6,13 +6,13 @@
 -- escrita e máscara de bytes para os três caminhos de memória de dados.
 -- Antes de rotear, confere o endereço efetivo original (i_ea) do load ou store:
 -- um acesso desalinhado que o hardware não executa, ou um store à BOOT_MEMORY ou
--- à FLASH, gera a exceção de endereço (o_trap_take) já neste estágio, e nenhum
+-- à memória de instruções, gera a exceção de endereço (o_trap_take) já neste estágio, e nenhum
 -- acesso à memória é emitido:
---   1. Segunda porta da memória FLASH (BOOT_MEMORY, e FLASH fora do barramento):
+--   1. Segunda porta de instruções (BOOT_MEMORY, e memória de instruções fora do barramento):
 --      leitura de constantes e inicialização da seção .data no boot.
---   2. Memória RAM direta (RAM fora do barramento): leitura e escrita síncrona
+--   2. Memória de dados direta (fora do barramento): leitura e escrita síncrona
 --      de 1 ciclo de latência.
---   3. Porta externa (a FLASH e a RAM no barramento, e todo endereço fora das
+--   3. Porta externa (as memórias de instruções e de dados no barramento, e todo endereço fora das
 --      três regiões): leitura e escrita com handshake de latência variável
 --      (i_ext_ready / o_ext_wait).
 -- Quando a porta externa conclui o acesso com i_ext_error em '1' (endereço que
@@ -37,8 +37,8 @@ entity stage_mem is
     generic (
         -- Confere o endereço efetivo do load ou store (exceção em MEM); '0' deixa essa conferência para o estágio EX.
         check_ea         : boolean := true;
-        -- A classificação do endereço efetivo (FLASH, SDRAM, memória principal, mesma região) vem registrada do EX/MEM
-        -- pelas portas i_flag_*, em vez de ser decodificada do endereço neste estágio.
+        -- A classificação do endereço efetivo (memória de instruções, SDRAM, memória principal, mesma região) vem
+        -- registrada do EX/MEM pelas portas i_flag_*, em vez de ser decodificada do endereço neste estágio.
         flags_registered : boolean := false;
         -- A exceção de endereço do acesso parte de três bits decididos e registrados no EX/MEM (portas i_flag_xlast,
         -- i_flag_unal e i_flag_stf), em vez de sair do trap_unit deste estágio; vale com check_ea e flags_registered.
@@ -51,7 +51,8 @@ entity stage_mem is
         i_alu_out     : in    word_st;
         -- Endereço efetivo original do load ou store, vindo do registrador EX/MEM.
         i_ea          : in    word_st;
-        -- O endereço efetivo é atendido pela porta direta de dados da BOOT_MEMORY e da FLASH (com flags_registered).
+        -- O endereço efetivo é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções (com
+        -- flags_registered).
         i_flag_flash  : in    std_logic := '0';
         -- O endereço efetivo sai pela porta externa, o barramento (com flags_registered).
         i_flag_sdram  : in    std_logic := '0';
@@ -85,21 +86,21 @@ entity stage_mem is
         -- A porta externa concluiu a transação atual com erro: nenhum escravo atende o endereço; só vale junto de
         -- i_ext_ready (o escravo não o levanta sem o ready), e é só ele que decide a falha de acesso.
         i_ext_error   : in    std_logic := '0';
-        -- Endereço de leitura enviado à segunda porta da memória FLASH.
+        -- Endereço de leitura enviado à segunda porta da memória de instruções.
         o_flash_addr2 : out   addr_st;
-        -- Habilitação de leitura enviada à segunda porta da memória FLASH.
+        -- Habilitação de leitura enviada à segunda porta da memória de instruções.
         o_flash_rden2 : out   std_logic;
-        -- Endereço de acesso enviado à memória RAM interna.
+        -- Endereço de acesso enviado à memória de dados interna.
         o_ram_addr    : out   addr_st;
-        -- Dado de escrita enviado à memória RAM interna.
+        -- Dado de escrita enviado à memória de dados interna.
         o_ram_wdata   : out   word_st;
-        -- Habilitação geral enviada à memória RAM interna.
+        -- Habilitação geral enviada à memória de dados interna.
         o_ram_en      : out   std_logic;
-        -- Habilitação de escrita enviada à memória RAM interna.
+        -- Habilitação de escrita enviada à memória de dados interna.
         o_ram_wren    : out   std_logic;
-        -- Habilitação de leitura enviada à memória RAM interna.
+        -- Habilitação de leitura enviada à memória de dados interna.
         o_ram_rden    : out   std_logic;
-        -- Máscara de bytes enviada à memória RAM interna.
+        -- Máscara de bytes enviada à memória de dados interna.
         o_ram_byteena : out   byte_mask_st;
         -- Endereço de acesso enviado à porta externa.
         o_ext_addr    : out   addr_st;
@@ -124,11 +125,11 @@ end entity stage_mem;
 
 architecture rtl of stage_mem is
 
-    -- Indica que o endereço acessado é atendido pela porta direta da BOOT_MEMORY e da FLASH.
+    -- Indica que o endereço acessado é atendido pela porta direta da BOOT_MEMORY e da memória de instruções.
     signal is_flash_data   : std_logic;
     -- Indica que o endereço acessado sai pela porta externa (barramento).
     signal is_sdram        : std_logic;
-    -- Indica que o endereço acessado pertence à memória RAM direta.
+    -- Indica que o endereço acessado pertence à memória de dados direta.
     signal is_ram_internal : std_logic;
     -- Indica transação válida endereçada à porta externa.
     signal sdram_access    : std_logic;

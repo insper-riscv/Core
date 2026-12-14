@@ -4,8 +4,9 @@ Com Zicsr o núcleo trata a exceção em mtvec, então o_trap fica em
 zero. O pulso o_trap_take marca o ciclo em que o núcleo a aceita.
 
 ECALL, EBREAK, uma codificação indefinida e um load desalinhado na
-flash direta (tomado em MEM) levantam o_trap_take por exatamente um
-ciclo cada, e as instruções legais entre eles não levantam nenhum.
+memória de instruções direta (tomado em MEM) levantam o_trap_take por
+exatamente um ciclo cada, e as instruções legais entre eles não levantam
+nenhum.
 """
 
 import cocotb

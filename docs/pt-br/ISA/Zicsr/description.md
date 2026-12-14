@@ -153,12 +153,12 @@ A `trap_unit` avalia a instrução no estágio EX e sinaliza no máximo uma exce
 | 4 | Endereço de load desalinhado | Load desalinhado que o hardware não executa | Endereço efetivo |
 | 5 | Falha de acesso de load | Load cujo acesso a porta externa termina com erro, com `PRIV_ACCESS_FAULTS` (seção 6.7) | Endereço efetivo |
 | 6 | Endereço de store desalinhado | Store desalinhado que o hardware não executa | Endereço efetivo |
-| 7 | Falha de acesso de store | Store para a Memória de boot ou a FLASH, ou cujo acesso à porta externa termina com erro, com `PRIV_ACCESS_FAULTS` (seção 6.7) | Endereço efetivo |
+| 7 | Falha de acesso de store | Store para a Memória de boot ou a memória de instruções, ou cujo acesso à porta externa termina com erro, com `PRIV_ACCESS_FAULTS` (seção 6.7) | Endereço efetivo |
 | 11 | Chamada de ambiente do modo máquina | `ECALL` (`funct12 = 0x000`) | Zero |
 
 As instruções `ECALL`, `EBREAK`, `MRET` e `WFI` só são reconhecidas com `funct3 = 000`, `rd = x0` e `rs1 = x0`. Qualquer outra instrução `SYSTEM` que não seja de acesso a CSR, inclusive `funct3 = 100`, `SRET` e `SFENCE.VMA`, é ilegal. O decodificador do estágio ID também marca como ilegal um registrador com índice acima de 15 quando o perfil é RV32E.
 
-Um desalinhamento de load ou store é definido pelas regras da extensão `Zicclsm`: o hardware executa o acesso desalinhado dentro da memória principal (tudo o que não é a Memória de boot nem a FLASH direta) quando `ISA_ZICCLSM = true`, desde que um acesso que ocupa duas palavras não cruze o limite de uma região do mapa, e qualquer outro desalinhamento gera as causas 4 e 6. Com `ISA_ZICSR = true`, essas duas causas são verificadas no estágio MEM por uma segunda instância da `trap_unit`, que lê o endereço efetivo já registrado em `EX/MEM`, e a instância do estágio EX não confere o endereço efetivo.
+Um desalinhamento de load ou store é definido pelas regras da extensão `Zicclsm`: o hardware executa o acesso desalinhado dentro da memória principal (tudo o que não é a Memória de boot nem a memória de instruções direta) quando `ISA_ZICCLSM = true`, desde que um acesso que ocupa duas palavras não cruze o limite de uma região do mapa, e qualquer outro desalinhamento gera as causas 4 e 6. Com `ISA_ZICSR = true`, essas duas causas são verificadas no estágio MEM por uma segunda instância da `trap_unit`, que lê o endereço efetivo já registrado em `EX/MEM`, e a instância do estágio EX não confere o endereço efetivo.
 
 ### 6.2. Prioridade
 
@@ -209,28 +209,28 @@ A retirada de uma instrução em EX soma em `minstret` um ciclo depois, e uma ex
 
 ### 6.7. Falhas de Acesso
 
-A constante `PRIV_ACCESS_FAULTS` (padrão `false`, exige `ISA_ZICSR`) liga as causas 1, 5 e 7. O núcleo conhece só a Memória de boot, a FLASH e a RAM (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` e `FLASH_ON_BUS`, `RAM_ON_BUS` do `config_pkg`), e não conhece periféricos. Todo endereço fora das três regiões sai pela porta externa, e a falha de load ou de store desses acessos vem da resposta de erro da porta (`i_ext_error`, levantada junto de `i_ext_ready`). A extensão liga-se pelo `extras: [AccessFaults]` do `platform.yaml`.
+A constante `PRIV_ACCESS_FAULTS` (padrão `false`, exige `ISA_ZICSR`) liga as causas 1, 5 e 7. O núcleo conhece só a Memória de boot e as memórias de instruções e de dados (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` e `FLASH_ON_BUS`, `RAM_ON_BUS` do `config_pkg`), e não conhece periféricos. Todo endereço fora das três regiões sai pela porta externa, e a falha de load ou de store desses acessos vem da resposta de erro da porta (`i_ext_error`, levantada junto de `i_ext_ready`). A extensão liga-se pelo `extras: [AccessFaults]` do `platform.yaml`.
 
 | Causa | Origem da falha | Quem decide |
 | :---: | :--- | :--- |
-| 1 | Busca fora da Memória de boot, da FLASH e da RAM no barramento | O mapa do núcleo, a partir do PC da instrução em EX |
+| 1 | Busca fora da Memória de boot, da memória de instruções e da de dados no barramento | O mapa do núcleo, a partir do PC da instrução em EX |
 | 5 | Load cujo acesso termina com `i_ext_error` | A porta externa, no estágio MEM |
-| 7 | Store à Memória de boot ou à FLASH | O mapa do núcleo, a partir do endereço efetivo |
+| 7 | Store à Memória de boot ou à memória de instruções | O mapa do núcleo, a partir do endereço efetivo |
 | 7 | Store cujo acesso termina com `i_ext_error` | A porta externa, no estágio MEM |
 
 | Região | Leitura | Escrita | Busca |
 | :--- | :---: | :---: | :---: |
 | Memória de boot | Sim | Não | Sim |
-| FLASH, direta ou no barramento | Sim | Não | Sim |
-| RAM direta | Sim | Sim | Não |
-| RAM no barramento | Sim | Sim | Sim |
+| Instruções, direta ou no barramento | Sim | Não | Sim |
+| Dados na porta direta | Sim | Sim | Não |
+| Dados no barramento | Sim | Sim | Sim |
 | Fora das três regiões | Pela porta externa | Pela porta externa | Não |
 
 A validade de escrita do endereço efetivo é decidida no estágio EX, a partir do resultado da ULA, junto da classificação do endereço que `reg_ex_mem` já registra, e o estágio MEM só confere o bit registrado. A validade da busca sai do PC da instrução em EX, de um registrador, fora do caminho da ULA. Com `PRIV_ACCESS_FAULTS = false` as validades valem sempre `1`, a resposta de erro é ignorada e nada disso é sintetizado.
 
 A falha por erro externo sai do estágio MEM no ciclo em que a porta externa conclui o acesso com `i_ext_error`. Nesse ciclo o estágio MEM gera a causa 5 (load) ou 7 (store) com o endereço efetivo em `mtval`, pelo mesmo caminho da exceção de endereço: a instrução de EX é descartada, o load não escreve registrador, o store não tem efeito no escravo e a retirada em `minstret` do acesso que falha é cancelada, inclusive quando ele esperou ciclos pela porta. Num acesso desalinhado que ocupa duas palavras, o erro de qualquer uma das duas gera a falha do acesso.
 
-A falha de busca vem antes da instrução ilegal, na ordem da Tabela 17 do volume privilegiado. O desalinhamento que o hardware não executa (Memória de boot e FLASH direta) mantém a causa 4 ou 6, a ordem opcional da tabela, e o acesso desalinhado que ele executa só passa se o endereço for válido. Uma falha de load ou store é do endereço da primeira palavra, e o acesso não chega às memórias, como no desalinhamento.
+A falha de busca vem antes da instrução ilegal, na ordem da Tabela 17 do volume privilegiado. O desalinhamento que o hardware não executa (Memória de boot e memória de instruções direta) mantém a causa 4 ou 6, a ordem opcional da tabela, e o acesso desalinhado que ele executa só passa se o endereço for válido. Uma falha de load ou store é do endereço da primeira palavra, e o acesso não chega às memórias, como no desalinhamento.
 
 ## 7. Tomada de Interrupção
 

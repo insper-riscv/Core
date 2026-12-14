@@ -352,8 +352,8 @@ async def test_halfword_inside_a_word_is_executed_in_main_memory(
 ) -> None:
     """Verifica halfword dentro de uma palavra na memória principal.
 
-    LH, LHU e SH no deslocamento 1 não geram exceção na RAM nem na
-    janela externa.
+    LH, LHU e SH no deslocamento 1 não geram exceção na memória de dados
+    nem na janela externa.
     """
     for opcode, funct3, _ in IN_WORD:
         for base in MAIN_MEMORY:
@@ -374,8 +374,8 @@ async def test_halfword_inside_a_word_traps_outside_main_memory(
 ) -> None:
     """Verifica halfword numa palavra fora da memória principal.
 
-    A memória de boot e a flash direta não executam acesso desalinhado,
-    nem dentro de uma palavra.
+    A memória de boot e a memória de instruções direta não executam
+    acesso desalinhado, nem dentro de uma palavra.
     """
     for opcode, funct3, cause in IN_WORD:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -397,8 +397,8 @@ async def test_access_crossing_a_word_is_executed_in_main_memory(
 ) -> None:
     """Verifica acesso que cruza uma palavra na memória principal.
 
-    Um acesso que cobre duas palavras da RAM ou da janela externa não
-    gera exceção.
+    Um acesso que cobre duas palavras da memória de dados ou da janela
+    externa não gera exceção.
     """
     for opcode, funct3, offset, _ in CROSSING:
         for base in MAIN_MEMORY:
@@ -415,8 +415,8 @@ async def test_access_crossing_a_word_traps_outside_main_memory(
 ) -> None:
     """Verifica acesso que cruza uma palavra fora da memória principal.
 
-    A memória de boot e a flash direta não executam um acesso que cobre
-    duas palavras.
+    A memória de boot e a memória de instruções direta não executam um
+    acesso que cobre duas palavras.
     """
     for opcode, funct3, offset, cause in CROSSING:
         for base in OUTSIDE_MAIN_MEMORY:
@@ -438,9 +438,9 @@ async def test_access_crossing_into_another_region_traps(
 ) -> None:
     """Verifica acesso que cruza para outra região.
 
-    As duas palavras devem estar na mesma região: da RAM para a janela
-    externa, ou do fim do espaço de endereços para o início, gera
-    exceção.
+    As duas palavras devem estar na mesma região: da memória de dados
+    para a janela externa, ou do fim do espaço de endereços para o
+    início, gera exceção.
     """
     for opcode, funct3, ea, cause in [
         (OP_LOAD, 0b010, 0x3FFFFFFD, CAUSE_LOAD_MISALIGNED),

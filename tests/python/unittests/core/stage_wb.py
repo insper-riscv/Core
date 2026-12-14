@@ -1,8 +1,8 @@
 """Testes de stage_wb: seleção da palavra lida, extensão e write-back.
 
-O estágio escolhe a palavra bruta pela região (FLASH, SDRAM ou RAM),
-junta as duas palavras de um load que cruzou, estende o dado e escolhe
-entre o resultado da ULA e o dado lido.
+O estágio escolhe a palavra bruta pela região (memória de instruções,
+SDRAM ou memória de dados), junta as duas palavras de um load que
+cruzou, estende o dado e escolhe entre o resultado da ULA e o dado lido.
 """
 
 import cocotb

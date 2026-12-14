@@ -1,33 +1,50 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (7,6.2) {Estágio ID (Instruction Decode)};
-  \node[bloco] (instr) at (0,3) {\texttt{i\_instr}\\(de IF/ID)};
-  \node[ctrl] (cu) at (4.2,4.6) {\texttt{control\_unit}\\RV32I};
-  \node[opcional] (md) at (4.2,3.2) {\texttt{m\_decode}\\(\texttt{has\_m})};
-  \node[opcional] (cd) at (4.2,1.8) {\texttt{csr\_decode}\\(\texttt{has\_zicsr})};
-  \node[bloco] (ext) at (4.2,0.4) {\texttt{extender\_imm}};
-  \node[bloco] (rf) at (4.2,-1.2) {\texttt{reg\_file}\\32 registradores};
-  \node[externo] (wb) at (4.2,-3.0) {Escrita vinda de WB\\\texttt{i\_wb\_we}, \texttt{i\_wb\_rd}, \texttt{i\_wb\_data}};
-  \node[bloco] (bub) at (9,4.6) {\texttt{bubble\_mux}};
-  \node[ctrl] (hdu) at (9,2.2) {\texttt{hazard\_detection\_unit}\\load-use e stall};
-  \node[bloco] (out) at (13,4.6) {Controle e imediato\\para ID/EX};
-  \node[bloco] (outr) at (13,-1.2) {\texttt{o\_rs1\_val}, \texttt{o\_rs2\_val}\\para ID/EX};
+  \node[titulo] at (7,7.9) {Estágio ID (Instruction Decode)};
 
-  \draw[dado] (instr.east) -- ++(1.2,0) |- (cu.west);
-  \draw[dado] (instr.east) -- ++(1.2,0) |- (md.west);
-  \draw[dado] (instr.east) -- ++(1.2,0) |- (cd.west);
-  \draw[dado] (instr.east) -- ++(1.2,0) |- (ext.west);
-  \draw[dado] (instr.south) |- (rf.west);
-  \draw[dado] (wb) -- (rf);
+  \node[porta] (instr) at (-1.2,3.4) {\texttt{i\_instr}\\(de IF/ID)};
+  \node[ctrl, minimum width=42mm] (cu) at (4,4.6) {\texttt{control\_unit}\\base RV32I ou RV32E};
+  \node[opcional, minimum width=42mm] (ext) at (4,2.4)
+    {decodificadores opcionais\\\texttt{m\_decode}, \texttt{csr\_decode}\\\texttt{zicond\_decode}, \texttt{zimop\_decode}\\\texttt{zihintntl\_decode}\\\texttt{zihintpause\_decode}};
+  \node[bloco, minimum width=42mm] (imm) at (4,0.2) {\texttt{extender\_imm}};
+  \node[bloco, minimum width=42mm] (rf) at (4,-1.6) {\texttt{reg\_file}\\32 registradores (16 no RV32E)};
+  \node[ctrl, minimum width=42mm] (fm) at (4,-4.4) {\texttt{forwarding\_match}\\compara rs1 e rs2 com os\\três \texttt{rd} à frente};
+  \node[ctrl, minimum width=34mm] (fu) at (9.4,-4.4) {\texttt{forwarding\_unit}\\a fonte mais nova vale};
+  \node[bloco, minimum width=34mm] (bub) at (9.4,4.6) {\texttt{bubble\_mux}};
+  \node[ctrl, minimum width=38mm] (hdu) at (9.4,6.4) {\texttt{hazard\_detection\_unit}\\load-use e parada};
+
+  \node[porta, anchor=west] (o1) at (13,4.6) {\texttt{o\_we\_reg}, \texttt{o\_we\_ram}\\\texttt{o\_re\_ram}, \texttt{o\_en\_ram}};
+  \node[porta, anchor=west] (o2) at (13,2.4) {\texttt{o\_alu\_op}, \texttt{o\_alu\_sel}, \texttt{o\_wb\_sel}\\\texttt{o\_opcode}, \texttt{o\_funct3}, \texttt{o\_sysf}\\\texttt{o\_is\_muldiv}, \texttt{o\_is\_csr}\\\texttt{o\_illegal} e demais controles};
+  \node[porta, anchor=west] (o3) at (13,0.2) {\texttt{o\_imm}};
+  \node[porta, anchor=west] (o4) at (13,-1.6) {\texttt{o\_rs1\_val}, \texttt{o\_rs2\_val}};
+  \node[porta, anchor=west] (o5) at (13,-4.4) {\texttt{o\_fwd\_rs1}, \texttt{o\_fwd\_rs2}};
+  \node[porta, anchor=west] (oh) at (13,6.4) {\texttt{o\_pc\_we}, \texttt{o\_ifid\_we}\\\texttt{o\_idex\_valid}};
+
+  \coordinate (bar) at (1.0,3.4);
+  \draw[-, thick] (instr.east) -- (bar);
+  \draw[dado] (bar) |- (cu.west);
+  \draw[dado] (bar) |- (ext.west);
+  \draw[dado] (bar) |- (imm.west);
+  \draw[dado] (bar) |- (rf.west);
+  \draw[dado] (bar) |- (fm.west);
+
   \draw[dado] (cu) -- (bub);
-  \draw[dado] (md.east) -- (6.6,3.2);
-  \draw[dado] (cd.east) -- (6.6,1.8) -- (6.6,4.3) -- ([yshift=-3mm]bub.west);
-  \draw[dado] (bub) -- (out);
-  \draw[dado] (ext.east) -| ([xshift=-8mm]out.south);
-  \draw[dado] (rf) -- (outr);
-  \draw[sinal] (hdu) -- node[rotulo, right] {bolha} (bub);
-  \node[font=\scriptsize, align=center] at (10,-2.9) {Entradas do HDU: \texttt{i\_ex\_rd}, \texttt{i\_ex\_re\_ram}, \texttt{i\_pipe\_stall}\\Saídas: \texttt{o\_pc\_we}, \texttt{o\_ifid\_we}, \texttt{o\_idex\_valid}};
+  \draw[-, thick] (ext.east) -- ++(0.7,0) |- (cu.east);
+  \draw[dado] (ext.east) -- (o2);
+  \draw[dado] (bub) -- (o1);
+  \draw[dado] (imm) -- (o3);
+  \draw[dado] (rf) -- (o4);
+  \draw[dado] (fm) -- (fu);
+  \draw[dado] (fu) -- (o5);
+  \draw[sinal] (hdu) -- node[rotulo, right=2pt] {bolha} (bub);
+  \draw[dado] (hdu) -- (oh);
+
+  \node[porta] (wb) at (4,-2.9) {escrita vinda de WB2: \texttt{i\_wb\_we}, \texttt{i\_wb\_rd}, \texttt{i\_wb\_data}};
+  \draw[dado] (wb) -- (rf);
+  \node[nota, anchor=north west] at (1.9,-5.2) {
+    À frente: \texttt{i\_ex\_rd}, \texttt{i\_ex\_we\_reg}, \texttt{i\_mem\_rd}, \texttt{i\_mem\_we\_reg}, \texttt{i\_memwb\_rd}, \texttt{i\_memwb\_we\_reg}\\
+    Entradas do HDU: \texttt{i\_ex\_rd}, \texttt{i\_ex\_ld}, \texttt{i\_mem\_rd}, \texttt{i\_mem\_ld}, \texttt{i\_pipe\_stall}};
 \end{tikzpicture}
 \end{document}

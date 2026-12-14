@@ -1,31 +1,71 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (10.5,4.4) {Pipeline de 5 estágios do Core};
-  \node[bloco, minimum height=18mm] (if) at (0,0) {IF\\\texttt{stage\_if}};
-  \node[regpipe] (r1) at (2.4,0) {IF\\/\\ID};
-  \node[bloco, minimum height=18mm] (id) at (4.8,0) {ID\\\texttt{stage\_id}};
-  \node[regpipe] (r2) at (7.2,0) {ID\\/\\EX};
-  \node[bloco, minimum height=18mm] (ex) at (9.6,0) {EX\\\texttt{stage\_ex}};
-  \node[regpipe] (r3) at (12.0,0) {EX\\/\\MEM};
-  \node[bloco, minimum height=18mm] (mem) at (14.4,0) {MEM\\\texttt{stage\_mem}};
-  \node[regpipe] (r4) at (16.8,0) {MEM\\/\\WB};
-  \node[bloco, minimum height=18mm] (wb) at (19.2,0) {WB\\\texttt{stage\_wb}};
-  \foreach \a/\b in {if/r1, r1/id, id/r2, r2/ex, ex/r3, r3/mem, mem/r4, r4/wb}
+  \node[titulo] at (10.8,5.4) {Pipeline de 5 estágios do Core};
+
+  % Estágios e registradores de barreira
+  \tikzset{estagio/.style={bloco, minimum height=30mm, minimum width=30mm},
+           barreira/.style={regpipe, minimum height=42mm}}
+  \node[estagio] (if)  at (0,0)    {\textbf{IF}\\[2pt]PC e PC + 4\\busca da\\instrução};
+  \node[barreira] (r1) at (2.4,0)  {\rotatebox{90}{IF/ID}};
+  \node[estagio] (id)  at (4.8,0)  {\textbf{ID}\\[2pt]decodificação\\\texttt{reg\_file}\\escolha do\\adiantamento};
+  \node[barreira] (r2) at (7.2,0)  {\rotatebox{90}{ID/EX}};
+  \node[estagio] (ex)  at (9.6,0)  {\textbf{EX}\\[2pt]ULA e desvio\\M, CSR, trap\\dado do store};
+  \node[barreira] (r3) at (12.0,0) {\rotatebox{90}{EX/MEM}};
+  \node[estagio] (mem) at (14.4,0) {\textbf{MEM}\\[2pt]load e store\\acesso que\\cruza a palavra};
+  \node[barreira] (r4) at (16.8,0) {\rotatebox{90}{MEM/WB}};
+  \node[estagio] (wb)  at (19.2,0) {\textbf{WB}\\[2pt]alinha e\\estende o\\dado do load};
+  \node[barreira] (r5) at (21.6,0) {\rotatebox{90}{WB2}};
+  \foreach \a/\b in {if/r1, r1/id, id/r2, r2/ex, ex/r3, r3/mem, mem/r4, r4/wb, wb/r5}
     \draw[dado] (\a) -- (\b);
 
-  \node[ctrl] (hdu) at (4.8,3.0) {\texttt{hazard\_detection\_unit}};
-  \node[ctrl] (fwd) at (9.6,3.0) {\texttt{forwarding\_unit}};
-  \draw[sinal] (hdu) -- node[rotulo, right] {stall} (id);
-  \draw[sinal] (hdu.west) -| node[rotulo, pos=.2] {\texttt{o\_pc\_we}} (if.north);
-  \draw[sinal] (fwd) -- (ex);
+  % Parada e bolha
+  \node[ctrl, minimum width=36mm] (hdu) at (4.8,3.2) {\texttt{hazard\_detection\_unit}\\load-use e parada};
+  \draw[sinal] (hdu.west) -| (if.north);
+  \draw[sinal] (2.4,3.2) node[ponto] {} -- (r1.north);
+  \node[rotulo] at (1.2,3.55) {congela PC\\e IF/ID};
+  \draw[sinal] (hdu.east) -| (r2.north);
+  \node[rotulo] at (7.2,3.55) {bolha};
 
-  \draw[dado] (ex.south) -- ++(0,-1.6) -| node[rotulo, pos=.2, above] {branch, JALR, trap, MRET, FENCE.I} (if.south);
-  \draw[dado] (wb.south) -- ++(0,-2.6) -| node[rotulo, pos=.25, above] {escrita no \texttt{reg\_file}} (id.south);
-  \draw[sinal] (r3.north) |- ([yshift=2mm]fwd.east);
-  \draw[sinal] (r4.north) |- ([yshift=-2mm]fwd.east);
-  \node[externo] (mm) at (14.4,-2.2) {Memórias de dados\\RAM, FLASH, SDRAM};
-  \draw[dado] (mem.south) -- (mm.north);
+  % Adiantamento
+  \draw[adianta] (r3.north) -- (12.0,3.4) -| ([xshift=3mm]ex.north);
+  \draw[adianta, -] (r4.north) -- (16.8,3.4) -- (12.0,3.4) node[ponto, fill=roxo] {};
+  \draw[adianta, -] (r5.north) -- (21.6,3.4) -- (16.8,3.4) node[ponto, fill=roxo] {};
+  \node[rotulo, text=roxo] at (14.4,3.85) {adiantamento para EX (seletor decidido em ID e registrado em ID/EX)};
+
+  % Escrita no banco de registradores
+  \draw[dado] (r5.south) -- (21.6,-2.6) -| ([xshift=-3mm]id.south);
+  \node[rotulo] at (16.9,-2.6) {escrita no \texttt{reg\_file}};
+
+  % Memórias
+  \node[externo, minimum width=44mm] (imem) at (0.4,-3.9)
+    {memória de instruções\\\texttt{BOOT\_MEMORY}, porta 1\\ou cache de instruções};
+  \node[externo, minimum width=54mm] (dmem) at (14.4,-3.9)
+    {memória de dados (\texttt{o\_ram\_*})\\porta externa (\texttt{o\_ext\_*})\\porta 2 da memória de instruções};
+  \draw[dado, <->] ([xshift=4mm]if.south) -- ([xshift=0mm]imem.north);
+  \draw[dado] (mem.south) -- (dmem.north);
+  \draw[dado] (dmem.east) -| (wb.south);
+  \node[rotulo] at (19.2,-3.2) {dado lido};
+
+  % Redirecionamentos
+  \node[ctrl, minimum width=44mm] (redir) at (6.2,-5.4) {\texttt{redirect\_q}\\decisão e alvo registrados};
+  \draw[redireciona] ([xshift=-4mm]ex.south) |- (redir.east);
+  \draw[redireciona] (redir.west) -- (-2.4,-5.4) |- ([yshift=3mm]if.west);
+  \node[rotulo, text=vermelhob] at (0.8,-4.95) {desvio ou salto tomado,\\descarta IF/ID, ID/EX e EX/MEM};
+  \draw[redireciona] ([xshift=2mm]ex.south) -- (9.8,-6.8) -- (-2.8,-6.8) |- ([yshift=-3mm]if.west);
+  \node[rotulo, text=vermelhob] at (3.6,-6.8) {trap, \texttt{MRET} e \texttt{FENCE.I}: no mesmo ciclo, descartam IF/ID e ID/EX};
+
+  % Custos
+  \node[draw=cinzab, rounded corners=2pt, align=left, font=\scriptsize, inner sep=6pt, anchor=north west]
+    at (14.2,-5.1) {
+      \textbf{Ciclos a mais}\\[2pt]
+      \begin{tabular}{@{}ll@{}}
+        desvio ou salto tomado & 3 (4 com \texttt{early\_addr})\\
+        load seguido de quem o usa & 2 (1 com uma instrução no meio)\\
+        instrução CSR & 1\\
+        multiplicação (DSP, padrão) & 4\\
+        divisão & 37 (casos especiais: 4)
+      \end{tabular}};
 \end{tikzpicture}
 \end{document}

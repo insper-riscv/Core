@@ -30,7 +30,7 @@ The discard of an instruction ahead by `trap_take` or by a MEM exception is not 
 | The match keeps destination `x0` out and respects the valid bits | Entity test `ForwardingMatch` and `stage_id` test |
 | The priority between sources is EX/MEM, MEM/WB, WB2 | Entity test `ForwardingUnit`, exhaustive |
 | Each copy drives its slice of the operand | `stage_ex` test with different selectors per copy |
-| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final RAM content as before the change |
+| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final data memory content as before the change |
 
 ---
 

@@ -1,8 +1,8 @@
-"""Testes de reg_ex_mem com a FLASH no barramento e falhas de acesso.
+"""Testes de reg_ex_mem com instruções no barramento e falhas de acesso.
 
-A FLASH de 4 KiB a 32 KiB faz parte da memória principal, mas só
-aceita leitura: o store nela é a falha da causa 7, e o acesso
-desalinhado nela é executado pelo hardware como em qualquer outra
+A memória de instruções de 4 KiB a 32 KiB faz parte da memória
+principal, mas só aceita leitura: o store nela é a falha da causa 7, e o
+acesso desalinhado nela é executado pelo hardware como em qualquer outra
 região da memória principal.
 """
 
@@ -28,6 +28,6 @@ LAST_WORDS = {0x0FFC, 0x7FFC, 0x3FFFFFFC, 0xFFFFFFFC}
 async def test_address_exception_with_the_flash_on_the_bus(
     dut: Dut,
 ) -> None:
-    """Verifica a exceção de endereço com a FLASH só de leitura."""
+    """Verifica a exceção com a memória de instruções só de leitura."""
     memory = Map(0x1000, 0x8000, LAST_WORDS, WORDS, ((0x1000, 0x8000),))
     await check_map(dut, memory)

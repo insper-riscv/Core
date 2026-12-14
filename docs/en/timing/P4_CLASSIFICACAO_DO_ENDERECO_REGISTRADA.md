@@ -6,7 +6,7 @@
 
 | | |
 | :--- | :--- |
-| Problem | In MEM, the region of the address (FLASH, SDRAM, main memory, same region for the two words of a crossing access) was decoded from `r_alu_out` and from the address of the second word, and the result fed the access exception, the misaligned-access stall, the SDRAM stall and, through them, the enable and the clear of the pipeline registers |
+| Problem | In MEM, the region of the address (instruction memory, SDRAM, main memory, same region for the two words of a crossing access) was decoded from `r_alu_out` and from the address of the second word, and the result fed the access exception, the misaligned-access stall, the SDRAM stall and, through them, the enable and the clear of the pipeline registers |
 | Change | The class comes out of the ALU result in EX and is registered in EX/MEM (`o_is_flash`, `o_is_sdram`, `o_in_main`, `o_same_region`); `stage_mem`, `misaligned_unit` and the MEM `trap_unit` start from the registered bits (generics `flags_registered` and `ea_flags_external`) |
 | Effect on behavior | None: the class is the same, one stage earlier |
 | Effect on cycles per instruction | None |

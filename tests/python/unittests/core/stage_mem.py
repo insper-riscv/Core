@@ -1,8 +1,9 @@
 """Testes de stage_mem: roteamento do acesso aos três subsistemas.
 
-O endereço decide a região (FLASH, RAM interna ou SDRAM); só ela recebe
-as habilitações. O acesso desalinhado que o hardware não executa gera a
-exceção de endereço e nenhuma memória é acessada.
+O endereço decide a região (memória de instruções, memória de dados
+interna ou SDRAM); só ela recebe as habilitações. O acesso desalinhado
+que o hardware não executa gera a exceção de endereço e nenhuma memória
+é acessada.
 """
 
 import itertools
@@ -117,20 +118,20 @@ async def test_region_routing(dut: Dut) -> None:
 async def test_data_passes_through(dut: Dut) -> None:
     """Endereço, dado e máscara chegam inalterados às memórias."""
     await run(dut, RAM, {"re_ram": 1})
-    check_equal(int(dut.o_ram_addr.value), RAM, "endereço da RAM")
-    check_equal(int(dut.o_ram_wdata.value), 0xCAFEBABE, "dado da RAM")
-    check_equal(int(dut.o_ram_byteena.value), 0b1111, "máscara da RAM")
+    check_equal(int(dut.o_ram_addr.value), RAM, "endereço da memória de dados")
+    check_equal(int(dut.o_ram_wdata.value), 0xCAFEBABE, "dado de dmem")
+    check_equal(int(dut.o_ram_byteena.value), 0b1111, "máscara de dmem")
     await run(dut, SDRAM, {"we_ram": 1, "byte_mask": 0b0110})
     check_equal(int(dut.o_ext_addr.value), SDRAM, "endereço da SDRAM")
     check_equal(int(dut.o_ext_wdata.value), 0xCAFEBABE, "dado da SDRAM")
     check_equal(int(dut.o_ext_byteena.value), 0b0110, "máscara da SDRAM")
     await run(dut, FLASH, {"re_ram": 1})
-    check_equal(int(dut.o_flash_addr2.value), FLASH, "endereço da FLASH")
+    check_equal(int(dut.o_flash_addr2.value), FLASH, "endereço de imem")
 
 
 @cocotb.test()
 async def test_misaligned_address_trap(dut: Dut) -> None:
-    """O acesso desalinhado fora da RAM gera a exceção de endereço."""
+    """O acesso desalinhado fora dos dados gera exceção de endereço."""
     for opcode_fields, cause in (({"re_ram": 1}, 4), ({"we_ram": 1}, 6)):
         funct3 = FUNCT3_LW
         fields = opcode_fields | {"ea": FLASH + 1, "funct3": funct3}
@@ -142,5 +143,5 @@ async def test_misaligned_address_trap(dut: Dut) -> None:
             if name != "trap_take":
                 check_equal(value, 0, f"{name} com trap")
     seen = await run(dut, RAM + 1, {"re_ram": 1})
-    check_equal(seen["trap_take"], 0, "desalinhado na RAM é executado")
+    check_equal(seen["trap_take"], 0, "desalinhado em dmem é executado")
     check_equal(seen["ram_rden"], 1, "o acesso segue")

@@ -1,20 +1,35 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (6,4.6) {Estágio MEM (Memory Access)};
-  \node[bloco] (in) at (0,1.5) {Entradas de EX/MEM\\\texttt{i\_alu\_out}, \texttt{i\_store\_data}\\\texttt{i\_byte\_mask}, \texttt{we/re/en\_ram}};
-  \node[ctrl] (dec) at (5.2,1.5) {Decodificação de\\\texttt{i\_alu\_out}\\(\texttt{mem\_map\_consts})};
-  \node[externo] (fl) at (10.6,3.2) {FLASH, porta 2\\\texttt{o\_flash\_addr2}, \texttt{o\_flash\_rden2}\\endereço \textless{} RAM\_BASE};
-  \node[externo] (ram) at (10.6,1.5) {RAM interna\\\texttt{o\_ram\_*}\\latência de 1 ciclo};
-  \node[externo] (sd) at (10.6,-0.4) {SDRAM e periféricos\\\texttt{o\_sdram\_*}\\endereço \textgreater= SDRAM\_BASE};
-  \node[bloco] (rdy) at (5.2,-1.8) {Handshake\\\texttt{i\_sdram\_ready}};
+  \node[titulo] at (8.5,5.2) {Estágio MEM (Memory Access)};
 
-  \draw[dado] (in) -- (dec);
-  \draw[dado] (dec.east) -- ++(0.8,0) |- (fl.west);
-  \draw[dado] (dec) -- (ram);
-  \draw[dado] (dec.east) -- ++(0.8,0) |- (sd.west);
-  \draw[sinal] (sd.south) |- node[rotulo, pos=.7, below] {pronto} (rdy.east);
-  \node[font=\scriptsize, below=2mm of rdy, align=center] {\texttt{o\_sdram\_wait} congela o pipeline\\enquanto a SDRAM não responde};
+  \node[porta] (in) at (0,1.5) {De EX/MEM\\endereço, dado\\máscara de bytes\\\texttt{we}, \texttt{re}, \texttt{en}};
+  \node[opcional, minimum width=34mm] (mis) at (4,1.5) {\texttt{misaligned\_unit}\\(Zicclsm, no \texttt{core})\\duas etapas};
+  \node[ctrl, minimum width=36mm] (reg) at (8.6,1.5) {escolha da região\\\texttt{i\_flag\_flash}\\\texttt{i\_flag\_sdram}\\(registrados em EX/MEM)};
+  \node[ctrl, minimum width=36mm] (trap) at (8.6,-1.9) {\texttt{trap\_unit}\\exceção de endereço\\ou falha de acesso};
+
+  \node[externo, minimum width=58mm] (fl) at (15.2,3.7) {memória de instruções, porta 2\\\texttt{o\_flash\_addr2}, \texttt{o\_flash\_rden2}\\inclui a \texttt{BOOT\_MEMORY}};
+  \node[externo, minimum width=58mm] (ram) at (15.2,1.5) {memória de dados, porta direta\\\texttt{o\_ram\_addr}, \texttt{o\_ram\_wdata}\\\texttt{o\_ram\_en}, \texttt{wren}, \texttt{rden}, \texttt{byteena}};
+  \node[externo, minimum width=58mm] (ext) at (15.2,-0.7) {porta externa (barramento)\\\texttt{o\_ext\_addr}, \texttt{o\_ext\_wdata}\\\texttt{o\_ext\_rden}, \texttt{wren}, \texttt{byteena}};
+
+  \draw[dado] (in) -- (mis);
+  \draw[dado] (mis) -- (reg);
+  \draw[dado] (reg.east) -- ++(0.6,0) |- (fl.west);
+  \draw[dado] (reg.east) -- (ram.west);
+  \draw[dado] (reg.east) -- ++(0.6,0) |- (ext.west);
+  \draw[dado] (in.south) |- (trap.west);
+  \draw[sinal] (trap) -- node[rotulo, right=2pt] {bloqueia o acesso} (reg);
+
+  \node[porta] (rdy) at (15.2,-2.3) {\texttt{i\_ext\_ready}, \texttt{i\_ext\_error}};
+  \draw[sinal] (rdy) -- (ext);
+  \draw[sinal] (rdy.west) -- ([yshift=-4mm]trap.east);
+
+  \node[porta] (otr) at (8.6,-3.8) {\texttt{o\_trap\_take}, \texttt{o\_trap\_cause}, \texttt{o\_trap\_tval}};
+  \draw[dado] (trap) -- (otr);
+
+  \node[nota, anchor=north west] at (-1,-4.3) {
+    \texttt{o\_ext\_wait} congela o pipeline enquanto a porta externa não levanta \texttt{i\_ext\_ready}.\\
+    O dado lido chega ao estágio WB no ciclo seguinte.};
 \end{tikzpicture}
 \end{document}

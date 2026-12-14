@@ -1,7 +1,7 @@
 """Testes de loads e stores que cruzam o limite de palavra.
 
-Os acessos rodam na RAM e na SDRAM, qualquer que seja a latência do
-escravo.
+Os acessos rodam na memória de dados e na SDRAM, qualquer que seja a
+latência do escravo.
 
 LW e LH, LHU, SW e SH em cada deslocamento da primeira e da segunda
 palavra de um buffer rodam no núcleo, e o resultado é comparado com um
@@ -210,7 +210,7 @@ async def _run(
 
 @cocotb.test()
 async def test_ram(dut: Dut) -> None:
-    """Todos os casos na RAM interna."""
+    """Todos os casos na memória de dados interna."""
     await _run(dut, "ram")
 
 

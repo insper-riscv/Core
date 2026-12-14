@@ -17,10 +17,10 @@ Os dois caminhos de dados do Core têm contratos de tempo diferentes, e isso dec
 
 | Caminho | Faixa | Espera |
 | :--- | :--- | :--- |
-| RAM direta | `0x00008000` a `0x3FFFFFFF` por padrão | Nenhuma. A resposta chega sempre um ciclo depois do endereço |
-| Porta externa | A FLASH e a RAM no barramento e o que está fora das três regiões, a partir de `0x40000000` por padrão | Pelo sinal de pronto, de duração variável |
+| Memória de dados direta | `0x00008000` a `0x3FFFFFFF` por padrão | Nenhuma. A resposta chega sempre um ciclo depois do endereço |
+| Porta externa | As memórias de instruções e de dados no barramento e o que está fora das três regiões, a partir de `0x40000000` por padrão | Pelo sinal de pronto, de duração variável |
 
-Com a FLASH no barramento, escolhida pela constante `FLASH_ON_BUS`, a FLASH também responde pela porta externa.
+Com a memória de instruções no barramento, escolhida pela constante `FLASH_ON_BUS`, a memória de instruções também responde pela porta externa.
 
 ## 2. Relação Entre as Larguras
 
@@ -39,10 +39,10 @@ Há duas formas de montar uma palavra de 32 bits com dispositivos estreitos.
 
 | Forma | Como funciona | Ciclos por acesso | Onde pode ficar |
 | :--- | :--- | :--- | :--- |
-| Dispositivos em paralelo | $n$ dispositivos lado a lado, cada um com a sua fatia do dado e da máscara, mesmo endereço | Os mesmos de um dispositivo de 32 bits | RAM interna ou barramento externo |
+| Dispositivos em paralelo | $n$ dispositivos lado a lado, cada um com a sua fatia do dado e da máscara, mesmo endereço | Os mesmos de um dispositivo de 32 bits | memória de dados interna ou barramento externo |
 | Um dispositivo, em série | Um único dispositivo recebe as $n$ fatias em sequência | $n$ ou mais | Só o barramento externo |
 
-A forma em série precisa de espera, e a RAM interna não tem sinal de pronto. Um dispositivo estreito único, como o chip de SDRAM, pertence portanto à janela do barramento externo.
+A forma em série precisa de espera, e a memória de dados interna não tem sinal de pronto. Um dispositivo estreito único, como o chip de SDRAM, pertence portanto à janela do barramento externo.
 
 ### 3.1. Endereço
 
@@ -128,7 +128,7 @@ Essa regra tem duas consequências.
 | A memória tem $W < 32$ e $n$ dispositivos | Colocar em paralelo, sem custo de ciclo, com a fatia da máscara em cada um |
 | A memória tem $W > 32$ | Selecionar a faixa pelo endereço e replicar o dado na escrita |
 | A memória não tem máscara de bytes | Ler, misturar e escrever, no barramento externo |
-| O dispositivo precisa de mais de um ciclo | Barramento externo, nunca a RAM interna |
+| O dispositivo precisa de mais de um ciclo | Barramento externo, nunca a memória de dados interna |
 
 ---
 

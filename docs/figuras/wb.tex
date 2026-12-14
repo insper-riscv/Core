@@ -1,26 +1,43 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (7,4.6) {Estágio WB (Write-Back)};
-  \node[externo] (fl) at (0,3.2) {\texttt{i\_flash\_data2}};
-  \node[externo] (ram) at (0,1.8) {\texttt{i\_ram\_rdata}\\\texttt{i\_first\_word}};
-  \node[externo] (sd) at (0,0.2) {\texttt{i\_sdram\_rdata}};
-  \node[mux] (sel) at (3.6,1.8) {Seleção\\da palavra};
-  \node[bloco] (ex) at (7,1.8) {\texttt{extender\_ram}\\alinha e estende\\sinal ou zero};
-  \node[bloco] (alu) at (7,-0.6) {\texttt{i\_alu\_out}};
-  \node[bloco] (pc4) at (7,-1.8) {\texttt{i\_pc4}};
-  \node[mux, minimum height=20mm] (wbm) at (10.4,0.8) {WB\\mux};
-  \node[bloco] (out) at (14,0.8) {\texttt{o\_wb\_data}\\\texttt{o\_wb\_rd}, \texttt{o\_wb\_we}\\(para \texttt{reg\_file})};
+  \node[titulo] at (8,4.6) {Estágio WB (Write-Back) e registrador WB2};
 
-  \draw[dado] (fl.east) -- ++(0.8,0) |- ([yshift=3mm]sel.west);
+  \node[externo, minimum width=42mm] (fl) at (0,3) {porta 2 da memória\\de instruções\\\texttt{i\_flash\_data2}};
+  \node[externo, minimum width=42mm] (ram) at (0,1.2) {memória de dados\\\texttt{i\_ram\_rdata}};
+  \node[externo, minimum width=42mm] (ext) at (0,-0.6) {porta externa\\\texttt{i\_ext\_rdata}};
+  \node[seletor, minimum height=24mm] (sel) at (4,1.2) {\rotatebox{90}{palavra}};
+  \node[opcional, minimum width=30mm] (cross) at (7.3,1.2) {junta o load\\que cruza\\\texttt{i\_first\_word}};
+  \node[bloco, minimum width=30mm] (er) at (11,1.2) {\texttt{extender\_ram}\\alinha e estende};
+  \node[mux] (wbm) at (14.2,0.4) {\texttt{i\_wb\_sel}};
+  \node[porta] (alu) at (11,-1) {\texttt{i\_alu\_out}\\resultado de EX\\(inclui PC + 4)};
+
+  \draw[dado] (fl.east) -- ++(0.4,0) |- ([yshift=8mm]sel.west);
   \draw[dado] (ram) -- (sel);
-  \draw[dado] (sd.east) -- ++(0.8,0) |- ([yshift=-3mm]sel.west);
-  \draw[dado] (sel) -- (ex);
-  \draw[dado] (ex.east) -- ++(1.0,0) |- ([yshift=6mm]wbm.west);
-  \draw[dado] (alu.east) -- ++(1.5,0) |- ([yshift=0mm]wbm.west);
-  \draw[dado] (pc4.east) -- ++(2.0,0) |- ([yshift=-6mm]wbm.west);
-  \draw[dado] (wbm) -- (out);
-\node[font=\scriptsize] at (10.4,-2.4) {\texttt{mux\_4x1}, seleção \texttt{i\_wb\_sel}};
+  \draw[dado] (ext.east) -- ++(0.4,0) |- ([yshift=-8mm]sel.west);
+  \draw[dado] (sel) -- (cross);
+  \draw[dado] (cross) -- (er);
+  \draw[dado] (er.east) -- ++(0.4,0) |- ([yshift=4mm]wbm.west);
+  \draw[dado] (alu.east) -- ++(0.7,0) |- ([yshift=-4mm]wbm.west);
+  \node[porta] (flags) at (4,-1.2) {\texttt{i\_is\_flash}\\\texttt{i\_is\_sdram}};
+  \draw[sinal] (flags) -- (sel);
+  \node[porta] (cs) at (7.3,-1.2) {\texttt{i\_is\_cross}\\\texttt{i\_cross\_sel}};
+  \draw[sinal] (cs) -- (cross);
+  \node[porta] (op) at (11,3) {\texttt{i\_ext\_ram\_op}\\\texttt{i\_ext\_off}};
+  \draw[sinal] (op) -- (er);
+
+  % Depois do estágio: repetição na parada e WB2, no core
+  \node[mux] (rep) at (14.2,-3.4) {\texttt{wb\_repeat}};
+  \node[regpipe, minimum width=34mm, minimum height=12mm] (wb2) at (9.6,-3.4) {registrador WB2\\(no \texttt{core})};
+  \node[bloco, minimum width=42mm] (dst) at (1.6,-3.4) {escrita no \texttt{reg\_file}\\e adiantamento para EX};
+  \draw[dado] (wbm.east) -- ++(1.8,0) node[porta, above, pos=.5] {\texttt{o\_wb\_data}} |- ([yshift=3mm]rep.east);
+  \node[porta, align=center] (prev) at (14.2,-5.6) {dado do ciclo anterior\\(EX/MEM parado)};
+  \draw[dado] (prev) -- (rep);
+  \draw[dado] (rep) -- (wb2);
+  \draw[dado] (wb2) -- node[rotulo, above] {\texttt{wb2\_we}, \texttt{wb2\_rd}, \texttt{wb2\_data}} (dst);
+
+  \node[nota, anchor=north west] at (-2.1,-5) {
+    \texttt{o\_wb\_we} é \texttt{i\_we\_reg} e \texttt{i\_valid}, e \texttt{o\_wb\_rd} é \texttt{i\_rd\_idx}. Os dois também passam por WB2.};
 \end{tikzpicture}
 \end{document}

@@ -7,9 +7,9 @@ Enquanto a unidade M calcula, o MEM/WB segura a instrução que tem. Um
 load em WB deve escrever a palavra que leu, em todo ciclo parado, mesmo
 que o load atrás dele em MEM mantenha o habilitador de leitura ligado e
 a memória síncrona responda para aquele endereço. O programa põe dois
-loads independentes antes de uma instrução M, uma vez na RAM interna e
-outra na segunda porta da flash, e os resultados de M também são
-conferidos.
+loads independentes antes de uma instrução M, uma vez na memória de
+dados interna e outra na segunda porta da memória de instruções, e os
+resultados de M também são conferidos.
 
 Um load que cruza uma palavra leva dois passos em MEM e junta as duas
 palavras em WB. Quando uma instrução M em EX para o pipeline durante o
@@ -104,11 +104,11 @@ NOP = addi(0, 0, 0)
 
 PROGRAM = [
     NOP,
-    lui(7, RAM_BASE >> 12),  # x7 = base da RAM interna
+    lui(7, RAM_BASE >> 12),  # x7 = base da memória de dados interna
     addi(2, 0, 0x11),
     addi(3, 0, 0x22),
-    sw(2, 7, 0),  # RAM[0x8000] = 0x11
-    sw(3, 7, 4),  # RAM[0x8004] = 0x22
+    sw(2, 7, 0),  # dmem[0x8000] = 0x11
+    sw(3, 7, 4),  # dmem[0x8004] = 0x22
     NOP,
     NOP,
     NOP,
@@ -122,7 +122,7 @@ PROGRAM = [
     sw(5, 7, 20),
     sw(6, 7, 24),  # 0x11 * 0x22
     addi(9, 0, FLASH_DATA),
-    lw(10, 9, 0),  # porta 2 da flash, em WB enquanto o divu para
+    lw(10, 9, 0),  # porta 2 de instruções, em WB enquanto o divu para
     lw(11, 9, 4),
     divu(12, 3, 2),  # 0x22 / 0x11
     remu(13, 3, 2),  # colado ao divu: 0x22 % 0x11
@@ -163,7 +163,7 @@ async def test_load_in_wb_during_m_stall(dut: Dut) -> None:
         check_equal(
             ram.get(addr),
             want,
-            f"RAM[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
         )
 
 
@@ -226,5 +226,5 @@ async def test_crossing_load_in_wb_during_m_stall(
         check_equal(
             ram.get(addr),
             want,
-            f"RAM[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
         )

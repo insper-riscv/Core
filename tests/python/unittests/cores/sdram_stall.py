@@ -1,11 +1,11 @@
 """Stall do pipeline numa memória de dados de latência variável (SDRAM).
 
 O núcleo executa um programa curto contra modelos em Python da memória
-de instruções, da RAM interna e de um escravo SDRAM. O escravo responde
-após um número escolhido de ciclos de stall, mantém ``ext_ready`` alto
-até o núcleo avançar (ele sabe disso por ``mem_advance``) e só então
-efetiva o dado lido, como faz a ponte real. Toda latência deve dar o
-mesmo resultado arquitetural.
+de instruções, da memória de dados interna e de um escravo SDRAM. O
+escravo responde após um número escolhido de ciclos de stall, mantém
+``ext_ready`` alto até o núcleo avançar (ele sabe disso por
+``mem_advance``) e só então efetiva o dado lido, como faz a ponte real.
+Toda latência deve dar o mesmo resultado arquitetural.
 """
 
 from collections.abc import Callable
@@ -318,7 +318,7 @@ def jal_self() -> int:
 PROGRAM = [
     addi(0, 0, 0),  # nop: a primeira palavra após o reset não executa
     lui(1, SDRAM_BASE >> 12),  # x1 = base da SDRAM
-    lui(7, RAM_BASE >> 12),  # x7 = base da RAM interna
+    lui(7, RAM_BASE >> 12),  # x7 = base da memória de dados interna
     addi(2, 0, 0x11),
     sw(2, 1, 0),  # SDRAM[0] = 0x11
     addi(3, 0, 0x22),
@@ -326,8 +326,8 @@ PROGRAM = [
     lw(4, 1, 0),  # x4 = 0x11
     lw(5, 1, 4),  # x5 = 0x22 (loads seguidos na SDRAM)
     add(6, 4, 5),  # load-use em x5: x6 = 0x33
-    sw(6, 7, 0),  # RAM[0x8000] = 0x33
-    sw(4, 7, 4),  # RAM[0x8004] = 0x11
+    sw(6, 7, 0),  # dmem[0x8000] = 0x33
+    sw(4, 7, 4),  # dmem[0x8004] = 0x11
     lw(8, 1, 8),  # x8 = SDRAM[8] (pré-carregada com 0xAA)
     beq(0, 0, 16),  # tomado com o load acima ainda em MEM
     addi(9, 0, 0x7F),  # pulada: nunca pode executar
@@ -336,20 +336,20 @@ PROGRAM = [
     # quando o desvio está em EX, então um redirecionamento perdido
     # executaria estas em vez de chegar ao alvo)
     addi(9, 9, 1),  # alvo: x9 = 1
-    sw(8, 7, 8),  # RAM[0x8008] = 0xAA
-    sw(9, 7, 12),  # RAM[0x800C] = 1
+    sw(8, 7, 8),  # dmem[0x8008] = 0xAA
+    sw(9, 7, 12),  # dmem[0x800C] = 1
     sb(2, 1, 1),  # byte 1 da palavra 0 da SDRAM = 0x11 (byteena)
     lw(10, 1, 0),  # x10 = 0x1111
-    sw(10, 7, 16),  # RAM[0x8010] = 0x1111
+    sw(10, 7, 16),  # dmem[0x8010] = 0x1111
     lbu(11, 1, 1),  # x11 = 0x11
-    sw(11, 7, 20),  # RAM[0x8014] = 0x11
+    sw(11, 7, 20),  # dmem[0x8014] = 0x11
     # x13 = 0xC0000000: a janela de periféricos, mesma porta
     lui(13, 0xC0000),
     sw(2, 13, 0),  # [0xC0000000] = 0x11
     lw(14, 13, 0),  # x14 = 0x11
-    sw(14, 7, 24),  # RAM[0x8018] = 0x11
+    sw(14, 7, 24),  # dmem[0x8018] = 0x11
     addi(12, 0, 1),
-    sw(12, 7, 0x7C),  # RAM[0x807C] = 1: o programa terminou
+    sw(12, 7, 0x7C),  # dmem[0x807C] = 1: o programa terminou
     jal_self(),
 ]
 
@@ -525,7 +525,7 @@ def _serve_fetch(dut: Dut, imem: dict[int, int]) -> None:
 
 
 def _record_store(dut: Dut, ram: dict[int, int]) -> None:
-    """Registra o store que a RAM interna vê neste ciclo."""
+    """Registra o store que a memória de dados vê neste ciclo."""
     if (
         dut.o_ram_en.value.is_resolvable
         and int(dut.o_ram_en.value)
@@ -574,7 +574,7 @@ def _check(ram: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
         check_equal(
             ram.get(addr),
             want,
-            f"RAM[0x{addr:08X}] = {ram.get(addr)}, expected 0x{want:X}",
+            f"dmem[0x{addr:08X}] = {ram.get(addr)}, expected 0x{want:X}",
         )
     for addr, want in EXPECTED_SDRAM.items():
         check_equal(

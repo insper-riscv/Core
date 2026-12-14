@@ -123,7 +123,7 @@ def _case(start: int, fault: int, victim: int) -> list[int]:
 
     O caso lê o minstret, executa o acesso com falha e a vítima, e o
     handler retoma logo depois da vítima, onde o minstret é lido de novo
-    e a diferença é gravada na primeira palavra da RAM.
+    e a diferença é gravada na primeira palavra da memória de dados.
 
     Parameters
     ----------

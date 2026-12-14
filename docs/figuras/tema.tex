@@ -1,0 +1,40 @@
+% Único lugar com as cores dos diagramas. O tema vem da macro \tema, definida na
+% linha de comando (\def\tema{dark}); sem ela, vale o claro. Os fundos e o texto
+% são os dos temas do GitHub.
+\providecommand{\tema}{light}
+\def\temaescuro{dark}
+\ifx\tema\temaescuro
+  \definecolor{fundo}{HTML}{0D1117}
+  \definecolor{texto}{HTML}{E6EDF3}
+  \definecolor{suave}{HTML}{9DA7B3}
+  \definecolor{azulf}{HTML}{0F2A4A}
+  \definecolor{azulb}{HTML}{58A6FF}
+  \definecolor{cinzaf}{HTML}{262C36}
+  \definecolor{cinzab}{HTML}{9DA7B3}
+  \definecolor{verdef}{HTML}{10301D}
+  \definecolor{verdeb}{HTML}{3FB950}
+  \definecolor{amarelof}{HTML}{33290A}
+  \definecolor{amarelob}{HTML}{D29922}
+  \definecolor{vermelhof}{HTML}{3A1719}
+  \definecolor{vermelhob}{HTML}{FF7B72}
+  \definecolor{laranjaf}{HTML}{3A2010}
+  \definecolor{laranjab}{HTML}{F0883E}
+  \definecolor{roxo}{HTML}{BC8CFF}
+\else
+  \definecolor{fundo}{HTML}{FFFFFF}
+  \definecolor{texto}{HTML}{1F2328}
+  \definecolor{suave}{HTML}{59636E}
+  \definecolor{azulf}{HTML}{DDF4FF}
+  \definecolor{azulb}{HTML}{0969DA}
+  \definecolor{cinzaf}{HTML}{E6EAEF}
+  \definecolor{cinzab}{HTML}{59636E}
+  \definecolor{verdef}{HTML}{DAFBE1}
+  \definecolor{verdeb}{HTML}{1A7F37}
+  \definecolor{amarelof}{HTML}{FFF8C5}
+  \definecolor{amarelob}{HTML}{9A6700}
+  \definecolor{vermelhof}{HTML}{FFEBE9}
+  \definecolor{vermelhob}{HTML}{CF222E}
+  \definecolor{laranjaf}{HTML}{FFF1E5}
+  \definecolor{laranjab}{HTML}{BC4C00}
+  \definecolor{roxo}{HTML}{8250DF}
+\fi

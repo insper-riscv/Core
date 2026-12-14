@@ -169,7 +169,7 @@ def build() -> list[int]:
 
 
 def expected() -> list[int]:
-    """Devolve as palavras esperadas na RAM, na ordem da gravação.
+    """Devolve as palavras esperadas nos dados, na ordem da gravação.
 
     Returns
     -------
@@ -195,7 +195,8 @@ def expected() -> list[int]:
 async def test_zicond_executes(dut: Dut) -> None:
     """Verifica que as duas instruções calculam o resultado do manual.
 
-    Cada palavra gravada na RAM coincide com o modelo de referência.
+    Cada palavra gravada na memória de dados coincide com o modelo de
+    referência.
     """
     ram = await run_program(dut, build(), max_cycles=4000)
     for k, want in enumerate(expected()):

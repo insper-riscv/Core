@@ -115,7 +115,8 @@ def build_instruction(opcode: int, funct3: int, funct7: int) -> int:
     return instr & 0xFFFFFFFF
 
 
-# (rotulo, coluna do CSV, largura do campo, porta ou campo do DUT, formato)
+# (rotulo, coluna do CSV, largura do campo, porta ou campo do DUT,
+# formato)
 OUTPUT_CHECKS = (
     ("selMuxPc4ALU", "SelMuxPc4ALU", 1, "o_sel_pc4_alu", ""),
     ("opExImm", "opExImm[2:0]", 3, "o_ext_imm_op", "03b"),
@@ -217,9 +218,9 @@ async def test_control_unit_m_is_not_decoded_here(
     """Verifica que a extensão M não é decodificada aqui.
 
     O control_unit e' so' da base: as 8 instrucoes da extensao M (R-type
-    com funct7=0000001) nao sobem a escrita em rd aqui (quem as reivindica e'
-    M/m_decode), mas o_funct3 segue a instrucao, porque a unidade M usa
-    funct3 como operacao.
+    com funct7=0000001) nao sobem a escrita em rd aqui (quem as
+    reivindica e' M/m_decode), mas o_funct3 segue a instrucao, porque a
+    unidade M usa funct3 como operacao.
     """
     for funct3 in range(8):
         dut.i_inst.value = build_instruction(
@@ -343,9 +344,7 @@ async def test_claim_flag(dut: Dut) -> None:
                 await Timer(1, unit="ns")
                 got = int(signal(dut, "o_dec.claim").value)
                 other_system = opcode == OPCODE_SYSTEM and funct3 != 0
-                want = int(
-                    _legal(opcode, funct3, funct7) and not other_system
-                )
+                want = int(_legal(opcode, funct3, funct7) and not other_system)
                 check_equal(
                     got,
                     want,

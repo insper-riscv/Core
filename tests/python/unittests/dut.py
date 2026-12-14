@@ -7,7 +7,7 @@ são sinais lógicos, então este protocolo descreve o acesso por nome como
 """
 
 from functools import reduce
-from typing import Protocol
+from typing import Protocol, cast
 
 from cocotb.handle import LogicArrayObject, LogicObject
 
@@ -54,5 +54,4 @@ def signal(dut: Dut, name: str) -> LogicArrayObject:
     cocotb.handle.LogicArrayObject
         Sinal da porta ou do campo.
     """
-    handle: LogicArrayObject = reduce(getattr, name.split("."), dut)
-    return handle
+    return cast("LogicArrayObject", reduce(getattr, name.split("."), dut))
