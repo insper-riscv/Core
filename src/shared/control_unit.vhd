@@ -41,7 +41,7 @@ entity control_unit is
         o_sel_pc4_alu : out   std_logic;
         -- Seletor do formato de imediato para o extensor de imediato (ext_imm_op_st).
         o_ext_imm_op  : out   ext_imm_op_st;
-        -- Seletor da fonte de escrita no estágio WB (ALU, PC+4, RAM ou CSR).
+        -- Seletor da fonte de escrita no estágio WB (ALU, PC+4, memória de dados ou CSR).
         o_wb_sel      : out   wb_sel_st;
         -- Seletor do modo de extensão de leitura da memória de dados (LW, LH, LHU, LB, LBU).
         o_ext_ram_op  : out   ext_ram_op_st;

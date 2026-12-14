@@ -33,7 +33,7 @@ async def apply_and_check(
     select : tuple[int, int]
         Operação de load e deslocamento de byte (op, byte_offset).
     sig_in : int
-        Palavra lida da RAM.
+        Palavra lida da memória de dados.
     expected : int
         Valor esperado na saída.
     desc : str

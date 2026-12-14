@@ -33,7 +33,7 @@ entity reg_mem_wb is
         i_rst        : in    std_logic;
         -- Habilita a atualização do registrador MEM/WB ('1' = avança, '0' = congela).
         i_en         : in    std_logic;
-        -- Limpa o registrador injetando bolha ('1' = flush quando o estágio MEM aguarda a RAM).
+        -- Limpa o registrador injetando bolha ('1' = flush quando o estágio MEM aguarda a memória de dados).
         i_flush      : in    std_logic;
         -- Validade da instrução vinda do estágio MEM.
         i_valid      : in    std_logic;
@@ -57,11 +57,11 @@ entity reg_mem_wb is
         o_we_reg     : out   std_logic;
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
         o_we_ok      : out   std_logic;
-        -- Modo de extensão de leitura da RAM registrado para o estágio WB.
+        -- Modo de extensão de leitura da memória de dados registrado para o estágio WB.
         o_ext_ram_op : out   ext_ram_op_st;
         -- Seletor de write-back registrado para o estágio WB.
         o_wb_sel     : out   wb_sel_st;
-        -- O endereço do load registrado pertence à memória FLASH (decodificado na entrada do registrador).
+        -- O endereço do load registrado pertence à memória de instruções (decodificado na entrada do registrador).
         o_is_flash   : out   std_logic;
         -- O endereço do load registrado pertence à janela externa de SDRAM (decodificado na entrada).
         o_is_sdram   : out   std_logic;
@@ -86,17 +86,17 @@ architecture rtl of reg_mem_wb is
     signal r_we_reg     : std_logic    := '0';
     -- Validade e escrita em registrador armazenadas juntas.
     signal r_we_ok      : std_logic    := '0';
-    -- Modo de extensão da RAM armazenado.
+    -- Modo de extensão da memória de dados armazenado.
     signal r_ext_ram_op : ext_ram_op_st := (others => '0');
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
-    -- Endereço na FLASH armazenado.
+    -- Endereço na memória de instruções armazenado.
     signal r_is_flash   : std_logic    := '0';
     -- Endereço na janela de SDRAM armazenado.
     signal r_is_sdram   : std_logic    := '0';
     -- Load com cruzamento de palavra armazenado.
     signal r_is_cross   : std_logic    := '0';
-    -- Entrada: o endereço de i_alu_out pertence à FLASH (bits [31:15] em '0').
+    -- Entrada: o endereço de i_alu_out pertence à memória de instruções (bits [31:15] em '0').
     signal in_is_flash  : std_logic;
     -- Entrada: o endereço de i_alu_out pertence à janela de SDRAM (bit 31 ou bit 30 em '1').
     signal in_is_sdram  : std_logic;

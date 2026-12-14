@@ -34,7 +34,7 @@
 | Guarantee | Verification |
 | :--- | :--- |
 | Each register clears only the controls and holds or captures the data according to `i_en` | Entity tests `RegIfId`, `RegIdEx`, `RegExMem` and `RegMemWb` |
-| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final RAM content as before the change |
+| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final data memory content as before the change |
 | The formal proofs still hold | `make formal` |
 
 ---

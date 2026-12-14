@@ -2,15 +2,15 @@
 
 ## 1. Mapa de Endereços do Processador
 
-Os limites do espaço de endereçamento de instruções (estágio IF) e de dados (estágios MEM e WB) chegam aos estágios como constantes do `config_pkg`, que o `riscv-tools` gera do `platform.yaml` de cada plataforma. O núcleo conhece só três regiões, a Memória de boot, a FLASH e a RAM. O pacote `src/shared/mem_map_consts.vhd` traz as funções que os estágios usam para decidir a região de um endereço a partir dessas constantes.
+Os limites do espaço de endereçamento de instruções (estágio IF) e de dados (estágios MEM e WB) chegam aos estágios como constantes do `config_pkg`, que o `riscv-tools` gera do `platform.yaml` de cada plataforma. O núcleo conhece só três regiões, a Memória de boot e as memórias de instruções e de dados. O pacote `src/shared/mem_map_consts.vhd` traz as funções que os estágios usam para decidir a região de um endereço a partir dessas constantes.
 
 | Constante do `config_pkg` | Padrão | Região demarcada |
 | :--- | :--- | :--- |
 | `BOOT_MEMORY_BASE`, `BOOT_MEMORY_END` | `0`, `0x00001000` | A Memória de boot ocupa `[0, 2**BOOT_MEMORY_BITS)`, ou seja `0x00000000 .. 0x00000FFF` por padrão, e sempre é alcançada pela porta direta |
-| `FLASH_BASE`, `FLASH_END` | `0x00001000`, `0x00008000` | Faixa da FLASH em bytes, com o fim exclusivo (`0x00001000 .. 0x00007FFF` por padrão); precisa ter tamanho positivo e começar depois da Memória de boot |
-| `FLASH_ON_BUS` | `false` | Falso, a FLASH é alcançada pela porta direta do núcleo, de latência fixa e sem handshake; verdadeiro, pelo barramento (`o_ext_*` e a porta de instruções), dentro ou fora do chip |
-| `RAM_BASE`, `RAM_END` | `0x00008000`, `0x40000000` | Faixa da RAM em bytes, com o fim exclusivo (`0x00008000 .. 0x3FFFFFFF` por padrão); começa depois da FLASH |
-| `RAM_ON_BUS` | `false` | Falso, a RAM é alcançada pela porta direta (`o_ram_*`); verdadeiro, pelo barramento (`o_ext_*`) |
+| `FLASH_BASE`, `FLASH_END` | `0x00001000`, `0x00008000` | Faixa da memória de instruções em bytes, com o fim exclusivo (`0x00001000 .. 0x00007FFF` por padrão); precisa ter tamanho positivo e começar depois da Memória de boot |
+| `FLASH_ON_BUS` | `false` | Falso, a memória de instruções é alcançada pela porta direta do núcleo, de latência fixa e sem handshake; verdadeiro, pelo barramento (`o_ext_*` e a porta de instruções), dentro ou fora do chip |
+| `RAM_BASE`, `RAM_END` | `0x00008000`, `0x40000000` | Faixa da memória de dados em bytes, com o fim exclusivo (`0x00008000 .. 0x3FFFFFFF` por padrão); começa depois da memória de instruções |
+| `RAM_ON_BUS` | `false` | Falso, a memória de dados é alcançada pela porta direta (`o_ram_*`); verdadeiro, pelo barramento (`o_ext_*`) |
 | `MEM_L1I`, `MEM_L1D` | `false` | A cache de instruções exige `FLASH_ON_BUS` e a cache de dados exige `RAM_ON_BUS`; o `check_isa` recusa as outras combinações |
 
 O caminho de um acesso segue a região, e não o papel dele:
@@ -18,13 +18,13 @@ O caminho de um acesso segue a região, e não o papel dele:
 | Região | Busca, load ou store |
 | :--- | :--- |
 | Memória de boot | Porta direta |
-| FLASH | Porta direta com `FLASH_ON_BUS` falso, barramento com ele verdadeiro |
-| RAM | Porta direta com `RAM_ON_BUS` falso, barramento com ele verdadeiro |
+| Instruções | Porta direta com `FLASH_ON_BUS` falso, barramento com ele verdadeiro |
+| Dados | Porta direta com `RAM_ON_BUS` falso, barramento com ele verdadeiro |
 | Fora das três regiões | Barramento (porta externa); sem escravo que atenda o endereço, a porta externa responde erro |
 
 O papel do acesso só escolhe a cache, e só quando a região está no barramento: a busca passa pela cache de instruções e o load e o store pela cache de dados. Cada região sai da comparação do endereço com limites constantes, e as bases que são potências de 2 viram testes de bits na síntese. O núcleo não tem janela de periféricos nem janela externa: quem decodifica os periféricos é o interconector, fora do núcleo.
 
-A Memória de boot e a FLASH são só de leitura, então um store a elas gera a falha de acesso de store (causa 7, com `PRIV_ACCESS_FAULTS`). A busca de instrução só é válida na Memória de boot, na FLASH e, com `RAM_ON_BUS`, na RAM (pela cache de instruções); fora daí, `PRIV_ACCESS_FAULTS` gera a falha de acesso de instrução (causa 1). O acesso desalinhado em hardware atende a memória principal, que é tudo o que não é a Memória de boot nem a FLASH direta, e não atravessa o fim de uma região de caminho próprio.
+A Memória de boot e a memória de instruções são só de leitura, então um store a elas gera a falha de acesso de store (causa 7, com `PRIV_ACCESS_FAULTS`). A busca de instrução só é válida na Memória de boot, na memória de instruções e, com `RAM_ON_BUS`, na memória de dados (pela cache de instruções); fora daí, `PRIV_ACCESS_FAULTS` gera a falha de acesso de instrução (causa 1). O acesso desalinhado em hardware atende a memória principal, que é tudo o que não é a Memória de boot nem a memória de instruções direta, e não atravessa o fim de uma região de caminho próprio.
 
 ## 2. Interfaces de Busca de Instruções (Estágio IF)
 
@@ -36,8 +36,8 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 | `o_if_addr_nx` | `out` (`addr_st`) | Todas | Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte com o generic `early_addr`, senão o PC atual) |
 | `o_if_rden` | `out` | Todas | Habilitação de leitura de instrução (fixa em `'1'`) |
 | `i_boot_memory_data` | `in` | Memória de boot | Palavra de instrução de 32 bits retornada pela Memória de boot |
-| `i_flash_data` | `in` | FLASH com `FLASH_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória Flash |
-| `o_ic_sel` | `out` | Barramento | Indica que o PC atual aponta para a região atendida pela cache de instruções externa (a FLASH com `FLASH_ON_BUS`, a RAM com `RAM_ON_BUS` e o que está fora das três regiões) |
+| `i_flash_data` | `in` | Memória de instruções com `FLASH_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória de instruções |
+| `o_ic_sel` | `out` | Barramento | Indica que o PC atual aponta para a região atendida pela cache de instruções externa (a memória de instruções com `FLASH_ON_BUS`, a memória de dados com `RAM_ON_BUS` e o que está fora das três regiões) |
 | `i_ic_data` | `in` | Barramento | Palavra de instrução de 32 bits fornecida pela cache de instruções externa |
 | `i_ic_ready` | `in` | Barramento | Sinaliza que `i_ic_data` contém a instrução válida para `o_if_addr`; enquanto vale `'0'` com `o_ic_sel = '1'`, o PC volta a buscar o mesmo endereço e `reg_if_id` recebe bolha (`i_valid = '0'`) |
 | `o_ic_inval` | `out` | Controle de cache | Pulso de 1 ciclo gerado na conclusão de uma instrução `FENCE.I` para invalidar a cache de instruções externa |
@@ -46,17 +46,17 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 
 No estágio MEM (`src/core/stage_mem.vhd`), o endereço efetivo calculado no estágio EX é roteado para uma das três interfaces de dados. No estágio WB (`src/core/stage_wb.vhd`), o dado lido correspondente é selecionado e alinhado pelo módulo `src/I-E/extender_ram.vhd`.
 
-### 3.1. Porta de Dados da Memória Flash (Memória de boot e FLASH direta)
+### 3.1. Porta de Dados da Memória de Instruções (Memória de boot e memória de instruções direta)
 
-Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na inicialização, com latência síncrona fixa de 1 ciclo. Atende a Memória de boot e, com `FLASH_ON_BUS` falso, a FLASH:
+Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na inicialização, com latência síncrona fixa de 1 ciclo. Atende a Memória de boot e, com `FLASH_ON_BUS` falso, a memória de instruções:
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
-| `o_flash_addr2` | `out` (`addr_st`) | MEM | Endereço de byte da leitura na Flash |
+| `o_flash_addr2` | `out` (`addr_st`) | MEM | Endereço de byte da leitura na memória de instruções |
 | `o_flash_rden2` | `out` | MEM | Habilitação de leitura (`exmem_re_ram and exmem_valid and is_flash_data`) |
 | `i_flash_data2` | `in` | WB | Palavra de 32 bits retornada no ciclo seguinte |
 
-### 3.2. Memória RAM Direta (`[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso)
+### 3.2. Memória de Dados Direta (`[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso)
 
 Memória de dados síncrona de 1 ciclo de latência com escrita controlada por máscara de bytes:
 
@@ -65,14 +65,14 @@ Memória de dados síncrona de 1 ciclo de latência com escrita controlada por m
 | `o_ram_addr` | `out` (`addr_st`) | MEM | Endereço de byte do acesso |
 | `o_ram_wdata` | `out` | MEM | Palavra de 32 bits com os bytes de escrita posicionados pelo `store_manager` |
 | `o_ram_byteena` | `out` | MEM | Máscara de 4 bits indicando quais bytes de `o_ram_wdata` devem ser escritos |
-| `o_ram_en` | `out` | MEM | Habilitação geral da RAM direta |
-| `o_ram_wren` | `out` | MEM | Habilitação de escrita na RAM direta |
-| `o_ram_rden` | `out` | MEM | Habilitação de leitura na RAM direta |
-| `i_ram_rdata` | `in` | WB | Palavra de 32 bits lida da RAM direta no ciclo seguinte |
+| `o_ram_en` | `out` | MEM | Habilitação geral da memória de dados direta |
+| `o_ram_wren` | `out` | MEM | Habilitação de escrita na memória de dados direta |
+| `o_ram_rden` | `out` | MEM | Habilitação de leitura na memória de dados direta |
+| `i_ram_rdata` | `in` | WB | Palavra de 32 bits lida da memória de dados direta no ciclo seguinte |
 
 ### 3.3. Porta Externa de Latência Variável (barramento)
 
-Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador, que atende a FLASH com `FLASH_ON_BUS`, a RAM com `RAM_ON_BUS` e todo endereço fora da Memória de boot, da FLASH e da RAM:
+Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador, que atende a memória de instruções com `FLASH_ON_BUS`, a memória de dados com `RAM_ON_BUS` e todo endereço fora da Memória de boot e das memórias de instruções e de dados:
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
@@ -85,7 +85,7 @@ Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliz
 | `i_ext_ready` | `in` | MEM | Nível lógico que indica conclusão da transação externa (`'0'` retém o pipeline; padrão `'1'` quando desconectado) |
 | `i_ext_error` | `in` | MEM | Nível lógico levantado junto com `i_ext_ready` quando nenhum escravo atende o endereço (padrão `'0'` quando desconectado) |
 | `o_mem_advance` | `out` | Global | Indica ao escravo externo que o estágio MEM avançou na borda de clock atual (`base_run = '1'`) |
-| `o_ext_is_mem` | `out` | MEM | O acesso cai na FLASH ou na RAM no barramento, decidido em EX e registrado em EX/MEM |
+| `o_ext_is_mem` | `out` | MEM | O acesso cai na memória de instruções ou na memória de dados no barramento, decidido em EX e registrado em EX/MEM |
 | `o_ex_ea` | `out` (`addr_st`) | EX | Endereço efetivo do acesso que está em EX, para uma cache ler as RAMs um ciclo antes |
 | `o_ext_cross` | `out` | MEM | O acesso em MEM cruza a palavra e usa dois endereços |
 | `o_ext_store` | `out` | MEM | O acesso em MEM é um store, sem o bloqueio do trap |
@@ -105,7 +105,7 @@ O contrato K1 é esta porta externa. Nele, o prefixo das portas é `ext` (`o_ext
 O barramento de dados opera sempre sobre palavras de 32 bits acompanhadas de `byteena`:
 
 - **Acessos naturalmente alinhados (`LB`/`LBU`/`SB` em qualquer endereço, `LH`/`LHU`/`SH` em endereços pares, `LW`/`SW` em múltiplos de 4):** no store, `src/I-E/store_manager.vhd` replica o byte ou meia-palavra nas lanes correspondentes aos bits `ea[1:0]` e ativa os bits respectivos da máscara `o_byte_mask`; no load, `src/I-E/extender_ram.vhd` extrai a faixa selecionada por `ea[1:0]` e aplica extensão de sinal ou zero no estágio WB.
-- **Acessos desalinhados (`LW`/`SW` com `ea[1:0] /= "00"` ou `LH`/`LHU`/`SH` com `ea[0] = '1'`):** com `ISA_ZICCLSM = true` (extensão Zicclsm), o hardware executa o acesso quando ele cai na memória principal, que é tudo o que não é a Memória de boot nem a FLASH direta. Um acesso que cabe numa palavra (`LH`, `LHU` e `SH` com `ea[1:0] = "01"`) completa num ciclo, e um acesso que ocupa duas palavras (`LW` e `SW` com offset 1 a 3, `LH`, `LHU` e `SH` com offset 3) roda em duas etapas na `misaligned_unit`. Na etapa 1 o pipeline espera e a unidade apresenta a palavra do primeiro byte, na etapa 2 apresenta a palavra seguinte, e o estágio WB junta as duas palavras de um load. O acesso que cruza a palavra não é atômico, porque a primeira metade pode ter sido escrita quando a segunda falha. As duas palavras precisam estar na mesma região, e um acesso fora da memória principal ou entre regiões é um acesso que o hardware não executa. Com `ISA_ZICSR = true`, a instância de `src/Zicsr/trap_unit.vhd` no estágio MEM detecta esse acesso sobre os bits registrados em EX/MEM, nenhum acesso à memória é emitido, a instrução e a que está em EX são descartadas (`mem_trap_take`) e ela dispara exceção síncrona com `mcause = 4` (Load Address Misaligned) ou `mcause = 6` (Store Address Misaligned), gravando o endereço efetivo em `mtval`. Com `ISA_ZICCLSM = false` todo acesso desalinhado é um acesso que o hardware não executa, e essa combinação exige `ISA_ZICSR = true`, caso contrário a elaboração falha.
+- **Acessos desalinhados (`LW`/`SW` com `ea[1:0] /= "00"` ou `LH`/`LHU`/`SH` com `ea[0] = '1'`):** com `ISA_ZICCLSM = true` (extensão Zicclsm), o hardware executa o acesso quando ele cai na memória principal, que é tudo o que não é a Memória de boot nem a memória de instruções direta. Um acesso que cabe numa palavra (`LH`, `LHU` e `SH` com `ea[1:0] = "01"`) completa num ciclo, e um acesso que ocupa duas palavras (`LW` e `SW` com offset 1 a 3, `LH`, `LHU` e `SH` com offset 3) roda em duas etapas na `misaligned_unit`. Na etapa 1 o pipeline espera e a unidade apresenta a palavra do primeiro byte, na etapa 2 apresenta a palavra seguinte, e o estágio WB junta as duas palavras de um load. O acesso que cruza a palavra não é atômico, porque a primeira metade pode ter sido escrita quando a segunda falha. As duas palavras precisam estar na mesma região, e um acesso fora da memória principal ou entre regiões é um acesso que o hardware não executa. Com `ISA_ZICSR = true`, a instância de `src/Zicsr/trap_unit.vhd` no estágio MEM detecta esse acesso sobre os bits registrados em EX/MEM, nenhum acesso à memória é emitido, a instrução e a que está em EX são descartadas (`mem_trap_take`) e ela dispara exceção síncrona com `mcause = 4` (Load Address Misaligned) ou `mcause = 6` (Store Address Misaligned), gravando o endereço efetivo em `mtval`. Com `ISA_ZICCLSM = false` todo acesso desalinhado é um acesso que o hardware não executa, e essa combinação exige `ISA_ZICSR = true`, caso contrário a elaboração falha.
 
 ## 5. Exceções Sem Zicsr
 

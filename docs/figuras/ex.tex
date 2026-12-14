@@ -1,48 +1,68 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (8,7.4) {Estágio EX (Execute)};
-  \node[bloco] (fwd) at (2,5.8) {\texttt{forwarding\_unit}\\EX/MEM e MEM/WB};
-  \node[mux] (f1) at (2,3.6) {fwd\\rs1};
-  \node[mux] (f2) at (2,1.4) {fwd\\rs2};
-  \node[mux] (a) at (5,3.6) {ALU\\A};
-  \node[mux] (b) at (5,1.4) {ALU\\B};
-  \node[bloco] (alu) at (8,2.5) {\texttt{alu}};
-  \node[opcional] (md) at (8,0.2) {\texttt{multdiv}\\(\texttt{has\_m}, \texttt{has\_zmmul})};
-  \node[opcional] (csr) at (8,-1.4) {\texttt{csr\_file} e \texttt{trap\_unit}\\(\texttt{has\_zicsr})};
-  \node[opcional] (fi) at (8,-3.0) {\texttt{fencei\_unit}\\(\texttt{has\_zifencei})};
-  \node[mux] (fin) at (11.9,1.0) {mux\\final};
-  \node[bloco] (bt) at (11.9,5.4) {\texttt{adder}\\alvo de branch, JAL e JALR};
-  \node[bloco] (sm) at (11.9,-2.2) {\texttt{store\_manager}\\dado e máscara de bytes};
-  \node[bloco] (out) at (15.6,1.0) {\texttt{o\_final\_result}\\para EX/MEM};
-  \node[bloco] (br) at (16.8,5.4) {\texttt{o\_branch\_taken}, \texttt{o\_jalr\_taken}\\alvos para IF};
-  \node[bloco] (st) at (15.6,-2.2) {\texttt{o\_store\_data}\\\texttt{o\_store\_byte\_mask}};
-  \node[font=\scriptsize, align=right] (rs1) at (0,3.6) {\texttt{i\_rs1\_val}};
-  \node[font=\scriptsize, align=right] (rs2) at (0,1.4) {\texttt{i\_rs2\_val}};
-  \node[font=\scriptsize] (pc) at (5,5.2) {\texttt{i\_pc}};
-  \node[font=\scriptsize] (imm) at (5,-0.2) {\texttt{i\_imm}};
-  \node[font=\scriptsize, align=center] (btin) at (8.4,5.4) {\texttt{i\_pc}, \texttt{i\_imm}\\rs1 (JALR)};
+  \node[titulo] at (8.4,10.2) {Estágio EX (Execute)};
 
+  % Operandos
+  \node[mux] (f1) at (2.4,6) {adianta\\rs1};
+  \node[mux] (f2) at (2.4,2.6) {adianta\\rs2};
+  \node[porta, anchor=east] (rs1) at (0.6,6) {\texttt{i\_rs1\_val}};
+  \node[porta, anchor=east] (rs2) at (0.6,2.6) {\texttt{i\_rs2\_val}};
+  \node[porta, align=center] (fw) at (2.4,8.2) {\texttt{i\_memwb\_alu\_out}\\\texttt{i\_exmem\_alu\_out}\\\texttt{i\_wb2\_data}};
+  \draw[adianta] (fw) -- (f1);
+  \draw[adianta, -] (fw.west) -- ++(-0.5,0) |- ($(f1.south)+(0,-0.5)$);
+  \draw[adianta] ($(f1.south)+(0,-0.5)$) -- (f2.north);
+  \node[porta, align=center] (sel) at (2.4,0.9) {\texttt{i\_fwd\_rs1}, \texttt{i\_fwd\_rs2}\\registrados em ID/EX};
+  \draw[sinal] (sel) -- (f2);
   \draw[dado] (rs1) -- (f1);
   \draw[dado] (rs2) -- (f2);
-  \draw[sinal] (fwd) -- (f1);
-  \draw[sinal] (fwd.south west) -- ++(-0.6,0) |- (f2.north west);
-  \draw[dado] (f1) -- (a);
-  \draw[dado] (f2) -- (b);
-  \draw[dado] (pc) -- (a.north);
-  \draw[dado] (imm) -- (b.south);
-  \draw[dado] (a.east) -- ++(1.0,0) |- ([yshift=2mm]alu.west);
-  \draw[dado] (b.east) -- ++(1.0,0) |- ([yshift=-2mm]alu.west);
-  \draw[dado] (alu.east) -| (fin.north);
-  \draw[dado] (md.east) -- (10.6,0.2);
-  \draw[dado] (csr.east) -- (10.6,-1.4);
-  \draw[dado] (10.6,-1.4) -- (10.6,1.0) -- (fin.west);
-  \draw[dado] (fin) -- (out);
-  \draw[dado] (btin) -- (bt);
-  \draw[dado] (bt) -- (br);
-  \draw[dado] (f2.east) -- ++(0.6,0) |- (sm.west);
-  \draw[dado] (sm) -- (st);
-  \node[font=\scriptsize, align=left] at (10,-4.4) {Saídas de controle: \texttt{o\_trap\_take}, \texttt{o\_mret\_take}, \texttt{o\_fencei\_take}, \texttt{o\_redirect\_pc}, \texttt{o\_muldiv\_stall}};
+
+  \node[mux] (a) at (5.4,6) {ULA A};
+  \node[mux] (b) at (5.4,2.6) {ULA B};
+  \node[porta] (pc) at (5.4,7.6) {\texttt{i\_pc}};
+  \node[porta] (imm) at (5.4,1) {\texttt{i\_imm}};
+  \draw[dado] (f1) -- node[rotulo, above] {rs1} (a);
+  \draw[dado] (f2) -- node[rotulo, above] {rs2} (b);
+  \draw[dado] (pc) -- (a);
+  \draw[dado] (imm) -- (b);
+
+  % Unidades
+  \tikzset{un/.style={bloco, minimum width=50mm}, op/.style={opcional, minimum width=50mm}}
+  \node[un] (tgt) at (10,8.6) {\texttt{adder}\\alvo: \texttt{i\_pc} + \texttt{i\_imm}};
+  \node[un] (cmp) at (10,6.9) {comparador do desvio\\(rs1, rs2)};
+  \node[un] (alu) at (10,4.3) {\texttt{alu}};
+  \node[op] (md) at (10,2.4) {\texttt{multdiv} (rs1, rs2)};
+  \node[op] (zc) at (10,1.0) {\texttt{zicond\_unit} (rs1, rs2)};
+  \node[op] (csr) at (10,-0.4) {\texttt{csr\_file} (rs1 ou imediato)\\leitura registrada};
+  \node[un] (sm) at (10,-2.2) {\texttt{store\_manager}\\(rs2, endereço)};
+  \node[op] (trap) at (10,-3.9) {\texttt{trap\_unit} e \texttt{fencei\_unit}};
+
+  \draw[dado] (a.east) -- ++(0.5,0) |- ([yshift=2mm]alu.west);
+  \draw[dado] (b.east) -- ++(0.5,0) |- ([yshift=-2mm]alu.west);
+
+  \node[seletor, minimum height=42mm] (fin) at (14.6,2.1) {\rotatebox{90}{resultado final}};
+  \draw[dado] (alu.east) -- ++(0.5,0) |- ([yshift=16mm]fin.west);
+  \draw[dado] (md.east) -- ([yshift=3mm]fin.west);
+  \draw[dado] (zc.east) -- ++(0.5,0) |- ([yshift=-5mm]fin.west);
+  \draw[dado] (csr.east) -- ++(0.8,0) |- ([yshift=-12mm]fin.west);
+  \node[porta] (pc4) at (14.6,5.2) {\texttt{i\_pc4}};
+  \draw[dado] (pc4) -- (fin.north);
+
+  \node[porta, anchor=west] (obr) at (16.2,7.7) {\texttt{o\_branch\_taken}, \texttt{o\_jalr\_taken}\\\texttt{o\_branch\_target}, \texttt{o\_jalr\_target}\\o \texttt{core} registra antes de IF};
+  \draw[dado] (tgt.east) -- ++(0.4,0) |- ([yshift=3mm]obr.west);
+  \draw[dado] (cmp.east) -- ++(0.4,0) |- ([yshift=-3mm]obr.west);
+  \node[porta, anchor=west] (ores) at (16.2,2.1) {\texttt{o\_final\_result}};
+  \draw[dado] (fin) -- (ores);
+  \node[porta, anchor=west] (oea) at (16.2,5.7) {\texttt{o\_ea} (soma da ULA)\\alvo do \texttt{JALR}};
+  \draw[dado] ($(alu.north east)+(0,-0.15)$) -- ++(0.6,0) |- (oea.west);
+  \node[porta, anchor=west] (ost) at (16.2,-2.2) {\texttt{o\_store\_data}\\\texttt{o\_store\_byte\_mask}};
+  \draw[dado] (sm) -- (ost);
+  \node[porta, anchor=west] (otr) at (16.2,-3.9) {\texttt{o\_trap\_take}, \texttt{o\_mret\_take}\\\texttt{o\_fencei\_take}, \texttt{o\_redirect\_pc}};
+  \draw[dado] (trap) -- (otr);
+
+  \node[nota, anchor=north west] at (-1,-5) {
+    Paradas: \texttt{o\_muldiv\_stall} (multdiv) e \texttt{o\_csr\_wait} (leitura de CSR ou desvio com alvo desalinhado).\\
+    O endereço efetivo é a soma da ULA, que também dá a posição do byte ao \texttt{store\_manager}.};
 \end{tikzpicture}
 \end{document}

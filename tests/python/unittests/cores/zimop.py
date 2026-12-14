@@ -69,7 +69,7 @@ def _case(i: int) -> tuple[int, int]:
 
 
 def _prologue() -> list[int]:
-    """Devolva a preparação: vetor de trap, fonte e ponteiro da RAM.
+    """Devolva a preparação: vetor de trap, fonte e ponteiro de dados.
 
     Returns
     -------

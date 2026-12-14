@@ -142,12 +142,12 @@ With `PRIV_M_INTERRUPTS = false`, the ports are ignored, `mie` and `mip` read ze
 | 4 | Load address misaligned | Misaligned load that the hardware does not execute | Effective address |
 | 5 | Load access fault | Load whose access to the external port ends with an error, with `PRIV_ACCESS_FAULTS` (section 6.7) | Effective address |
 | 6 | Store address misaligned | Misaligned store that the hardware does not execute | Effective address |
-| 7 | Store access fault | Store to the Boot memory or the FLASH, or whose access to the external port ends with an error, with `PRIV_ACCESS_FAULTS` (section 6.7) | Effective address |
+| 7 | Store access fault | Store to the Boot memory or the instruction memory, or whose access to the external port ends with an error, with `PRIV_ACCESS_FAULTS` (section 6.7) | Effective address |
 | 11 | Machine-mode environment call | `ECALL` (`funct12 = 0x000`) | Zero |
 
 The `ECALL`, `EBREAK`, `MRET` and `WFI` instructions are recognized only with `funct3 = 000`, `rd = x0` and `rs1 = x0`. Any other non-CSR `SYSTEM` instruction, including `funct3 = 100`, `SRET` and `SFENCE.VMA`, is illegal. The ID-stage decoder also flags as illegal a register index above 15 when the profile is RV32E.
 
-A load or store misalignment is defined by the rules of the `Zicclsm` extension: the hardware executes the misaligned access inside main memory (everything that is neither the Boot memory nor the direct FLASH) when `ISA_ZICCLSM = true`, provided that an access spanning two words does not cross the boundary of a map region, and any other misalignment raises causes 4 and 6. With `ISA_ZICSR = true`, these two causes are checked in the MEM stage by a second `trap_unit` instance, which reads the effective address already registered in `EX/MEM`, and the EX-stage instance does not check the effective address.
+A load or store misalignment is defined by the rules of the `Zicclsm` extension: the hardware executes the misaligned access inside main memory (everything that is neither the Boot memory nor the direct instruction memory) when `ISA_ZICCLSM = true`, provided that an access spanning two words does not cross the boundary of a map region, and any other misalignment raises causes 4 and 6. With `ISA_ZICSR = true`, these two causes are checked in the MEM stage by a second `trap_unit` instance, which reads the effective address already registered in `EX/MEM`, and the EX-stage instance does not check the effective address.
 
 ### 6.2. Priority
 
@@ -198,28 +198,28 @@ The retirement of an instruction in EX adds to `minstret` one cycle later, and a
 
 ### 6.7. Access Faults
 
-The `PRIV_ACCESS_FAULTS` constant (default `false`, needs `ISA_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory, the FLASH and the RAM (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` and `FLASH_ON_BUS`, `RAM_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
+The `PRIV_ACCESS_FAULTS` constant (default `false`, needs `ISA_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory and the instruction and data memories (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `RAM_BASE`, `RAM_END` and `FLASH_ON_BUS`, `RAM_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
 
 | Cause | Origin of the fault | Who decides |
 | :---: | :--- | :--- |
-| 1 | Fetch outside the Boot memory, the FLASH and the RAM on the bus | The map of the core, from the PC of the instruction in EX |
+| 1 | Fetch outside the Boot memory, the instruction memory and the data memory on the bus | The map of the core, from the PC of the instruction in EX |
 | 5 | Load whose access ends with `i_ext_error` | The external port, in the MEM stage |
-| 7 | Store to the Boot memory or to the FLASH | The map of the core, from the effective address |
+| 7 | Store to the Boot memory or to the instruction memory | The map of the core, from the effective address |
 | 7 | Store whose access ends with `i_ext_error` | The external port, in the MEM stage |
 
 | Region | Read | Write | Fetch |
 | :--- | :---: | :---: | :---: |
 | Boot memory | Yes | No | Yes |
-| FLASH, direct or on the bus | Yes | No | Yes |
-| Direct RAM | Yes | Yes | No |
-| RAM on the bus | Yes | Yes | Yes |
+| Instructions, direct or on the bus | Yes | No | Yes |
+| Data on the direct port | Yes | Yes | No |
+| Data on the bus | Yes | Yes | Yes |
 | Outside the three regions | Through the external port | Through the external port | No |
 
 The write validity of the effective address is decided in the EX stage, from the ALU result, next to the address classification that `reg_ex_mem` already registers, and the MEM stage only checks the registered bit. The fetch validity comes from the PC of the instruction in EX, from a register, off the ALU path. With `PRIV_ACCESS_FAULTS = false` the validities are always `1`, the error answer is ignored and none of this is synthesized.
 
 The fault by external error leaves the MEM stage in the cycle in which the external port completes the access with `i_ext_error`. In that cycle the MEM stage raises cause 5 (load) or 7 (store) with the effective address in `mtval`, through the same path as the address exception: the EX instruction is discarded, the load writes no register, the store has no effect on the slave and the `minstret` retirement of the failing access is cancelled, even when it waited cycles for the port. In a misaligned access that spans two words, the error of either word raises the fault of the access.
 
-The fetch fault goes before the illegal instruction, in the order of Table 17 of the privileged volume. The misalignment the hardware does not execute (Boot memory and direct FLASH) keeps cause 4 or 6, the optional order of the table, and the misaligned access it does execute only passes if the address is valid. A load or store fault belongs to the address of the first word, and the access does not reach the memories, as with misalignment.
+The fetch fault goes before the illegal instruction, in the order of Table 17 of the privileged volume. The misalignment the hardware does not execute (Boot memory and direct instruction memory) keeps cause 4 or 6, the optional order of the table, and the misaligned access it does execute only passes if the address is valid. A load or store fault belongs to the address of the first word, and the access does not reach the memories, as with misalignment.
 
 ## 7. Interrupt Entry
 

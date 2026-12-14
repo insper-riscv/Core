@@ -64,7 +64,7 @@ async def test_stage_register(dut: Dut) -> None:
 
 
 async def classify(dut: Dut, address: int) -> tuple[int, int]:
-    """Registra um endereço efetivo e devolve (flash, sdram).
+    """Registra um endereço efetivo e devolve (instruções, sdram).
 
     Parameters
     ----------
@@ -110,9 +110,9 @@ def crossing(re: int, we: int, ext_op: int, mask: int, offset: int) -> int:
     Parameters
     ----------
     re : int
-        Habilita a leitura da RAM.
+        Habilita a leitura da memória de dados.
     we : int
-        Habilita a escrita da RAM.
+        Habilita a escrita da memória de dados.
     ext_op : int
         Código da operação de load (largura e sinal).
     mask : int

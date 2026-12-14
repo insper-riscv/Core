@@ -26,7 +26,7 @@ A trap taken in cycle $t$ discards the content of `ID/EX`, so the instruction in
 | `mepc`, `mcause` and `mtval` hold two cycles after the trap | Formal proofs `csr_file_props` (property 4) and `stage_ex_irq_props`, assuming a bubble in the cycle after the trap |
 | The registered crossing is what the unit computed in MEM | Core tests of the misaligned access (`cores/misaligned*`) and entity test `RegExMem` |
 | The Zihpm bank read returns the value of the address cycle | Entity tests `HpmCounterBankRegistered` and the Zihpm core tests |
-| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final RAM content as before the change |
+| The core behaves the same | Every core test (`cores/`), with the same cycle count and the same final data memory content as before the change |
 
 ---
 

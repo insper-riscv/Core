@@ -34,7 +34,7 @@
 | Garantia | Verificação |
 | :--- | :--- |
 | Cada registrador limpa só os controles e mantém ou captura os dados conforme `i_en` | Testes de entidade `RegIfId`, `RegIdEx`, `RegExMem` e `RegMemWb` |
-| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da RAM de antes da mudança |
+| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da memória de dados de antes da mudança |
 | As provas formais seguem valendo | `make formal` |
 
 ---

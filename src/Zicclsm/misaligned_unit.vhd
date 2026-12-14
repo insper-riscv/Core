@@ -12,7 +12,7 @@
 --     os bytes restantes. A instrução sai do estágio MEM quando o pipeline
 --     avança, como qualquer acesso alinhado.
 --
--- A etapa 1 conclui quando o escravo está pronto (a RAM interna responde em um
+-- A etapa 1 conclui quando o escravo está pronto (a memória de dados interna responde em um
 -- ciclo e a SDRAM, quando i_ready = '1') e a memória avança (i_advance = '1').
 -- O dado lido da etapa 1 chega ao ciclo seguinte e é guardado em o_first_word
 -- no primeiro ciclo da etapa 2, e só nele, mesmo que um stall de EX segure a
@@ -70,7 +70,7 @@ entity misaligned_unit is
         i_advance    : in    std_logic;
         -- O pipeline avança neste ciclo e a instrução deixa o estágio MEM.
         i_base_run   : in    std_logic;
-        -- Palavra lida da RAM interna.
+        -- Palavra lida da memória de dados interna.
         i_ram_rdata  : in    word_st;
         -- Palavra lida da SDRAM.
         i_ext_rdata  : in    word_st;
@@ -99,7 +99,7 @@ architecture rtl of misaligned_unit is
     signal cross         : std_logic;
     -- O endereço pertence à janela da SDRAM.
     signal is_sdram      : std_logic;
-    -- A etapa corrente pode concluir: a RAM sempre, a SDRAM quando o escravo está pronto.
+    -- A etapa corrente pode concluir: a memória de dados interna sempre, a SDRAM quando o escravo está pronto.
     signal step_ok       : std_logic;
     -- '1' durante a etapa 2.
     signal second        : std_logic;
@@ -150,8 +150,8 @@ begin
             i_rst    => i_rst
         );
 
-    -- A RAM interna responde ao endereço do ciclo anterior, então no primeiro ciclo da etapa 2 ela ainda entrega a
-    -- palavra da etapa 1 e nos seguintes a da etapa 2. Se a etapa 2 for segurada por um stall de EX, como uma
+    -- A memória de dados interna responde ao endereço do ciclo anterior, então no primeiro ciclo da etapa 2 ela ainda
+    -- entrega a palavra da etapa 1 e nos seguintes a da etapa 2. Se a etapa 2 for segurada por um stall de EX, como uma
     -- multiplicação, o registrador não pode continuar capturando, ou perde a primeira palavra.
     inst_second_start_ff : entity work.flip_flop
         port map (

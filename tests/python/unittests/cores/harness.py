@@ -1,7 +1,7 @@
 """Executa um programa no núcleo contra modelos síncronos das memórias.
 
-Os modelos são a memória de instruções, a RAM interna e a porta 2 da
-flash.
+Os modelos são a memória de instruções, a memória de dados interna e a
+porta 2 da memória de instruções.
 
 As memórias de dados respondem no ciclo seguinte ao endereço e mantêm a
 saída enquanto o habilitador de leitura está baixo, como as block RAMs
@@ -68,13 +68,13 @@ DATA_PORTS = (
 
 
 class _DataMemories:
-    """Modelos síncronos da RAM interna e da porta 2 da flash.
+    """Modelos síncronos da memória de dados e da porta 2 de instruções.
 
     Parameters
     ----------
     flash : dict[int, int]
-        Conteúdo da flash, como {endereço: palavra}. A RAM começa
-        vazia.
+        Conteúdo da memória de instruções, como {endereço: palavra}. A
+        memória de dados começa vazia.
     """
 
     def __init__(self, flash: Words) -> None:
@@ -275,7 +275,8 @@ async def _serve(
     dut : Dut
         Módulo sob teste.
     memories : _DataMemories
-        Modelos da RAM interna e da porta 2 da flash.
+        Modelos da memória de dados interna e da porta 2 da memória de
+        instruções.
     slave : SdramSlave or None
         Escravo da SDRAM, quando há.
     ic_wait : _IcWait or None
@@ -294,29 +295,31 @@ async def run_program(
     max_cycles: int = 4000,
     **options: Unpack[RunOptions],
 ) -> dict[int, int]:
-    """Roda até o programa gravar 1 em DONE_ADDR e devolve a RAM.
+    """Roda até o programa gravar 1 em DONE_ADDR e devolve os dados.
 
-    A RAM volta como {endereço: palavra}. As opções vêm por nome.
+    A memória de dados volta como {endereço: palavra}. As opções vêm por
+    nome.
 
     ``monitor``, quando dado, é chamado uma vez por ciclo depois que os
     modelos de memória assentaram. ``imem`` (um dict {endereço:
     palavra}) substitui a memória de instruções montada a partir de
     ``program``, para o código ficar em qualquer endereço; a palavra
     também vai à porta da cache de instruções (``i_ic_data``).
-    ``flash`` (um dict {endereço: palavra}) é a flash atrás da porta 2.
-    ``flash_port_value``, quando dado, é aplicado em ``i_flash_data`` no
-    lugar da instrução, para mostrar que a busca não o usa. ``sdram``
-    (um dict {endereço: palavra}) liga um escravo para a janela da
-    SDRAM; ``sdram_stall(n)`` dá os ciclos de parada do n-ésimo acesso e
-    ``sdram_error(endereço)`` faz o acesso a esse endereço terminar com
-    ready e erro juntos. O escravo segura ``i_ext_ready`` até o núcleo
-    avançar e confirma o dado lido depois disso, como a ponte da placa.
-    ``ic_latency(n)`` dá os ciclos de espera do n-ésimo endereço novo
-    buscado pela porta da cache de instruções (``i_ic_ready``).
-    ``boot_fetch`` entrega a palavra do endereço 0 ainda no reset; sem
-    ela o núcleo executa primeiro uma palavra zero. ``drain`` mantém os
-    modelos por mais esses ciclos depois do fim, para as instruções que
-    ainda estão no pipeline saírem.
+    ``flash`` (um dict {endereço: palavra}) é a memória de instruções
+    atrás da porta 2. ``flash_port_value``, quando dado, é aplicado em
+    ``i_flash_data`` no lugar da instrução, para mostrar que a busca não
+    o usa. ``sdram`` (um dict {endereço: palavra}) liga um escravo para
+    a janela da SDRAM; ``sdram_stall(n)`` dá os ciclos de parada do
+    n-ésimo acesso e ``sdram_error(endereço)`` faz o acesso a esse
+    endereço terminar com ready e erro juntos. O escravo segura
+    ``i_ext_ready`` até o núcleo avançar e confirma o dado lido depois
+    disso, como a ponte da placa. ``ic_latency(n)`` dá os ciclos de
+    espera do n-ésimo endereço novo buscado pela porta da cache de
+    instruções (``i_ic_ready``). ``boot_fetch`` entrega a palavra do
+    endereço 0 ainda no reset; sem ela o núcleo executa primeiro uma
+    palavra zero. ``drain`` mantém os modelos por mais esses ciclos
+    depois do fim, para as instruções que ainda estão no pipeline
+    saírem.
 
     Parameters
     ----------
@@ -332,7 +335,7 @@ async def run_program(
     Returns
     -------
     dict[int, int]
-        Conteúdo da RAM ao final, como {endereço: palavra}.
+        Conteúdo da memória de dados ao final, como {endereço: palavra}.
     """
     imem, memories, slave = _models(dut, program, options)
     monitor = options.get("monitor")

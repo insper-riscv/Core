@@ -2,7 +2,7 @@
 -- Estágio WB (Write-Back) do Pipeline RV32
 --
 -- Seleciona a palavra bruta retornada pelo subsistema de memória acessado no
--- ciclo anterior (FLASH porta 2, RAM interna ou SDRAM externa) usando as
+-- ciclo anterior (porta 2 da memória de instruções, memória de dados interna ou SDRAM externa) usando as
 -- constantes centralizadas em mem_map_consts, aplica o alinhamento e extensão
 -- de sinal/zero para instruções de load (extender_ram) e seleciona o dado
 -- final a ser gravado no banco de registradores (mux_4x1).
@@ -31,7 +31,7 @@ entity stage_wb is
         i_ext_ram_op  : in    ext_ram_op_st;
         -- Seletor de fonte de Write-Back vindo do registrador MEM/WB.
         i_wb_sel      : in    wb_sel_st;
-        -- O endereço do load pertence à memória FLASH (decodificado no registrador MEM/WB).
+        -- O endereço do load pertence à memória de instruções (decodificado no registrador MEM/WB).
         i_is_flash    : in    std_logic;
         -- O endereço do load pertence ao barramento externo de SDRAM (decodificado no registrador MEM/WB).
         i_is_sdram    : in    std_logic;
@@ -41,9 +41,9 @@ entity stage_wb is
         i_ext_off     : in    byte_offset_st;
         -- Deslocamento do load que cruza, um bit por byte, em zero fora do cruzamento (decodificado no MEM/WB).
         i_cross_sel   : in    std_logic_vector(2 downto 0);
-        -- Palavra de dados lida da segunda porta da memória FLASH.
+        -- Palavra de dados lida da segunda porta da memória de instruções.
         i_flash_data2 : in    word_st;
-        -- Palavra de dados lida da memória RAM interna.
+        -- Palavra de dados lida da memória de dados interna.
         i_ram_rdata   : in    word_st;
         -- Primeira palavra de um load desalinhado que cruzou a palavra, retida pela misaligned_unit.
         i_first_word  : in    word_st;
@@ -60,7 +60,7 @@ end entity stage_wb;
 
 architecture rtl of stage_wb is
 
-    -- Palavra bruta de 32 bits selecionada entre FLASH, SDRAM e RAM interna.
+    -- Palavra bruta de 32 bits selecionada entre memória de instruções, SDRAM e memória de dados interna.
     signal mem_read_data   : word_st;
     -- Palavra de 32 bits alinhada e estendida pelo módulo extender_ram.
     signal wb_ram_extended : word_st;

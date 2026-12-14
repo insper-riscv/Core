@@ -39,3 +39,15 @@ jobs:
       - name: Shell scripts (shellcheck, shfmt, 100 lines)
         if: ${{ !cancelled() }}
         run: riscv-tools --root . check-guides --lang bash
+
+  # Each SVG carries the digest of its TikZ sources, so the check needs no TeX.
+  figures:
+    name: "Repository: Figures"
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SVG files match their sources
+        run: bash docs/figuras/build.sh --check

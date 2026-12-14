@@ -117,7 +117,7 @@ entity reg_id_ex is
         o_wb_sel        : out   wb_sel_st;
         -- Habilitação de escrita no banco de registradores registrada para o estágio EX.
         o_we_reg        : out   std_logic;
-        -- Modo de extensão de leitura da RAM registrado para o estágio EX.
+        -- Modo de extensão de leitura da memória de dados registrado para o estágio EX.
         o_ext_ram_op    : out   ext_ram_op_st;
         -- Seletor do operando B da ULA registrado para o estágio EX.
         o_sel_rs2_imm   : out   std_logic;
@@ -137,13 +137,13 @@ entity reg_id_ex is
         o_sysf          : out   std_logic_vector(5 downto 0);
         -- Indica instrução ilegal registrada em ID/EX.
         o_illegal       : out   std_logic;
-        -- Habilitação de escrita na RAM registrada para o estágio EX.
+        -- Habilitação de escrita na memória de dados registrada para o estágio EX.
         o_we_ram        : out   std_logic;
-        -- Habilitação de leitura da RAM registrada para o estágio EX.
+        -- Habilitação de leitura da memória de dados registrada para o estágio EX.
         o_re_ram        : out   std_logic;
         -- A instrução em EX é um load com rd diferente de x0 (para a detecção load-use em ID).
         o_ld            : out   std_logic;
-        -- Habilitação de acesso à RAM registrada para o estágio EX.
+        -- Habilitação de acesso à memória de dados registrada para o estágio EX.
         o_en_ram        : out   std_logic;
         -- Campo opcode registrado para o estágio EX.
         o_opcode        : out   opcode_st;
@@ -179,7 +179,7 @@ architecture rtl of reg_id_ex is
     signal r_wb_sel        : wb_sel_st     := (others => '0');
     -- Habilitação de escrita em registrador armazenada.
     signal r_we_reg        : std_logic    := '0';
-    -- Modo de extensão da RAM armazenado.
+    -- Modo de extensão da memória de dados armazenado.
     signal r_ext_ram_op    : ext_ram_op_st := (others => '0');
     -- Seletor de operando B da ULA armazenado.
     signal r_sel_rs2_imm   : std_logic    := '0';
@@ -197,15 +197,15 @@ architecture rtl of reg_id_ex is
     signal r_unit          : unit_st       := UNIT_NONE;
     -- Indica instrução ilegal registrada.
     signal r_illegal       : std_logic    := '0';
-    -- Habilitação de escrita na RAM armazenada.
+    -- Habilitação de escrita na memória de dados armazenada.
     signal r_we_ram        : std_logic    := '0';
-    -- Habilitação de leitura da RAM armazenada.
+    -- Habilitação de leitura da memória de dados armazenada.
     signal r_re_ram        : std_logic    := '0';
     -- Load com rd diferente de x0 armazenado.
     signal r_ld            : std_logic    := '0';
     -- Entrada: o registrador destino é diferente de x0.
     signal in_rd_nz        : std_logic;
-    -- Habilitação de acesso à RAM armazenada.
+    -- Habilitação de acesso à memória de dados armazenada.
     signal r_en_ram        : std_logic    := '0';
     -- Campo opcode armazenado.
     signal r_opcode        : opcode_st     := (others => '0');
