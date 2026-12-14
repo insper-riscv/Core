@@ -33,6 +33,8 @@ Each deliberate defect of the VHDL (a mutant) must make a proof fail, and that w
 
 The proofs of the extension decoders use the `tests/vhdl/*_decode_wrap.vhd` wrappers, which expose the record fields as ports, because the Verilog netlist of GHDL does not name them.
 
+The netlist comes out of GHDL with `--no-formal`, which keeps only the design logic. A run-time VHDL `assert` would become `$fatal`, which Yosys does not read, and holds only in simulation. Elaboration `assert`s are still checked at synthesis. A decoder collision, which the ID stage checks in simulation, is proven in the `decode_hub` for every 32-bit word.
+
 ## 2. Engines
 
 The engine is chosen by the `FORMAL_ENGINE` variable.

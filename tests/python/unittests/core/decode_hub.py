@@ -79,7 +79,7 @@ async def test_no_instruction_has_two_owners(dut: Dut) -> None:
 
 @cocotb.test()
 async def test_the_record_names_the_unit(dut: Dut) -> None:
-    """Verifica a unidade, a operação e os registradores de cada dono."""
+    """Verifica unidade, operação e registradores de cada dono."""
     cases = (
         # instrução, claim, unit, we_rd, uses_rs1, uses_rs2
         (0x003100B3, CLAIM_BASE, UNIT_ALU, 1, 1, 1),  # add x1, x2, x3

@@ -45,7 +45,9 @@ def add_word(rd: int, rs1: int, rs2: int) -> int:
 async def _is_hint(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
-    check_equal(int(signal(dut, "o_dec.claim").value), 0, "dica nao reivindica")
+    check_equal(
+        int(signal(dut, "o_dec.claim").value), 0, "dica nao reivindica"
+    )
     return int(signal(dut, "o_dec.hint").value)
 
 
