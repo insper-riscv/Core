@@ -20,6 +20,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `csr_file` com Zihpm | `csr_hpm_props.sv` | BMC, cover, com 29, 5, 4, 3 e 2 contadores reais e larguras de 0 a 64 bits |
 | `csr_file` com Sscofpmf | `csr_ofp_props.sv` | BMC, cover, com `OF`, `MINH`, `LCOFIP`, `LCOFIE` e a prioridade do timer sobre o estouro, em um índice simbólico |
 | `zicond_unit` | `zicond_props.sv` | indução, cover |
+| bancos de CSR do `csr_file` | `csr_bank_props.sv` | indução, cover, por sonda: nenhum endereço responde em dois bancos |
 | `decode_hub` | `decode_hub_props.sv` | indução, cover, com toda extensão que tem decodificador: a mesma instrução nunca tem dois donos |
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
 | `zimop_decode` | `zimop_props.sv` | indução, cover |

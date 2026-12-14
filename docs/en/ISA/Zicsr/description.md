@@ -19,8 +19,19 @@ The extension is enabled by the `ISA_ZICSR` constant of the `config_pkg` (defaul
 | Block | Stage | Function |
 | :--- | :--- | :--- |
 | `csr_decode` | ID | Claims the six CSR access instructions |
-| `csr_file` | EX | Holds the CSRs, reads the old value and applies the write at the end of the cycle |
-| `trap_unit` | EX and MEM | Detects synchronous exceptions and the `MRET` return |
+| `csr_file` | EX | Master of the CSRs: applies the operation, decides illegality and joins the reads of the banks |
+| `trap_unit` | EX and MEM | Detects the synchronous exceptions and the `MRET` return |
+
+Each extension brings its CSR bank in its own folder, and `csr_file` instantiates the enabled ones.
+
+| Bank | CSRs | Present when |
+| :--- | :--- | :--- |
+| `src/Zicsr/csr_mmode_bank.vhd` | The machine mode ones, with the interrupts and, with Sscofpmf, bit 13 of `mip` and `mie` | `ISA_ZICSR` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` and the read-only mirrors | `ISA_ZICNTR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` or `ISA_ZIHPM` |
+| `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, the high halves, the mirrors and `mhpmeventKh` | `ISA_ZIHPM` |
+
+No address answers in two banks. `csr_file` checks it with an `assert` and the formal proof walks all 4096 addresses. `misa` is built bit by bit: `E` (bit 4) with `RVE`, `I` (bit 8) without it and `M` (bit 12) with `ISA_M`.
 
 The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. The Core implements only machine mode, and `mstatus.MPP` always reads `11`.
 

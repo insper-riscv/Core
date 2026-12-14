@@ -20,6 +20,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `csr_file` with Zihpm | `csr_hpm_props.sv` | BMC, cover, with 29, 5, 4, 3 and 2 real counters and widths from 0 to 64 bits |
 | `csr_file` with Sscofpmf | `csr_ofp_props.sv` | BMC, cover, with `OF`, `MINH`, `LCOFIP`, `LCOFIE` and the timer priority over the overflow, on a symbolic index |
 | `zicond_unit` | `zicond_props.sv` | induction, cover |
+| CSR banks of `csr_file` | `csr_bank_props.sv` | induction, cover, by probe: no address answers in two banks |
 | `decode_hub` | `decode_hub_props.sv` | induction, cover, with every extension that has a decoder: the same instruction never has two owners |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
 | `zimop_decode` | `zimop_props.sv` | induction, cover |

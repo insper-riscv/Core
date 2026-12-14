@@ -18,9 +18,20 @@ A extensão é ligada pela constante `ISA_ZICSR` do `config_pkg` (padrão `false
 
 | Bloco | Estágio | Função |
 | :--- | :--- | :--- |
-| `csr_decode` | ID | Reconhece a classe `SYSTEM`, reivindica as seis instruções de acesso a CSR |
-| `csr_file` | EX | Guarda os CSRs, lê o valor antigo e aplica a escrita no fim do ciclo |
+| `csr_decode` | ID | Reivindica as seis instruções de acesso a CSR |
+| `csr_file` | EX | Mestre dos CSRs: aplica a operação, decide a ilegalidade e junta a leitura dos bancos |
 | `trap_unit` | EX e MEM | Detecta as exceções síncronas e o retorno `MRET` |
+
+Cada extensão traz o seu banco de CSRs na própria pasta, e o `csr_file` instancia os que estão habilitados.
+
+| Banco | CSRs | Presente quando |
+| :--- | :--- | :--- |
+| `src/Zicsr/csr_mmode_bank.vhd` | Os do modo máquina, com as interrupções e, com o Sscofpmf, o bit 13 de `mip` e de `mie` | `ISA_ZICSR` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` e os espelhos somente leitura | `ISA_ZICNTR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` ou `ISA_ZIHPM` |
+| `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, as metades altas, os espelhos e `mhpmeventKh` | `ISA_ZIHPM` |
+
+Nenhum endereço responde em dois bancos. O `csr_file` confere com um `assert` e a prova formal percorre os 4096 endereços. O `misa` é montado bit a bit: `E` (bit 4) com `RVE`, `I` (bit 8) sem ele e `M` (bit 12) com `ISA_M`.
 
 Os pacotes `csr_addr_consts`, `csr_value_consts`, `trap_consts` e `irq_consts` definem os endereços de CSR, os códigos de operação e de `misa`, e as constantes de `ECALL`, `EBREAK`, `MRET`, `WFI` e de `mcause`, além das posições de bit e das causas das interrupções de máquina. O Core implementa apenas o modo máquina, e `mstatus.MPP` lê sempre `11`.
 
