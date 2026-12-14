@@ -15,8 +15,8 @@ from typing import Any
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -52,9 +52,9 @@ SDRAM_BASE = 0x40000000
 type Entry = tuple[int, int, int]
 type Group = Callable[[Program], None]
 
-LOG_BASE = RAM_BASE + 0x1000
-ACK_BASE = RAM_BASE + 0x900
-RESULT_BASE = RAM_BASE + 0x600
+LOG_BASE = DATA_BASE + 0x1000
+ACK_BASE = DATA_BASE + 0x900
+RESULT_BASE = DATA_BASE + 0x600
 DATA_MISALIGNED = 0x300
 DATA_COUNTER = 0x340
 HANDLER_OFFSET = 0x1000
@@ -604,11 +604,11 @@ def header_words(
     list[int]
         Palavras do cabeçalho.
     """
-    data = SDRAM_BASE if sdram else RAM_BASE
+    data = SDRAM_BASE if sdram else DATA_BASE
     words = [NOP]
     words += load_immediate(5, mtvec)
     words.append(csrrw(0, MTVEC, 5))
-    words += load_immediate(7, RAM_BASE)
+    words += load_immediate(7, DATA_BASE)
     words += load_immediate(27, ACK_BASE)
     words += load_immediate(28, LOG_BASE)
     words += load_immediate(19, data + DATA_MISALIGNED)
@@ -656,9 +656,9 @@ def emit_tail(prog: Program) -> None:
     prog.emit(lw(13, 20, 0))
     prog.emit(csrrs(5, MSCRATCH, 0))
     for index, reg in enumerate((10, 26, 25, 13, 5, 28)):
-        offset = RESULT_BASE - RAM_BASE + 4 * index
+        offset = RESULT_BASE - DATA_BASE + 4 * index
         prog.emit(sw(reg, 7, offset))
-    prog.emit(sw(14, 7, DONE_ADDR - RAM_BASE))
+    prog.emit(sw(14, 7, DONE_ADDR - DATA_BASE))
     prog.emit(jal_self())
 
 
@@ -769,9 +769,9 @@ class Lines:
         bool
             Verdadeiro se o store ocorreu.
         """
-        if not (int(dut.o_ram_en.value) and int(dut.o_ram_wren.value)):
+        if not (int(dut.o_dmem_en.value) and int(dut.o_dmem_wren.value)):
             return False
-        return (int(dut.o_ram_addr.value) & ~3) == LINE_ADDRESS[line]
+        return (int(dut.o_dmem_addr.value) & ~3) == LINE_ADDRESS[line]
 
     def _retired_main(self, dut: Dut) -> bool:
         """Diz se uma instrução do programa principal foi retirada.
@@ -847,12 +847,12 @@ def check_count(entries: Sequence[object], minimum: int) -> None:
     check_true(len(entries) >= minimum, f"só {len(entries)} interrupções")
 
 
-def read_log(ram: dict[int, int]) -> list[Entry]:
+def read_log(dmem: dict[int, int]) -> list[Entry]:
     """Lê as entradas (mcause, mepc, x10) que o tratador registrou.
 
     Parameters
     ----------
-    ram : dict[int, int]
+    dmem : dict[int, int]
         Conteúdo da memória de dados ao fim da execução.
 
     Returns
@@ -862,14 +862,14 @@ def read_log(ram: dict[int, int]) -> list[Entry]:
     """
     entries: list[Entry] = []
     address = LOG_BASE
-    while address in ram:
-        entries.append((ram[address], ram[address + 4], ram[address + 8]))
+    while address in dmem:
+        entries.append((dmem[address], dmem[address + 4], dmem[address + 8]))
         address += 12
     return entries
 
 
 def check_sweep(
-    ram: dict[int, int],
+    dmem: dict[int, int],
     prog: Program,
     entries: list[Entry],
     fault_kinds: tuple[str, ...] = ("ecall", "ill"),
@@ -878,7 +878,7 @@ def check_sweep(
 
     Parameters
     ----------
-    ram : dict[int, int]
+    dmem : dict[int, int]
         Conteúdo da memória de dados ao fim da execução.
     prog : Program
         Programa executado.
@@ -887,7 +887,7 @@ def check_sweep(
     fault_kinds : tuple[str, ...]
         Tipos de grupo que causam exceção síncrona.
     """
-    result = [ram.get(RESULT_BASE + 4 * i) for i in range(RESULT_COUNT)]
+    result = [dmem.get(RESULT_BASE + 4 * i) for i in range(RESULT_COUNT)]
     faults = sum(1 for kind in prog.kinds.values() if kind in fault_kinds)
     check_equal(result[0], prog.final, "soma final de x10")
     check_equal(result[1], faults, "exceções síncronas tratadas")
@@ -968,7 +968,7 @@ async def run_sweep(
     if options.get("sdram"):
         empty_sdram: dict[int, int] = {}
         run_options["sdram"] = empty_sdram
-    ram = await run_program(dut, [], **run_options)
-    entries = read_log(ram)
-    check_equal(ram[RESULT_BASE + 20], LOG_BASE + 12 * len(entries))
-    return ram, prog, entries
+    dmem = await run_program(dut, [], **run_options)
+    entries = read_log(dmem)
+    check_equal(dmem[RESULT_BASE + 20], LOG_BASE + 12 * len(entries))
+    return dmem, prog, entries

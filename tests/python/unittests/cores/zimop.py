@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -78,7 +78,7 @@ def _prologue() -> list[int]:
     """
     return [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(5, SOURCE_VALUE >> 12),
         addi(5, 5, SOURCE_VALUE & 0xFFF),
         addi(13, 0, HANDLER_WORD * 4),
@@ -147,7 +147,7 @@ def build() -> list[int]:
     program += [
         sw(12, 7, COUNT_OFFSET),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD, len(program))
@@ -164,10 +164,10 @@ async def test_zimop_writes_zero_without_trapping(
     Todo destino lê zero, x0 continua zero e encaminha zero, e a
     contagem de exceções continua zero.
     """
-    ram = await run_program(dut, build(), max_cycles=6000)
-    check_equal(ram.get(RAM_BASE + COUNT_OFFSET), 0, "an exception")
+    dmem = await run_program(dut, build(), max_cycles=6000)
+    check_equal(dmem.get(DATA_BASE + COUNT_OFFSET), 0, "an exception")
     for i in range(ENCODINGS):
         rd, _ = _case(i)
-        got = ram.get(RAM_BASE + RESULT_BASE + 4 * i)
+        got = dmem.get(DATA_BASE + RESULT_BASE + 4 * i)
         want = SOURCE_VALUE if rd == 0 else 0
         check_equal(got, want, f"encoding {i}, rd x{rd}: {got}")

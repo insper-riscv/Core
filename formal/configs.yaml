@@ -6,21 +6,21 @@
 # lugar de src/common/src/config_pkg.vhd na lista de fontes (CONFIG_FILE no formal/run.py).
 
 # Mapas: a memória de instruções no barramento a 0x20000000 (256 MiB), logo abaixo da de dados direta de 0x40000000 a 0x60000000.
-ext_flash: FLASH_ON_BUS=true FLASH_BASE=0x20000000 FLASH_END=0x40000000 RAM_BASE=0x40000000 RAM_END=0x60000000
+ext_instr: INSTR_ON_BUS=true INSTR_BASE=0x20000000 INSTR_END=0x40000000 DATA_BASE=0x40000000 DATA_END=0x60000000
 # Memória de instruções no barramento de 256 KiB logo depois da BOOT_MEMORY e de dados direta de 64 MiB logo acima de 1 GiB.
-ext_rom: FLASH_ON_BUS=true FLASH_END=0x00040000 RAM_BASE=0x40000000 RAM_END=0x44000000
+ext_instr_low: INSTR_ON_BUS=true INSTR_END=0x00040000 DATA_BASE=0x40000000 DATA_END=0x44000000
 # Memória de instruções de 28 KiB no barramento logo depois da BOOT_MEMORY e de dados direta logo depois dela.
-rom_after_boot: FLASH_ON_BUS=true
+instr_after_boot: INSTR_ON_BUS=true
 # Mapa pequeno das falhas de acesso: memória de instruções de 2 KiB, um buraco de 2 KiB e a de dados de 8 a 16 KiB.
-faults_map: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000
+faults_map: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000
 # Mapa pequeno das falhas de acesso com as falhas ligadas.
-faults_map_access_faults: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 PRIV_ACCESS_FAULTS=true
+faults_map_access_faults: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000 PRIV_ACCESS_FAULTS=true
 # Mapa pequeno das falhas de acesso com Zicsr e as falhas ligadas, para a exceção de endereço registrada no EX/MEM.
-addr_ok: FLASH_END=0x00001800 RAM_BASE=0x00002000 RAM_END=0x00004000 ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
+addr_ok: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000 ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Zicsr, Zicclsm e falhas de acesso com a memória de instruções no barramento logo depois da BOOT_MEMORY, para a exceção de endereço registrada no EX/MEM.
-addr_ok_flash_bus: FLASH_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
+addr_ok_instr_bus: INSTR_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Cache de dados, com a memória de dados no barramento de 0x8000 a 0x40000000.
-dcache: MEM_L1D=true RAM_ON_BUS=true
+dcache: MEM_L1D=true DATA_ON_BUS=true
 
 # Variantes dos testes por entidade: as extensões que diferem do config_pkg padrão, uma por combinação. As que levam
 # o prefixo m_ têm a extensão M.
@@ -39,7 +39,7 @@ no_zicclsm: ISA_ZICCLSM=false
 # Com zifencei.
 zifencei: ISA_ZIFENCEI=true
 # Com dcache, com zifencei, com a memória de dados no barramento.
-dcache_zifencei: MEM_L1D=true RAM_ON_BUS=true ISA_ZIFENCEI=true
+dcache_zifencei: MEM_L1D=true DATA_ON_BUS=true ISA_ZIFENCEI=true
 # Com zicntr, com zicsr, com zihpm.
 zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true
 # Com a base E.

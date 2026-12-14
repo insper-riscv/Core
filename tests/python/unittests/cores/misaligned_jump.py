@@ -15,8 +15,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -63,7 +63,7 @@ def build_program() -> tuple[list[int], list[tuple[int, int]]]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         NOP,
@@ -91,7 +91,7 @@ def build_program() -> tuple[list[int], list[tuple[int, int]]]:
     program.append(b_type(BNE, 0, 0, BRANCH_MISALIGNED_OFFSET))
     program += [
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD)
@@ -118,11 +118,11 @@ async def test_misaligned_jump_targets_trap(dut: Dut) -> None:
     alvo; os alinhados não geram.
     """
     program, expected = build_program()
-    ram = await run_program(dut, program, max_cycles=6000)
+    dmem = await run_program(dut, program, max_cycles=6000)
     seen: list[tuple[int, int]] = []
     address = LOG_BASE
-    while address in ram:
-        seen.append((ram[address], ram[address + 4]))
+    while address in dmem:
+        seen.append((dmem[address], dmem[address + 4]))
         address += 8
     check_equal(
         seen, expected, f"exceções registradas {seen}, esperadas {expected}"

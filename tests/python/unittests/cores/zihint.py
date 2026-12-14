@@ -11,8 +11,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -51,7 +51,7 @@ def build() -> list[int]:
     """
     program = [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(13, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 13),
         addi(6, 0, CANARY),
@@ -66,7 +66,7 @@ def build() -> list[int]:
     program += [
         sw(12, 7, COUNT_OFFSET),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD, len(program))
@@ -88,10 +88,10 @@ async def test_hints_execute_as_nop(dut: Dut) -> None:
     Nenhum registrador muda, x0 continua zero e nenhuma exceção é
     contada.
     """
-    ram = await run_program(dut, build(), max_cycles=3000)
-    check_equal(ram.get(RAM_BASE + COUNT_OFFSET), 0, "an exception")
-    check_equal(ram.get(RAM_BASE + RESULT_BASE), VALUES[2], "x2 after hint")
+    dmem = await run_program(dut, build(), max_cycles=3000)
+    check_equal(dmem.get(DATA_BASE + COUNT_OFFSET), 0, "an exception")
+    check_equal(dmem.get(DATA_BASE + RESULT_BASE), VALUES[2], "x2 after hint")
     want = {**VALUES, 6: CANARY, 0: 0}
     for reg, value in want.items():
-        got = ram.get(RAM_BASE + RESULT_BASE + 4 * (reg + 1))
+        got = dmem.get(DATA_BASE + RESULT_BASE + 4 * (reg + 1))
         check_equal(got, value, f"x{reg}: {got}")

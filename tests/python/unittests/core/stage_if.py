@@ -14,7 +14,7 @@ from cocotb.triggers import RisingEdge, Timer
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.dut import Dut
 
-BOOT, FLASH, SDRAM = 0x0, 0x2000, 0x40000000
+BOOT, IMEM, SDRAM = 0x0, 0x2000, 0x40000000
 IDLE = {
     "hdu_pc_we": 0,
     "pipe_run": 1,
@@ -28,7 +28,7 @@ IDLE = {
     "jalr_target": 0x2222,
     "redirect_pc": 0x3333,
     "boot_memory_data": 0xB0B0B0B0,
-    "flash_data": 0xF1A5F1A5,
+    "imem_data": 0xF1A5F1A5,
     "ic_data": 0x1CAC4E00,
     "ic_ready": 1,
     "ifid_en": 1,
@@ -148,8 +148,8 @@ async def test_instruction_source_by_region(dut: Dut) -> None:
     for address, source, sdram in (
         (BOOT, "boot_memory_data", 0),
         (0xFFC, "boot_memory_data", 0),
-        (0x1000, "flash_data", 0),
-        (FLASH, "flash_data", 0),
+        (0x1000, "imem_data", 0),
+        (IMEM, "imem_data", 0),
         (SDRAM, "ic_data", 1),
     ):
         await goto(dut, address)

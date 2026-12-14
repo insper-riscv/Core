@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -29,7 +29,7 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-LOG_BASE = RAM_BASE + 0x100
+LOG_BASE = DATA_BASE + 0x100
 HANDLER_WORD = 64
 MTVEC, MEPC, MCAUSE = 0x305, 0x341, 0x342
 MISA = 0x301
@@ -109,7 +109,7 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         addi(1, 0, 0x55),  # x1 deve sobreviver a toda ilegal
@@ -124,7 +124,7 @@ def build() -> list[int]:
         sw(10, 7, 4),
         sw(13, 7, 8),
         addi(9, 0, 1),
-        sw(9, 7, DONE_ADDR - RAM_BASE),
+        sw(9, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD)
@@ -148,23 +148,23 @@ async def test_registers_above_x15_trap(dut: Dut) -> None:
     Todo uso de x16 a x31 gera trap uma vez com causa 2 e retoma depois
     dele, e x0 a x15 continuam funcionando.
     """
-    ram = await run_program(dut, build(), max_cycles=4000)
+    dmem = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(ILLEGAL)):
         check_equal(
-            ram.get(LOG_BASE + 4 * i),
+            dmem.get(LOG_BASE + 4 * i),
             2,
-            f"trap {i}: mcause {ram.get(LOG_BASE + 4 * i)}",
+            f"trap {i}: mcause {dmem.get(LOG_BASE + 4 * i)}",
         )
     check_true(
-        LOG_BASE + 4 * len(ILLEGAL) not in ram, "a legal instruction trapped"
+        LOG_BASE + 4 * len(ILLEGAL) not in dmem, "a legal instruction trapped"
     )
-    check_equal(ram[RAM_BASE], 0x55, "an illegal instruction wrote x1")
+    check_equal(dmem[DATA_BASE], 0x55, "an illegal instruction wrote x1")
     check_equal(
-        ram[RAM_BASE + 4],
+        dmem[DATA_BASE + 4],
         len(ILLEGAL) + len(LEGAL),
         "the program did not resume after each trap",
     )
-    check_equal(ram[RAM_BASE + 8], 9, "x13 = x15 + x14 = 3 + 6 is wrong")
+    check_equal(dmem[DATA_BASE + 8], 9, "x13 = x15 + x14 = 3 + 6 is wrong")
 
 
 @cocotb.test()
@@ -176,15 +176,15 @@ async def test_misa_announces_the_e_base(dut: Dut) -> None:
     """
     program = [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         csrrs(6, MISA, 0),
         sw(6, 7, 0),
         addi(9, 0, 1),
-        sw(9, 7, DONE_ADDR - RAM_BASE),
+        sw(9, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
-    ram = await run_program(dut, program, max_cycles=400)
-    misa = ram[RAM_BASE]
+    dmem = await run_program(dut, program, max_cycles=400)
+    misa = dmem[DATA_BASE]
     check_equal(misa, 0x40001010, f"misa {misa:#010x}")
     check_true(misa & (1 << 4), "the E bit is clear")
     check_true(not misa & (1 << 8), "the I bit is set")

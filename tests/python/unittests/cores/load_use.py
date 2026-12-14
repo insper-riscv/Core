@@ -14,8 +14,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import NOP
@@ -43,7 +43,7 @@ from tests.python.unittests.dut import Dut
 WORD = 0x8091A2B3
 LOAD_USE_EVENT = 8
 STALLS_PER_CASE = 2
-DATA, RESULT, RAM = 10, 11, 7
+DATA, RESULT, DMEM = 10, 11, 7
 COUNT_SLOT = 0x7F0
 RESULT_BASE = 0x100
 
@@ -114,23 +114,23 @@ def _program():
     """Devolve o programa: um load, seu usuário e um store por caso."""
     program = [
         NOP,
-        lui(RAM, RAM_BASE >> 12),
+        lui(DMEM, DATA_BASE >> 12),
         *load_constant(12, WORD),
-        sw(12, RAM, 0x40),
+        sw(12, DMEM, 0x40),
         addi(5, 0, LOAD_USE_EVENT),
         csrrw(0, MHPMEVENT3, 5),
     ]
     for index, (load, offset, _) in enumerate(_cases()):
         program += [
-            load(DATA, RAM, 0x40 + offset),
+            load(DATA, DMEM, 0x40 + offset),
             addi(RESULT, DATA, 1),
-            sw(RESULT, RAM, RESULT_BASE + 4 * index),
+            sw(RESULT, DMEM, RESULT_BASE + 4 * index),
         ]
     program += [
         csrrs(13, HPMCOUNTER3),
-        sw(13, RAM, COUNT_SLOT),
+        sw(13, DMEM, COUNT_SLOT),
         addi(14, 0, 1),
-        sw(14, RAM, DONE_ADDR - RAM_BASE),
+        sw(14, DMEM, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     return program
@@ -141,13 +141,13 @@ async def test_the_dependent_gets_the_extended_data_and_waits(
     dut: Dut,
 ) -> None:
     """Verifica o dado do load adiantado do WB2 e o custo do stall."""
-    ram = await run_program(dut, _program(), max_cycles=3000)
+    dmem = await run_program(dut, _program(), max_cycles=3000)
     cases = _cases()
     for index, (_, offset, value) in enumerate(cases):
-        got = ram[RAM_BASE + RESULT_BASE + 4 * index]
+        got = dmem[DATA_BASE + RESULT_BASE + 4 * index]
         check_equal(got, (value + 1) & 0xFFFFFFFF, f"case {index} @{offset}")
     check_equal(
-        ram[RAM_BASE + COUNT_SLOT],
+        dmem[DATA_BASE + COUNT_SLOT],
         STALLS_PER_CASE * len(cases),
         "load-use stall cycles",
     )

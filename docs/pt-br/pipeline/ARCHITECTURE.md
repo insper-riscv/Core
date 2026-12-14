@@ -46,7 +46,7 @@ Como o dado de um load só chega ao registrador WB2 dois estágios depois de MEM
 
 1. A unidade de detecção de hazards recebe do record de decodificação se a instrução em ID lê `rs1` e `rs2`, sem lista própria de opcodes, evitando paradas falsas quando os bits de `rs2` fazem parte do imediato. A unidade de controle base também pede a espera em `rs1` em todo `SYSTEM`.
 2. Quando o conflito é confirmado, a HDU desativa `o_pc_we` e `o_ifid_we` (congelando o PC e o registrador IF/ID) e ativa `o_bubble_sel = '1'`.
-3. O multiplexador de bolha (`bubble_mux`) zera os quatro sinais de controle com efeito colateral (`o_we_reg`, `o_we_ram`, `o_re_ram` e `o_en_ram`) e o estágio ID marca `o_idex_valid = '0'`, injetando um `NOP` no registrador ID/EX.
+3. O multiplexador de bolha (`bubble_mux`) zera os quatro sinais de controle com efeito colateral (`o_we_reg`, `o_we_dmem`, `o_re_dmem` e `o_en_dmem`) e o estágio ID marca `o_idex_valid = '0'`, injetando um `NOP` no registrador ID/EX.
 
 ### 2.3. Hazards de Controle e Redirecionamento de PC
 

@@ -1,10 +1,10 @@
 # Base Control Unit Decoding Table (RV32I)
 
-The base control unit (`src/shared/control_unit.vhd`) combinationally decodes the `opcode` (`i_inst[6:0]`), `funct3` (`i_inst[14:12]`), and `funct7` (`i_inst[31:25]`) fields of the 37 RV32I instructions. Any instruction outside this table (including instructions from the `M`, `Zicsr`, and `Zifencei` extensions) receives the default side-effect-free `NOP` control word in this unit (`we_rd = '0'`, `o_we_ram = '0'`, `o_re_ram = '0'`, `o_en_ram = '0'`). In the tables, `o_we_reg`, `o_sel_pc_rs1` and `o_alu_op` are the `we_rd`, `sel_pc_rs1` and `op` fields of the `o_dec` record, described in the [extension contract](../../contracts/01-contrato-de-extensao.md). The `SYSTEM` class only selects the I-type immediate (`EXT_IMM_I`), which carries the CSR address or the code of `ECALL`, `EBREAK`, `MRET` and `WFI`.
+The base control unit (`src/shared/control_unit.vhd`) combinationally decodes the `opcode` (`i_inst[6:0]`), `funct3` (`i_inst[14:12]`), and `funct7` (`i_inst[31:25]`) fields of the 37 RV32I instructions. Any instruction outside this table (including instructions from the `M`, `Zicsr`, and `Zifencei` extensions) receives the default side-effect-free `NOP` control word in this unit (`we_rd = '0'`, `o_we_dmem = '0'`, `o_re_dmem = '0'`, `o_en_dmem = '0'`). In the tables, `o_we_reg`, `o_sel_pc_rs1` and `o_alu_op` are the `we_rd`, `sel_pc_rs1` and `op` fields of the `o_dec` record, described in the [extension contract](../../contracts/01-contrato-de-extensao.md). The `SYSTEM` class only selects the I-type immediate (`EXT_IMM_I`), which carries the CSR address or the code of `ECALL`, `EBREAK`, `MRET` and `WFI`.
 
 ## 1. Control Signals per Instruction
 
-| Instruction | Architectural semantics | `opcode` | `funct3` | `funct7` | `o_sel_pc4_alu` | `o_ext_imm_op` | `o_wb_sel` | `o_we_reg` | `o_ext_ram_op` | `o_sel_rs2_imm` | `o_sel_pc_rs1` | `o_alu_op` | `o_re_ram` | `o_we_ram` | `o_en_ram` |
+| Instruction | Architectural semantics | `opcode` | `funct3` | `funct7` | `o_sel_pc4_alu` | `o_ext_imm_op` | `o_wb_sel` | `o_we_reg` | `o_ext_ram_op` | `o_sel_rs2_imm` | `o_sel_pc_rs1` | `o_alu_op` | `o_re_dmem` | `o_we_dmem` | `o_en_dmem` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `LUI` | `x[rd] = imm_u` | `0110111` | `-` | `-` | `0` | `EXT_IMM_U` | `WB_SEL_ALU` | `1` | `EXT_RAM_LW` | `1` | `0` | `ALU_LUI` | `0` | `0` | `0` |
 | `AUIPC` | `x[rd] = pc + imm_u` | `0010111` | `-` | `-` | `0` | `EXT_IMM_U` | `WB_SEL_ALU` | `1` | `EXT_RAM_LW` | `1` | `0` | `ALU_ADD` | `0` | `0` | `0` |
@@ -35,11 +35,11 @@ The base control unit (`src/shared/control_unit.vhd`) combinationally decodes th
 | `BGE` | `if (x[rs1] >=s x[rs2]) pc += imm_b` | `1100011` | `101` | `-` | `0` | `EXT_IMM_B` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `0` | `1` | `ALU_BGE` | `0` | `0` | `0` |
 | `BLTU` | `if (x[rs1] <u x[rs2]) pc += imm_b` | `1100011` | `110` | `-` | `0` | `EXT_IMM_B` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `0` | `1` | `ALU_BLTU` | `0` | `0` | `0` |
 | `BGEU` | `if (x[rs1] >=u x[rs2]) pc += imm_b` | `1100011` | `111` | `-` | `0` | `EXT_IMM_B` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `0` | `1` | `ALU_BGEU` | `0` | `0` | `0` |
-| `LB` | `x[rd] = sext(M[x[rs1] + imm_i][7:0])` | `0000011` | `000` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_RAM` | `1` | `EXT_RAM_LB` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
-| `LH` | `x[rd] = sext(M[x[rs1] + imm_i][15:0])` | `0000011` | `001` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_RAM` | `1` | `EXT_RAM_LH` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
-| `LW` | `x[rd] = M[x[rs1] + imm_i][31:0]` | `0000011` | `010` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_RAM` | `1` | `EXT_RAM_LW` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
-| `LBU` | `x[rd] = zext(M[x[rs1] + imm_i][7:0])` | `0000011` | `100` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_RAM` | `1` | `EXT_RAM_LBU` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
-| `LHU` | `x[rd] = zext(M[x[rs1] + imm_i][15:0])` | `0000011` | `101` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_RAM` | `1` | `EXT_RAM_LHU` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
+| `LB` | `x[rd] = sext(M[x[rs1] + imm_i][7:0])` | `0000011` | `000` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_DMEM` | `1` | `EXT_RAM_LB` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
+| `LH` | `x[rd] = sext(M[x[rs1] + imm_i][15:0])` | `0000011` | `001` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_DMEM` | `1` | `EXT_RAM_LH` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
+| `LW` | `x[rd] = M[x[rs1] + imm_i][31:0]` | `0000011` | `010` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_DMEM` | `1` | `EXT_RAM_LW` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
+| `LBU` | `x[rd] = zext(M[x[rs1] + imm_i][7:0])` | `0000011` | `100` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_DMEM` | `1` | `EXT_RAM_LBU` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
+| `LHU` | `x[rd] = zext(M[x[rs1] + imm_i][15:0])` | `0000011` | `101` | `-` | `0` | `EXT_IMM_I` | `WB_SEL_DMEM` | `1` | `EXT_RAM_LHU` | `1` | `1` | `ALU_ADD` | `1` | `0` | `1` |
 | `SB` | `M[x[rs1] + imm_s][7:0] = x[rs2][7:0]` | `0100011` | `000` | `-` | `0` | `EXT_IMM_S` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `1` | `1` | `ALU_ADD` | `0` | `1` | `1` |
 | `SH` | `M[x[rs1] + imm_s][15:0] = x[rs2][15:0]` | `0100011` | `001` | `-` | `0` | `EXT_IMM_S` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `1` | `1` | `ALU_ADD` | `0` | `1` | `1` |
 | `SW` | `M[x[rs1] + imm_s][31:0] = x[rs2][31:0]` | `0100011` | `010` | `-` | `0` | `EXT_IMM_S` | `WB_SEL_ALU` | `0` | `EXT_RAM_LW` | `1` | `1` | `ALU_ADD` | `0` | `1` | `1` |

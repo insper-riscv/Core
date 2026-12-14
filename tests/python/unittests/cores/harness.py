@@ -23,8 +23,8 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-RAM_BASE = 0x8000
-DONE_ADDR = RAM_BASE + 0x7FC
+DATA_BASE = 0x8000
+DONE_ADDR = DATA_BASE + 0x7FC
 
 type Monitor = Callable[[Dut], object]
 type Latency = Callable[[int], int]
@@ -34,12 +34,12 @@ type Words = dict[int, int]
 class RunOptions(TypedDict, total=False):
     """Opções por nome de ``run_program``."""
 
-    flash: Words | None
+    imem_data: Words | None
     monitor: Monitor | None
     sdram: Words | None
     sdram_stall: Latency | None
     imem: Words
-    flash_port_value: int | None
+    imem_port_value: int | None
     ic_latency: Latency | None
     sdram_error: Callable[[int], bool] | None
     boot_fetch: bool
@@ -47,12 +47,12 @@ class RunOptions(TypedDict, total=False):
 
 
 OPTIONS = {
-    "flash",
+    "imem_data",
     "monitor",
     "sdram",
     "sdram_stall",
     "imem",
-    "flash_port_value",
+    "imem_port_value",
     "ic_latency",
     "sdram_error",
     "boot_fetch",
@@ -61,9 +61,9 @@ OPTIONS = {
 DATA_PORTS = (
     "i_ext_rdata",
     "i_boot_memory_data",
-    "i_flash_data",
-    "i_flash_data2",
-    "i_ram_rdata",
+    "i_imem_data",
+    "i_imem_data2",
+    "i_dmem_rdata",
 )
 
 
@@ -72,17 +72,17 @@ class _DataMemories:
 
     Parameters
     ----------
-    flash : dict[int, int]
+    imem_data : dict[int, int]
         Conteúdo da memória de instruções, como {endereço: palavra}. A
         memória de dados começa vazia.
     """
 
-    def __init__(self, flash: Words) -> None:
-        self.ram: Words = {}
-        self.flash = flash
-        self.ram_q = self.flash_q = 0
-        self.ram_next: int | None = None
-        self.flash_next: int | None = None
+    def __init__(self, imem_data: Words) -> None:
+        self.dmem: Words = {}
+        self.imem_data = imem_data
+        self.dmem_q = self.imem_q = 0
+        self.dmem_next: int | None = None
+        self.imem_next: int | None = None
 
     def present(self, dut: Dut) -> None:
         """Mostra os dados capturados no ciclo anterior.
@@ -92,13 +92,13 @@ class _DataMemories:
         dut : Dut
             Módulo sob teste.
         """
-        if self.ram_next is not None:
-            self.ram_q = self.ram_next
-        if self.flash_next is not None:
-            self.flash_q = self.flash_next
-        self.ram_next = self.flash_next = None
-        dut.i_ram_rdata.value = self.ram_q
-        dut.i_flash_data2.value = self.flash_q
+        if self.dmem_next is not None:
+            self.dmem_q = self.dmem_next
+        if self.imem_next is not None:
+            self.imem_q = self.imem_next
+        self.dmem_next = self.imem_next = None
+        dut.i_dmem_rdata.value = self.dmem_q
+        dut.i_imem_data2.value = self.imem_q
 
     def capture(self, dut: Dut) -> None:
         """Aplica as escritas e captura as leituras deste ciclo.
@@ -108,19 +108,19 @@ class _DataMemories:
         dut : Dut
             Módulo sob teste.
         """
-        if int(dut.o_ram_en.value):
-            addr = int(dut.o_ram_addr.value) & ~3
-            if int(dut.o_ram_wren.value):
-                self.ram[addr] = bytes_merge(
-                    self.ram.get(addr, 0),
-                    int(dut.o_ram_wdata.value),
-                    int(dut.o_ram_byteena.value),
+        if int(dut.o_dmem_en.value):
+            addr = int(dut.o_dmem_addr.value) & ~3
+            if int(dut.o_dmem_wren.value):
+                self.dmem[addr] = bytes_merge(
+                    self.dmem.get(addr, 0),
+                    int(dut.o_dmem_wdata.value),
+                    int(dut.o_dmem_byteena.value),
                 )
-            if int(dut.o_ram_rden.value):
-                self.ram_next = self.ram.get(addr, 0)
-        if int(dut.o_flash_rden2.value):
-            addr = int(dut.o_flash_addr2.value) & ~3
-            self.flash_next = self.flash.get(addr, 0)
+            if int(dut.o_dmem_rden.value):
+                self.dmem_next = self.dmem.get(addr, 0)
+        if int(dut.o_imem_rden2.value):
+            addr = int(dut.o_imem_addr2.value) & ~3
+            self.imem_next = self.imem_data.get(addr, 0)
 
 
 class _IcWait:
@@ -202,7 +202,7 @@ def _models(
         raise TypeError(f"unknown run_program options: {sorted(unknown)}")
     default_imem = {4 * i: w for i, w in enumerate(program)}
     imem = options.get("imem", default_imem)
-    memories = _DataMemories(options.get("flash") or {})
+    memories = _DataMemories(options.get("imem_data") or {})
     sdram = options.get("sdram")
     slave = None
     if sdram is not None:
@@ -230,7 +230,7 @@ async def _start(dut: Dut, with_sdram: bool, first_word: int = 0) -> None:
     dut.i_rst.value = 1
     for port in DATA_PORTS:
         getattr(dut, port).value = 0
-    for port in ("i_boot_memory_data", "i_flash_data"):
+    for port in ("i_boot_memory_data", "i_imem_data"):
         getattr(dut, port).value = first_word
     dut.i_ext_ready.value = 0 if with_sdram else 1
     dut.i_ext_error.value = 0
@@ -241,7 +241,7 @@ async def _start(dut: Dut, with_sdram: bool, first_word: int = 0) -> None:
 
 
 def _drive_fetch(
-    dut: Dut, imem: dict[int, int], flash_port_value: int | None
+    dut: Dut, imem: dict[int, int], imem_port_value: int | None
 ) -> None:
     """Responde a busca de instrução deste ciclo.
 
@@ -251,13 +251,13 @@ def _drive_fetch(
         Módulo sob teste.
     imem : dict[int, int]
         Memória de instruções, como {endereço: palavra}.
-    flash_port_value : int or None
-        Valor forçado em ``i_flash_data``; ``None`` usa a instrução.
+    imem_port_value : int or None
+        Valor forçado em ``i_imem_data``; ``None`` usa a instrução.
     """
     word = imem.get(int(dut.o_if_addr.value) & ~3, 0)
     dut.i_boot_memory_data.value = word
-    dut.i_flash_data.value = (
-        word if flash_port_value is None else flash_port_value
+    dut.i_imem_data.value = (
+        word if imem_port_value is None else imem_port_value
     )
     dut.i_ic_data.value = word
 
@@ -305,9 +305,9 @@ async def run_program(
     palavra}) substitui a memória de instruções montada a partir de
     ``program``, para o código ficar em qualquer endereço; a palavra
     também vai à porta da cache de instruções (``i_ic_data``).
-    ``flash`` (um dict {endereço: palavra}) é a memória de instruções
-    atrás da porta 2. ``flash_port_value``, quando dado, é aplicado em
-    ``i_flash_data`` no lugar da instrução, para mostrar que a busca não
+    ``imem`` (um dict {endereço: palavra}) é a memória de instruções
+    atrás da porta 2. ``imem_port_value``, quando dado, é aplicado em
+    ``i_imem_data`` no lugar da instrução, para mostrar que a busca não
     o usa. ``sdram`` (um dict {endereço: palavra}) liga um escravo para
     a janela da SDRAM; ``sdram_stall(n)`` dá os ciclos de parada do
     n-ésimo acesso e ``sdram_error(endereço)`` faz o acesso a esse
@@ -353,15 +353,15 @@ async def run_program(
         _drive_fetch(
             dut,
             imem,
-            options.get("flash_port_value"),
+            options.get("imem_port_value"),
         )
         await _serve(dut, memories, slave, ic_wait)
         if monitor is not None:
             monitor(dut)
-        if end == max_cycles and memories.ram.get(DONE_ADDR) == 1:
+        if end == max_cycles and memories.dmem.get(DONE_ADDR) == 1:
             end = cycle + drain
         if cycle >= end:
             break
 
-    check_equal(memories.ram.get(DONE_ADDR), 1, "the program did not finish")
-    return memories.ram
+    check_equal(memories.dmem.get(DONE_ADDR), 1, "the program did not finish")
+    return memories.dmem

@@ -4,7 +4,7 @@
 -- O contrato do SoC: o código gravado em mhpmeventN escolhe um destes eventos, e
 -- o contador soma 1 a cada ciclo em que o evento ocorre. O código 0 não conta
 -- nada, e um código fora da tabela também não conta, mesmo que o bit do vetor de
--- eventos valha '1'. Os eventos de 5 a 7 vêm das caches e da FLASH, fora do núcleo.
+-- eventos valha '1'. Os eventos de 5 a 7 vêm das caches e da memória de instruções, fora do núcleo.
 -- =============================================================================
 
 library ieee;
@@ -31,8 +31,8 @@ package csr_event_consts is
     constant EVENT_ICACHE_MISS  : natural := 5;
     -- Falha da cache de dados.
     constant EVENT_DCACHE_MISS  : natural := 6;
-    -- Ciclo de espera por FLASH.
-    constant EVENT_FLASH_WAIT   : natural := 7;
+    -- Ciclo de espera pela memória de instruções.
+    constant EVENT_INSTR_WAIT   : natural := 7;
     -- Ciclo de parada por dependência de load.
     constant EVENT_LOAD_USE     : natural := 8;
     -- Operação de multiplicação ou divisão fundida com a anterior (resultado reaproveitado, sem repetir o cálculo).

@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -46,11 +46,11 @@ async def test_trace_file(dut: Dut) -> None:
     """Verifica o arquivo gravado de um programa com uma exceção."""
     program = [
         addi(1, 0, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         sw(1, 7, 0),
         ILLEGAL_WORD,
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     recorder = TraceRecorder(dut)

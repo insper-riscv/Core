@@ -29,7 +29,7 @@ IDLE = {
     "jalr_target": SDRAM + 0x200,
     "redirect_pc": SDRAM + 0x300,
     "boot_memory_data": 0xB0B0B0B0,
-    "flash_data": 0xF1A5F1A5,
+    "imem_data": 0xF1A5F1A5,
     "ic_data": 0x1CAC4E00,
     "ic_ready": 1,
     "ifid_en": 1,

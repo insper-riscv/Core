@@ -1,4 +1,4 @@
-INST,IMPL,OpCode[6:0],funct3[2:0],funct7[6:0],SelMuxPc4ALU,opExImm[2:0],selMuxALURAM,weReg,opExRAM[2:0],selMuxRS2Imm,selMUXPcRS1,opALU[4:0],reRAM,eRAM,weRAM
+INST,IMPL,OpCode[6:0],funct3[2:0],funct7[6:0],SelMuxPc4ALU,opExImm[2:0],selMuxALUDMEM,weReg,opExDMEM[2:0],selMuxRS2Imm,selMUXPcRS1,opALU[4:0],reDMEM,eDMEM,weDMEM
 LUI,x[rd] = sext(imm << 12),0110111,-,-,0,U,0,1,XXX,1,X,LUI,0,0,0
 AUIPC,x[rd] = pc + sext(imm << 12),0010111,-,-,0,U,0,1,XXX,1,0,ADD,0,0,0
 ADDI,x[rd] = x[rs1] + sext(imm),0010011,000,-,0,I,0,1,XXX,1,1,ADD,0,0,0

@@ -48,11 +48,11 @@ entity control_unit is
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato estendido).
         o_sel_rs2_imm : out   std_logic;
         -- Habilita a escrita na memória de dados no estágio MEM.
-        o_we_ram      : out   std_logic;
+        o_we_dmem     : out   std_logic;
         -- Habilita a leitura da memória de dados no estágio MEM.
-        o_re_ram      : out   std_logic;
+        o_re_dmem     : out   std_logic;
         -- Habilita o acesso à memória de dados no estágio MEM.
-        o_en_ram      : out   std_logic;
+        o_en_dmem     : out   std_logic;
         -- Campo funct3 extraído da instrução (bits [14:12]) para multdiv e StoreManager.
         o_funct3      : out   funct3_st;
         -- O que a instrução faz, no record comum a todos os decodificadores.
@@ -108,9 +108,9 @@ begin
         o_sel_rs2_imm <= '0';
         sel_pc_rs1    <= '0';
         alu_op        <= ALU_ADD;
-        o_we_ram      <= '0';
-        o_re_ram      <= '0';
-        o_en_ram      <= '0';
+        o_we_dmem     <= '0';
+        o_re_dmem     <= '0';
+        o_en_dmem     <= '0';
 
         case opcode is
 
@@ -207,50 +207,50 @@ begin
             when OPCODE_OP =>
 
                 if funct7 = FUNCT7_DEFAULT or funct7 = FUNCT7_ALT then
-                    we_reg       <= '1';
-                    sel_pc_rs1   <= '1';
+                    we_reg     <= '1';
+                    sel_pc_rs1 <= '1';
 
                     case funct3 is
 
                         when FUNCT3_ADD_SUB =>
 
                             if funct7 = FUNCT7_SUB then
-                                alu_op   <= ALU_SUB;
+                                alu_op <= ALU_SUB;
                             else
-                                alu_op   <= ALU_ADD;
+                                alu_op <= ALU_ADD;
                             end if;
 
                         when FUNCT3_SLL =>
 
-                            alu_op   <= ALU_SLL;
+                            alu_op <= ALU_SLL;
 
                         when FUNCT3_SLT =>
 
-                            alu_op   <= ALU_SLT;
+                            alu_op <= ALU_SLT;
 
                         when FUNCT3_SLTU =>
 
-                            alu_op   <= ALU_SLTU;
+                            alu_op <= ALU_SLTU;
 
                         when FUNCT3_XOR =>
 
-                            alu_op   <= ALU_XOR;
+                            alu_op <= ALU_XOR;
 
                         when FUNCT3_SRL_SRA =>
 
                             if funct7 = FUNCT7_SRA then
-                                alu_op   <= ALU_SRA;
+                                alu_op <= ALU_SRA;
                             else
-                                alu_op   <= ALU_SRL;
+                                alu_op <= ALU_SRL;
                             end if;
 
                         when FUNCT3_OR =>
 
-                            alu_op   <= ALU_OR;
+                            alu_op <= ALU_OR;
 
                         when FUNCT3_AND =>
 
-                            alu_op   <= ALU_AND;
+                            alu_op <= ALU_AND;
 
                         when others =>
 
@@ -272,31 +272,31 @@ begin
 
                     when FUNCT3_BEQ =>
 
-                        alu_op   <= ALU_BEQ;
+                        alu_op <= ALU_BEQ;
 
                     when FUNCT3_BNE =>
 
-                        alu_op   <= ALU_BNE;
+                        alu_op <= ALU_BNE;
 
                     when FUNCT3_BLT =>
 
-                        alu_op   <= ALU_BLT;
+                        alu_op <= ALU_BLT;
 
                     when FUNCT3_BGE =>
 
-                        alu_op   <= ALU_BGE;
+                        alu_op <= ALU_BGE;
 
                     when FUNCT3_BLTU =>
 
-                        alu_op   <= ALU_BLTU;
+                        alu_op <= ALU_BLTU;
 
                     when FUNCT3_BGEU =>
 
-                        alu_op   <= ALU_BGEU;
+                        alu_op <= ALU_BGEU;
 
                     when others =>
 
-                        alu_op   <= ALU_ADD;
+                        alu_op <= ALU_ADD;
 
                 end case;
 
@@ -306,13 +306,13 @@ begin
             when OPCODE_LOAD =>
 
                 o_ext_imm_op  <= EXT_IMM_I;
-                o_wb_sel      <= WB_SEL_RAM;
+                o_wb_sel      <= WB_SEL_DMEM;
                 we_reg        <= '1';
                 o_sel_rs2_imm <= '1';
                 sel_pc_rs1    <= '1';
                 alu_op        <= ALU_ADD;
-                o_re_ram      <= '1';
-                o_en_ram      <= '1';
+                o_re_dmem     <= '1';
+                o_en_dmem     <= '1';
 
                 case funct3 is
 
@@ -351,8 +351,8 @@ begin
                 o_sel_rs2_imm <= '1';
                 sel_pc_rs1    <= '1';
                 alu_op        <= ALU_ADD;
-                o_we_ram      <= '1';
-                o_en_ram      <= '1';
+                o_we_dmem     <= '1';
+                o_en_dmem     <= '1';
 
             -- -----------------------------------------------------------------------
             -- Carregamento de imediato superior (U-type LUI)
@@ -416,7 +416,7 @@ begin
     proc_legality_proc : process (i_inst) is
     begin
 
-        illegal   <= '1';
+        illegal <= '1';
 
         if i_inst(1 downto 0) = OPCODE_LOW_BITS then
 
@@ -424,60 +424,60 @@ begin
 
                 when OPCODE_LUI | OPCODE_AUIPC | OPCODE_JAL | OPCODE_SYSTEM =>
 
-                    illegal   <= '0';
+                    illegal <= '0';
 
                 when OPCODE_JALR =>
 
                     if funct3 = FUNCT3_JALR then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_BRANCH =>
 
                     if funct3 = FUNCT3_BEQ  or funct3 = FUNCT3_BNE  or funct3 = FUNCT3_BLT or
                        funct3 = FUNCT3_BGE  or funct3 = FUNCT3_BLTU or funct3 = FUNCT3_BGEU then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_LOAD =>
 
                     if funct3 = FUNCT3_LB  or funct3 = FUNCT3_LH or funct3 = FUNCT3_LW or
                        funct3 = FUNCT3_LBU or funct3 = FUNCT3_LHU then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_STORE =>
 
                     if funct3 = FUNCT3_SB or funct3 = FUNCT3_SH or funct3 = FUNCT3_SW then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_OP_IMM =>
 
                     if funct3 = FUNCT3_SLLI then
                         if funct7 = FUNCT7_SLLI then
-                            illegal   <= '0';
+                            illegal <= '0';
                         end if;
                     elsif funct3 = FUNCT3_SRLI_SRAI then
                         if funct7 = FUNCT7_SRLI or funct7 = FUNCT7_SRAI then
-                            illegal   <= '0';
+                            illegal <= '0';
                         end if;
                     else
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_OP =>
 
                     if funct7 = FUNCT7_DEFAULT then
-                        illegal   <= '0';
+                        illegal <= '0';
                     elsif funct7 = FUNCT7_ALT and (funct3 = FUNCT3_ADD_SUB or funct3 = FUNCT3_SRL_SRA) then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when OPCODE_MISC_MEM =>
 
                     if funct3 = FUNCT3_FENCE then
-                        illegal   <= '0';
+                        illegal <= '0';
                     end if;
 
                 when others =>

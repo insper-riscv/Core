@@ -29,9 +29,9 @@ FIELDS = {
     "fwd_rs2": 2,
     "unit": 5,
     "illegal": 1,
-    "we_ram": 1,
-    "re_ram": 1,
-    "en_ram": 1,
+    "we_dmem": 1,
+    "re_dmem": 1,
+    "en_dmem": 1,
     "opcode": 7,
     "funct3": 3,
 }
@@ -77,7 +77,7 @@ def derived(values: dict[str, int]) -> dict[str, int]:
         Campos derivados esperados: ``ld``, ``fwd_rs1`` e ``fwd_rs2``.
     """
     return {
-        "ld": int(values["re_ram"] == 1 and values["rd"] != 0),
+        "ld": int(values["re_dmem"] == 1 and values["rd"] != 0),
         "fwd_rs1": replicate(values["fwd_rs1"]),
         "fwd_rs2": replicate(values["fwd_rs2"]),
     }

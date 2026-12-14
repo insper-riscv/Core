@@ -23,9 +23,9 @@ CONTROL_OUTPUTS = (
     "o_sel_rs2_imm",
     "o_dec.sel_pc_rs1",
     "o_dec.op",
-    "o_we_ram",
-    "o_re_ram",
-    "o_en_ram",
+    "o_we_dmem",
+    "o_re_dmem",
+    "o_en_dmem",
 )
 
 

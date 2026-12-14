@@ -11,8 +11,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import NOP
@@ -170,7 +170,7 @@ def program(event: int, iterations: int, body: list[int]) -> list[int]:
     """
     return [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(5, 0, event),
         csrrw(0, MHPMEVENT3, 5),
         addi(6, 0, iterations),
@@ -182,7 +182,7 @@ def program(event: int, iterations: int, body: list[int]) -> list[int]:
         csrrs(9, HPMCOUNTER3),
         sw(9, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -190,10 +190,12 @@ def program(event: int, iterations: int, body: list[int]) -> list[int]:
 @cocotb.test()
 async def test_taken_branches_are_counted(dut: Dut) -> None:
     """Verifica que os desvios tomados são contados."""
-    ram = await run_program(dut, program(3, 10, [NOP]), max_cycles=3000)
+    dmem = await run_program(dut, program(3, 10, [NOP]), max_cycles=3000)
     # o desvio do laço é tomado nove vezes e cai direto na décima
-    check_equal(ram[RAM_BASE], 9)
-    check_equal(ram[RAM_BASE + 4], 9, "the user mirror reads the same counter")
+    check_equal(dmem[DATA_BASE], 9)
+    check_equal(
+        dmem[DATA_BASE + 4], 9, "the user mirror reads the same counter"
+    )
 
 
 @cocotb.test()
@@ -201,21 +203,21 @@ async def test_load_use_stalls_are_counted(dut: Dut) -> None:
     """Verifica que as paradas de load-use são contadas."""
     # um load e o uso do seu resultado
     body = [lw(10, 7, 8), addi(11, 10, 1)]
-    ram = await run_program(dut, program(8, 6, body), max_cycles=3000)
+    dmem = await run_program(dut, program(8, 6, body), max_cycles=3000)
     # o uso espera dois ciclos pelo load: um com o load em EX e outro
     # com ele em MEM
     check_equal(
-        ram[RAM_BASE],
+        dmem[DATA_BASE],
         12,
-        f"two stall cycles per iteration, counted {ram[RAM_BASE]}",
+        f"two stall cycles per iteration, counted {dmem[DATA_BASE]}",
     )
 
 
 @cocotb.test()
 async def test_event_zero_counts_nothing(dut: Dut) -> None:
     """Verifica que o evento zero não conta nada."""
-    ram = await run_program(dut, program(0, 10, [NOP]), max_cycles=3000)
-    check_equal(ram[RAM_BASE], 0)
+    dmem = await run_program(dut, program(0, 10, [NOP]), max_cycles=3000)
+    check_equal(dmem[DATA_BASE], 0)
 
 
 @cocotb.test()
@@ -224,8 +226,8 @@ async def test_mcountinhibit_holds_the_counter(dut: Dut) -> None:
     prog = program(3, 10, [NOP])
     # inibe o contador antes do laço: bit 3 do mcountinhibit
     prog[4:4] = [addi(12, 0, 1 << 3), csrrw(0, MCOUNTINHIBIT, 12)]
-    ram = await run_program(dut, prog, max_cycles=3000)
-    check_equal(ram[RAM_BASE], 0)
+    dmem = await run_program(dut, prog, max_cycles=3000)
+    check_equal(dmem[DATA_BASE], 0)
 
 
 @cocotb.test()
@@ -237,14 +239,14 @@ async def test_fused_pairs_are_counted(dut: Dut) -> None:
     """
     prog = program(9, 3, [muldiv(DIV, 12, 10, 11), muldiv(REM, 13, 10, 11)])
     prog[4:4] = [addi(10, 0, 1000), addi(11, 0, 7)]
-    ram = await run_program(dut, prog, max_cycles=6000)
+    dmem = await run_program(dut, prog, max_cycles=6000)
     # o primeiro DIV do laço roda inteiro e o REM é fundido; da segunda
     # iteração em diante o registro guarda o DIV de novo (o REM fundido
     # o deixa como estava), então todo REM é fundido
     check_equal(
-        ram[RAM_BASE],
+        dmem[DATA_BASE],
         3,
-        f"one fused operation per iteration, counted {ram[RAM_BASE]}",
+        f"one fused operation per iteration, counted {dmem[DATA_BASE]}",
     )
 
 
@@ -253,11 +255,11 @@ async def test_divider_stall_is_counted(dut: Dut) -> None:
     """Verifica que o evento 1 conta os ciclos de parada da divisão."""
     prog = program(1, 1, [muldiv(DIV, 12, 10, 11)])
     prog[4:4] = [addi(10, 0, 1000), addi(11, 0, 7)]
-    ram = await run_program(dut, prog, max_cycles=3000)
+    dmem = await run_program(dut, prog, max_cycles=3000)
     check_true(
-        ram[RAM_BASE] >= MIN_DIV_STALL,
+        dmem[DATA_BASE] >= MIN_DIV_STALL,
         f"a division stalls for more than {MIN_DIV_STALL} cycles, "
-        f"counted {ram[RAM_BASE]}",
+        f"counted {dmem[DATA_BASE]}",
     )
 
 
@@ -282,7 +284,7 @@ def timing_program(addr: int) -> list[int]:
     """
     return [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         csrrs(10, MCYCLE),
         *[csrrs(11, addr) for _ in range(READS)],
         csrrs(12, MCYCLE),
@@ -290,7 +292,7 @@ def timing_program(addr: int) -> list[int]:
         sub(13, 12, 10),
         sw(13, 7, 0),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -344,9 +346,9 @@ async def test_every_csr_read_costs_one_cycle(dut: Dut) -> None:
     for addr in (MSCRATCH, MHPMCOUNTER3):
         timed = await run_program(dut, timing_program(addr), max_cycles=3000)
         check_equal(
-            timed[RAM_BASE] - base[RAM_BASE],
+            timed[DATA_BASE] - base[DATA_BASE],
             READS,
-            f"CSR {addr:#x}: base {base[RAM_BASE]}, csr {timed[RAM_BASE]}",
+            f"CSR {addr:#x}: base {base[DATA_BASE]}, csr {timed[DATA_BASE]}",
         )
 
 
@@ -357,7 +359,7 @@ async def test_a_read_right_after_a_write_sees_the_new_value(
     """Verifica a escrita de um contador seguida da leitura e do uso."""
     prog = [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(5, 0, 0x55),
         csrrw(0, MHPMCOUNTER3, 5),
         csrrs(8, MHPMCOUNTER3),
@@ -370,14 +372,14 @@ async def test_a_read_right_after_a_write_sees_the_new_value(
         sw(10, 7, 8),
         sw(11, 7, 12),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
-    ram = await run_program(dut, prog, max_cycles=3000)
-    check_equal(ram[RAM_BASE], 0x55)
-    check_equal(ram[RAM_BASE + 4], 0xAA)
-    check_equal(ram[RAM_BASE + 8], 0x55, "csrrs devolve o valor antigo")
-    check_equal(ram[RAM_BASE + 12], 0x5F, "e escreve o valor OU a mascara")
+    dmem = await run_program(dut, prog, max_cycles=3000)
+    check_equal(dmem[DATA_BASE], 0x55)
+    check_equal(dmem[DATA_BASE + 4], 0xAA)
+    check_equal(dmem[DATA_BASE + 8], 0x55, "csrrs devolve o valor antigo")
+    check_equal(dmem[DATA_BASE + 12], 0x5F, "e escreve o valor OU a mascara")
 
 
 INSTRET = 0xC02
@@ -397,7 +399,7 @@ async def test_a_counter_read_does_not_leak_into_the_next_csr_read(
     """
     prog = [
         NOP,
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(5, HIGH_BIT >> 12),
         csrrw(0, MHPMCOUNTER3, 5),
         csrrs(8, MHPMCOUNTER3),
@@ -405,12 +407,14 @@ async def test_a_counter_read_does_not_leak_into_the_next_csr_read(
         sw(8, 7, 0),
         sw(9, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
-    ram = await run_program(dut, prog, max_cycles=3000)
-    check_equal(ram[RAM_BASE], HIGH_BIT, "o contador devolve o valor escrito")
+    dmem = await run_program(dut, prog, max_cycles=3000)
+    check_equal(
+        dmem[DATA_BASE], HIGH_BIT, "o contador devolve o valor escrito"
+    )
     check_true(
-        ram[RAM_BASE + 4] < INSTRET_LIMIT,
-        f"instret sem os bits do contador, leu {ram[RAM_BASE + 4]:#x}",
+        dmem[DATA_BASE + 4] < INSTRET_LIMIT,
+        f"instret sem os bits do contador, leu {dmem[DATA_BASE + 4]:#x}",
     )

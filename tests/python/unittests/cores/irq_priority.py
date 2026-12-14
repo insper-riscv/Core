@@ -29,7 +29,7 @@ ORDER = [CAUSE_EXTERNAL, CAUSE_SOFTWARE, CAUSE_TIMER]
 @cocotb.test()
 async def test_priority_external_software_timer(dut: Dut) -> None:
     """Verifica a ordem externa, software e timer sobre o mesmo mepc."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut,
         0,
         0xC0FFEE,
@@ -38,7 +38,7 @@ async def test_priority_external_software_timer(dut: Dut) -> None:
         held=(SOFTWARE, TIMER, EXTERNAL),
         masked=(),
     )
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     check_count(entries, 30)
     check_equal(len(entries) % 3, 0)
     for first in range(0, len(entries), 3):
@@ -52,10 +52,10 @@ async def test_priority_external_software_timer(dut: Dut) -> None:
 @cocotb.test()
 async def test_software_alone_has_its_cause(dut: Dut) -> None:
     """Verifica que só a linha de software dá a causa 0x80000003."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut, 0, 0xFACADE, GAPS, enable=SOFTWARE, held=(SOFTWARE,), masked=()
     )
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     check_count(entries, 10)
     check_equal({cause for cause, _, _ in entries}, {CAUSE_SOFTWARE})
 
@@ -63,9 +63,9 @@ async def test_software_alone_has_its_cause(dut: Dut) -> None:
 @cocotb.test()
 async def test_external_alone_has_its_cause(dut: Dut) -> None:
     """Verifica que a linha externa sozinha dá a causa 0x8000000B."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut, 0, 0xFACADE, GAPS, enable=EXTERNAL, held=(EXTERNAL,), masked=()
     )
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     check_count(entries, 10)
     check_equal({cause for cause, _, _ in entries}, {CAUSE_EXTERNAL})

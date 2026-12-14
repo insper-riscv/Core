@@ -35,7 +35,7 @@ Outside step 2 the unit presents the address of `EX/MEM`, so the memory address 
 
 | Guarantee | Check |
 | :--- | :--- |
-| The exception composed from the registered bits is the one of the `trap_unit`, for every `funct3`, control, address byte and region, with the instruction memory on the direct port and on the bus | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkFlashBus`, against a model of the exception rules |
+| The exception composed from the registered bits is the one of the `trap_unit`, for every `funct3`, control, address byte and region, with the instruction memory on the direct port and on the bus | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkInstrBus`, against a model of the exception rules |
 | The core stays precise, with the cause and the `mtval` of the `trap_unit` | Formal proofs of the `trap_unit` and of `stage_mem`, core tests of the misaligned access and of the exception in MEM |
 | The next word of step 2 is the same as before | Core tests of the misaligned access (`cores/misaligned*`) with the same number of cycles |
 

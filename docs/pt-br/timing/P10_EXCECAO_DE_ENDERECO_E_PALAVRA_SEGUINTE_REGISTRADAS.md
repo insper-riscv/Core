@@ -35,7 +35,7 @@ Fora da etapa 2 a unidade apresenta o endereço do `EX/MEM`, de modo que o ender
 
 | Garantia | Verificação |
 | :--- | :--- |
-| A exceção composta dos bits registrados é a do `trap_unit`, em todos os `funct3`, controles, bytes de endereço e regiões, com a memória de instruções pela porta direta e no barramento | Testes de entidade `RegExMemAddrOk` e `RegExMemAddrOkFlashBus`, contra um modelo das regras de exceção |
+| A exceção composta dos bits registrados é a do `trap_unit`, em todos os `funct3`, controles, bytes de endereço e regiões, com a memória de instruções pela porta direta e no barramento | Testes de entidade `RegExMemAddrOk` e `RegExMemAddrOkInstrBus`, contra um modelo das regras de exceção |
 | O núcleo continua preciso, com a causa e o `mtval` do `trap_unit` | Provas formais do `trap_unit` e do `stage_mem`, testes de núcleo de acesso desalinhado e de exceção em MEM |
 | A palavra seguinte da etapa 2 é a mesma de antes | Testes de núcleo de acesso desalinhado (`cores/misaligned*`) com o mesmo número de ciclos |
 

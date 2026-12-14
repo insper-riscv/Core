@@ -2,10 +2,10 @@
 -- Funções do mapa de memória do processador
 --
 -- O núcleo conhece só três regiões do config_pkg, a BOOT_MEMORY, a de instruções e a de dados
--- (BOOT_MEMORY_END, FLASH_BASE, FLASH_END, RAM_BASE e RAM_END), e este pacote
+-- (BOOT_MEMORY_END, INSTR_BASE, INSTR_END, DATA_BASE e DATA_END), e este pacote
 -- reúne as decisões de que os pontos de decodificação precisam. A BOOT_MEMORY é
 -- sempre alcançada pela porta direta; as memórias de instruções e de dados, pela porta direta ou pelo
--- barramento, conforme FLASH_ON_BUS e RAM_ON_BUS; todo endereço fora das três
+-- barramento, conforme INSTR_ON_BUS e DATA_ON_BUS; todo endereço fora das três
 -- regiões sai pela porta externa, que responde com erro quando nada o atende.
 -- A busca de instrução, o load e o store seguem a mesma regra de região.
 -- Cada projeto fixa os limites no `platform.yaml` da sua plataforma, de onde sai
@@ -23,22 +23,22 @@ package mem_map_consts is
 
     function is_boot_addr (addr : unsigned) return boolean;
 
-    -- O endereço pertence à janela da memória de instruções, [FLASH_BASE, FLASH_END), qualquer que seja o caminho dela.
+    -- O endereço pertence à janela da memória de instruções, [INSTR_BASE, INSTR_END), qualquer que seja o caminho dela.
 
-    function is_flash_addr (addr : unsigned) return boolean;
+    function is_imem_addr (addr : unsigned) return boolean;
 
-    -- O endereço pertence à janela da memória de dados, [RAM_BASE, RAM_END), qualquer que seja o caminho dela.
+    -- O endereço pertence à janela da memória de dados, [DATA_BASE, DATA_END), qualquer que seja o caminho dela.
 
-    function is_ram_addr (addr : unsigned) return boolean;
+    function is_dmem_addr (addr : unsigned) return boolean;
 
     -- O endereço é atendido pela porta direta de leitura de dados e de instruções: a BOOT_MEMORY, ou a memória de
     -- instruções quando ela não está no barramento.
 
-    function is_direct_rom_addr (addr : unsigned) return boolean;
+    function is_direct_imem_addr (addr : unsigned) return boolean;
 
     -- O endereço é atendido pela porta direta de dados: a janela da memória de dados quando ela não está no barramento.
 
-    function is_direct_ram_addr (addr : unsigned) return boolean;
+    function is_direct_dmem_addr (addr : unsigned) return boolean;
 
     -- O endereço sai pela porta externa: tudo o que as portas diretas não atendem, isto é, as memórias de instruções e
     -- de dados no barramento e todo endereço fora das três regiões.
@@ -46,7 +46,7 @@ package mem_map_consts is
     function is_external_addr (addr : unsigned) return boolean;
 
     -- O endereço cai numa memória alcançada pelo barramento com ready próprio: a de instruções ou a de dados, quando
-    -- estão no barramento (FLASH_ON_BUS e RAM_ON_BUS).
+    -- estão no barramento (INSTR_ON_BUS e DATA_ON_BUS).
 
     function is_bus_mem_addr (addr : unsigned) return boolean;
 
@@ -81,52 +81,52 @@ package body mem_map_consts is
 
     end function is_boot_addr;
 
-    function is_flash_addr (addr : unsigned) return boolean is
+    function is_imem_addr (addr : unsigned) return boolean is
     begin
 
-        return addr >= FLASH_BASE and addr < FLASH_END;
+        return addr >= INSTR_BASE and addr < INSTR_END;
 
-    end function is_flash_addr;
+    end function is_imem_addr;
 
-    function is_ram_addr (addr : unsigned) return boolean is
+    function is_dmem_addr (addr : unsigned) return boolean is
     begin
 
-        return addr >= RAM_BASE and addr < RAM_END;
+        return addr >= DATA_BASE and addr < DATA_END;
 
-    end function is_ram_addr;
+    end function is_dmem_addr;
 
-    function is_direct_rom_addr (addr : unsigned) return boolean is
+    function is_direct_imem_addr (addr : unsigned) return boolean is
     begin
 
-        return is_boot_addr(addr) or ((not FLASH_ON_BUS) and is_flash_addr(addr));
+        return is_boot_addr(addr) or ((not INSTR_ON_BUS) and is_imem_addr(addr));
 
-    end function is_direct_rom_addr;
+    end function is_direct_imem_addr;
 
-    function is_direct_ram_addr (addr : unsigned) return boolean is
+    function is_direct_dmem_addr (addr : unsigned) return boolean is
     begin
 
-        return (not RAM_ON_BUS) and is_ram_addr(addr);
+        return (not DATA_ON_BUS) and is_dmem_addr(addr);
 
-    end function is_direct_ram_addr;
+    end function is_direct_dmem_addr;
 
     function is_external_addr (addr : unsigned) return boolean is
     begin
 
-        return not (is_direct_rom_addr(addr) or is_direct_ram_addr(addr));
+        return not (is_direct_imem_addr(addr) or is_direct_dmem_addr(addr));
 
     end function is_external_addr;
 
     function is_bus_mem_addr (addr : unsigned) return boolean is
     begin
 
-        return (FLASH_ON_BUS and is_flash_addr(addr)) or (RAM_ON_BUS and is_ram_addr(addr));
+        return (INSTR_ON_BUS and is_imem_addr(addr)) or (DATA_ON_BUS and is_dmem_addr(addr));
 
     end function is_bus_mem_addr;
 
     function is_main_addr (addr : unsigned) return boolean is
     begin
 
-        return not is_direct_rom_addr(addr);
+        return not is_direct_imem_addr(addr);
 
     end function is_main_addr;
 
@@ -146,22 +146,22 @@ package body mem_map_consts is
 
     begin
 
-        return WORD = before(FLASH_BASE) or WORD = before(FLASH_END) or WORD = before(RAM_BASE) or
-               WORD = before(RAM_END) or WORD = (WORD'range => '1');
+        return WORD = before(INSTR_BASE) or WORD = before(INSTR_END) or WORD = before(DATA_BASE) or
+               WORD = before(DATA_END) or WORD = (WORD'range => '1');
 
     end function is_last_word;
 
     function addr_executable (addr : unsigned) return boolean is
     begin
 
-        return is_boot_addr(addr) or is_flash_addr(addr) or (RAM_ON_BUS and is_ram_addr(addr));
+        return is_boot_addr(addr) or is_imem_addr(addr) or (DATA_ON_BUS and is_dmem_addr(addr));
 
     end function addr_executable;
 
     function addr_writable (addr : unsigned) return boolean is
     begin
 
-        return not (is_boot_addr(addr) or is_flash_addr(addr));
+        return not (is_boot_addr(addr) or is_imem_addr(addr));
 
     end function addr_writable;
 

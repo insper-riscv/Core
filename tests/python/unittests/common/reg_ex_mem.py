@@ -21,9 +21,9 @@ FIELDS = {
     "byte_mask": 4,
     "rd": 5,
     "we_reg": 1,
-    "we_ram": 1,
-    "re_ram": 1,
-    "en_ram": 1,
+    "we_dmem": 1,
+    "re_dmem": 1,
+    "en_dmem": 1,
     "ext_ram_op": 3,
     "wb_sel": 1,
 }
@@ -53,7 +53,7 @@ def derived(values: dict[str, int]) -> dict[str, int]:
     """
     return {
         "we_ok": values["we_reg"] & values["valid"],
-        "ld": int(values["re_ram"] == 1 and values["rd"] != 0),
+        "ld": int(values["re_dmem"] == 1 and values["rd"] != 0),
     }
 
 
@@ -76,14 +76,14 @@ async def classify(dut: Dut, address: int) -> tuple[int, int]:
     Returns
     -------
     tuple[int, int]
-        Valores de ``o_is_flash`` e ``o_is_sdram`` após a borda.
+        Valores de ``o_is_imem`` e ``o_is_sdram`` após a borda.
     """
     dut.i_ea.value = address
     dut.i_en.value = 1
     dut.i_flush.value = 0
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
-    return int(dut.o_is_flash.value), int(dut.o_is_sdram.value)
+    return int(dut.o_is_imem.value), int(dut.o_is_sdram.value)
 
 
 @cocotb.test()
@@ -97,7 +97,7 @@ async def test_address_class_is_registered(dut: Dut) -> None:
     dut.i_flush.value = 1
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
-    check_equal((int(dut.o_is_flash.value), int(dut.o_is_sdram.value)), (0, 0))
+    check_equal((int(dut.o_is_imem.value), int(dut.o_is_sdram.value)), (0, 0))
 
 
 # Máscaras de byte dos stores que cruzam a palavra e modos de load.
@@ -156,8 +156,8 @@ async def test_crossing_is_decided_in_ex_and_registered(
         for ext_op in range(5):
             for mask in (0, 0b0001, 0b0011, MASK_HALF_HIGH, MASK_WORD):
                 for offset in range(4):
-                    dut.i_re_ram.value = re
-                    dut.i_we_ram.value = we
+                    dut.i_re_dmem.value = re
+                    dut.i_we_dmem.value = we
                     dut.i_ext_ram_op.value = ext_op
                     dut.i_byte_mask.value = mask
                     await classify(dut, 0x100 + offset)

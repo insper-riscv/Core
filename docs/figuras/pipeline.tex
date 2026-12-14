@@ -42,7 +42,7 @@
   \node[externo, minimum width=44mm] (imem) at (0.4,-3.9)
     {memória de instruções\\\texttt{BOOT\_MEMORY}, porta 1\\ou cache de instruções};
   \node[externo, minimum width=54mm] (dmem) at (14.4,-3.9)
-    {memória de dados (\texttt{o\_ram\_*})\\porta externa (\texttt{o\_ext\_*})\\porta 2 da memória de instruções};
+    {memória de dados (\texttt{o\_dmem\_*})\\porta externa (\texttt{o\_ext\_*})\\porta 2 da memória de instruções};
   \draw[dado, <->] ([xshift=4mm]if.south) -- ([xshift=0mm]imem.north);
   \draw[dado] (mem.south) -- (dmem.north);
   \draw[dado] (dmem.east) -| (wb.south);

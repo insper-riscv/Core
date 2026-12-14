@@ -60,11 +60,11 @@ entity reg_ex_mem is
         -- Habilita escrita no banco de registradores no estágio WB.
         i_we_reg      : in    std_logic;
         -- Habilita escrita na memória de dados no estágio MEM.
-        i_we_ram      : in    std_logic;
+        i_we_dmem     : in    std_logic;
         -- Habilita leitura da memória de dados no estágio MEM.
-        i_re_ram      : in    std_logic;
+        i_re_dmem     : in    std_logic;
         -- Habilita acesso à memória de dados no estágio MEM.
-        i_en_ram      : in    std_logic;
+        i_en_dmem     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados.
         i_ext_ram_op  : in    ext_ram_op_st;
         -- Seletor da fonte de escrita no estágio WB.
@@ -84,13 +84,13 @@ entity reg_ex_mem is
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
         o_we_ok       : out   std_logic;
         -- Habilitação de escrita na memória de dados registrada para o estágio MEM.
-        o_we_ram      : out   std_logic;
+        o_we_dmem     : out   std_logic;
         -- Habilitação de leitura da memória de dados registrada para o estágio MEM.
-        o_re_ram      : out   std_logic;
+        o_re_dmem     : out   std_logic;
         -- A instrução em MEM é um load com rd diferente de x0 (para a detecção load-use em ID).
         o_ld          : out   std_logic;
         -- Habilitação de acesso à memória de dados registrada para o estágio MEM.
-        o_en_ram      : out   std_logic;
+        o_en_dmem     : out   std_logic;
         -- Modo de extensão de leitura da memória de dados registrado para o estágio MEM.
         o_ext_ram_op  : out   ext_ram_op_st;
         -- Seletor de write-back registrado para o estágio MEM.
@@ -101,7 +101,7 @@ entity reg_ex_mem is
         o_funct3      : out   funct3_st;
         -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções
         -- (decodificado em EX, registrado aqui).
-        o_is_flash    : out   std_logic;
+        o_is_imem     : out   std_logic;
         -- O endereço registrado sai pela porta externa (barramento): a memória de instruções ou a de dados no
         -- barramento e tudo fora das três regiões.
         o_is_sdram    : out   std_logic;
@@ -151,21 +151,21 @@ architecture rtl of reg_ex_mem is
     -- Validade e escrita em registrador armazenadas juntas.
     signal r_we_ok      : std_logic    := '0';
     -- Habilitação de escrita na memória de dados armazenada.
-    signal r_we_ram     : std_logic    := '0';
+    signal r_we_dmem    : std_logic    := '0';
     -- Habilitação de leitura da memória de dados armazenada.
-    signal r_re_ram     : std_logic    := '0';
+    signal r_re_dmem    : std_logic    := '0';
     -- Load com rd diferente de x0 armazenado.
     signal r_ld         : std_logic    := '0';
     -- Entrada: o registrador destino é diferente de x0.
     signal in_rd_nz     : std_logic;
     -- Habilitação de acesso à memória de dados armazenada.
-    signal r_en_ram     : std_logic    := '0';
+    signal r_en_dmem    : std_logic    := '0';
     -- Modo de extensão da memória de dados armazenado.
     signal r_ext_ram_op : ext_ram_op_st := (others => '0');
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
     -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções.
-    signal r_is_flash   : std_logic    := '0';
+    signal r_is_imem    : std_logic    := '0';
     -- O endereço registrado sai pela porta externa (barramento).
     signal r_is_sdram   : std_logic    := '0';
     -- O endereço registrado cai numa memória do barramento com ready próprio.
@@ -177,7 +177,7 @@ architecture rtl of reg_ex_mem is
     -- O endereço registrado está na BOOT_MEMORY, que não aceita escrita.
     signal r_ro_boot    : std_logic    := '0';
     -- O endereço registrado está na memória de instruções, que não aceita escrita.
-    signal r_ro_flash   : std_logic    := '0';
+    signal r_ro_imem    : std_logic    := '0';
     -- O acesso registrado cruza a palavra.
     signal r_cross      : std_logic    := '0';
     -- O acesso registrado é exceção de endereço se estiver na última palavra da região da memória principal.
@@ -187,70 +187,70 @@ architecture rtl of reg_ex_mem is
     -- O acesso registrado é store e é exceção de endereço se a região não aceitar escrita (com PRIV_ACCESS_FAULTS).
     signal r_ea_stf     : std_logic    := '0';
 
-    -- Entrada de r_is_flash, decodificada do resultado da ULA.
-    signal in_is_flash : std_logic;
+    -- Entrada de r_is_imem, decodificada do resultado da ULA.
+    signal in_is_imem    : std_logic;
     -- Entrada de r_is_sdram, decodificada do resultado da ULA.
-    signal in_is_sdram : std_logic;
+    signal in_is_sdram   : std_logic;
     -- Entrada de r_is_bus_mem, decodificada do resultado da ULA.
     signal in_is_bus_mem : std_logic;
     -- Entrada de r_in_main, decodificada do resultado da ULA.
-    signal in_in_main  : std_logic;
+    signal in_in_main    : std_logic;
     -- Entrada de r_last, decodificada do resultado da ULA.
-    signal in_last     : std_logic;
+    signal in_last       : std_logic;
     -- Entrada de r_ro_boot, decodificada do resultado da ULA.
-    signal in_ro_boot  : std_logic;
-    -- Entrada de r_ro_flash, decodificada do resultado da ULA.
-    signal in_ro_flash : std_logic;
+    signal in_ro_boot    : std_logic;
+    -- Entrada de r_ro_imem, decodificada do resultado da ULA.
+    signal in_ro_imem    : std_logic;
     -- Entrada de r_cross, decidida pelos controles do acesso e pelo byte do endereço efetivo.
-    signal in_cross    : std_logic;
+    signal in_cross      : std_logic;
     -- Entrada de r_ea_xlast, decidida pelo funct3, pelos controles e pelos dois bits baixos do endereço efetivo.
-    signal in_ea_xlast : std_logic;
+    signal in_ea_xlast   : std_logic;
     -- Entrada de r_ea_unal, decidida pelo funct3, pelos controles e pelos dois bits baixos do endereço efetivo.
-    signal in_ea_unal  : std_logic;
+    signal in_ea_unal    : std_logic;
     -- Entrada de r_ea_stf, decidida pelos controles e por PRIV_ACCESS_FAULTS.
-    signal in_ea_stf   : std_logic;
+    signal in_ea_stf     : std_logic;
     -- O acesso é um load; quando os dois controles sobem, o load tem prioridade sobre o store.
-    signal in_is_load  : std_logic;
+    signal in_is_load    : std_logic;
     -- O acesso é um store.
-    signal in_is_store : std_logic;
+    signal in_is_store   : std_logic;
     -- O acesso é de meia palavra (LH, LHU ou SH).
-    signal in_is_half  : std_logic;
+    signal in_is_half    : std_logic;
     -- O acesso é de palavra (LW ou SW).
-    signal in_is_word  : std_logic;
+    signal in_is_word    : std_logic;
     -- O acesso é de meia palavra de store (SH).
-    signal in_is_sh    : std_logic;
+    signal in_is_sh      : std_logic;
     -- O acesso é desalinhado, executado ou não pelo hardware.
-    signal in_unaligned : std_logic;
+    signal in_unaligned  : std_logic;
     -- O acesso ocupa duas palavras.
-    signal in_crossing : std_logic;
+    signal in_crossing   : std_logic;
 
 begin
 
     -- A classificação do endereço sai do estágio EX e fica registrada: o estágio MEM parte dela, sem decodificar o
     -- endereço.
-    in_is_flash <= '1' when is_direct_rom_addr(unsigned(i_ea)) else '0';
-    in_is_sdram <= '1' when is_external_addr(unsigned(i_ea)) else '0';
+    in_is_imem    <= '1' when is_direct_imem_addr(unsigned(i_ea)) else '0';
+    in_is_sdram   <= '1' when is_external_addr(unsigned(i_ea)) else '0';
     in_is_bus_mem <= '1' when is_bus_mem_addr(unsigned(i_ea)) else '0';
-    in_in_main  <= '1' when is_main_addr(unsigned(i_ea)) else '0';
-    in_last     <= '1' when is_last_word(unsigned(i_ea)) else '0';
+    in_in_main    <= '1' when is_main_addr(unsigned(i_ea)) else '0';
+    in_last       <= '1' when is_last_word(unsigned(i_ea)) else '0';
 
     -- A validade do endereço para escrita no mapa do núcleo sai de EX como a classificação: um bit por região só de
     -- leitura, cada um com a sua comparação, juntados depois dos registradores. O endereço que nenhuma região atende
     -- não é recusado aqui: a porta externa responde erro.
 
     gen_faults : if PRIV_ACCESS_FAULTS generate
-        in_ro_boot  <= '1' when is_boot_addr(unsigned(i_ea)) else '0';
-        in_ro_flash <= '1' when is_flash_addr(unsigned(i_ea)) else '0';
+        in_ro_boot <= '1' when is_boot_addr(unsigned(i_ea)) else '0';
+        in_ro_imem <= '1' when is_imem_addr(unsigned(i_ea)) else '0';
     end generate gen_faults;
 
     gen_no_faults : if not PRIV_ACCESS_FAULTS generate
-        in_ro_boot  <= '0';
-        in_ro_flash <= '0';
+        in_ro_boot <= '0';
+        in_ro_imem <= '0';
     end generate gen_no_faults;
 
     -- O cruzamento da palavra também sai de EX e fica registrado: o estágio MEM só confere o bit.
     in_rd_nz <= '1' when i_rd /= REG_IDX_ZERO else '0';
-    in_cross <= is_cross_access(i_re_ram, i_we_ram, i_ext_ram_op, i_byte_mask, i_ea(1 downto 0)) when ISA_ZICCLSM else '0';
+    in_cross <= is_cross_access(i_re_dmem, i_we_dmem, i_ext_ram_op, i_byte_mask, i_ea(1 downto 0)) when ISA_ZICCLSM else '0';
 
     -- A exceção de endereço do acesso (as causas 4 e 6 do desalinhamento que o hardware não executa e a falha de store
     -- da causa 7 em região só de leitura) é decidida em MEM por três bits que saem de EX só do funct3, dos controles e
@@ -259,8 +259,8 @@ begin
     -- última palavra da região é exceção; sem Zicclsm todo desalinhado o é. Fora da memória principal, todo
     -- desalinhado é exceção. O store a região que não aceita escrita é exceção com PRIV_ACCESS_FAULTS. O load tem
     -- prioridade sobre o store quando os dois controles sobem.
-    in_is_load  <= i_re_ram;
-    in_is_store <= i_we_ram and (not i_re_ram);
+    in_is_load  <= i_re_dmem;
+    in_is_store <= i_we_dmem and (not i_re_dmem);
     in_is_half  <= '1' when (i_funct3 = FUNCT3_LH or i_funct3 = FUNCT3_LHU) else '0';
     in_is_word  <= '1' when i_funct3 = FUNCT3_LW else '0';
     in_is_sh    <= '1' when i_funct3 = FUNCT3_SH else '0';
@@ -292,19 +292,19 @@ begin
                 r_rd         <= (others => '0');
                 r_we_reg     <= '0';
                 r_we_ok      <= '0';
-                r_we_ram     <= '0';
-                r_re_ram     <= '0';
+                r_we_dmem    <= '0';
+                r_re_dmem    <= '0';
                 r_ld         <= '0';
-                r_en_ram     <= '0';
+                r_en_dmem    <= '0';
                 r_ext_ram_op <= (others => '0');
                 r_wb_sel     <= (others => '0');
-                r_is_flash   <= '0';
+                r_is_imem    <= '0';
                 r_is_sdram   <= '0';
                 r_is_bus_mem <= '0';
                 r_in_main    <= '0';
                 r_last       <= '0';
                 r_ro_boot    <= '0';
-                r_ro_flash   <= '0';
+                r_ro_imem    <= '0';
                 r_cross      <= '0';
                 r_ea_xlast   <= '0';
                 r_ea_unal    <= '0';
@@ -314,19 +314,19 @@ begin
                 r_rd         <= i_rd;
                 r_we_reg     <= i_we_reg;
                 r_we_ok      <= i_we_reg and i_valid;
-                r_we_ram     <= i_we_ram;
-                r_re_ram     <= i_re_ram;
-                r_ld         <= i_re_ram and in_rd_nz;
-                r_en_ram     <= i_en_ram;
+                r_we_dmem    <= i_we_dmem;
+                r_re_dmem    <= i_re_dmem;
+                r_ld         <= i_re_dmem and in_rd_nz;
+                r_en_dmem    <= i_en_dmem;
                 r_ext_ram_op <= i_ext_ram_op;
                 r_wb_sel     <= i_wb_sel;
-                r_is_flash   <= in_is_flash;
+                r_is_imem    <= in_is_imem;
                 r_is_sdram   <= in_is_sdram;
                 r_is_bus_mem <= in_is_bus_mem;
                 r_in_main    <= in_in_main;
                 r_last       <= in_last;
                 r_ro_boot    <= in_ro_boot;
-                r_ro_flash   <= in_ro_flash;
+                r_ro_imem    <= in_ro_imem;
                 r_cross      <= in_cross;
                 r_ea_xlast   <= in_ea_xlast;
                 r_ea_unal    <= in_ea_unal;
@@ -360,20 +360,20 @@ begin
     o_rd          <= r_rd;
     o_we_reg      <= r_we_reg;
     o_we_ok       <= r_we_ok;
-    o_we_ram      <= r_we_ram;
-    o_re_ram      <= r_re_ram;
+    o_we_dmem     <= r_we_dmem;
+    o_re_dmem     <= r_re_dmem;
     o_ld          <= r_ld;
-    o_en_ram      <= r_en_ram;
+    o_en_dmem     <= r_en_dmem;
     o_ext_ram_op  <= r_ext_ram_op;
     o_wb_sel      <= r_wb_sel;
-    o_is_flash    <= r_is_flash;
+    o_is_imem     <= r_is_imem;
     o_is_sdram    <= r_is_sdram;
     o_is_bus_mem  <= r_is_bus_mem;
     o_in_main     <= r_in_main;
     -- As duas palavras de um acesso que cruza ficam na mesma região quando o endereço está na memória principal e não
     -- na última palavra dela; a combinação sai em MEM, um nível depois dos registradores.
     o_same_region <= r_in_main and (not r_last);
-    o_ok_wr       <= not (r_ro_boot or r_ro_flash);
+    o_ok_wr       <= not (r_ro_boot or r_ro_imem);
     o_cross       <= r_cross;
     o_ea_xlast    <= r_ea_xlast;
     o_ea_unal     <= r_ea_unal;

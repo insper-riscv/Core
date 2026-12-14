@@ -34,7 +34,7 @@ IDLE = {
     "ex_ld": 0,
     "pipe_stall": 0,
 }
-CONTROLS = ("we_reg", "we_ram", "re_ram", "en_ram")
+CONTROLS = ("we_reg", "we_dmem", "re_dmem", "en_dmem")
 
 
 def sext(value: int, width: int) -> int:

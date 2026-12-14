@@ -62,7 +62,7 @@ entity reg_mem_wb is
         -- Seletor de write-back registrado para o estágio WB.
         o_wb_sel     : out   wb_sel_st;
         -- O endereço do load registrado pertence à memória de instruções (decodificado na entrada do registrador).
-        o_is_flash   : out   std_logic;
+        o_is_imem    : out   std_logic;
         -- O endereço do load registrado pertence à janela externa de SDRAM (decodificado na entrada).
         o_is_sdram   : out   std_logic;
         -- O load registrado cruza a palavra e usa a primeira palavra retida (decodificado na entrada).
@@ -91,13 +91,13 @@ architecture rtl of reg_mem_wb is
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
     -- Endereço na memória de instruções armazenado.
-    signal r_is_flash   : std_logic    := '0';
+    signal r_is_imem    : std_logic    := '0';
     -- Endereço na janela de SDRAM armazenado.
     signal r_is_sdram   : std_logic    := '0';
     -- Load com cruzamento de palavra armazenado.
     signal r_is_cross   : std_logic    := '0';
     -- Entrada: o endereço de i_alu_out pertence à memória de instruções (bits [31:15] em '0').
-    signal in_is_flash  : std_logic;
+    signal in_is_imem   : std_logic;
     -- Entrada: o endereço de i_alu_out pertence à janela de SDRAM (bit 31 ou bit 30 em '1').
     signal in_is_sdram  : std_logic;
     -- Entrada: o load cruza a palavra (LW fora de alinhamento ou meia-palavra no byte 3).
@@ -114,7 +114,7 @@ architecture rtl of reg_mem_wb is
 begin
 
     -- A região sai da comparação do endereço com os limites constantes do mapa.
-    in_is_flash <= '1' when is_direct_rom_addr(unsigned(i_alu_out)) else '0';
+    in_is_imem  <= '1' when is_direct_imem_addr(unsigned(i_alu_out)) else '0';
     in_is_sdram <= '1' when is_external_addr(unsigned(i_alu_out)) else '0';
     in_is_cross <= '1' when ((i_ext_ram_op = EXT_RAM_LW and i_alu_out(1 downto 0) /= BYTE_OFFSET_0) or
                                 ((i_ext_ram_op = EXT_RAM_LH or i_ext_ram_op = EXT_RAM_LHU) and
@@ -139,7 +139,7 @@ begin
                 r_we_ok      <= '0';
                 r_ext_ram_op <= (others => '0');
                 r_wb_sel     <= (others => '0');
-                r_is_flash   <= '0';
+                r_is_imem    <= '0';
                 r_is_sdram   <= '0';
                 r_is_cross   <= '0';
                 r_ext_off    <= (others => '0');
@@ -151,7 +151,7 @@ begin
                 r_we_ok      <= i_we_reg and i_valid;
                 r_ext_ram_op <= i_ext_ram_op;
                 r_wb_sel     <= i_wb_sel;
-                r_is_flash   <= in_is_flash;
+                r_is_imem    <= in_is_imem;
                 r_is_sdram   <= in_is_sdram;
                 r_is_cross   <= in_is_cross;
                 r_ext_off    <= in_ext_off;
@@ -179,7 +179,7 @@ begin
     o_we_ok      <= r_we_ok;
     o_ext_ram_op <= r_ext_ram_op;
     o_wb_sel     <= r_wb_sel;
-    o_is_flash   <= r_is_flash;
+    o_is_imem    <= r_is_imem;
     o_is_sdram   <= r_is_sdram;
     o_is_cross   <= r_is_cross;
     o_ext_off    <= r_ext_off;

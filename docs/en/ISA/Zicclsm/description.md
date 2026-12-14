@@ -22,22 +22,22 @@ An access that crosses the word occupies the last bytes of a 32-bit word and the
 
 ## 2. When the Hardware Executes the Access
 
-For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct instruction memory, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` and `RAM_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
+For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct instruction memory, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` and `DATA_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
 
 | Region | Range as a function of the constants | Misaligned access in hardware |
 | :--- | :--- | :--- |
 | Boot memory | `[0, BOOT_MEMORY_END)` | No, raises an exception |
-| Instructions with `FLASH_ON_BUS` false | `[FLASH_BASE, FLASH_END)` | No, raises an exception |
-| Instructions with `FLASH_ON_BUS` true | `[FLASH_BASE, FLASH_END)` | Yes |
-| Data, direct or on the bus | `[RAM_BASE, RAM_END)` | Yes |
+| Instructions with `INSTR_ON_BUS` false | `[INSTR_BASE, INSTR_END)` | No, raises an exception |
+| Instructions with `INSTR_ON_BUS` true | `[INSTR_BASE, INSTR_END)` | Yes |
+| Data, direct or on the bus | `[DATA_BASE, DATA_END)` | Yes |
 | Outside the three regions (bus) | The rest of `[0, 2**ADDR_BITS)` | Yes |
 
-Each platform fixes the constants in its `platform.yaml`. In the default map (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, both memories direct), the main memory starts at `0x00008000`, and what lies above `RAM_END` leaves through the external port, which answers an error if no slave takes the address. With the instruction memory on the bus, the main memory includes the instruction memory and starts right after the Boot memory.
+Each platform fixes the constants in its `platform.yaml`. In the default map (`INSTR_END = 0x00008000`, `DATA_END = 0x40000000`, both memories direct), the main memory starts at `0x00008000`, and what lies above `DATA_END` leaves through the external port, which answers an error if no slave takes the address. With the instruction memory on the bus, the main memory includes the instruction memory and starts right after the Boot memory.
 
 A misaligned access that fits in one word (`LH`, `LHU` and `SH` with $o = 1$) is executed when the address is in the main memory. An access that crosses the word is executed only when it meets the two conditions below.
 
 1. The address is in the main memory of the map in use.
-2. The address does not belong to the last word of a region with a path of its own, nor to the top of the address space. Both words of the access must be in the same region, and the word after the last one of each region (`FLASH_END`, `RAM_END`) belongs to the neighbouring region, even when the addresses are contiguous (for example, `0x3FFFFFFC` in the default map).
+2. The address does not belong to the last word of a region with a path of its own, nor to the top of the address space. Both words of the access must be in the same region, and the word after the last one of each region (`INSTR_END`, `DATA_END`) belongs to the neighbouring region, even when the addresses are contiguous (for example, `0x3FFFFFFC` in the default map).
 
 When a condition fails, or when `ISA_ZICCLSM` is false, the access raises a misaligned address exception. The instruction is cancelled before it reaches the memory, which happens in the MEM stage when the Core has Zicsr and in the EX stage when it does not. With Zicsr enabled, the exception uses `mcause = 4` for a load and `mcause = 6` for a store, and `mtval` receives the effective address. Without Zicsr, the exception is only signalled on the Core outputs, as described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The combination without Zicsr and without Zicclsm is a valid configuration.
 

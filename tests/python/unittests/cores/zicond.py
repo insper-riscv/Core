@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -129,7 +129,7 @@ def build() -> list[int]:
     list[int]
         Palavras de instrução do programa.
     """
-    program = [NOP, lui(7, RAM_BASE >> 12)]
+    program = [NOP, lui(7, DATA_BASE >> 12)]
     for reg, value in SOURCES.items():
         if value:
             program += load_value(reg, value)
@@ -162,7 +162,7 @@ def build() -> list[int]:
         add(30, 29, 5),
         sw(30, 7, 4 * (base + 6)),
         addi(31, 0, 1),
-        sw(31, 7, DONE_ADDR - RAM_BASE),
+        sw(31, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     return program
@@ -198,7 +198,7 @@ async def test_zicond_executes(dut: Dut) -> None:
     Cada palavra gravada na memória de dados coincide com o modelo de
     referência.
     """
-    ram = await run_program(dut, build(), max_cycles=4000)
+    dmem = await run_program(dut, build(), max_cycles=4000)
     for k, want in enumerate(expected()):
-        got = ram[RAM_BASE + 4 * k]
+        got = dmem[DATA_BASE + 4 * k]
         check_equal(got, want, f"palavra {k}: {got:#x} != {want:#x}")

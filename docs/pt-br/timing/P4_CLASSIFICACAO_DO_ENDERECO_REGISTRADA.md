@@ -7,7 +7,7 @@
 | | |
 | :--- | :--- |
 | Problema | Em MEM, a região do endereço (memória de instruções, SDRAM, memória principal, mesma região das duas palavras de um acesso que cruza) era decodificada de `r_alu_out` e do endereço da segunda palavra, e o resultado alimentava a exceção de acesso, o stall de acesso desalinhado, o stall da SDRAM e, por eles, a habilitação e a limpeza dos registradores do pipeline |
-| Mudança | A classificação sai do resultado da ULA em EX e é registrada em EX/MEM (`o_is_flash`, `o_is_sdram`, `o_in_main`, `o_same_region`); `stage_mem`, `misaligned_unit` e a `trap_unit` de MEM partem dos bits registrados (generics `flags_registered` e `ea_flags_external`) |
+| Mudança | A classificação sai do resultado da ULA em EX e é registrada em EX/MEM (`o_is_imem`, `o_is_sdram`, `o_in_main`, `o_same_region`); `stage_mem`, `misaligned_unit` e a `trap_unit` de MEM partem dos bits registrados (generics `flags_registered` e `ea_flags_external`) |
 | Efeito no comportamento | Nenhum: a classificação é a mesma, um estágio mais cedo |
 | Efeito em ciclos por instrução | Nenhum |
 

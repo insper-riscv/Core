@@ -15,8 +15,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -40,7 +40,7 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-BUFFER = RAM_BASE + 0x200
+BUFFER = DATA_BASE + 0x200
 WORD0, WORD1, HALFWORD = 0x44F6A577, 0x00112233, 0xBEEF
 UNTOUCHED = 0x55
 
@@ -172,7 +172,7 @@ def slot(name: str) -> int:
     Returns
     -------
     int
-        Deslocamento em bytes a partir de RAM_BASE.
+        Deslocamento em bytes a partir de DATA_BASE.
     """
     return 4 * RESULT[name]
 
@@ -189,10 +189,10 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
-        addi(8, 7, BUFFER - RAM_BASE),
+        addi(8, 7, BUFFER - DATA_BASE),
         addi(24, 0, UNTOUCHED),
         addi(10, 0, 0),
         lui(15, 1),
@@ -222,7 +222,7 @@ def build() -> list[int]:
         lw(26, 8, 4),
         sw(26, 7, slot("word1_after")),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD, len(program))
@@ -248,52 +248,54 @@ async def test_halfword_at_offset_one_runs_and_the_rest_traps(
     Os três acessos rodam com os bytes certos; cada um dos três fora
     da memória principal causa um trap e não muda nada.
     """
-    ram = await run_program(dut, build(), max_cycles=6000)
+    dmem = await run_program(dut, build(), max_cycles=6000)
     check_equal(
-        ram[RAM_BASE + slot("lh")], 0xFFFFF6A5, hex(ram[RAM_BASE + slot("lh")])
+        dmem[DATA_BASE + slot("lh")],
+        0xFFFFF6A5,
+        hex(dmem[DATA_BASE + slot("lh")]),
     )
     check_equal(
-        ram[RAM_BASE + slot("lhu")],
+        dmem[DATA_BASE + slot("lhu")],
         0x0000F6A5,
-        hex(ram[RAM_BASE + slot("lhu")]),
+        hex(dmem[DATA_BASE + slot("lhu")]),
     )
     check_equal(
-        ram[RAM_BASE + slot("lw_word1")],
+        dmem[DATA_BASE + slot("lw_word1")],
         0x00BEEF33,
-        hex(ram[RAM_BASE + slot("lw_word1")]),
+        hex(dmem[DATA_BASE + slot("lw_word1")]),
     )
     check_equal(
-        ram[RAM_BASE + slot("lw_word0")],
+        dmem[DATA_BASE + slot("lw_word0")],
         WORD0,
         "the store at offset 1 touched the neighbour word",
     )
     for i, (_, cause) in enumerate(TRAPPING):
         check_equal(
-            ram.get(LOG_BASE + 4 * i),
+            dmem.get(LOG_BASE + 4 * i),
             cause,
-            f"trap {i}: mcause {ram.get(LOG_BASE + 4 * i)}",
+            f"trap {i}: mcause {dmem.get(LOG_BASE + 4 * i)}",
         )
     check_true(
-        LOG_BASE + 4 * len(TRAPPING) not in ram,
+        LOG_BASE + 4 * len(TRAPPING) not in dmem,
         "an access that should run trapped",
     )
     check_equal(
-        ram[RAM_BASE + slot("untouched")],
+        dmem[DATA_BASE + slot("untouched")],
         UNTOUCHED,
         "a trapped load wrote its destination",
     )
     check_equal(
-        ram[RAM_BASE + slot("resumed")],
+        dmem[DATA_BASE + slot("resumed")],
         len(TRAPPING),
         "the program did not resume after each trap",
     )
     check_equal(
-        ram[RAM_BASE + slot("word0_after")],
+        dmem[DATA_BASE + slot("word0_after")],
         WORD0,
         "a trapped store changed the buffer",
     )
     check_equal(
-        ram[RAM_BASE + slot("word1_after")],
+        dmem[DATA_BASE + slot("word1_after")],
         0x00BEEF33,
         "a trapped store changed the buffer",
     )

@@ -26,8 +26,8 @@ EXTRA = (emit_fencei,) * 6
 @cocotb.test()
 async def test_timer_around_fence_i(dut: Dut) -> None:
     """Verifica a interrupção entre FENCE.I, sem repeti-lo."""
-    ram, prog, entries = await run_sweep(dut, 0, 0x5EED, GAPS, extra=EXTRA)
-    check_sweep(ram, prog, entries)
+    dmem, prog, entries = await run_sweep(dut, 0, 0x5EED, GAPS, extra=EXTRA)
+    check_sweep(dmem, prog, entries)
     for cause, _, _ in entries:
         check_equal(cause, CAUSE_TIMER)
     check_count(entries, 41)

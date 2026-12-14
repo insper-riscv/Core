@@ -23,7 +23,7 @@ OUTSIDE_MAIN_MEMORY = [0x0, 0xFFC]
 
 
 @cocotb.test()
-async def test_halfword_inside_a_word_is_executed_in_the_rom(
+async def test_halfword_inside_a_word_is_executed_in_the_instruction_memory(
     dut: Dut,
 ) -> None:
     """Verifica halfword dentro de uma palavra de instruções e de dados.
@@ -41,7 +41,7 @@ async def test_halfword_inside_a_word_is_executed_in_the_rom(
 
 
 @cocotb.test()
-async def test_access_crossing_a_word_is_executed_in_the_rom(
+async def test_access_crossing_a_word_is_executed_in_the_instruction_memory(
     dut: Dut,
 ) -> None:
     """Verifica acesso que cruza uma palavra em instruções e em dados.
@@ -74,7 +74,7 @@ async def test_boot_memory_traps(dut: Dut) -> None:
 
 
 @cocotb.test()
-async def test_access_crossing_out_of_the_flash_end_traps(
+async def test_access_crossing_out_of_the_instruction_memory_end_traps(
     dut: Dut,
 ) -> None:
     """Verifica que o acesso na ultima palavra de instruções nao cruza.

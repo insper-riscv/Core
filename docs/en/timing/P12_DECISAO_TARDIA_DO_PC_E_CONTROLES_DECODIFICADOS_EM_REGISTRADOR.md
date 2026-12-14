@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | From the branch comparison in EX, through `pc_src`, the PC enable and the source choice, to the PC register | The taken branch or jump enters only the final selector and the enable of `pc_fetch` (`i_late_take` and `i_late_jalr`), and the `pc_src` and the HDU enable no longer depend on it | None |
 | From the two low address bits registered in MEM/WB, through the shift of the word-crossing load and the extender, to the registered write-back data | MEM/WB registers the data position (`o_ext_off`) and the shift with one bit per byte (`o_cross_sel`), and the WB stage joins the words with an AND-OR instead of a shifter | None |
-| From `r_re_ram` and the `rd` of ID/EX and EX/MEM, through the load-use comparisons, to the PC enable | ID/EX and EX/MEM register the load bit with `rd` different from `x0` (`o_ld`), and the HDU no longer compares `rd` with zero | None |
+| From `r_re_dmem` and the `rd` of ID/EX and EX/MEM, through the load-use comparisons, to the PC enable | ID/EX and EX/MEM register the load bit with `rd` different from `x0` (`o_ld`), and the HDU no longer compares `rd` with zero | None |
 | From the branch comparison in EX, through the misaligned-branch address exception, to the counter and CSR writes | The `trap_unit` also delivers the exception without the misaligned-branch one (`o_take_nocf`), and the `csr_file` blocks the CSR writes with it (`i_trap_early`), because a CSR instruction never takes a branch | None |
 
 ## 2. Late PC decision
@@ -29,7 +29,7 @@ and the word delivered to the extender is the memory read with $c = 0$ or the jo
 
 ## 4. Registered load and exception without branch
 
-The load dependency check uses the registered bit $ld = re\_ram \cdot [\,rd \ne x0\,]$ of ID/EX and EX/MEM, so the comparison with zero leaves the path that ends at the PC enable.
+The load dependency check uses the registered bit $ld = re\_dmem \cdot [\,rd \ne x0\,]$ of ID/EX and EX/MEM, so the comparison with zero leaves the path that ends at the PC enable.
 
 The EX exception $trap = early \lor cf$ has a $cf$ part (a taken branch or jump with a misaligned target) that depends on the branch comparison. The counter and machine CSR writes only apply to a CSR instruction, which is never a branch, so they use $early$. The trap entry (`mstatus`, `mepc`, `mcause`) keeps using the full exception.
 

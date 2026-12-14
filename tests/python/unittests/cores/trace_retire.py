@@ -10,8 +10,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -60,7 +60,7 @@ EBREAK_AT = 2
 LB, LH, LBU, LHU = 0, 1, 4, 5
 SB, SH = 0, 1
 # (funct3, deslocamento, máscara, dado) de cada load sobre as palavras
-# VALUE em RAM_BASE e MINUS_128 em RAM_BASE + 4.
+# VALUE em DATA_BASE e MINUS_128 em DATA_BASE + 4.
 LOADS = (
     (LB, 4, 0x1, 0x00000080),
     (LBU, 4, 0x1, 0x00000080),
@@ -160,7 +160,7 @@ def build() -> Program:
         O programa, com os endereços dos casos.
     """
     prog = Program()
-    prog.emit(lui(7, RAM_BASE >> 12), "lui_base")
+    prog.emit(lui(7, DATA_BASE >> 12), "lui_base")
     prog.emit(addi(5, 0, HANDLER))
     prog.emit(csrrw(0, MTVEC, 5))
     prog.emit(addi(5, 0, -128), "addi_x0")
@@ -170,7 +170,7 @@ def build() -> Program:
     _flow_cases(prog)
     _trap_cases(prog)
     prog.emit(addi(16, 0, 1))
-    prog.emit(sw(16, 7, DONE_ADDR - RAM_BASE), "done")
+    prog.emit(sw(16, 7, DONE_ADDR - DATA_BASE), "done")
     prog.emit(jal_self())
     prog.words += [NOP] * (HANDLER // 4 - len(prog.words))
     prog.at["handler"] = HANDLER
@@ -201,7 +201,7 @@ def _check_memory(seen: dict[int, Record], at: dict[str, int]) -> None:
     """Confere máscaras, dados e endereços dos loads e stores."""
     for index, (_, offset, mask, data) in enumerate(LOADS):
         expected = {
-            "mem_addr": RAM_BASE + offset,
+            "mem_addr": DATA_BASE + offset,
             "mem_rmask": mask,
             "mem_wmask": 0,
             "mem_rdata": data,
@@ -211,7 +211,7 @@ def _check_memory(seen: dict[int, Record], at: dict[str, int]) -> None:
         _check_fields(seen[at[f"load{index}"]], expected, f"load{index}")
     for index, (_, offset, mask, data) in enumerate(STORES):
         expected = {
-            "mem_addr": RAM_BASE + offset,
+            "mem_addr": DATA_BASE + offset,
             "mem_wmask": mask,
             "mem_rmask": 0,
             "mem_wdata": data,

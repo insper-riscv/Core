@@ -334,11 +334,11 @@
             "--std=08"
         ]
     },
-    "CoreExtFlash": {
+    "CoreExtInstr": {
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/rom_after_boot/config_pkg.vhd",
+            "build/configs/instr_after_boot/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -420,7 +420,7 @@
             "src/core/stage_wb.vhd",
             "src/core/core.vhd"
         ],
-        "test_module": "tests.python.unittests.cores.ext_flash",
+        "test_module": "tests.python.unittests.cores.ext_instr",
         "build_args": [
             "--std=08"
         ],
@@ -428,11 +428,11 @@
             "--std=08"
         ]
     },
-    "CoreRomAfterBoot": {
+    "CoreInstrAfterBoot": {
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/rom_after_boot/config_pkg.vhd",
+            "build/configs/instr_after_boot/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -514,7 +514,7 @@
             "src/core/stage_wb.vhd",
             "src/core/core.vhd"
         ],
-        "test_module": "tests.python.unittests.cores.rom_after_boot",
+        "test_module": "tests.python.unittests.cores.instr_after_boot",
         "build_args": [
             "--std=08"
         ],
@@ -924,11 +924,11 @@
             "--std=08"
         ]
     },
-    "TrapUnitExtFlash": {
+    "TrapUnitExtInstr": {
         "toplevel": "trap_unit",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/ext_flash/config_pkg.vhd",
+            "build/configs/ext_instr/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/byte_mask_consts.vhd",
             "src/shared/opcode_consts.vhd",
@@ -937,7 +937,7 @@
             "src/Zicsr/trap_consts.vhd",
             "src/Zicsr/trap_unit.vhd"
         ],
-        "test_module": "tests.python.unittests.Zicsr.trap_unit_ext_flash",
+        "test_module": "tests.python.unittests.Zicsr.trap_unit_ext_instr",
         "build_args": [
             "--std=08"
         ],
@@ -945,11 +945,11 @@
             "--std=08"
         ]
     },
-    "TrapUnitExtRom": {
+    "TrapUnitExtInstrLow": {
         "toplevel": "trap_unit",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/ext_rom/config_pkg.vhd",
+            "build/configs/ext_instr_low/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/byte_mask_consts.vhd",
             "src/shared/opcode_consts.vhd",
@@ -958,7 +958,7 @@
             "src/Zicsr/trap_consts.vhd",
             "src/Zicsr/trap_unit.vhd"
         ],
-        "test_module": "tests.python.unittests.Zicsr.trap_unit_ext_rom",
+        "test_module": "tests.python.unittests.Zicsr.trap_unit_ext_instr_low",
         "build_args": [
             "--std=08"
         ],
@@ -3858,11 +3858,11 @@
             "--std=08"
         ]
     },
-    "RegExMemAddrOkFlashBus": {
+    "RegExMemAddrOkInstrBus": {
         "toplevel": "reg_ex_mem",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/addr_ok_flash_bus/config_pkg.vhd",
+            "build/configs/addr_ok_instr_bus/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/byte_mask_consts.vhd",
             "src/shared/funct3_consts.vhd",
@@ -3870,7 +3870,7 @@
             "src/shared/mem_map_consts.vhd",
             "src/shared/reg_ex_mem.vhd"
         ],
-        "test_module": "tests.python.unittests.common.reg_ex_mem_addr_ok_flash_bus",
+        "test_module": "tests.python.unittests.common.reg_ex_mem_addr_ok_instr_bus",
         "build_args": [
             "--std=08"
         ],

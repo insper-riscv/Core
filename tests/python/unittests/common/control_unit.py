@@ -37,7 +37,7 @@ def _parse_field(val: str, _width: int) -> int:
         "J": 0b011,
         "S": 0b100,
         "B": 0b101,
-        # campo opExRAM, 3 bits
+        # campo opExDMEM, 3 bits
         "LW": 0b000,
         "LH": 0b001,
         "LHU": 0b010,
@@ -120,15 +120,15 @@ def build_instruction(opcode: int, funct3: int, funct7: int) -> int:
 OUTPUT_CHECKS = (
     ("selMuxPc4ALU", "SelMuxPc4ALU", 1, "o_sel_pc4_alu", ""),
     ("opExImm", "opExImm[2:0]", 3, "o_ext_imm_op", "03b"),
-    ("selMuxALURAM", "selMuxALURAM", 1, "o_wb_sel", "b"),
+    ("selMuxALUDMEM", "selMuxALUDMEM", 1, "o_wb_sel", "b"),
     ("weReg", "weReg", 1, "o_dec.we_rd", ""),
-    ("opExRAM", "opExRAM[2:0]", 3, "o_ext_ram_op", "03b"),
+    ("opExDMEM", "opExDMEM[2:0]", 3, "o_ext_ram_op", "03b"),
     ("selMuxRS2Imm", "selMuxRS2Imm", 1, "o_sel_rs2_imm", ""),
     ("selPCRS1", "selMUXPcRS1", 1, "o_dec.sel_pc_rs1", ""),
     ("opALU", "opALU[4:0]", 5, "o_dec.op", "05b"),
-    ("reRAM", "reRAM", 1, "o_re_ram", ""),
-    ("eRAM", "eRAM", 1, "o_en_ram", ""),
-    ("weRAM", "weRAM", 1, "o_we_ram", ""),
+    ("reDMEM", "reDMEM", 1, "o_re_dmem", ""),
+    ("eDMEM", "eDMEM", 1, "o_en_dmem", ""),
+    ("weDMEM", "weDMEM", 1, "o_we_dmem", ""),
 )
 
 

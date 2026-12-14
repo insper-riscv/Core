@@ -16,7 +16,7 @@ from tests.python.unittests.dut import Dut
 LW, LH, LHU, LB, LBU = range(5)
 MASK_NONE, MASK_HALF_LOW, MASK_HALF_HIGH, MASK_WORD = 0, 0b0011, 0b1100, 0xF
 LAST_BYTE = 3
-RAM_ADDR = 0x9000
+DMEM_ADDR = 0x9000
 SDRAM_ADDR = 0x40000000
 IDLE = {
     "valid": 1,
@@ -25,12 +25,12 @@ IDLE = {
     "we": 0,
     "ext_op": LW,
     "byte_mask": MASK_NONE,
-    "addr": RAM_ADDR,
+    "addr": DMEM_ADDR,
     "store_data": 0,
     "ready": 1,
     "advance": 1,
     "base_run": 1,
-    "ram_rdata": 0,
+    "dmem_rdata": 0,
     "ext_rdata": 0,
 }
 
@@ -178,13 +178,13 @@ async def test_aligned_never_crosses(dut: Dut) -> None:
         for offset in range(4):
             if load_crosses(op, offset):
                 continue
-            values = {"re": 1, "ext_op": op, "addr": RAM_ADDR + offset}
+            values = {"re": 1, "ext_op": op, "addr": DMEM_ADDR + offset}
             seen = await cycle(dut, values)
             check_equal((seen["cross"], seen["stall"]), (0, 0), (op, offset))
-            check_equal(seen["addr"], RAM_ADDR + offset, (op, offset))
+            check_equal(seen["addr"], DMEM_ADDR + offset, (op, offset))
             check_equal(seen["mask"], MASK_NONE, (op, offset))
     for gate in ("valid", "en"):
-        values = {"re": 1, "addr": RAM_ADDR + 1, gate: 0}
+        values = {"re": 1, "addr": DMEM_ADDR + 1, gate: 0}
         seen = await cycle(dut, values)
         check_equal((seen["cross"], seen["stall"]), (0, 0), gate)
 
@@ -198,15 +198,15 @@ async def test_load_cross_two_passes(dut: Dut) -> None:
             if not load_crosses(op, offset):
                 continue
             await reset(dut)
-            values = {"re": 1, "ext_op": op, "addr": RAM_ADDR + offset}
+            values = {"re": 1, "ext_op": op, "addr": DMEM_ADDR + offset}
             first = await cycle(dut, values)
             check_equal(first["cross"], 1, (op, offset))
             check_equal(first["stall"], 1, (op, offset))
-            check_equal(first["addr"], RAM_ADDR + offset, (op, offset))
-            second = await cycle(dut, values | {"ram_rdata": 0xA5A5A5A5})
+            check_equal(first["addr"], DMEM_ADDR + offset, (op, offset))
+            second = await cycle(dut, values | {"dmem_rdata": 0xA5A5A5A5})
             check_equal(second["cross"], 1, (op, offset))
             check_equal(second["stall"], 0, (op, offset))
-            next_word = ((RAM_ADDR + offset) & ~3) + 4
+            next_word = ((DMEM_ADDR + offset) & ~3) + 4
             check_equal(second["addr"], next_word, (op, offset))
             await cycle(dut, values | {"base_run": 0})
             check_equal(int(dut.o_first_word.value), 0xA5A5A5A5, "primeira")
@@ -216,7 +216,7 @@ async def test_load_cross_two_passes(dut: Dut) -> None:
 async def test_waits_for_advance_and_ready(dut: Dut) -> None:
     """A primeira passagem espera o avanço e, na SDRAM, o pronto."""
     await start(dut)
-    for region, wait in ((RAM_ADDR, "advance"), (SDRAM_ADDR, "ready")):
+    for region, wait in ((DMEM_ADDR, "advance"), (SDRAM_ADDR, "ready")):
         await reset(dut)
         values = {"re": 1, "addr": region + 1}
         for _ in range(3):
@@ -234,7 +234,7 @@ async def test_waits_for_advance_and_ready(dut: Dut) -> None:
 async def test_second_pass_holds_until_base_run(dut: Dut) -> None:
     """A segunda passagem dura até o pipeline avançar."""
     await start(dut)
-    values = {"re": 1, "addr": RAM_ADDR + 2}
+    values = {"re": 1, "addr": DMEM_ADDR + 2}
     await cycle(dut, values)
     for _ in range(3):
         seen = await cycle(dut, values | {"base_run": 0})
@@ -256,7 +256,7 @@ async def test_store_data_and_mask(dut: Dut) -> None:
             values = {
                 "we": 1,
                 "byte_mask": mask,
-                "addr": RAM_ADDR + offset,
+                "addr": DMEM_ADDR + offset,
                 "store_data": 0x89ABCDEF,
             }
             beats = store_beats(values)

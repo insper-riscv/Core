@@ -70,7 +70,7 @@ The event vector has 16 bits, one per code, and bit 0 is always zero.
 | 4 | Misaligned access | First cycle of a misaligned access executed in two steps | Core |
 | 5 | Instruction cache miss | Pulse of the instruction cache, on bit 0 of the external event input | Outside the Core |
 | 6 | Data cache miss | Pulse of the data cache, on bit 1 of the external event input | Outside the Core |
-| 7 | FLASH wait | FLASH wait cycle, on bit 2 of the external event input | Outside the Core |
+| 7 | Instruction memory wait | Instruction memory wait cycle, on bit 2 of the external event input | Outside the Core |
 | 8 | Load-use stall | Cycle where load-use detection holds the fetch with no other stall active | Core |
 | 9 | Fused operation | Cycle where the M unit completes an operation reusing the result of the previous one | Core |
 | 10 to 15 | Reserved | Never count | Not applicable |

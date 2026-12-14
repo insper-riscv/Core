@@ -15,7 +15,7 @@
   \node[bloco, minimum width=34mm] (bub) at (9.4,4.6) {\texttt{bubble\_mux}};
   \node[ctrl, minimum width=38mm] (hdu) at (9.4,6.4) {\texttt{hazard\_detection\_unit}\\load-use e parada};
 
-  \node[porta, anchor=west] (o1) at (13,4.6) {\texttt{o\_we\_reg}, \texttt{o\_we\_ram}\\\texttt{o\_re\_ram}, \texttt{o\_en\_ram}};
+  \node[porta, anchor=west] (o1) at (13,4.6) {\texttt{o\_we\_reg}, \texttt{o\_we\_dmem}\\\texttt{o\_re\_dmem}, \texttt{o\_en\_dmem}};
   \node[porta, anchor=west] (o2) at (13,2.4) {\texttt{o\_alu\_op}, \texttt{o\_alu\_sel}, \texttt{o\_wb\_sel}\\\texttt{o\_opcode}, \texttt{o\_funct3}, \texttt{o\_sysf}\\\texttt{o\_is\_muldiv}, \texttt{o\_is\_csr}\\\texttt{o\_illegal} e demais controles};
   \node[porta, anchor=west] (o3) at (13,0.2) {\texttt{o\_imm}};
   \node[porta, anchor=west] (o4) at (13,-1.6) {\texttt{o\_rs1\_val}, \texttt{o\_rs2\_val}};

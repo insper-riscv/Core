@@ -25,7 +25,7 @@ LAST_WORDS = {0x0FFC, 0x7FFC, 0x3FFFFFFC, 0xFFFFFFFC}
 
 
 @cocotb.test()
-async def test_address_exception_with_the_flash_on_the_bus(
+async def test_address_exception_with_the_instruction_memory_on_the_bus(
     dut: Dut,
 ) -> None:
     """Verifica a exceção com a memória de instruções só de leitura."""

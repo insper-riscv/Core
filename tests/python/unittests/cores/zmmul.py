@@ -11,8 +11,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -63,7 +63,7 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         addi(9, 0, UNTOUCHED),
@@ -82,7 +82,7 @@ def build() -> list[int]:
         sw(9, 7, 0),
         sw(10, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD)
@@ -108,24 +108,24 @@ async def test_zmmul_multiplies_and_traps_on_division(
     Os produtos são exatos; cada divisão gera trap uma vez com causa 2
     e não escreve nada.
     """
-    ram = await run_program(dut, build(), max_cycles=4000)
+    dmem = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(DIVISIONS)):
         check_equal(
-            ram.get(LOG_BASE + 4 * i),
+            dmem.get(LOG_BASE + 4 * i),
             2,
-            f"division {i}: mcause {ram.get(LOG_BASE + 4 * i)}",
+            f"division {i}: mcause {dmem.get(LOG_BASE + 4 * i)}",
         )
     check_true(
-        LOG_BASE + 4 * len(DIVISIONS) not in ram, "a multiplication trapped"
+        LOG_BASE + 4 * len(DIVISIONS) not in dmem, "a multiplication trapped"
     )
-    check_equal(ram[RAM_BASE], UNTOUCHED, "a division wrote its destination")
+    check_equal(dmem[DATA_BASE], UNTOUCHED, "a division wrote its destination")
     check_equal(
-        ram[RAM_BASE + 4],
+        dmem[DATA_BASE + 4],
         len(DIVISIONS),
         "the program did not resume after each trap",
     )
     for funct3 in PRODUCTS:
-        got = ram[RAM_BASE + 4 * RESULT_WORD[funct3]]
+        got = dmem[DATA_BASE + 4 * RESULT_WORD[funct3]]
         check_equal(
             got,
             EXPECTED[funct3],

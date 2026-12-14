@@ -9,8 +9,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -36,12 +36,12 @@ def build() -> list[int]:
         Palavras do programa: aritmética, store, e o fim em DONE_ADDR.
     """
     return [
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(5, 0, 21),
         addi(6, 5, 21),
         sw(6, 7, 0),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -64,6 +64,6 @@ async def test_trace_port_stays_zero(dut: Dut) -> None:
             value = getattr(trace, name).value
             check_equal(int(value), 0, f"o_trace.{name} nao e zero")
 
-    ram = await run_program(dut, build(), max_cycles=400, monitor=monitor)
-    check_equal(ram[RAM_BASE], SUM, "o programa nao rodou")
+    dmem = await run_program(dut, build(), max_cycles=400, monitor=monitor)
+    check_equal(dmem[DATA_BASE], SUM, "o programa nao rodou")
     check_true(seen["retired"] >= MIN_RETIRED, "nenhuma instrucao retirada")

@@ -21,8 +21,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -56,7 +56,7 @@ HANDLER_RETIRES = 9
 LOG_WORDS = 3
 
 # Registradores do programa.
-RAM, LOG, FLASH_BASE, FLASH_DATA, EXT, EXT_EDGE = 7, 11, 15, 16, 17, 18
+DMEM, LOG, INSTR_BASE, IMEM_DATA, EXT, EXT_EDGE = 7, 11, 15, 16, 17, 18
 VALUE, COUNT, RESUME, KEPT = 9, 10, 27, 24
 KEPT_VALUE = 0x55
 # Endereço que a porta externa responde com erro: nenhum escravo atende.
@@ -66,8 +66,8 @@ EXT_ADDRESS = 0x90000000
 EXT_EDGE_ADDRESS = EXT_ADDRESS - 3
 
 FAULTS = {
-    "load": (lh(24, FLASH_BASE, 1), 4, 0x1001),
-    "store": (sh(VALUE, FLASH_DATA, 1), 6, 0x2001),
+    "load": (lh(24, INSTR_BASE, 1), 4, 0x1001),
+    "store": (sh(VALUE, IMEM_DATA, 1), 6, 0x2001),
     "ext_load": (lw(KEPT, EXT, 0), 5, EXT_ADDRESS),
     "ext_store": (sw(VALUE, EXT, 0), 7, EXT_ADDRESS),
     "ext_cross_load": (lw(KEPT, EXT, 1), 5, EXT_ADDRESS + 1),
@@ -85,7 +85,7 @@ def _victims() -> dict[str, int]:
     """
     return {
         "csr": csrrw(0, MSCRATCH, VALUE),
-        "store": sw(VALUE, RAM, 0x300),
+        "store": sw(VALUE, DMEM, 0x300),
         "register": addi(COUNT, COUNT, 1),
         "branch": beq(0, 0, 8),
     }
@@ -103,11 +103,11 @@ def _prologue() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(RAM, RAM_BASE >> 12),
+        lui(DMEM, DATA_BASE >> 12),
         lui(LOG, LOG_BASE >> 12),
         addi(LOG, LOG, LOG_BASE & 0xFFF),
-        lui(FLASH_BASE, 1),
-        lui(FLASH_DATA, 2),
+        lui(INSTR_BASE, 1),
+        lui(IMEM_DATA, 2),
         lui(EXT, EXT_ADDRESS >> 12),
         lui(EXT_EDGE, EXT_ADDRESS >> 12),
         addi(EXT_EDGE, EXT_EDGE, -3),
@@ -148,7 +148,7 @@ def _case(start: int, fault: int, victim: int) -> list[int]:
         NOP,
         csrrs(21, MINSTRET, 0),
         r_type(22, 0, 21, 20, 0x20),
-        sw(22, RAM, 0),
+        sw(22, DMEM, 0),
     ]
 
 
@@ -183,13 +183,13 @@ def _epilogue() -> list[int]:
     """
     return [
         csrrs(23, MSCRATCH, 0),
-        sw(23, RAM, 0x200),
+        sw(23, DMEM, 0x200),
         csrrs(23, MHPMCOUNTER3, 0),
-        sw(23, RAM, 0x204),
-        sw(COUNT, RAM, 0x208),
-        sw(KEPT, RAM, 0x20C),
+        sw(23, DMEM, 0x204),
+        sw(COUNT, DMEM, 0x208),
+        sw(KEPT, DMEM, 0x20C),
         addi(14, 0, 1),
-        sw(14, RAM, DONE_ADDR - RAM_BASE),
+        sw(14, DMEM, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -241,7 +241,7 @@ async def _run(
     program, access_pc = build(fault_name, victim_name)
     _, cause, address = FAULTS[fault_name]
     external: dict[int, int] = {}
-    ram = await run_program(
+    dmem = await run_program(
         dut,
         program,
         max_cycles=3000,
@@ -251,17 +251,19 @@ async def _run(
     )
     name = f"{fault_name} then {victim_name}"
     check_equal(external, {}, f"{name}: the external memory changed")
-    check_equal(ram.get(RAM_BASE + 0x20C), KEPT_VALUE, f"{name}: load result")
-    check_equal(ram.get(LOG_BASE), cause, f"{name}: mcause")
-    check_equal(ram.get(LOG_BASE + 4), access_pc, f"{name}: mepc")
-    check_equal(ram.get(LOG_BASE + 8), address, f"{name}: mtval")
-    check_true(LOG_BASE + 12 not in ram, f"{name}: more than one trap")
-    check_equal(ram.get(RAM_BASE + 0x200), SCRATCH_RESET, f"{name}: CSR")
-    check_equal(ram.get(RAM_BASE + 0x204), 0, f"{name}: branch counted")
-    check_equal(ram.get(RAM_BASE + 0x208), 0, f"{name}: register written")
-    check_true(RAM_BASE + 0x300 not in ram, f"{name}: store written")
     check_equal(
-        ram.get(RAM_BASE),
+        dmem.get(DATA_BASE + 0x20C), KEPT_VALUE, f"{name}: load result"
+    )
+    check_equal(dmem.get(LOG_BASE), cause, f"{name}: mcause")
+    check_equal(dmem.get(LOG_BASE + 4), access_pc, f"{name}: mepc")
+    check_equal(dmem.get(LOG_BASE + 8), address, f"{name}: mtval")
+    check_true(LOG_BASE + 12 not in dmem, f"{name}: more than one trap")
+    check_equal(dmem.get(DATA_BASE + 0x200), SCRATCH_RESET, f"{name}: CSR")
+    check_equal(dmem.get(DATA_BASE + 0x204), 0, f"{name}: branch counted")
+    check_equal(dmem.get(DATA_BASE + 0x208), 0, f"{name}: register written")
+    check_true(DATA_BASE + 0x300 not in dmem, f"{name}: store written")
+    check_equal(
+        dmem.get(DATA_BASE),
         1 + HANDLER_RETIRES,
         f"{name}: retired instructions between the two reads",
     )

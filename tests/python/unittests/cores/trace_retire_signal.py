@@ -9,8 +9,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -31,14 +31,14 @@ ECALL = 0x73
 async def test_signalled_exceptions(dut: Dut) -> None:
     """Verifica o registro das exceções sinalizadas sem Zicsr."""
     program = [
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(5, 0, 21),
         ILLEGAL_WORD,
         addi(6, 5, 21),
         ECALL,
         sw(6, 7, 0),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     recorder = TraceRecorder(dut)

@@ -26,7 +26,7 @@
   % Região da busca e origem da instrução
   \node[ctrl] (reg) at (13,0.4) {região do PC\\(\texttt{mem\_map\_consts})};
   \node[externo, minimum width=46mm] (boot) at (7.4,-2.2) {\texttt{BOOT\_MEMORY}\\\texttt{i\_boot\_memory\_data}};
-  \node[externo, minimum width=46mm] (flash) at (7.4,-3.6) {memória de instruções, porta 1\\\texttt{i\_flash\_data}};
+  \node[externo, minimum width=46mm] (flash) at (7.4,-3.6) {memória de instruções, porta 1\\\texttt{i\_imem\_data}};
   \node[externo, minimum width=46mm] (ic) at (7.4,-5.0) {cache de instruções (barramento)\\\texttt{i\_ic\_data}, \texttt{i\_ic\_ready}};
   \node[seletor, minimum height=36mm] (isel) at (13,-3.6) {\rotatebox{90}{\texttt{o\_instr}}};
 

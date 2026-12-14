@@ -16,8 +16,8 @@ import cocotb
 
 from tests.python.unittests.checks import Prng, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import NOP
@@ -67,14 +67,14 @@ class _Builder:
     Parameters
     ----------
     region : str
-        Região do buffer, ``"ram"`` ou ``"sdram"``.
+        Região do buffer, ``"dmem"`` ou ``"sdram"``.
     """
 
     base_reg = 8
 
     def __init__(self, region: str) -> None:
-        self.program = [NOP, lui(7, RAM_BASE >> 12)]
-        if region == "ram":
+        self.program = [NOP, lui(7, DATA_BASE >> 12)]
+        if region == "dmem":
             self.program += [addi(self.base_reg, 7, BUFFER_OFFSET)]
         else:
             self.program += [lui(self.base_reg, SDRAM_BASE >> 12)]
@@ -93,9 +93,9 @@ class _Builder:
         Returns
         -------
         int
-            Deslocamento do slot a partir de RAM_BASE.
+            Deslocamento do slot a partir de DATA_BASE.
         """
-        address = RAM_BASE + SLOT_BASE + 4 * self.slots
+        address = DATA_BASE + SLOT_BASE + 4 * self.slots
         self.expected[address] = value
         self.slots += 1
         return SLOT_BASE + 4 * (self.slots - 1)
@@ -155,7 +155,7 @@ def _build(region: str) -> tuple[list[int], dict[int, int]]:
     Parameters
     ----------
     region : str
-        Região do buffer, ``"ram"`` ou ``"sdram"``.
+        Região do buffer, ``"dmem"`` ou ``"sdram"``.
 
     Returns
     -------
@@ -168,7 +168,7 @@ def _build(region: str) -> tuple[list[int], dict[int, int]]:
     builder.stores()
     builder.program += [
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     return builder.program, builder.expected
@@ -191,7 +191,7 @@ async def _run(
         if cycles[0] > MIN_TRAP_CYCLE and int(d.o_trap.value):
             trapped.append(cycles[0])
 
-    ram = await run_program(
+    dmem = await run_program(
         dut,
         program,
         max_cycles=60000,
@@ -201,17 +201,17 @@ async def _run(
     )
     check_true(not trapped, "the core signalled a trap")
     wrong = {
-        hex(a): (hex(ram.get(a, -1)), hex(v))
+        hex(a): (hex(dmem.get(a, -1)), hex(v))
         for a, v in expected.items()
-        if ram.get(a) != v
+        if dmem.get(a) != v
     }
     check_true(not wrong, f"slot: (got, expected) {wrong}")
 
 
 @cocotb.test()
-async def test_ram(dut: Dut) -> None:
+async def test_data_memory(dut: Dut) -> None:
     """Todos os casos na memória de dados interna."""
-    await _run(dut, "ram")
+    await _run(dut, "dmem")
 
 
 @cocotb.test()

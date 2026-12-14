@@ -23,14 +23,14 @@ from tests.python.unittests.checks import (
 from tests.python.unittests.dut import Dut
 
 SDRAM_BASE = 0x40000000
-RAM_BASE = 0x00008000
+DATA_BASE = 0x00008000
 TAKEN_BRANCH_FLAG = 0x800C
 DATA_PORTS = (
     "i_ext_rdata",
     "i_boot_memory_data",
-    "i_flash_data",
-    "i_flash_data2",
-    "i_ram_rdata",
+    "i_imem_data",
+    "i_imem_data2",
+    "i_dmem_rdata",
 )
 
 
@@ -318,7 +318,7 @@ def jal_self() -> int:
 PROGRAM = [
     addi(0, 0, 0),  # nop: a primeira palavra após o reset não executa
     lui(1, SDRAM_BASE >> 12),  # x1 = base da SDRAM
-    lui(7, RAM_BASE >> 12),  # x7 = base da memória de dados interna
+    lui(7, DATA_BASE >> 12),  # x7 = base da memória de dados interna
     addi(2, 0, 0x11),
     sw(2, 1, 0),  # SDRAM[0] = 0x11
     addi(3, 0, 0x22),
@@ -353,7 +353,7 @@ PROGRAM = [
     jal_self(),
 ]
 
-EXPECTED_RAM = {
+EXPECTED_DMEM = {
     0x8000: 0x33,
     0x8004: 0x11,
     0x8008: 0xAA,
@@ -521,21 +521,21 @@ def _serve_fetch(dut: Dut, imem: dict[int, int]) -> None:
     if dut.o_if_addr.value.is_resolvable:
         word = imem.get(int(dut.o_if_addr.value) & ~3, 0)
         dut.i_boot_memory_data.value = word
-        dut.i_flash_data.value = word
+        dut.i_imem_data.value = word
 
 
-def _record_store(dut: Dut, ram: dict[int, int]) -> None:
+def _record_store(dut: Dut, dmem: dict[int, int]) -> None:
     """Registra o store que a memória de dados vê neste ciclo."""
     if (
-        dut.o_ram_en.value.is_resolvable
-        and int(dut.o_ram_en.value)
-        and int(dut.o_ram_wren.value)
+        dut.o_dmem_en.value.is_resolvable
+        and int(dut.o_dmem_en.value)
+        and int(dut.o_dmem_wren.value)
     ):
-        addr = int(dut.o_ram_addr.value) & ~3
-        ram[addr] = bytes_merge(
-            ram.get(addr, 0),
-            int(dut.o_ram_wdata.value),
-            int(dut.o_ram_byteena.value),
+        addr = int(dut.o_dmem_addr.value) & ~3
+        dmem[addr] = bytes_merge(
+            dmem.get(addr, 0),
+            int(dut.o_dmem_wdata.value),
+            int(dut.o_dmem_byteena.value),
         )
 
 
@@ -544,7 +544,7 @@ async def _run(
 ) -> tuple[dict[int, int], dict[int, int], int]:
     """Executa o programa; stall_for(n) é o stall do n-ésimo acesso."""
     imem = {4 * i: w for i, w in enumerate(PROGRAM)}
-    ram: dict[int, int] = {}
+    dmem: dict[int, int] = {}
     sdram = {0x40000008: 0xAA}
 
     dut.i_rst.value = 1
@@ -561,20 +561,20 @@ async def _run(
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")  # as saídas deste ciclo assentaram
         _serve_fetch(dut, imem)
-        _record_store(dut, ram)
+        _record_store(dut, dmem)
         await slave.step()
-        if ram.get(0x807C) == 1 and slave.state == "idle":
+        if dmem.get(0x807C) == 1 and slave.state == "idle":
             break
 
-    return ram, sdram, slave.accesses
+    return dmem, sdram, slave.accesses
 
 
-def _check(ram: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
-    for addr, want in EXPECTED_RAM.items():
+def _check(dmem: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
+    for addr, want in EXPECTED_DMEM.items():
         check_equal(
-            ram.get(addr),
+            dmem.get(addr),
             want,
-            f"dmem[0x{addr:08X}] = {ram.get(addr)}, expected 0x{want:X}",
+            f"dmem[0x{addr:08X}] = {dmem.get(addr)}, expected 0x{want:X}",
         )
     for addr, want in EXPECTED_SDRAM.items():
         check_equal(
@@ -583,11 +583,11 @@ def _check(ram: dict[int, int], sdram: dict[int, int], accesses: int) -> None:
             f"SDRAM[0x{addr:08X}] = {sdram.get(addr)}, expected 0x{want:X}",
         )
     check_true(
-        TAKEN_BRANCH_FLAG in ram,
+        TAKEN_BRANCH_FLAG in dmem,
         "the instruction after the taken branch did not run",
     )
     check_equal(
-        ram[TAKEN_BRANCH_FLAG],
+        dmem[TAKEN_BRANCH_FLAG],
         1,
         "the instruction after the taken branch executed",
     )

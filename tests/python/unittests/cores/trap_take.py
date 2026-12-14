@@ -13,8 +13,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -34,7 +34,7 @@ from tests.python.unittests.dut import Dut
 ECALL = 0x00000073
 EBREAK = 0x00100073
 UNDEFINED = 0xFFFFFFFF
-FLASH_PAGE = 0x2
+IMEM_PAGE = 0x2
 MIN_TRAP_CYCLE = 4
 TRAPPING = [ECALL, EBREAK, UNDEFINED, lw(24, 16, 2)]
 
@@ -51,15 +51,15 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(16, FLASH_PAGE),
-        lui(7, RAM_BASE >> 12),
+        lui(16, IMEM_PAGE),
+        lui(7, DATA_BASE >> 12),
     ]
     for word in TRAPPING:
         program += [addi(10, 10, 1), word, addi(10, 10, 1), NOP]
     program += [
         sw(10, 7, 0),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD)
@@ -103,14 +103,14 @@ async def test_trap_take_is_a_one_cycle_pulse(dut: Dut) -> None:
             state["pulses"] += take
         state["last"] = take
 
-    ram = await run_program(dut, build(), monitor=watch, max_cycles=4000)
+    dmem = await run_program(dut, build(), monitor=watch, max_cycles=4000)
     check_equal(
         state["pulses"],
         len(TRAPPING),
         f"{state['pulses']} pulses, expected {len(TRAPPING)}",
     )
     check_equal(
-        ram[RAM_BASE],
+        dmem[DATA_BASE],
         2 * len(TRAPPING),
         "the program did not resume after each trap",
     )

@@ -19,7 +19,7 @@ from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.sdram_stall import (
-    RAM_BASE,
+    DATA_BASE,
     SDRAM_BASE,
     add,
     addi,
@@ -113,7 +113,7 @@ CODE = [
     add(3, 3, 2),  # loop: x3 += x2
     addi(2, 2, -1),
     bne(2, 0, -8),  # volta ao add: x3 = 15
-    lui(7, RAM_BASE >> 12),
+    lui(7, DATA_BASE >> 12),
     sw(3, 7, 0),  # dmem[0x8000] = 15
     lw(4, 7, 0),
     addi(5, 4, 1),  # uso após load: x5 = 16
@@ -134,7 +134,7 @@ CODE = [
     0x0000006F,  # jal x0, 0
 ]
 
-EXPECTED_RAM = {
+EXPECTED_DMEM = {
     0x8000: 15,
     0x8004: 16,
     0x8008: 1,
@@ -158,7 +158,7 @@ class Model:
         self.boot = {4 * i: w for i, w in enumerate(BOOT)}
         self.code = {CODE_BASE + 4 * i: w for i, w in enumerate(CODE)}
         self.latency_for = latency_for
-        self.ram: dict[int, int] = {}
+        self.dmem: dict[int, int] = {}
         self.read_pending = 0
         self.last_addr: int | None = None
         self.pending: int | None = None
@@ -178,11 +178,11 @@ class Model:
         addr = int(dut.o_if_addr.value) & ~3
         # a memória de dados tem leitura registrada: a palavra de um
         # load em MEM está lá enquanto ele está em WB
-        dut.i_ram_rdata.value = self.read_pending
+        dut.i_dmem_rdata.value = self.read_pending
 
         word = self.boot.get(addr, 0)
         dut.i_boot_memory_data.value = word
-        dut.i_flash_data.value = word
+        dut.i_imem_data.value = word
 
         if int(dut.o_ic_sel.value) != 1:
             self.last_addr = None
@@ -206,7 +206,7 @@ class Model:
                 self.waited_cycles += 1
         dut.i_ic_ready.value = int(addr == self.done)
 
-    def serve_ram(self, dut: Dut) -> None:
+    def serve_dmem(self, dut: Dut) -> None:
         """Captura a leitura de dados e registra o store deste ciclo.
 
         Parameters
@@ -214,15 +214,15 @@ class Model:
         dut : Dut
             Instância sob teste.
         """
-        if int(dut.o_ram_en.value) and int(dut.o_ram_rden.value):
-            addr = int(dut.o_ram_addr.value) & ~3
-            self.read_pending = self.ram.get(addr, 0)
-        if int(dut.o_ram_en.value) and int(dut.o_ram_wren.value):
-            a = int(dut.o_ram_addr.value) & ~3
-            self.ram[a] = bytes_merge(
-                self.ram.get(a, 0),
-                int(dut.o_ram_wdata.value),
-                int(dut.o_ram_byteena.value),
+        if int(dut.o_dmem_en.value) and int(dut.o_dmem_rden.value):
+            addr = int(dut.o_dmem_addr.value) & ~3
+            self.read_pending = self.dmem.get(addr, 0)
+        if int(dut.o_dmem_en.value) and int(dut.o_dmem_wren.value):
+            a = int(dut.o_dmem_addr.value) & ~3
+            self.dmem[a] = bytes_merge(
+                self.dmem.get(a, 0),
+                int(dut.o_dmem_wdata.value),
+                int(dut.o_dmem_byteena.value),
             )
 
 
@@ -249,9 +249,9 @@ async def run(
 
     dut.i_rst.value = 1
     dut.i_boot_memory_data.value = 0
-    dut.i_flash_data.value = 0
-    dut.i_flash_data2.value = 0
-    dut.i_ram_rdata.value = 0
+    dut.i_imem_data.value = 0
+    dut.i_imem_data2.value = 0
+    dut.i_dmem_rdata.value = 0
     dut.i_ic_data.value = 0
     dut.i_ic_ready.value = 0
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
@@ -263,31 +263,33 @@ async def run(
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         model.serve_fetch(dut)
-        model.serve_ram(dut)
-        if model.ram.get(0x807C) == 1:
+        model.serve_dmem(dut)
+        if model.dmem.get(0x807C) == 1:
             break
-    return model.ram, model.fetches, model.waited_cycles
+    return model.dmem, model.fetches, model.waited_cycles
 
 
-def check(ram: dict[int, int]) -> None:
+def check(dmem: dict[int, int]) -> None:
     """Confere o conteúdo final da memória de dados com o esperado.
 
     Parameters
     ----------
-    ram : dict[int, int]
+    dmem : dict[int, int]
         Conteúdo da memória de dados ao fim do programa.
     """
-    for a, want in EXPECTED_RAM.items():
+    for a, want in EXPECTED_DMEM.items():
         check_equal(
-            ram.get(a), want, f"dmem[{a:#x}]={ram.get(a)}, expected {want:#x}"
+            dmem.get(a),
+            want,
+            f"dmem[{a:#x}]={dmem.get(a)}, expected {want:#x}",
         )
 
 
 @cocotb.test()
 async def test_no_wait(dut: Dut) -> None:
     """Verifica o programa sem nenhuma espera."""
-    ram, _, waited = await run(dut, lambda _n: 0)
-    check(ram)
+    dmem, _, waited = await run(dut, lambda _n: 0)
+    check(dmem)
     check_equal(waited, 0)
 
 
@@ -296,8 +298,8 @@ async def test_fixed_latencies(dut: Dut) -> None:
     """Verifica latências fixas."""
     cycles: dict[int, int] = {}
     for lat in (1, 2, 3, 7):
-        ram, _fetches, waited = await run(dut, lambda _n, lat=lat: lat)
-        check(ram)
+        dmem, _fetches, waited = await run(dut, lambda _n, lat=lat: lat)
+        check(dmem)
         check_true(waited > 0)
         cycles[lat] = waited
     check_true(cycles[7] > cycles[1])
@@ -310,5 +312,5 @@ async def test_random_latencies(dut: Dut) -> None:
     for _ in range(6):
         seed = rng.getrandbits(32)
         r = Prng(seed)
-        ram, _, _ = await run(dut, lambda _n, r=r: r.choice([0, 0, 1, 2, 5]))
-        check(ram)
+        dmem, _, _ = await run(dut, lambda _n, r=r: r.choice([0, 0, 1, 2, 5]))
+        check(dmem)

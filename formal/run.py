@@ -758,7 +758,7 @@ def trap_unit_proofs(formal: Formal) -> None:
             "trap_zicclsm_off",
         ),
     )
-    ext = formal.config_variant("ext_flash")
+    ext = formal.config_variant("ext_instr")
     formal.netlist(Unit(trap, "trap_unit", "trap_ext", config=ext))
     formal.check(
         "sdram map: misaligned in the instruction memory and the SDRAM"
@@ -770,7 +770,7 @@ def trap_unit_proofs(formal: Formal) -> None:
             props,
             "prove",
             2,
-            "-DZICCLSM_ON -DEXT_FLASH",
+            "-DZICCLSM_ON -DEXT_INSTR",
             "trap_zicclsm_ext",
         ),
     )

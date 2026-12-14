@@ -23,7 +23,7 @@ from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.fetch_stall import (
-    EXPECTED_RAM,
+    EXPECTED_DMEM,
     Model,
     check,
 )
@@ -34,9 +34,9 @@ DONE_ADDR = 0x807C
 MAX_CYCLES = 6000
 INPUTS = (
     "boot_memory_data",
-    "flash_data",
-    "flash_data2",
-    "ram_rdata",
+    "imem_data",
+    "imem_data2",
+    "dmem_rdata",
     "ic_data",
     "ic_ready",
 )
@@ -126,17 +126,17 @@ async def run(
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         model.serve_fetch(dut)
-        model.serve_ram(dut)
-        if model.ram.get(DONE_ADDR) == 1:
+        model.serve_dmem(dut)
+        if model.dmem.get(DONE_ADDR) == 1:
             break
-    return model.ram, model.fetches, model.waited_cycles, cycles
+    return model.dmem, model.fetches, model.waited_cycles, cycles
 
 
 @cocotb.test()
 async def test_no_wait(dut: Dut) -> None:
     """Verifica o programa sem nenhuma espera."""
-    ram, _, waited, _ = await run(dut, lambda _n: 0)
-    check(ram)
+    dmem, _, waited, _ = await run(dut, lambda _n: 0)
+    check(dmem)
     check_equal(waited, 0)
 
 
@@ -144,8 +144,8 @@ async def test_no_wait(dut: Dut) -> None:
 async def test_fixed_latencies(dut: Dut) -> None:
     """Verifica latências fixas."""
     for lat in (1, 2, 3, 7):
-        ram, _fetches, waited, _ = await run(dut, lambda _n, lat=lat: lat)
-        check(ram)
+        dmem, _fetches, waited, _ = await run(dut, lambda _n, lat=lat: lat)
+        check(dmem)
         check_true(waited > 0)
 
 
@@ -155,16 +155,16 @@ async def test_random_latencies(dut: Dut) -> None:
     rng = Prng(20261124)
     for _ in range(8):
         r = Prng(rng.getrandbits(32))
-        ram, _, _, _ = await run(
+        dmem, _, _, _ = await run(
             dut, lambda _n, r=r: r.choice([0, 0, 1, 2, 5])
         )
-        check(ram)
+        check(dmem)
 
 
 @cocotb.test()
-async def test_expected_ram_is_complete(dut: Dut) -> None:
+async def test_expected_dmem_is_complete(dut: Dut) -> None:
     """Verifica que o programa deixa toda palavra esperada."""
-    ram, _, _, _ = await run(dut, lambda _n: 0)
+    dmem, _, _, _ = await run(dut, lambda _n: 0)
     check_equal(
-        sorted(a for a in EXPECTED_RAM if a in ram), sorted(EXPECTED_RAM)
+        sorted(a for a in EXPECTED_DMEM if a in dmem), sorted(EXPECTED_DMEM)
     )
