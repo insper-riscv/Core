@@ -5128,5 +5128,25 @@
         "test_args": [
             "--std=08"
         ]
+    },
+    "FenceiDecode": {
+        "toplevel": "fencei_decode",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "src/common/src/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/opcode_consts.vhd",
+            "src/shared/funct3_consts.vhd",
+            "src/Zifencei/fencei_decode.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zifencei.fencei_decode",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
     }
 }
