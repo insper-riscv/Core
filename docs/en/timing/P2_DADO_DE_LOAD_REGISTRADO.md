@@ -14,7 +14,7 @@
 | Stage | Before | After |
 | :--- | :--- | :--- |
 | Forwarding sources to EX | EX/MEM, MEM/WB and the combinational WB output | EX/MEM, MEM/WB and the WB2 register |
-| Tail of the path that starts at the RAM read | Read, alignment, extension, forwarding, ALU, exception, clearing | Read, alignment, extension and the WB2 register |
+| Tail of the path that starts at the data memory read | Read, alignment, extension, forwarding, ALU, exception, clearing | Read, alignment, extension and the WB2 register |
 | Register file write | Combinational WB output | WB2 register |
 
 With the instruction stalled in MEM, the synchronous memory starts answering the address of the stalled instruction, so the data of a load in WB is only valid in the first cycle of a stall; the following cycles repeat the data of the previous cycle (previous-data register and its selector).

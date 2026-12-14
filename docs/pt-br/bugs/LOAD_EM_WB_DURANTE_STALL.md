@@ -7,13 +7,13 @@ Enquanto a unidade de multiplicação e divisão (M) calcula, o pipeline inteiro
 | | |
 | :--- | :--- |
 | Sintoma | O destino de um load guarda a palavra do load seguinte depois de um `mul`, `div` ou `rem` |
-| Condição | Dois loads seguidos da RAM interna ou da porta 2 da flash, seguidos de uma instrução M que não depende do segundo load |
+| Condição | Dois loads seguidos da memória de dados interna ou da porta 2 da memória de instruções, seguidos de uma instrução M que não depende do segundo load |
 | Correção | WB repete o dado do seu primeiro ciclo enquanto é segurado |
-| Teste | `CoreLoadStall`, um teste de núcleo com `ISA_M = true` e modelos síncronos de RAM e flash |
+| Teste | `CoreLoadStall`, um teste de núcleo com `ISA_M = true` e modelos síncronos das memórias de dados e de instruções |
 
 ## 2. Como o Dado de um Load Chega a WB
 
-A RAM interna e a porta 2 da flash respondem um ciclo depois do endereço, e a habilitação de leitura de MEM continua em nível alto enquanto o acesso está em MEM. No ciclo em que um load está em WB, a saída da memória é a palavra do endereço dele, apresentado no ciclo anterior.
+A memória de dados interna e a porta 2 da memória de instruções respondem um ciclo depois do endereço, e a habilitação de leitura de MEM continua em nível alto enquanto o acesso está em MEM. No ciclo em que um load está em WB, a saída da memória é a palavra do endereço dele, apresentado no ciclo anterior.
 
 | Estágio | Instrução | O que a memória apresenta |
 | :--- | :--- | :--- |

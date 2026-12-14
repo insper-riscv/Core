@@ -2,34 +2,24 @@
 
 Este documento descreve a organização microarquitetural do processador, a divisão estrutural em cinco estágios, o tratamento de hazards de dados e controle e a integração das extensões `M`, `Zicsr` e `Zifencei`.
 
-![Pipeline Diagram](../../img/multi-stage-rv32m_pipeline_final-Pipeline.jpg)
-
 ## 1. Visão Geral e Decomposição Estrutural
 
 O processador executa o conjunto de instruções RISC-V de 32 bits em um pipeline em ordem de 5 estágios sincronizados pela borda de subida de um único relógio (`i_clk`). O topo estrutural conecta exclusivamente os cinco estágios e os quatro registradores de barreira temporal:
 
-```text
-┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
-│ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
-└──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
-     ▲                        │                       ▲  ▲                                                  │
-     │                        ▼                       │  │                                                  │
-     │                  ┌──────────┐       ┌──────────────────────┐                                         │
-     │                  │   HDU    │       │   Forwarding Unit    │                                         │
-     │                  │ (stall)  │       │  EX/MEM e MEM/WB     │                                         │
-     │                  └──────────┘       └──────────────────────┘                                         │
-     └───────────────────────────────────────── wb_data / redirecionamento de PC ◄──────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="Pipeline de 5 estágios do Core">
+</picture>
 
 | Camada | Papel arquitetural |
 | :--- | :--- |
-| Estágio 1 (IF) | Mantém o Program Counter (PC), calcula $\text{PC} + 4$, seleciona a próxima fonte de PC e decodifica a região de busca entre Memória de boot, Flash e cache de instruções do barramento |
+| Estágio 1 (IF) | Mantém o Program Counter (PC), calcula $\text{PC} + 4$, seleciona a próxima fonte de PC e decodifica a região de busca entre Memória de boot, memória de instruções e cache de instruções do barramento |
 | Barreira IF/ID | Registra a validade (`o_valid`), o endereço `o_pc`, `o_pc4` e a instrução `o_inst`, respondendo a congelamento (`i_en = '0'`) e descarte (`i_flush = '1'`); o descarte zera só a validade e o `opcode` da instrução |
 | Estágio 2 (ID) | Decodifica os sinais de controle da base RV32I e das extensões ativas, estende o imediato de 32 bits, lê os operandos `rs1` e `rs2` no banco de registradores com bypass interno de escrita e detecta conflitos load-use |
 | Barreira ID/EX | Registra os operandos lidos, o imediato estendido, os índices `rs1`, `rs2` e `rd`, o seletor do adiantamento e todos os sinais de controle para execução, memória e write-back; o descarte zera só os sinais de controle e a validade, e os campos de dados ficam como estavam |
 | Estágio 3 (EX) | Aplica o adiantamento de operandos (forwarding), executa operações na ULA, coordena o multiplicador/divisor multiciclo (`M`), avalia desvios e saltos (`BRANCH`, `JAL`, `JALR`), formata escritas em memória e processa CSRs, exceções e `FENCE.I` |
 | Barreira EX/MEM | Registra o resultado final de execução, o dado e a máscara de bytes de store, o índice `rd` e os sinais de controle de memória e write-back |
-| Estágio 4 (MEM) | Decodifica o endereço efetivo entre Flash de dados, RAM direta e porta externa, gerando o sinal de espera `o_ext_wait` quando o escravo externo ainda não respondeu e a falha de acesso quando ele responde com `i_ext_error` |
+| Estágio 4 (MEM) | Decodifica o endereço efetivo entre porta de dados da memória de instruções, memória de dados direta e porta externa, gerando o sinal de espera `o_ext_wait` quando o escravo externo ainda não respondeu e a falha de acesso quando ele responde com `i_ext_error` |
 | Barreira MEM/WB | Registra o resultado de execução `o_alu_out`, o destino `o_rd` e os seletores de extensão de leitura e write-back |
 | Estágio 5 (WB) | Seleciona a palavra bruta retornada pela memória acessada, aplica o alinhamento e a extensão de sinal ou zero para bytes e meias-palavras e escolhe o dado final a gravar no banco de registradores |
 

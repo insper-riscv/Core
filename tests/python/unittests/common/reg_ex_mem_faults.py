@@ -3,12 +3,13 @@
 A validade do endereço para escrita no mapa do núcleo é registrada junto
 com a classificação.
 
-Mapa do teste: BOOT_MEMORY em [0, 4 KiB), FLASH em [4 KiB, 6 KiB),
-RAM em [8 KiB, 16 KiB) e todo o resto pela porta externa. A
-BOOT_MEMORY e a FLASH são só de leitura e recusam a escrita; a RAM e
-tudo o que sai pela porta externa (o buraco entre as duas memórias e o
-espaço acima da RAM) aceitam a escrita, e a porta externa responde erro
-se nada atende o endereço. A leitura nunca é recusada pelo núcleo.
+Mapa do teste: BOOT_MEMORY em [0, 4 KiB), instruções em [4 KiB, 6 KiB),
+dados em [8 KiB, 16 KiB) e todo o resto pela porta externa. A
+BOOT_MEMORY e a memória de instruções são só de leitura e recusam a
+escrita; a memória de dados e tudo o que sai pela porta externa (o
+buraco entre as duas memórias e o espaço acima da memória de dados)
+aceitam a escrita, e a porta externa responde erro se nada atende o
+endereço. A leitura nunca é recusada pelo núcleo.
 """
 
 import cocotb

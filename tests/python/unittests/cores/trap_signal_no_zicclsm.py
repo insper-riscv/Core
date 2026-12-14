@@ -110,7 +110,7 @@ EXPECTED = [(3 * 4, 4), (4 * 4, 6), (5 * 4, 4), (6 * 4, 6), (7 * 4, 11)]
 async def test_misaligned_access_in_ram_traps_without_effect(
     dut: Dut,
 ) -> None:
-    """Verifica que acesso desalinhado na RAM gera trap sem efeito.
+    """Verifica que acesso desalinhado nos dados gera trap sem efeito.
 
     Cada acesso desalinhado e o ECALL levantam o_trap uma vez com a
     causa certa e não mudam nada.

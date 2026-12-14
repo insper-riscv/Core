@@ -1,8 +1,9 @@
-"""Testes do módulo trap_unit com flash externa.
+"""Testes do módulo trap_unit com memória de instruções externa.
 
-O trap_unit com uma flash no barramento que começa logo após a
-BOOT_MEMORY (256 KiB) e uma RAM em 0x40000000: a flash é memória
-principal, pois a cache de instruções e a de dados a servem como a RAM.
+O trap_unit com uma memória de instruções no barramento que começa logo
+após a BOOT_MEMORY (256 KiB) e uma memória de dados em 0x40000000: a
+memória de instruções é memória principal, pois a cache de instruções e
+a de dados a servem como a memória de dados.
 """
 
 import cocotb
@@ -25,9 +26,10 @@ OUTSIDE_MAIN_MEMORY = [0x0, 0xFFC]
 async def test_halfword_inside_a_word_is_executed_in_the_rom(
     dut: Dut,
 ) -> None:
-    """Verifica halfword dentro de uma palavra na rom e na ram.
+    """Verifica halfword dentro de uma palavra de instruções e de dados.
 
-    O acesso é executado na ROM e na RAM, sem exceção.
+    O acesso é executado na memória de instruções e na memória de dados,
+    sem exceção.
     """
     for opcode, funct3, _ in IN_WORD:
         for base in MAIN_MEMORY:
@@ -42,9 +44,10 @@ async def test_halfword_inside_a_word_is_executed_in_the_rom(
 async def test_access_crossing_a_word_is_executed_in_the_rom(
     dut: Dut,
 ) -> None:
-    """Verifica acesso que cruza uma palavra na rom e na ram.
+    """Verifica acesso que cruza uma palavra em instruções e em dados.
 
-    O acesso é executado na ROM e na RAM, sem exceção.
+    O acesso é executado na memória de instruções e na memória de dados,
+    sem exceção.
     """
     for opcode, funct3, offset, _ in CROSSING:
         for base in MAIN_MEMORY:
@@ -74,10 +77,10 @@ async def test_boot_memory_traps(dut: Dut) -> None:
 async def test_access_crossing_out_of_the_flash_end_traps(
     dut: Dut,
 ) -> None:
-    """Verifica que o acesso na ultima palavra da flash nao cruza.
+    """Verifica que o acesso na ultima palavra de instruções nao cruza.
 
-    A última palavra da flash é seguida pelo buraco acima dela, então
-    um load que cruza o seu fim gera exceção.
+    A última palavra da memória de instruções é seguida pelo buraco
+    acima dela, então um load que cruza o seu fim gera exceção.
     """
     check_equal(
         await probe(dut, OP_LOAD, 0b010, ea=0x3FFFF),

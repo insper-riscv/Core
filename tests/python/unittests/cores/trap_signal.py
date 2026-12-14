@@ -4,10 +4,10 @@ Sem Zicsr o núcleo não tem CSRs: a exceção é sinalizada em o_trap e a
 instrução não tem efeito.
 
 ECALL, EBREAK, uma codificação indefinida e um load e um store
-desalinhados na flash direta levantam o_trap por um ciclo cada, com o
-código de mcause em o_trap_cause e o PC da instrução em o_trap_pc. O
-núcleo não redireciona o PC, não escreve registrador e não inicia
-acesso à memória.
+desalinhados na memória de instruções direta levantam o_trap por um
+ciclo cada, com o código de mcause em o_trap_cause e o PC da instrução
+em o_trap_pc. O núcleo não redireciona o PC, não escreve registrador e
+não inicia acesso à memória.
 """
 
 import cocotb

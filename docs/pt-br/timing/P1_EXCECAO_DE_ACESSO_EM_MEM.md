@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| Problema | A exceção de endereço de um load ou store (desalinhamento fora da memória principal) dependia do resultado da ULA, e o sinal de tomada de trap seguia dali até o PC, os registradores de barreira, os CSRs e a escrita da RAM |
+| Problema | A exceção de endereço de um load ou store (desalinhamento fora da memória principal) dependia do resultado da ULA, e o sinal de tomada de trap seguia dali até o PC, os registradores de barreira, os CSRs e a escrita da memória de dados |
 | Mudança | Com Zicsr, a unidade de traps do estágio EX não confere o endereço efetivo; quem o confere é a do estágio MEM, sobre o endereço registrado em EX/MEM |
 | Efeito no comportamento | A exceção é tomada um estágio depois, mas de uma instrução mais antiga que a de EX, então o trap continua preciso |
 | Efeito no laço do núcleo | Os trechos de detecção de exceção e de limpeza (7,3 ns de um laço de 18,9 ns) saem do caminho da ULA |

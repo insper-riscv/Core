@@ -1,14 +1,14 @@
 """Testa o acesso de meia palavra desalinhado no núcleo.
 
-Um acesso de meia palavra no deslocamento 1 roda na RAM; um acesso
-desalinhado fora da memória principal causa trap.
+Um acesso de meia palavra no deslocamento 1 roda na memória de dados; um
+acesso desalinhado fora da memória principal causa trap.
 
 LH, LHU e SH no deslocamento 1 ficam dentro de uma palavra, então o
 núcleo os executa. Qualquer acesso desalinhado fora da memória
-principal (a memória de boot e a flash direta), mesmo dentro de uma
-palavra, causa trap com mcause 4 ou 6 e não tem efeito. Os acessos que
-cruzam uma palavra rodam na unidade de dois passos, que o teste
-CoreMisaligned cobre.
+principal (a memória de boot e a memória de instruções direta), mesmo
+dentro de uma palavra, causa trap com mcause 4 ou 6 e não tem efeito. Os
+acessos que cruzam uma palavra rodam na unidade de dois passos, que o
+teste CoreMisaligned cobre.
 """
 
 import cocotb
@@ -162,7 +162,7 @@ RESULT = {
 
 
 def slot(name: str) -> int:
-    """Calcula o deslocamento em bytes de um resultado na RAM.
+    """Calcula o deslocamento em bytes de um resultado nos dados.
 
     Parameters
     ----------

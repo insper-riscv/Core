@@ -6,12 +6,12 @@
 
 | Caminho | Mudança | Efeito em ciclos por instrução |
 | :--- | :--- | :--- |
-| Do endereço de MEM, pela comparação com as janelas da FLASH e da RAM do interconector, até o `ready` do núcleo e dali até `pipe_run` | A classificação do acesso como memória do barramento sai de EX registrada no `EX/MEM` (`o_is_bus_mem`) e o núcleo a entrega pela porta `o_ext_is_mem`; o interconector a usa no lugar da comparação do endereço | Nenhum |
+| Do endereço de MEM, pela comparação com as janelas das memórias de instruções e de dados do interconector, até o `ready` do núcleo e dali até `pipe_run` | A classificação do acesso como memória do barramento sai de EX registrada no `EX/MEM` (`o_is_bus_mem`) e o núcleo a entrega pela porta `o_ext_is_mem`; o interconector a usa no lugar da comparação do endereço | Nenhum |
 | Do resultado final da ULA, pelos deslocadores e pelo E-OU da seleção, até os bits de região registrados no `EX/MEM` | O endereço efetivo de um load ou store sai direto do somador da ULA (`o_sum`), que é a operação de todo acesso à memória, e dele partem a classificação de região, o cruzamento de palavra e o deslocamento de byte do `store_manager` | Nenhum |
 
 ## 2. Classificação do barramento registrada
 
-O núcleo conhece só a BOOT_MEMORY, a FLASH e a RAM, e já registrava em EX a região do acesso. Com $F$ e $R$ as janelas da FLASH e da RAM, e $f_b$ e $r_b$ os generics `FLASH_ON_BUS` e `RAM_ON_BUS`, o bit novo vale
+O núcleo conhece só a BOOT_MEMORY e as memórias de instruções e de dados, e já registrava em EX a região do acesso. Com $F$ e $R$ as janelas das memórias de instruções e de dados, e $f_b$ e $r_b$ os generics `FLASH_ON_BUS` e `RAM_ON_BUS`, o bit novo vale
 
 $$ b = f_b\,[\,a \in F\,] + r_b\,[\,a \in R\,] $$
 
@@ -27,7 +27,7 @@ A ULA entrega o resultado final depois do deslocamento e da seleção E-OU das o
 
 | Garantia | Verificação |
 | :--- | :--- |
-| O bit registrado é a classificação do endereço, em todos os endereços de borda de região, com a FLASH no barramento e fora dele | Testes de entidade `RegExMemAddrOk` e `RegExMemAddrOkFlashBus`, contra um modelo das janelas |
+| O bit registrado é a classificação do endereço, em todos os endereços de borda de região, com a memória de instruções no barramento e fora dele | Testes de entidade `RegExMemAddrOk` e `RegExMemAddrOkFlashBus`, contra um modelo das janelas |
 | A soma direta é a soma de A e B | Teste de entidade `ALU`, que confere `o_sum` em toda soma |
 | O interconector com a porta recebe o mesmo bit que a comparação daria | Asserção de simulação do interconector a cada acesso, nos testes de plataforma do Insper-RISC-V |
 | O núcleo mantém o comportamento e os ciclos | Testes de entidade e de núcleo, provas formais e perfis do Core, sem alteração de resultado |

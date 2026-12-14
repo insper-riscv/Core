@@ -1,9 +1,9 @@
-"""Testes do trap_unit com a flash no barramento.
+"""Testes do trap_unit com a memória de instruções no barramento.
 
-Usa um mapa em que a flash está no barramento: a boot memory em
-[0, 0x1000), a flash em [0x20000000, 0x40000000) e a RAM em
-[0x40000000, 0x60000000). Tudo que não é boot memory é memória
-principal, atendida pela porta do núcleo.
+Usa um mapa em que a memória de instruções está no barramento: a boot
+memory em [0, 0x1000), a memória de instruções em [0x20000000,
+0x40000000) e a memória de dados em [0x40000000, 0x60000000). Tudo que
+não é boot memory é memória principal, atendida pela porta do núcleo.
 """
 
 import cocotb
@@ -42,7 +42,8 @@ async def test_halfword_inside_a_word_is_executed_outside_the_boot_memory(
 ) -> None:
     """Verifica halfword dentro de uma palavra fora da boot memory.
 
-    A flash no barramento, a RAM e a janela externa a executam.
+    A memória de instruções no barramento, a memória de dados e a janela
+    externa a executam.
     """
     for opcode, funct3, _ in IN_WORD:
         for base in MAIN_MEMORY:
@@ -85,7 +86,8 @@ async def test_access_crossing_a_word_is_executed_outside_the_boot_memory(
 ) -> None:
     """Verifica acesso que cruza uma palavra fora da boot memory.
 
-    A flash no barramento, a RAM e a janela externa a executam.
+    A memória de instruções no barramento, a memória de dados e a janela
+    externa a executam.
     """
     for opcode, funct3, offset, _ in CROSSING:
         for base in MAIN_MEMORY:
@@ -121,9 +123,10 @@ async def test_access_crossing_into_another_region_traps(
 ) -> None:
     """Verifica que acesso que cruza para outra região gera trap.
 
-    Geram trap a janela externa abaixo da flash para dentro da flash, a
-    flash para dentro da RAM, a RAM para a janela externa acima dela e
-    o fim do espaço de endereços para o seu início.
+    Geram trap a janela externa abaixo da memória de instruções para
+    dentro da memória de instruções, a memória de instruções para dentro
+    da memória de dados, a memória de dados para a janela externa acima
+    dela e o fim do espaço de endereços para o seu início.
     """
     for opcode, funct3, ea, cause in [
         (OP_LOAD, 0b010, 0x1FFFFFFD, CAUSE_LOAD_MISALIGNED),

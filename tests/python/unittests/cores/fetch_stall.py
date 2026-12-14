@@ -114,23 +114,23 @@ CODE = [
     addi(2, 2, -1),
     bne(2, 0, -8),  # volta ao add: x3 = 15
     lui(7, RAM_BASE >> 12),
-    sw(3, 7, 0),  # RAM[0x8000] = 15
+    sw(3, 7, 0),  # dmem[0x8000] = 15
     lw(4, 7, 0),
     addi(5, 4, 1),  # uso após load: x5 = 16
-    sw(5, 7, 4),  # RAM[0x8004] = 16
+    sw(5, 7, 4),  # dmem[0x8004] = 16
     # pula a próxima instrução; x1 = endereço da seguinte ao jal
     jal(1, 8),
     addi(6, 0, 0x7F),  # pulada
     addi(6, 6, 1),  # x6 = 1
-    sw(6, 7, 8),  # RAM[0x8008] = 1
-    sw(1, 7, 12),  # RAM[0x800C] = CODE_BASE + 4 * 11
+    sw(6, 7, 8),  # dmem[0x8008] = 1
+    sw(1, 7, 12),  # dmem[0x800C] = CODE_BASE + 4 * 11
     beq(0, 0, 12),  # tomado, pula duas
     addi(8, 0, 0x7F),  # pulada
     addi(8, 8, 0x7F),  # pulada
     addi(8, 0, 9),  # x8 = 9
-    sw(8, 7, 16),  # RAM[0x8010] = 9
+    sw(8, 7, 16),  # dmem[0x8010] = 9
     addi(12, 0, 1),
-    sw(12, 7, 0x7C),  # RAM[0x807C] = 1: terminou
+    sw(12, 7, 0x7C),  # dmem[0x807C] = 1: terminou
     0x0000006F,  # jal x0, 0
 ]
 
@@ -145,7 +145,7 @@ EXPECTED_RAM = {
 
 
 class Model:
-    """Boot memory, busca travada e RAM em volta do núcleo.
+    """Boot memory, busca travada e memória de dados em volta do núcleo.
 
     Parameters
     ----------
@@ -176,8 +176,8 @@ class Model:
             Instância sob teste.
         """
         addr = int(dut.o_if_addr.value) & ~3
-        # a RAM tem leitura registrada: a palavra de um load em MEM
-        # está lá enquanto ele está em WB
+        # a memória de dados tem leitura registrada: a palavra de um
+        # load em MEM está lá enquanto ele está em WB
         dut.i_ram_rdata.value = self.read_pending
 
         word = self.boot.get(addr, 0)
@@ -207,7 +207,7 @@ class Model:
         dut.i_ic_ready.value = int(addr == self.done)
 
     def serve_ram(self, dut: Dut) -> None:
-        """Captura a leitura da RAM e registra o store deste ciclo.
+        """Captura a leitura de dados e registra o store deste ciclo.
 
         Parameters
         ----------
@@ -229,7 +229,7 @@ class Model:
 async def run(
     dut: Dut, latency_for: Callable[[int], int]
 ) -> tuple[dict[int, int], int, int]:
-    """Roda o programa e devolve (RAM, buscas, ciclos esperados).
+    """Roda o programa e devolve (dados, buscas, ciclos esperados).
 
     Parameters
     ----------
@@ -242,7 +242,8 @@ async def run(
     Returns
     -------
     tuple[dict[int, int], int, int]
-        Conteúdo da RAM, número de buscas e ciclos esperados.
+        Conteúdo da memória de dados, número de buscas e ciclos
+        esperados.
     """
     model = Model(latency_for)
 
@@ -269,16 +270,16 @@ async def run(
 
 
 def check(ram: dict[int, int]) -> None:
-    """Confere o conteúdo final da RAM com o esperado.
+    """Confere o conteúdo final da memória de dados com o esperado.
 
     Parameters
     ----------
     ram : dict[int, int]
-        Conteúdo da RAM ao fim do programa.
+        Conteúdo da memória de dados ao fim do programa.
     """
     for a, want in EXPECTED_RAM.items():
         check_equal(
-            ram.get(a), want, f"RAM[{a:#x}] = {ram.get(a)}, expected {want:#x}"
+            ram.get(a), want, f"dmem[{a:#x}]={ram.get(a)}, expected {want:#x}"
         )
 
 

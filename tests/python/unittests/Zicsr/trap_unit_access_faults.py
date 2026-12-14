@@ -2,9 +2,10 @@
 
 trap_unit com PRIV_ACCESS_FAULTS: a busca fora de região executável gera
 a causa 1 (mtval = PC) e o store que o mapa do núcleo não aceita
-escrever (BOOT_MEMORY e FLASH) gera a causa 7 (mtval = endereço
-efetivo). A falha de load e a de store por erro da porta externa (causas
-5 e 7) saem do estágio MEM, e não desta unidade, que nunca gera a causa
+escrever (BOOT_MEMORY e memória de instruções) gera a causa 7 (mtval =
+endereço efetivo). A falha de load e a de store por erro da porta
+externa (causas 5 e 7) saem do estágio MEM, e não desta unidade, que
+nunca gera a causa
 5. Prioridade da Tabela 17: a falha de busca vem antes da instrução
 ilegal, que vem antes da falha de dados; o desalinhamento que o
 hardware não executa (fora da memória principal) mantém a causa 4 ou 6

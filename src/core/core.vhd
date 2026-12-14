@@ -53,33 +53,33 @@ entity core is
         o_if_rden          : out   std_logic;
         -- Palavra de instrução retornada pela BOOT_MEMORY.
         i_boot_memory_data : in    word_st;
-        -- Palavra de instrução retornada pela memória FLASH (porta 1).
+        -- Palavra de instrução retornada pela memória de instruções (porta 1).
         i_flash_data       : in    word_st;
 
-        -- Endereço de leitura de dados na segunda porta da memória FLASH (estágio MEM).
+        -- Endereço de leitura de dados na segunda porta da memória de instruções (estágio MEM).
         o_flash_addr2 : out   addr_st;
-        -- Habilitação de leitura de dados na segunda porta da memória FLASH (estágio MEM).
+        -- Habilitação de leitura de dados na segunda porta da memória de instruções (estágio MEM).
         o_flash_rden2 : out   std_logic;
-        -- Palavra de dados lida da segunda porta da memória FLASH (recebida no estágio WB).
+        -- Palavra de dados lida da segunda porta da memória de instruções (recebida no estágio WB).
         i_flash_data2 : in    word_st;
 
-        -- Endereço de acesso à memória RAM interna de dados (estágio MEM).
+        -- Endereço de acesso à memória de dados interna (estágio MEM).
         o_ram_addr    : out   addr_st;
-        -- Palavra de dados alinhada para escrita na RAM interna (estágio MEM).
+        -- Palavra de dados alinhada para escrita na memória de dados interna (estágio MEM).
         o_ram_wdata   : out   word_st;
-        -- Palavra de dados lida da RAM interna (recebida no estágio WB).
+        -- Palavra de dados lida da memória de dados interna (recebida no estágio WB).
         i_ram_rdata   : in    word_st;
-        -- Habilitação geral da memória RAM interna (estágio MEM).
+        -- Habilitação geral da memória de dados interna (estágio MEM).
         o_ram_en      : out   std_logic;
-        -- Habilitação de escrita na memória RAM interna (estágio MEM).
+        -- Habilitação de escrita na memória de dados interna (estágio MEM).
         o_ram_wren    : out   std_logic;
-        -- Habilitação de leitura na memória RAM interna (estágio MEM).
+        -- Habilitação de leitura na memória de dados interna (estágio MEM).
         o_ram_rden    : out   std_logic;
-        -- Máscara de habilitação de escrita por byte na RAM interna (estágio MEM).
+        -- Máscara de habilitação de escrita por byte na memória de dados interna (estágio MEM).
         o_ram_byteena : out   byte_mask_st;
 
-        -- Endereço de acesso à porta externa de dados (estágio MEM): a FLASH e a RAM no barramento e todo endereço fora
-        -- da BOOT_MEMORY, da FLASH e da RAM.
+        -- Endereço de acesso à porta externa de dados (estágio MEM): as memórias de instruções e de dados no barramento
+        -- e todo endereço fora da BOOT_MEMORY e dessas duas memórias.
         o_ext_addr    : out   addr_st;
         -- Palavra de dados alinhada para escrita na porta externa (estágio MEM).
         o_ext_wdata   : out   word_st;
@@ -89,8 +89,9 @@ entity core is
         o_ext_rden    : out   std_logic;
         -- Habilitação de escrita na porta externa (estágio MEM).
         o_ext_wren    : out   std_logic;
-        -- O acesso de MEM cai numa memória do barramento com ready próprio (a FLASH ou a RAM no barramento), decidido em
-        -- EX e registrado no EX/MEM; o interconector o usa no lugar de decodificar o endereço (vale com o acesso).
+        -- O acesso de MEM cai numa memória do barramento com ready próprio (a de instruções ou a de dados no
+        -- barramento), decidido em EX e registrado no EX/MEM; o interconector o usa no lugar de decodificar o endereço
+        -- (vale com o acesso).
         o_ext_is_mem  : out   std_logic;
         -- Endereço efetivo do acesso que está no estágio EX (a saída do somador da ULA), que chega a MEM no próximo avanço
         -- do pipeline. Uma cache atrás da porta externa pode ler as suas RAMs com ele um ciclo antes do acesso.
@@ -206,7 +207,7 @@ architecture rtl of core is
     signal mis_mask       : byte_mask_st;
     -- Primeira palavra lida por um load desalinhado, retida para o estágio WB.
     signal mis_first_word : word_st;
-    -- Região FLASH do load em WB, decodificada na entrada do registrador MEM/WB.
+    -- Região de instruções do load em WB, decodificada na entrada do registrador MEM/WB.
     signal memwb_is_flash : std_logic;
     -- Região da porta externa do load em WB, decodificada na entrada do registrador MEM/WB.
     signal memwb_is_sdram : std_logic;
@@ -432,8 +433,8 @@ architecture rtl of core is
     signal exmem_pc          : word_st;
     -- Campo funct3 da instrução em MEM trazido de EX/MEM.
     signal exmem_funct3      : funct3_st;
-    -- O endereço em MEM é atendido pela porta direta da BOOT_MEMORY e da FLASH, classificado em EX e registrado em
-    -- EX/MEM.
+    -- O endereço em MEM é atendido pela porta direta da BOOT_MEMORY e da memória de instruções, classificado em EX e
+    -- registrado em EX/MEM.
     signal exmem_is_flash    : std_logic;
     -- Resultado da ULA em EX (o endereço efetivo de um load ou store).
     signal ex_alu_result     : word_st;

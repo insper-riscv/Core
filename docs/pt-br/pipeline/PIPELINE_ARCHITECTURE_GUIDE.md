@@ -4,19 +4,22 @@ Este guia detalha as entradas, saídas, componentes internos e códigos de contr
 
 ## 1. Topo Estrutural e Estágios do Pipeline
 
-![Visão geral do pipeline](../../figuras/pipeline.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="Visão geral do pipeline">
+</picture>
 
 O processador é dividido em cinco entidades de estágio localizadas em `core/` e quatro registradores de barreira em `shared/`, interconectados pelo topo `src/core/core.vhd`:
 
 | Ordem | Entidade | Arquivo | Função principal |
 | :--- | :--- | :--- | :--- |
-| 1 | `stage_if` | `src/core/stage_if.vhd` | Seleção de fonte do próximo PC, incremento $\text{PC} + 4$, decodificação de região de código (Memória de boot, Flash direta, cache de instruções do barramento) e controle de espera de busca |
+| 1 | `stage_if` | `src/core/stage_if.vhd` | Seleção de fonte do próximo PC, incremento $\text{PC} + 4$, decodificação de região de código (Memória de boot, memória de instruções direta, cache de instruções do barramento) e controle de espera de busca |
 | Barreira 1 | `reg_if_id` | `src/shared/reg_if_id.vhd` | Registro síncrono de `o_valid`, `o_pc`, `o_pc4` e `o_inst` entre IF e ID |
 | 2 | `stage_id` | `src/core/stage_id.vhd` | Decodificação RV32I e das extensões ativas, extensão de imediato, leitura/escrita do banco de registradores, detecção de hazard load-use e inserção de bolha |
 | Barreira 2 | `reg_id_ex` | `src/shared/reg_id_ex.vhd` | Registro síncrono de operandos, imediato, índices de registradores e sinais de controle entre ID e EX |
 | 3 | `stage_ex` | `src/core/stage_ex.vhd` | Forwarding de operandos, execução na ULA, unidade MulDiv, banco de CSRs e Trap Unit, unidade `FENCE.I`, cálculo de desvios e alinhamento de store |
 | Barreira 3 | `reg_ex_mem` | `src/shared/reg_ex_mem.vhd` | Registro síncrono do resultado de EX, dados e máscara de bytes de store, destino `rd` e controles de memória/WB entre EX e MEM |
-| 4 | `stage_mem` | `src/core/stage_mem.vhd` | Decodificação do espaço de dados (Flash porta 2, RAM direta e porta externa), falha de acesso por `i_ext_error` e controle de espera `o_ext_wait` |
+| 4 | `stage_mem` | `src/core/stage_mem.vhd` | Decodificação do espaço de dados (porta 2 da memória de instruções, memória de dados direta e porta externa), falha de acesso por `i_ext_error` e controle de espera `o_ext_wait` |
 | Barreira 4 | `reg_mem_wb` | `src/shared/reg_mem_wb.vhd` | Registro síncrono de `o_alu_out`, `o_rd`, `o_we_reg`, `o_ext_ram_op` e `o_wb_sel` entre MEM e WB |
 | 5 | `stage_wb` | `src/core/stage_wb.vhd` | Seleção da palavra lida da memória, extensão de byte/meia-palavra (`extender_ram`) e seleção do valor final de escrita no banco de registradores |
 
@@ -24,7 +27,10 @@ O processador é dividido em cinco entidades de estágio localizadas em `core/` 
 
 ### 2.1. Estágio 1: Busca de Instrução (`stage_if` e `pc_fetch`)
 
-![Estágio IF](../../figuras/if.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/if-dark.svg">
+  <img src="../../figuras/if-light.svg" alt="Estágio IF">
+</picture>
 
 O estágio IF seleciona o próximo endereço de instrução por meio do código `pc_src` (`pc_src_st`) definido em `src/shared/pc_src_consts.vhd`:
 
@@ -42,12 +48,15 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 | Faixa de endereço (`if_pc`) | Região selecionada | Palavra entregue em `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Memória de boot | `i_boot_memory_data` |
-| `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória Flash (porta 1) | `i_flash_data` |
-| No barramento (FLASH com `FLASH_ON_BUS`, RAM com `RAM_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
+| `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória de instruções (porta 1) | `i_flash_data` |
+| No barramento (memória de instruções com `FLASH_ON_BUS`, de dados com `RAM_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
 
 ### 2.2. Estágio 2: Decodificação e Leitura de Registradores (`stage_id`)
 
-![Estágio ID](../../figuras/id.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/id-dark.svg">
+  <img src="../../figuras/id-light.svg" alt="Estágio ID">
+</picture>
 
 O estágio ID reúne os subblocos abaixo:
 
@@ -71,9 +80,15 @@ O estágio ID reúne os subblocos abaixo:
 
 ### 2.3. Estágio 3: Execução (`stage_ex`)
 
-![Estágio EX](../../figuras/ex.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/ex-dark.svg">
+  <img src="../../figuras/ex-light.svg" alt="Estágio EX">
+</picture>
 
-![Unidade multdiv](../../figuras/multdiv.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/multdiv-dark.svg">
+  <img src="../../figuras/multdiv-light.svg" alt="Unidade multdiv">
+</picture>
 
 No estágio EX:
 
@@ -109,19 +124,25 @@ A codificação do código de operação e o somador-subtrator compartilhado est
 
 ### 2.4. Estágio 4: Acesso à Memória de Dados (`stage_mem`)
 
-![Estágio MEM](../../figuras/mem.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/mem-dark.svg">
+  <img src="../../figuras/mem-light.svg" alt="Estágio MEM">
+</picture>
 
 O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de `src/shared/mem_map_consts.vhd`:
 
 | Faixa de endereço (`i_alu_out`) | Subsistema de memória acionado | Sinais ativos |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` e `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória Flash (porta 2, somente leitura) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and access_valid and is_flash_data` |
-| `[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso | Memória RAM direta (1 ciclo de latência) | `o_ram_addr`, `o_ram_wdata`, `o_ram_byteena`, `o_ram_en`, `o_ram_wren`, `o_ram_rden` |
-| O restante: a Flash e a RAM no barramento e tudo fora das três regiões | Porta externa | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
+| `< BOOT_MEMORY_END` e `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória de instruções (porta 2, somente leitura) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and access_valid and is_flash_data` |
+| `[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso | Memória de dados direta (1 ciclo de latência) | `o_ram_addr`, `o_ram_wdata`, `o_ram_byteena`, `o_ram_en`, `o_ram_wren`, `o_ram_rden` |
+| O restante: as memórias de instruções e de dados no barramento e tudo fora das três regiões | Porta externa | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
 ### 2.5. Estágio 5: Write-Back (`stage_wb`)
 
-![Estágio WB](../../figuras/wb.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/wb-dark.svg">
+  <img src="../../figuras/wb-light.svg" alt="Estágio WB">
+</picture>
 
 No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_data2`, `i_ext_rdata` e `i_ram_rdata` pelos bits de região `i_is_flash` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
 

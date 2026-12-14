@@ -16,23 +16,23 @@ O alinhamento de um acesso depende da largura da instrução e dos dois bits men
 | :--- | :--- | :--- |
 | Alinhado | Um acesso à memória | Nenhum ciclo extra |
 | Dentro da palavra | Um acesso, com os bytes escolhidos pelo deslocamento | Nenhum ciclo extra |
-| Cruza a palavra | Dois acessos a palavras consecutivas | Um ciclo extra na RAM interna |
+| Cruza a palavra | Dois acessos a palavras consecutivas | Um ciclo extra na memória de dados interna |
 
 Um acesso que cruza a palavra ocupa os bytes finais de uma palavra de 32 bits e os bytes iniciais da seguinte.
 
 ## 2. Quando o Hardware Executa o Acesso
 
-Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a FLASH direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` e `RAM_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
+Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a memória de instruções direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` e `RAM_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
 
 | Região | Faixa em função das constantes | Acesso desalinhado em hardware |
 | :--- | :--- | :--- |
 | Memória de boot | `[0, BOOT_MEMORY_END)` | Não, gera exceção |
-| FLASH com `FLASH_ON_BUS` falso | `[FLASH_BASE, FLASH_END)` | Não, gera exceção |
-| FLASH com `FLASH_ON_BUS` verdadeiro | `[FLASH_BASE, FLASH_END)` | Sim |
-| RAM, direta ou no barramento | `[RAM_BASE, RAM_END)` | Sim |
+| Instruções com `FLASH_ON_BUS` falso | `[FLASH_BASE, FLASH_END)` | Não, gera exceção |
+| Instruções com `FLASH_ON_BUS` verdadeiro | `[FLASH_BASE, FLASH_END)` | Sim |
+| Dados, direta ou no barramento | `[RAM_BASE, RAM_END)` | Sim |
 | Fora das três regiões (barramento) | O restante de `[0, 2**ADDR_BITS)` | Sim |
 
-Cada plataforma fixa as constantes no seu `platform.yaml`. No mapa padrão (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, as duas memórias diretas), a memória principal começa em `0x00008000`, e o que está acima de `RAM_END` sai pela porta externa, que responde erro se nenhum escravo atende o endereço. Com a FLASH no barramento, a memória principal passa a incluir a FLASH, e começa logo depois da Memória de boot.
+Cada plataforma fixa as constantes no seu `platform.yaml`. No mapa padrão (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, as duas memórias diretas), a memória principal começa em `0x00008000`, e o que está acima de `RAM_END` sai pela porta externa, que responde erro se nenhum escravo atende o endereço. Com a memória de instruções no barramento, a memória principal passa a incluir a memória de instruções, e começa logo depois da Memória de boot.
 
 Um acesso desalinhado que cabe numa palavra (`LH`, `LHU` e `SH` com $o = 1$) é executado quando o endereço está na memória principal. Um acesso que cruza a palavra é executado apenas quando atende às duas condições abaixo.
 
@@ -54,10 +54,10 @@ Um flip-flop indica a etapa corrente. Ele passa a `1` quando a etapa 1 conclui e
 
 A etapa 1 conclui quando duas condições valem no mesmo ciclo.
 
-- O escravo está pronto. A RAM interna sempre está, pois responde em um ciclo. As regiões no barramento (a FLASH e a RAM no barramento e tudo fora das três regiões) só estão quando o sinal de pronto chega.
+- O escravo está pronto. A memória de dados interna sempre está, pois responde em um ciclo. As regiões no barramento (as memórias de instruções e de dados no barramento e tudo fora das três regiões) só estão quando o sinal de pronto chega.
 - A memória pode avançar, isto é, o pipeline não está parado por multiplicação ou divisão nem por espera de região externa.
 
-Durante a etapa 1 o sinal de parada da unidade congela os estágios anteriores e mantém a instrução em MEM. Na etapa 2 esse sinal desce, e a instrução sai de MEM quando o pipeline avança, como um acesso alinhado. Na RAM interna a etapa 1 conclui no primeiro ciclo, de modo que a instrução ocupa o estágio MEM por dois ciclos em vez de um.
+Durante a etapa 1 o sinal de parada da unidade congela os estágios anteriores e mantém a instrução em MEM. Na etapa 2 esse sinal desce, e a instrução sai de MEM quando o pipeline avança, como um acesso alinhado. Na memória de dados interna a etapa 1 conclui no primeiro ciclo, de modo que a instrução ocupa o estágio MEM por dois ciclos em vez de um.
 
 ## 4. Store Que Cruza a Palavra
 
@@ -106,7 +106,7 @@ Para `LW` com $o = 1$, os bytes do resultado vêm da palavra 1 (bytes 1, 2 e 3) 
 | MEM | Com Zicsr, detecta o acesso que o hardware não executa e o anula antes de tocar a memória. Divide o acesso que cruza a palavra em duas etapas, escolhe o endereço, o dado e a máscara de cada etapa, e para o pipeline na etapa 1 |
 | WB | Junta as duas palavras de um load que cruzou, alinha o resultado e o estende |
 
-Um acesso que cruza a palavra custa um ciclo a mais na RAM interna. Nas regiões externas o custo cresce com a espera de cada etapa, pois cada uma depende do sinal de pronto do escravo.
+Um acesso que cruza a palavra custa um ciclo a mais na memória de dados interna. Nas regiões externas o custo cresce com a espera de cada etapa, pois cada uma depende do sinal de pronto do escravo.
 
 ---
 

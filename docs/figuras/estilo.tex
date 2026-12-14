@@ -1,22 +1,35 @@
 % Estilos compartilhados pelos diagramas dos estágios e módulos do Core.
-\usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric, fit}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\renewcommand{\ttdefault}{lmtt}
+\usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric}
+\input{tema}
 
 \tikzset{
+  every picture/.append style={color=texto, text=texto, line width=.6pt},
   >={Stealth[length=2.2mm]},
-  bloco/.style={draw, rounded corners=2pt, minimum width=24mm, minimum height=9mm,
-                align=center, font=\small, fill=blue!6},
-  regpipe/.style={draw, minimum width=9mm, minimum height=48mm, align=center,
-                  font=\small, fill=gray!25},
-  mux/.style={draw, trapezium, trapezium angle=70, shape border rotate=90,
-              minimum height=11mm, minimum width=7mm, inner sep=1pt, align=center,
-              font=\scriptsize, fill=orange!15},
-  ctrl/.style={draw, rounded corners=2pt, minimum width=24mm, minimum height=9mm,
-               align=center, font=\small, fill=green!10},
-  opcional/.style={bloco, dashed, fill=yellow!12},
-  externo/.style={draw, rounded corners=2pt, minimum width=24mm, minimum height=9mm,
-                  align=center, font=\small, fill=red!8},
+  bloco/.style={draw=azulb, fill=azulf, rounded corners=2pt, minimum width=30mm,
+                minimum height=10mm, align=center, font=\small},
+  regpipe/.style={draw=cinzab, fill=cinzaf, minimum width=8mm, align=center,
+                  font=\small},
+  mux/.style={draw=laranjab, fill=laranjaf, trapezium, trapezium angle=80,
+              shape border rotate=270, minimum height=14mm, minimum width=12mm,
+              inner sep=2pt, align=center, font=\scriptsize},
+  ctrl/.style={bloco, draw=verdeb, fill=verdef},
+  opcional/.style={bloco, draw=amarelob, fill=amarelof, dashed},
+  externo/.style={bloco, draw=vermelhob, fill=vermelhof},
+  porta/.style={align=left, font=\scriptsize},
+  seletor/.style={draw=laranjab, fill=laranjaf, minimum width=10mm, align=center,
+                  font=\scriptsize},
   dado/.style={->, thick},
-  sinal/.style={->, dashed},
-  rotulo/.style={font=\scriptsize, midway, above, inner sep=1pt},
-  titulo/.style={font=\bfseries\normalsize}
+  sinal/.style={->, dashed, draw=suave},
+  adianta/.style={->, thick, draw=roxo},
+  redireciona/.style={->, thick, draw=vermelhob},
+  rotulo/.style={font=\scriptsize, fill=fundo, inner sep=1.5pt, align=center},
+  nota/.style={font=\scriptsize, text=suave, align=left},
+  ponto/.style={circle, fill=texto, inner sep=1.2pt},
+  titulo/.style={font=\bfseries\large}
 }
+
+\AtBeginDocument{\pagecolor{fundo}\color{texto}}

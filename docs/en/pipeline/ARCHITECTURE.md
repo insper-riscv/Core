@@ -2,34 +2,24 @@
 
 This document describes the microarchitectural organization of the processor, the structural decomposition into five stages, the handling of data and control hazards, and the integration of the `M`, `Zicsr`, and `Zifencei` extensions.
 
-![Pipeline Diagram](../../img/multi-stage-rv32m_pipeline_final-Pipeline.jpg)
-
 ## 1. Overview and Structural Decomposition
 
 The processor executes the 32-bit RISC-V instruction set in an in-order 5-stage pipeline synchronized on the rising edge of a single clock (`i_clk`). The structural top level connects exclusively the five stage entities and the four inter-stage barrier registers:
 
-```text
-┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
-│ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
-└──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
-     ▲                        │                       ▲  ▲                                                  │
-     │                        ▼                       │  │                                                  │
-     │                  ┌──────────┐       ┌──────────────────────┐                                         │
-     │                  │   HDU    │       │   Forwarding Unit    │                                         │
-     │                  │ (stall)  │       │  EX/MEM and MEM/WB   │                                         │
-     │                  └──────────┘       └──────────────────────┘                                         │
-     └───────────────────────────────────────── wb_data / PC redirection ◄──────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="5-stage pipeline of the Core">
+</picture>
 
 | Layer | Architectural role |
 | :--- | :--- |
-| Stage 1 (IF) | Holds the Program Counter (PC), computes $\text{PC} + 4$, selects the next PC source, and decodes the instruction fetch region across Boot memory, Flash, and bus instruction cache |
+| Stage 1 (IF) | Holds the Program Counter (PC), computes $\text{PC} + 4$, selects the next PC source, and decodes the instruction fetch region across Boot memory, instruction memory, and bus instruction cache |
 | IF/ID Barrier | Registers validity (`o_valid`), `o_pc`, `o_pc4`, and the instruction `o_inst`, responding to freeze (`i_en = '0'`) and discard (`i_flush = '1'`); the discard clears only the valid bit and the `opcode` of the instruction |
 | Stage 2 (ID) | Decodes base RV32I and active-extension control signals, extends the 32-bit immediate, reads `rs1` and `rs2` from the register file with internal write-through bypass, and detects load-use hazards |
 | ID/EX Barrier | Registers read operands, extended immediate, `rs1`, `rs2`, and `rd` indices, the forwarding selector, and all control signals for execution, memory, and write-back; the discard clears only the control signals and the valid bit, and the data fields stay as they were |
 | Stage 3 (EX) | Applies operand forwarding, executes ALU operations, coordinates the multi-cycle multiplier/divider (`M`), evaluates branches and jumps (`BRANCH`, `JAL`, `JALR`), formats memory stores, and processes CSRs, exceptions, and `FENCE.I` |
 | EX/MEM Barrier | Registers the final execution result, store data and byte mask, destination `rd`, and memory/write-back control signals |
-| Stage 4 (MEM) | Decodes the effective address across data Flash, direct RAM, and the external port, asserting `o_ext_wait` while the external slave has not yet responded and raising the access fault when it answers with `i_ext_error` |
+| Stage 4 (MEM) | Decodes the effective address across the data port of the instruction memory, direct data memory, and the external port, asserting `o_ext_wait` while the external slave has not yet responded and raising the access fault when it answers with `i_ext_error` |
 | MEM/WB Barrier | Registers the execution result `o_alu_out`, destination `o_rd`, and the read-extension and write-back selectors |
 | Stage 5 (WB) | Selects the raw word returned by the accessed memory, applies byte/halfword alignment and sign or zero extension, and chooses the final datum written to the register file |
 

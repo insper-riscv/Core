@@ -140,7 +140,8 @@ architecture rtl of trap_unit is
     signal ld_unaligned  : std_logic;
     -- Indica STORE com endereço desalinhado, executado ou não pelo hardware.
     signal st_unaligned  : std_logic;
-    -- Indica que o endereço efetivo está na memória principal: tudo o que não é a BOOT_MEMORY nem a FLASH direta.
+    -- Indica que o endereço efetivo está na memória principal: tudo o que não é a BOOT_MEMORY nem a memória de
+    -- instruções direta.
     signal in_main_mem   : std_logic;
     -- Indica que o acesso desalinhado cabe numa única palavra (LH, LHU ou SH com offset 1) e o hardware o executa.
     signal misal_in_word : std_logic;
@@ -157,7 +158,7 @@ architecture rtl of trap_unit is
     signal cf_misal      : std_logic;
     -- Indica busca de instrução fora de região executável.
     signal fetch_fault   : std_logic;
-    -- Indica store para endereço que o mapa do núcleo não aceita escrever (BOOT_MEMORY e FLASH).
+    -- Indica store para endereço que o mapa do núcleo não aceita escrever (BOOT_MEMORY e memória de instruções).
     signal st_fault      : std_logic;
     -- Indica instrução ilegal por qualquer motivo (codificação inexistente, SYSTEM inválida ou CSR inválido), que tem
     -- prioridade sobre o alvo desalinhado.
@@ -214,8 +215,8 @@ begin
                                      (i_funct3 = FUNCT3_SH and i_ea(0) = '1'))) else
                     '0';
 
-    -- A memória principal é tudo o que não é a BOOT_MEMORY nem a FLASH direta; as bases constantes de potência de 2
-    -- viram testes de bits na síntese.
+    -- A memória principal é tudo o que não é a BOOT_MEMORY nem a memória de instruções direta; as bases constantes de
+    -- potência de 2 viram testes de bits na síntese.
     in_main_mem <= i_ea_main when ea_flags_external else
                    '1' when is_main_addr(unsigned(i_ea)) else
                    '0';
