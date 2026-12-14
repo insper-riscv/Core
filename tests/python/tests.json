@@ -4038,6 +4038,30 @@
             "--std=08"
         ]
     },
+    "StageIfNarrow": {
+        "toplevel": "stage_if",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/narrow/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/pc_src_consts.vhd",
+            "src/shared/word_consts.vhd",
+            "src/shared/mem_map_consts.vhd",
+            "src/common/src/adder.vhd",
+            "src/common/src/mux_4x1.vhd",
+            "src/common/src/flip_flop.vhd",
+            "src/common/src/generic_register.vhd",
+            "src/shared/pc_fetch.vhd",
+            "src/core/stage_if.vhd"
+        ],
+        "test_module": "tests.python.unittests.core.stage_if_narrow",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
     "StageIfEarly": {
         "toplevel": "stage_if",
         "sources": [
@@ -4204,6 +4228,50 @@
             "src/core/stage_mem.vhd"
         ],
         "test_module": "tests.python.unittests.core.stage_mem",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "StageMemNarrowFaults": {
+        "toplevel": "stage_mem",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/narrow_faults/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/opcode_consts.vhd",
+            "src/shared/funct3_consts.vhd",
+            "src/shared/mem_map_consts.vhd",
+            "src/Zicsr/trap_consts.vhd",
+            "src/Zicsr/trap_unit.vhd",
+            "src/core/stage_mem.vhd"
+        ],
+        "test_module": "tests.python.unittests.core.stage_mem_narrow_faults",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "StageMemNarrow": {
+        "toplevel": "stage_mem",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/narrow/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/opcode_consts.vhd",
+            "src/shared/funct3_consts.vhd",
+            "src/shared/mem_map_consts.vhd",
+            "src/Zicsr/trap_consts.vhd",
+            "src/Zicsr/trap_unit.vhd",
+            "src/core/stage_mem.vhd"
+        ],
+        "test_module": "tests.python.unittests.core.stage_mem_narrow",
         "build_args": [
             "--std=08"
         ],

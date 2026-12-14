@@ -8,6 +8,8 @@
 -- barramento, conforme INSTR_ON_BUS e DATA_ON_BUS; todo endereço fora das três
 -- regiões sai pela porta externa, que responde com erro quando nada o atende.
 -- A busca de instrução, o load e o store seguem a mesma regra de região.
+-- As funções recebem o endereço inteiro, de XLEN bits, e o que passa de ADDR_BITS não pertence a região nenhuma
+-- nem à porta externa: os estágios não emitem o acesso, para ele nunca alcançar o endereço cortado em ADDR_BITS.
 -- Cada projeto fixa os limites no `platform.yaml` da sua plataforma, de onde sai
 -- o config_pkg.
 -- =============================================================================
@@ -18,6 +20,11 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 
 package mem_map_consts is
+
+    -- O endereço passa do espaço físico de ADDR_BITS bits, isto é, é maior ou igual a 2**ADDR_BITS; sempre falso
+    -- quando o endereço tem ADDR_BITS bits ou menos.
+
+    function is_beyond_addr (addr : unsigned) return boolean;
 
     -- O endereço pertence à BOOT_MEMORY, que ocupa [0, BOOT_MEMORY_END).
 
@@ -41,7 +48,7 @@ package mem_map_consts is
     function is_direct_dmem_addr (addr : unsigned) return boolean;
 
     -- O endereço sai pela porta externa: tudo o que as portas diretas não atendem, isto é, as memórias de instruções e
-    -- de dados no barramento e todo endereço fora das três regiões.
+    -- de dados no barramento e todo endereço de até ADDR_BITS bits fora das três regiões.
 
     function is_external_addr (addr : unsigned) return boolean;
 
@@ -51,7 +58,8 @@ package mem_map_consts is
     function is_bus_mem_addr (addr : unsigned) return boolean;
 
     -- O endereço está na memória principal, a única em que o acesso desalinhado é executado em hardware (Zicclsm): tudo
-    -- o que não é a BOOT_MEMORY nem a memória de instruções direta, que não repartem um acesso em duas leituras.
+    -- o que cabe em ADDR_BITS bits e não é a BOOT_MEMORY nem a memória de instruções direta, que não repartem um
+    -- acesso em duas leituras.
 
     function is_main_addr (addr : unsigned) return boolean;
 
@@ -73,6 +81,13 @@ package mem_map_consts is
 end package mem_map_consts;
 
 package body mem_map_consts is
+
+    function is_beyond_addr (addr : unsigned) return boolean is
+    begin
+
+        return shift_right(addr, ADDR_BITS) /= 0;
+
+    end function is_beyond_addr;
 
     function is_boot_addr (addr : unsigned) return boolean is
     begin
@@ -112,7 +127,7 @@ package body mem_map_consts is
     function is_external_addr (addr : unsigned) return boolean is
     begin
 
-        return not (is_direct_imem_addr(addr) or is_direct_dmem_addr(addr));
+        return not (is_direct_imem_addr(addr) or is_direct_dmem_addr(addr) or is_beyond_addr(addr));
 
     end function is_external_addr;
 
@@ -126,7 +141,7 @@ package body mem_map_consts is
     function is_main_addr (addr : unsigned) return boolean is
     begin
 
-        return not is_direct_imem_addr(addr);
+        return not (is_direct_imem_addr(addr) or is_beyond_addr(addr));
 
     end function is_main_addr;
 
@@ -146,8 +161,9 @@ package body mem_map_consts is
 
     begin
 
-        return WORD = before(INSTR_BASE) or WORD = before(INSTR_END) or WORD = before(DATA_BASE) or
-               WORD = before(DATA_END) or WORD = (WORD'range => '1');
+        return (not is_beyond_addr(addr)) and
+               (WORD = before(INSTR_BASE) or WORD = before(INSTR_END) or WORD = before(DATA_BASE) or
+                   WORD = before(DATA_END) or WORD = (WORD'range => '1'));
 
     end function is_last_word;
 

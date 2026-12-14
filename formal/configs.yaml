@@ -81,5 +81,11 @@ m_zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true ISA_M=true I
 # Toda extensão que tem decodificador no decode_hub.
 all_decoders: ISA_M=true ISA_ZMMUL=true ISA_ZICSR=true ISA_ZICOND=true ISA_ZIMOP=true ISA_ZIFENCEI=true ISA_ZIHINTNTL=true ISA_ZIHINTPAUSE=true
 
+# Endereço físico de 14 bits com mapa compacto: BOOT_MEMORY de 1 KiB, memória de instruções de 1 KiB a 4 KiB e de
+# dados de 4 KiB até o topo do espaço, para os testes do acesso acima de ADDR_BITS.
+narrow: ADDR_BITS=14 BOOT_MEMORY_BITS=10 INSTR_BASE=0x400 INSTR_END=0x1000 DATA_BASE=0x1000 DATA_END=0x4000
+# O mapa compacto de 14 bits com Zicsr e as falhas de acesso.
+narrow_faults: ADDR_BITS=14 BOOT_MEMORY_BITS=10 INSTR_BASE=0x400 INSTR_END=0x1000 DATA_BASE=0x1000 DATA_END=0x4000 ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
+
 # RV64 com endereço físico de 40 bits: o Core ainda não executa RV64, mas todas as fontes analisam com esta variante (make check-rv64).
 rv64: RV64=true ADDR_BITS=40

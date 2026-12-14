@@ -7,7 +7,9 @@
 --   2. Instanciação da unidade pc_fetch (registrador de PC e somador PC + 4).
 --   3. Decodificação combinacional do espaço de endereços de código entre
 --      BOOT_MEMORY, memória de instruções direta e cache de instruções externa (barramento) usando as
---      constantes centralizadas em mem_map_consts.
+--      constantes centralizadas em mem_map_consts. Um PC acima de ADDR_BITS não vai à
+--      cache: a instrução entregue é zero, uma codificação ilegal, e com PRIV_ACCESS_FAULTS
+--      o estágio EX gera a falha de busca.
 --   4. Controle de espera da cache de instruções (if_wait) e invalidação por
 --      instrução FENCE.I (o_ic_inval).
 -- =============================================================================
@@ -102,6 +104,8 @@ architecture rtl of stage_if is
     signal late_take         : std_logic;
     -- Indica que o endereço atual do PC aponta para a BOOT_MEMORY.
     signal is_boot_memory_if : std_logic;
+    -- Indica que o endereço atual do PC passa de ADDR_BITS bits.
+    signal if_beyond         : std_logic;
     -- Indica que o endereço atual do PC aponta para uma região atendida pelo barramento.
     signal if_in_sdram       : std_logic;
     -- Indica que a busca em região atendida pelo barramento está aguardando resposta da I-cache.
@@ -170,6 +174,7 @@ begin
         );
 
     is_boot_memory_if <= '1' when is_boot_addr(unsigned(if_pc)) else '0';
+    if_beyond         <= '1' when is_beyond_addr(unsigned(if_pc)) else '0';
     if_in_sdram       <= '1' when (is_boot_memory_if = '0' and
                                       is_external_addr(unsigned(if_pc))) else
                          '0';
@@ -177,7 +182,8 @@ begin
     -- (nenhuma repetição): vira bolha e o PC fica parado, para as memórias lerem o alvo.
     if_wait           <= if_in_sdram and (not i_ic_ready) and (not late_q);
 
-    o_instr <= i_boot_memory_data when is_boot_memory_if = '1' else
+    o_instr <= (others => '0') when if_beyond = '1' else
+               i_boot_memory_data when is_boot_memory_if = '1' else
                i_ic_data when if_in_sdram = '1' else
                i_imem_data;
 

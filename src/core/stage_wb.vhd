@@ -37,6 +37,8 @@ entity stage_wb is
         i_is_sdram   : in    std_logic;
         -- O load cruza a palavra e usa a primeira palavra retida (decodificado no registrador MEM/WB).
         i_is_cross   : in    std_logic;
+        -- O endereço do load passa de ADDR_BITS e o dado lido é zero.
+        i_is_beyond  : in    std_logic := '0';
         -- Posição do dado dentro da palavra entregue ao extensor, zero no load que cruza (decodificada no MEM/WB).
         i_ext_off    : in    byte_offset_st;
         -- Deslocamento do load que cruza, um bit por byte, em zero fora do cruzamento (decodificado no MEM/WB).
@@ -84,10 +86,10 @@ begin
     cross_word2 <= mem_read_data(15 downto 0) & i_first_word(31 downto 16);
     cross_word3 <= mem_read_data(23 downto 0) & i_first_word(31 downto 24);
 
-    ext_data <= (mem_read_data and (word_st'range => not i_is_cross)) or
-                (cross_word1 and (word_st'range => i_cross_sel(0))) or
-                (cross_word2 and (word_st'range => i_cross_sel(1))) or
-                (cross_word3 and (word_st'range => i_cross_sel(2)));
+    ext_data <= ((mem_read_data and (word_st'range => not i_is_cross)) or
+                    (cross_word1 and (word_st'range => i_cross_sel(0))) or
+                    (cross_word2 and (word_st'range => i_cross_sel(1))) or
+                    (cross_word3 and (word_st'range => i_cross_sel(2)))) and (word_st'range => not i_is_beyond);
 
     inst_extender_dmem : entity work.extender_dmem
         port map (

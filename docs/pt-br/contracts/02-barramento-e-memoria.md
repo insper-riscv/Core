@@ -20,7 +20,10 @@ O caminho de um acesso segue a região, e não o papel dele:
 | Memória de boot | Porta direta |
 | Instruções | Porta direta com `INSTR_ON_BUS` falso, barramento com ele verdadeiro |
 | Dados | Porta direta com `DATA_ON_BUS` falso, barramento com ele verdadeiro |
-| Fora das três regiões | Barramento (porta externa); sem escravo que atenda o endereço, a porta externa responde erro |
+| Fora das três regiões, até `ADDR_BITS` | Barramento (porta externa); sem escravo que atenda o endereço, a porta externa responde erro |
+| Acima de `ADDR_BITS` | Nenhum caminho: o acesso não é emitido |
+
+Os endereços, o PC e as contas seguem em `XLEN` bits, e o barramento físico pode ser menor, com a largura `ADDR_BITS` do `config_pkg`. Um endereço acima dela não é cortado para um endereço que existe. Com `PRIV_ACCESS_FAULTS`, o load e o store geram a falha de acesso (causas 5 e 7, com o endereço inteiro em `mtval`) e a busca gera a falha de instrução (causa 1). Sem ela, o store é descartado, o load lê zero e a busca entrega a palavra zero, que é uma instrução ilegal. A porta `o_ex_ea` leva só os bits baixos do endereço que está em EX, para uma cache adiantar a leitura das RAMs, e não inicia transação. Com `ADDR_BITS` igual a `XLEN` não há endereço acima do espaço, e essa conferência não gera lógica.
 
 O papel do acesso só escolhe a cache, e só quando a região está no barramento: a busca passa pela cache de instruções e o load e o store pela cache de dados. Cada região sai da comparação do endereço com limites constantes, e as bases que são potências de 2 viram testes de bits na síntese. O núcleo não tem janela de periféricos nem janela externa: quem decodifica os periféricos é o interconector, fora do núcleo.
 

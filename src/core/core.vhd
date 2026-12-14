@@ -211,6 +211,8 @@ architecture rtl of core is
     signal memwb_is_sdram  : std_logic;
     -- Cruzamento de palavra do load em WB, decodificado na entrada do registrador MEM/WB.
     signal memwb_is_cross  : std_logic;
+    -- O endereço do load em WB passa de ADDR_BITS.
+    signal memwb_is_beyond : std_logic;
     -- Posição do dado do load em WB, decodificada na entrada do registrador MEM/WB.
     signal memwb_ext_off   : std_logic_vector(1 downto 0);
     -- Deslocamento do load que cruza em WB, um bit por byte, decodificado na entrada do registrador MEM/WB.
@@ -1111,6 +1113,7 @@ begin
             o_is_imem    => memwb_is_imem,
             o_is_sdram   => memwb_is_sdram,
             o_is_cross   => memwb_is_cross,
+            o_is_beyond  => memwb_is_beyond,
             o_ext_off    => memwb_ext_off,
             o_cross_sel  => memwb_cross_sel
         );
@@ -1129,6 +1132,7 @@ begin
             i_is_imem    => memwb_is_imem,
             i_is_sdram   => memwb_is_sdram,
             i_is_cross   => memwb_is_cross,
+            i_is_beyond  => memwb_is_beyond,
             i_ext_off    => memwb_ext_off,
             i_cross_sel  => memwb_cross_sel,
             i_imem_data2 => i_imem_data2,
