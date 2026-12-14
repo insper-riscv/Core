@@ -14,7 +14,7 @@
 | Etapa | Antes | Depois |
 | :--- | :--- | :--- |
 | Fontes do adiantamento para EX | EX/MEM, MEM/WB e a saída combinacional de WB | EX/MEM, MEM/WB e o registrador WB2 |
-| Ponta do caminho que nasce na leitura da RAM | Leitura, alinhamento, extensão, adiantamento, ULA, exceção, limpeza | Leitura, alinhamento, extensão e o registrador WB2 |
+| Ponta do caminho que nasce na leitura da memória de dados | Leitura, alinhamento, extensão, adiantamento, ULA, exceção, limpeza | Leitura, alinhamento, extensão e o registrador WB2 |
 | Escrita do banco de registradores | Saída combinacional de WB | Registrador WB2 |
 
 Com a instrução parada em MEM, a memória síncrona passa a responder ao endereço da instrução parada, então o dado de um load em WB só vale no primeiro ciclo de uma parada; os ciclos seguintes repetem o dado do ciclo anterior (registrador de dado anterior e seu seletor).

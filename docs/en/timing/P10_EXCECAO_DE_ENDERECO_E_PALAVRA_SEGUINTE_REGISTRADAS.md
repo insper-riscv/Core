@@ -21,9 +21,9 @@ with Zicclsm, where $s_f$ is the store with `PRIV_ACCESS_FAULTS`. Without Ziccls
 
 | Region of the address | Access that is an exception |
 | :--- | :--- |
-| Main memory, outside the last word of a region | Only the store to a region that does not accept writes (the FLASH on the bus) |
+| Main memory, outside the last word of a region | Only the store to a region that does not accept writes (the instruction memory on the bus) |
 | Last word of a main memory region | Also the access that crosses the word |
-| Outside main memory (BOOT_MEMORY and direct FLASH) | Every misaligned access and every store |
+| Outside main memory (BOOT_MEMORY and direct instruction memory) | Every misaligned access and every store |
 
 ## 3. Next word and memory address
 
@@ -35,7 +35,7 @@ Outside step 2 the unit presents the address of `EX/MEM`, so the memory address 
 
 | Guarantee | Check |
 | :--- | :--- |
-| The exception composed from the registered bits is the one of the `trap_unit`, for every `funct3`, control, address byte and region, with the FLASH on the direct port and on the bus | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkFlashBus`, against a model of the exception rules |
+| The exception composed from the registered bits is the one of the `trap_unit`, for every `funct3`, control, address byte and region, with the instruction memory on the direct port and on the bus | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkFlashBus`, against a model of the exception rules |
 | The core stays precise, with the cause and the `mtval` of the `trap_unit` | Formal proofs of the `trap_unit` and of `stage_mem`, core tests of the misaligned access and of the exception in MEM |
 | The next word of step 2 is the same as before | Core tests of the misaligned access (`cores/misaligned*`) with the same number of cycles |
 

@@ -8,7 +8,7 @@
 //     and that no earlier exception stopped, takes the exception in the same cycle with cause 5 (load) or 7 (store)
 //     and mtval = effective address;
 //  2. the exception is precise: the access was issued exactly once to the external port (read or write strobe), and
-//     no other memory (BOOT_MEMORY, FLASH, RAM) sees it;
+//     no other memory (BOOT_MEMORY, instruction, data) sees it;
 //  3. the exception comes only with the error (and so with the ready), never on an access that does not use the
 //     external port, on an instruction that is not valid, or on a bubble, and cause 5 comes only from the error;
 //  4. an access that ends with ready and no error takes no exception, and the pipeline waits (o_ext_wait) while the

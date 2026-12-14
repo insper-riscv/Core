@@ -7,8 +7,9 @@
 //  1. a valid, advancing instruction fetched from outside an executable region traps with cause 1 and mtval = PC,
 //     whatever else it is (an illegal instruction, a misaligned jump, an ecall);
 //  2. otherwise, an illegal instruction is cause 2, and a legal store the map refuses to write (the BOOT_MEMORY and
-//     the FLASH) is cause 7 with mtval = effective address, unless the access is a misaligned one the hardware does
-//     not execute (BOOT_MEMORY or direct FLASH), which keeps cause 6 (the optional order of Table 17);
+//     the instruction memory) is cause 7 with mtval = effective address, unless the access is a misaligned one the
+//     hardware does not execute (BOOT_MEMORY or direct instruction memory), which keeps cause 6 (the optional order of
+//     Table 17);
 //  3. cause 1 and 7 never occur for any other reason, cause 5 never occurs, and an instruction that is not valid or
 //     does not advance takes nothing;
 //  4. a load or store the map accepts keeps the behaviour of the unit without faults (aligned accesses do not trap).

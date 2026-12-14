@@ -213,7 +213,8 @@ def build() -> tuple[list[int], dict[int, int]]:
     Returns
     -------
     tuple[list[int], dict[int, int]]
-        O programa e o valor esperado em cada endereço da RAM.
+        O programa e o valor esperado em cada endereço da memória de
+        dados.
     """
     program = [addi(0, 0, 0), lui(7, RAM_BASE >> 12)]
     expected: dict[int, int] = {}
@@ -250,5 +251,5 @@ async def test_every_operation(dut: Dut) -> None:
         check_equal(
             ram.get(addr),
             want,
-            f"RAM[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
         )

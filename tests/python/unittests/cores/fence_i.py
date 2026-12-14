@@ -83,7 +83,7 @@ DONE_FLAG = 0x807C
 
 
 class _Model:
-    """Cache de instruções, memória de apoio e RAM em volta do núcleo.
+    """Cache de instruções, memória de apoio e de dados junto ao núcleo.
 
     Parameters
     ----------
@@ -218,8 +218,9 @@ class _Model:
         """
         a = int(dut.o_ext_addr.value) & ~3
         if a < SDRAM_BASE:
-            # a RAM no barramento (config da cache de dados): os
-            # resultados do programa ficam no modelo da RAM
+            # a memória de dados no barramento (config da cache de
+            # dados): os resultados do programa ficam no modelo da
+            # memória de dados
             target = self.ram
             base = self.ram.get(a, 0)
         else:
@@ -232,7 +233,7 @@ class _Model:
         )
 
     def _access_ram(self, dut: Dut) -> None:
-        """Aplica a leitura e a escrita da RAM interna.
+        """Aplica a leitura e a escrita da memória de dados interna.
 
         Parameters
         ----------
@@ -252,7 +253,7 @@ class _Model:
             )
 
     def serve_memory(self, dut: Dut) -> None:
-        """Aplica a invalidação, os stores na SDRAM e o tráfego da RAM.
+        """Aplica a invalidação, os stores na SDRAM e os dados.
 
         Parameters
         ----------
@@ -270,7 +271,7 @@ class _Model:
 async def run(
     dut: Dut, fence: int, latency: int = 2, flush_latency: int | None = None
 ) -> tuple[dict[int, int], tuple[int, int]]:
-    """Roda o programa e devolve (RAM, (pulsos de inval., flushes)).
+    """Roda o programa e devolve (dados, (pulsos de inval., flushes)).
 
     Com flush_latency a cache de dados é write-back: um store fica sujo
     na cache e só chega à memória de apoio quando o núcleo pede um flush
@@ -292,7 +293,7 @@ async def run(
     Returns
     -------
     tuple[dict[int, int], tuple[int, int]]
-        Conteúdo da RAM e (pulsos de invalidação, flushes).
+        Conteúdo da memória de dados e (pulsos de invalidação, flushes).
     """
     model = _Model(fence, latency, flush_latency)
 

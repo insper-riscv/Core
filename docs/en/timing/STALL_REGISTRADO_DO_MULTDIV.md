@@ -73,7 +73,7 @@ Quartus timing analysis (slow model, 85 °C) of the `internal-mem` platform with
 | M paths among the 800 worst | present | none |
 | Worst path of the project | −7.623 ns | −7.267 ns |
 
-The worst path of the project goes from the data RAM read to the `reg_ex_mem` and `reg_id_ex` registers, and keeps violating at a 10 ns period. That path is independent of M.
+The worst path of the project goes from the data memory read to the `reg_ex_mem` and `reg_id_ex` registers, and keeps violating at a 10 ns period. That path is independent of M.
 
 Functional verification:
 
@@ -90,7 +90,7 @@ Functional verification:
 | Latency of an M operation | 3 (DSP) or 33 (Booth) and 35 cycles, unchanged |
 | New signals | none in the module contract; the stall remains the `o_stall` output |
 
-The change does not raise the core frequency by itself: it removes M from the list of paths that violate timing. The limit becomes the RAM read path and the crossing between the three phase-shifted pipeline clocks.
+The change does not raise the core frequency by itself: it removes M from the list of paths that violate timing. The limit becomes the data memory read path and the crossing between the three phase-shifted pipeline clocks.
 
 ---
 

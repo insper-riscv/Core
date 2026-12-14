@@ -53,7 +53,7 @@ entity reg_ex_mem is
         i_ea          : in    word_st := (others => '0');
         -- Dado alinhado para escrita em memória vindo do StoreManager.
         i_store_data  : in    word_st;
-        -- Máscara de habilitação de bytes para escrita na RAM vinda do StoreManager.
+        -- Máscara de habilitação de bytes para escrita na memória de dados vinda do StoreManager.
         i_byte_mask   : in    byte_mask_st;
         -- Endereço do registrador destino rd.
         i_rd          : in    reg_st;
@@ -83,15 +83,15 @@ entity reg_ex_mem is
         o_we_reg      : out   std_logic;
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
         o_we_ok       : out   std_logic;
-        -- Habilitação de escrita na RAM registrada para o estágio MEM.
+        -- Habilitação de escrita na memória de dados registrada para o estágio MEM.
         o_we_ram      : out   std_logic;
-        -- Habilitação de leitura da RAM registrada para o estágio MEM.
+        -- Habilitação de leitura da memória de dados registrada para o estágio MEM.
         o_re_ram      : out   std_logic;
         -- A instrução em MEM é um load com rd diferente de x0 (para a detecção load-use em ID).
         o_ld          : out   std_logic;
-        -- Habilitação de acesso à RAM registrada para o estágio MEM.
+        -- Habilitação de acesso à memória de dados registrada para o estágio MEM.
         o_en_ram      : out   std_logic;
-        -- Modo de extensão de leitura da RAM registrado para o estágio MEM.
+        -- Modo de extensão de leitura da memória de dados registrado para o estágio MEM.
         o_ext_ram_op  : out   ext_ram_op_st;
         -- Seletor de write-back registrado para o estágio MEM.
         o_wb_sel      : out   wb_sel_st;
@@ -99,21 +99,22 @@ entity reg_ex_mem is
         o_pc          : out   word_st;
         -- Campo funct3 registrado para o estágio MEM.
         o_funct3      : out   funct3_st;
-        -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da FLASH (decodificado em EX,
-        -- registrado aqui).
+        -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções
+        -- (decodificado em EX, registrado aqui).
         o_is_flash    : out   std_logic;
-        -- O endereço registrado sai pela porta externa (barramento): a FLASH ou a RAM no barramento e tudo fora das três
-        -- regiões.
+        -- O endereço registrado sai pela porta externa (barramento): a memória de instruções ou a de dados no
+        -- barramento e tudo fora das três regiões.
         o_is_sdram    : out   std_logic;
-        -- O endereço registrado cai numa memória do barramento com ready próprio (a FLASH ou a RAM no barramento), a mesma
-        -- classificação que o interconector faria sobre o endereço; decidida em EX, registrada aqui.
+        -- O endereço registrado cai numa memória do barramento com ready próprio (a de instruções ou a de dados no
+        -- barramento), a mesma classificação que o interconector faria sobre o endereço; decidida em EX, registrada
+        -- aqui.
         o_is_bus_mem  : out   std_logic;
         -- O endereço registrado está na memória principal.
         o_in_main     : out   std_logic;
         -- As duas palavras de um acesso que cruza o endereço registrado ficam na mesma região da memória principal.
         o_same_region : out   std_logic;
         -- O endereço registrado aceita escrita no mapa do núcleo (sempre '1' sem PRIV_ACCESS_FAULTS); a BOOT_MEMORY
-        -- e a FLASH são só de leitura.
+        -- e a memória de instruções são só de leitura.
         o_ok_wr       : out   std_logic;
         -- O load ou o store registrado cruza a palavra (decidido em EX, registrado aqui; sempre '0' sem ISA_ZICCLSM).
         o_cross       : out   std_logic;
@@ -149,21 +150,21 @@ architecture rtl of reg_ex_mem is
     signal r_we_reg     : std_logic    := '0';
     -- Validade e escrita em registrador armazenadas juntas.
     signal r_we_ok      : std_logic    := '0';
-    -- Habilitação de escrita na RAM armazenada.
+    -- Habilitação de escrita na memória de dados armazenada.
     signal r_we_ram     : std_logic    := '0';
-    -- Habilitação de leitura da RAM armazenada.
+    -- Habilitação de leitura da memória de dados armazenada.
     signal r_re_ram     : std_logic    := '0';
     -- Load com rd diferente de x0 armazenado.
     signal r_ld         : std_logic    := '0';
     -- Entrada: o registrador destino é diferente de x0.
     signal in_rd_nz     : std_logic;
-    -- Habilitação de acesso à RAM armazenada.
+    -- Habilitação de acesso à memória de dados armazenada.
     signal r_en_ram     : std_logic    := '0';
-    -- Modo de extensão da RAM armazenado.
+    -- Modo de extensão da memória de dados armazenado.
     signal r_ext_ram_op : ext_ram_op_st := (others => '0');
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
-    -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da FLASH.
+    -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções.
     signal r_is_flash   : std_logic    := '0';
     -- O endereço registrado sai pela porta externa (barramento).
     signal r_is_sdram   : std_logic    := '0';
@@ -175,7 +176,7 @@ architecture rtl of reg_ex_mem is
     signal r_last       : std_logic    := '0';
     -- O endereço registrado está na BOOT_MEMORY, que não aceita escrita.
     signal r_ro_boot    : std_logic    := '0';
-    -- O endereço registrado está na FLASH, que não aceita escrita.
+    -- O endereço registrado está na memória de instruções, que não aceita escrita.
     signal r_ro_flash   : std_logic    := '0';
     -- O acesso registrado cruza a palavra.
     signal r_cross      : std_logic    := '0';

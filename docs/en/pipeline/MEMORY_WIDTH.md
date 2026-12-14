@@ -17,10 +17,10 @@ The two data paths of the Core have different timing contracts, and that decides
 
 | Path | Range | Wait |
 | :--- | :--- | :--- |
-| Direct RAM | `0x00008000` to `0x3FFFFFFF` by default | None. The answer always arrives one cycle after the address |
-| External port | The FLASH and the RAM on the bus and what lies outside the three regions, from `0x40000000` by default | By the ready signal, of variable length |
+| Direct data memory | `0x00008000` to `0x3FFFFFFF` by default | None. The answer always arrives one cycle after the address |
+| External port | The instruction and data memories on the bus and what lies outside the three regions, from `0x40000000` by default | By the ready signal, of variable length |
 
-With the FLASH on the bus, chosen by the `FLASH_ON_BUS` constant, the FLASH also answers through the external port.
+With the instruction memory on the bus, chosen by the `FLASH_ON_BUS` constant, the instruction memory also answers through the external port.
 
 ## 2. Relation Between the Widths
 
@@ -39,10 +39,10 @@ There are two ways to build a 32-bit word out of narrow devices.
 
 | Form | How it works | Cycles per access | Where it can sit |
 | :--- | :--- | :--- | :--- |
-| Devices in parallel | $n$ devices side by side, each with its slice of the data and of the mask, same address | The same as a 32-bit device | Internal RAM or external bus |
+| Devices in parallel | $n$ devices side by side, each with its slice of the data and of the mask, same address | The same as a 32-bit device | Internal data memory or external bus |
 | One device, in series | A single device receives the $n$ slices in sequence | $n$ or more | External bus only |
 
-The serial form needs waiting, and the internal RAM has no ready signal. A single narrow device, such as the SDRAM chip, therefore belongs to the external bus window.
+The serial form needs waiting, and the internal data memory has no ready signal. A single narrow device, such as the SDRAM chip, therefore belongs to the external bus window.
 
 ### 3.1. Address
 
@@ -128,7 +128,7 @@ That rule has two consequences.
 | The memory has $W < 32$ and $n$ devices | Place them in parallel, with no cycle cost, with the slice of the mask in each one |
 | The memory has $W > 32$ | Select the lane by the address and replicate the data on a write |
 | The memory has no byte mask | Read, merge and write, on the external bus |
-| The device needs more than one cycle | External bus, never the internal RAM |
+| The device needs more than one cycle | External bus, never the internal data memory |
 
 ---
 

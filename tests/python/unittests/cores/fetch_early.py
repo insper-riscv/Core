@@ -94,7 +94,7 @@ class _EarlyModel(Model):
 async def run(
     dut: Dut, latency_for: Callable[[int], int]
 ) -> tuple[dict[int, int], int, int, int]:
-    """Roda o programa e devolve (RAM, buscas, esperas, ciclos).
+    """Roda o programa e devolve (dados, buscas, esperas, ciclos).
 
     Parameters
     ----------
@@ -106,7 +106,8 @@ async def run(
     Returns
     -------
     tuple[dict[int, int], int, int, int]
-        Conteúdo da RAM, buscas, ciclos esperados e ciclos totais.
+        Conteúdo da memória de dados, buscas, ciclos esperados e ciclos
+        totais.
     """
     model = _EarlyModel(latency_for)
 

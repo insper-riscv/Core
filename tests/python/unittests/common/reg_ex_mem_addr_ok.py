@@ -6,8 +6,8 @@ endereço) e pela região registrada. O resultado tem de ser o do
 trap_unit: o desalinhamento que o hardware não executa (causas 4 e 6)
 e o store em região só de leitura (causa 7).
 
-Mapa do teste: BOOT_MEMORY em [0, 4 KiB), FLASH em [4 KiB, 6 KiB),
-RAM em [8 KiB, 16 KiB) e todo o resto pela porta externa. A memória
+Mapa do teste: BOOT_MEMORY em [0, 4 KiB), instruções em [4 KiB, 6 KiB),
+dados em [8 KiB, 16 KiB) e todo o resto pela porta externa. A memória
 principal começa em 6 KiB e é a única que aceita escrita.
 """
 
@@ -188,7 +188,8 @@ def expected_bus_mem(address: int, memory: Map) -> int:
     int
         1 se o endereço cai numa janela do barramento, 0 se não.
     """
-    # as janelas da FLASH e da RAM que estão no barramento
+    # as janelas das memórias de instruções e de dados que estão no
+    # barramento
     return int(any(low <= address < high for low, high in memory.bus_mem))
 
 
@@ -260,5 +261,5 @@ async def check_map(dut: Dut, memory: Map) -> None:
 async def test_address_exception_matches_the_trap_unit(
     dut: Dut,
 ) -> None:
-    """Confere a exceção de endereço com a FLASH pela porta direta."""
+    """Confere a exceção com a memória de instruções na porta direta."""
     await check_map(dut, Map(0x1800, 0x1800, LAST_WORDS, WORDS))

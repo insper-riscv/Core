@@ -794,7 +794,8 @@ def trap_unit_proofs(formal: Formal) -> None:
     ext = formal.config_variant("ext_flash")
     formal.netlist(Unit(trap, "trap_unit", "trap_ext", config=ext))
     formal.check(
-        "sdram map: misaligned in the flash and the SDRAM runs, elsewhere"
+        "sdram map: misaligned in the instruction memory and the SDRAM"
+        " runs, elsewhere"
         " traps (induction)",
         "PASS",
         Proof(
