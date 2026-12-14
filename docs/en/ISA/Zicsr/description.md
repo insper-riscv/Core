@@ -18,7 +18,7 @@ The extension is enabled by the `ISA_ZICSR` constant of the `config_pkg` (defaul
 
 | Block | Stage | Function |
 | :--- | :--- | :--- |
-| `csr_decode` | ID | Recognizes the `SYSTEM` class, marks the six CSR access instructions and forces extraction of the I-type immediate |
+| `csr_decode` | ID | Claims the six CSR access instructions |
 | `csr_file` | EX | Holds the CSRs, reads the old value and applies the write at the end of the cycle |
 | `trap_unit` | EX and MEM | Detects synchronous exceptions and the `MRET` return |
 
@@ -26,15 +26,16 @@ The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_const
 
 ## 3. Decoding in the ID Stage
 
-`csr_decode` examines the instruction `opcode` and `funct3`.
+`csr_decode` examines the instruction `opcode` and `funct3` and returns the record of the master decoder.
 
-| Condition | `o_is_csr` | `o_we_reg` | `o_use_imm_i` |
-| :--- | :---: | :---: | :---: |
-| `opcode = SYSTEM` and `funct3` different from `000` and `100` (the six CSR instructions) | `1` | `1` | `1` |
-| `opcode = SYSTEM` and `funct3` equal to `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) or `100` (reserved) | `0` | `0` | `1` |
-| Any other `opcode` | `0` | `0` | `0` |
+| Condition | `claim` and `we_rd` | `uses_rs1` |
+| :--- | :---: | :---: |
+| `opcode = SYSTEM` and `funct3` equal to `001`, `010` or `011` (`CSRRW`, `CSRRS`, `CSRRC`) | `1` | `1` |
+| `opcode = SYSTEM` and `funct3` equal to `101`, `110` or `111` (immediate forms) | `1` | `0` |
+| `opcode = SYSTEM` and `funct3` equal to `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) or `100` (reserved) | `0` | `0` |
+| Any other `opcode` | `0` | `0` |
 
-The `o_use_imm_i` signal forces the immediate extender to produce the I-type field (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `o_we_reg` signal enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and holds the fetch while the load that produces that register is in EX or in MEM, which gives two stall cycles when the load is the immediately preceding instruction.
+For the whole `SYSTEM` class, the base control unit selects the I-type immediate (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `we_rd` field enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and holds the fetch while the load that produces that register is in EX or in MEM, which gives two stall cycles when the load is the immediately preceding instruction.
 
 ## 4. Execution in the EX Stage
 

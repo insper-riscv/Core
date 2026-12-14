@@ -51,9 +51,9 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 
 O estágio ID reúne os subblocos abaixo:
 
-1. **Unidade de controle base (`control_unit`):** decodifica `i_inst` gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_we_reg`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_sel_pc_rs1`, `o_alu_op`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_opcode` e `o_funct3`.
-2. **Decodificador RV32M (`m_decode`, quando `ISA_ZMMUL` vale `true`):** ativa `o_is_muldiv = '1'`, `o_we_reg = '1'` e `o_sel_pc_rs1 = '1'` quando `opcode = OPCODE_OP` e `funct7 = FUNCT7_MULDIV`.
-3. **Decodificador Zicsr (`csr_decode`, quando `ISA_ZICSR = true`):** ativa `o_use_imm_i = '1'` para toda a classe `OPCODE_SYSTEM` e ativa `o_is_csr = '1'` e `o_we_reg = '1'` quando `funct3` é diferente de `"000"` e `"100"`. Os decodificadores `zicond_decode`, `zimop_decode`, `zihintntl_decode` e `zihintpause_decode` entram cada um com a constante da sua extensão.
+1. **Decodificador mestre (`decode_hub`):** instancia os decodificadores e junta o que eles devolvem no record `decode_t` (ver o [contrato de extensão](../contracts/01-contrato-de-extensao.md)).
+2. **Unidade de controle base (`control_unit`):** decodifica o RV32I, gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_funct3` e o record `o_dec`.
+3. **Decodificadores de extensão:** `m_decode`, `zicond_decode`, `zimop_decode`, `csr_decode`, `fencei_decode`, `zihintntl_decode` e `zihintpause_decode` entram cada um com a constante da sua extensão e devolvem o mesmo record.
 4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`, como mostra a tabela abaixo.
 
 | Constante | Código | Formato e operação de extensão |

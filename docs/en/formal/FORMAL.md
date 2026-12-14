@@ -20,6 +20,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `csr_file` with Zihpm | `csr_hpm_props.sv` | BMC, cover, with 29, 5, 4, 3 and 2 real counters and widths from 0 to 64 bits |
 | `csr_file` with Sscofpmf | `csr_ofp_props.sv` | BMC, cover, with `OF`, `MINH`, `LCOFIP`, `LCOFIE` and the timer priority over the overflow, on a symbolic index |
 | `zicond_unit` | `zicond_props.sv` | induction, cover |
+| `decode_hub` | `decode_hub_props.sv` | induction, cover, with every extension that has a decoder: the same instruction never has two owners |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
 | `zimop_decode` | `zimop_props.sv` | induction, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
@@ -29,6 +30,8 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
 
 Each deliberate defect of the VHDL (a mutant) must make a proof fail, and that wanted result is `fail`. A proof by induction or by BMC wants `pass`, and a cover wants `pass` when the goal is reachable. The mutants are in `formal/mutants.json`, one per entry, with the `sed` expression that applies the defect to a copy of the file.
+
+The proofs of the extension decoders use the `formal/*_decode_wrap.vhd` wrappers, which expose the record fields as ports, because the Verilog netlist of GHDL does not name them.
 
 ## 2. Engines
 

@@ -94,7 +94,7 @@ $$
 
 Instructions, semantics and implementation details of `M`: [ISA/M/instructions.md](../ISA/M/instructions.md) and [ISA/M/description.md](../ISA/M/description.md). Multiplication alone (`Zmmul`) is in [ISA/Zmmul/instructions.md](../ISA/Zmmul/instructions.md) and [ISA/Zmmul/description.md](../ISA/Zmmul/description.md).
 
-When `ISA_M = true`, the `m_decode` decoder in the ID stage recognizes R-type instructions with `opcode = OPCODE_OP` (`"0110011"`) and `funct7 = FUNCT7_MULDIV` (`"0000001"`), asserting `o_is_muldiv = '1'`, `o_we_reg = '1'`, and `o_sel_pc_rs1 = '1'`.
+When `ISA_M = true`, the `m_decode` decoder in the ID stage recognizes R-type instructions with `opcode = OPCODE_OP` (`"0110011"`) and `funct7 = FUNCT7_MULDIV` (`"0000001"`), and returns the record with the multiply and divide unit, the read of `rs1` and `rs2` and the write of `rd`.
 
 With `ISA_ZMMUL = true` and `ISA_M = false` (the Zmmul extension), `m_decode` recognizes only the four multiplications (`funct3(2) = '0'`) and `multdiv` does not instantiate the divider. `DIV`, `DIVU`, `REM` and `REMU` have no owner, and the control unit treats them as illegal instructions.
 
@@ -124,7 +124,7 @@ The M chapter recommends running `MULH[[S]U]` followed by `MUL`, and `DIV[U]` fo
 
 The instruction specification and the full implementation description are in [instructions.md](../ISA/Zicsr/instructions.md) and [description.md](../ISA/Zicsr/description.md).
 
-When `ISA_ZICSR = true`, the `csr_decode` decoder in the ID stage identifies the `OPCODE_SYSTEM` class (`"1110011"`), forces I-type immediate extraction (`instr[31:20]`) to carry the 12-bit CSR address into EX, and asserts `o_is_csr = '1'` and `o_we_reg = '1'` for the six CSR access instructions (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`).
+When `ISA_ZICSR = true`, the `csr_decode` decoder in the ID stage claims the six CSR access instructions (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`) with the CSR unit and the write of `rd`. The I-type immediate (`instr[31:20]`), which carries the 12-bit CSR address to EX, is selected by the base control unit for the whole `SYSTEM` class.
 
 In the EX stage:
 

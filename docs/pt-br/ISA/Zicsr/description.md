@@ -18,7 +18,7 @@ A extensão é ligada pela constante `ISA_ZICSR` do `config_pkg` (padrão `false
 
 | Bloco | Estágio | Função |
 | :--- | :--- | :--- |
-| `csr_decode` | ID | Reconhece a classe `SYSTEM`, marca as seis instruções de acesso a CSR e força a extração do imediato tipo I |
+| `csr_decode` | ID | Reconhece a classe `SYSTEM`, reivindica as seis instruções de acesso a CSR |
 | `csr_file` | EX | Guarda os CSRs, lê o valor antigo e aplica a escrita no fim do ciclo |
 | `trap_unit` | EX e MEM | Detecta as exceções síncronas e o retorno `MRET` |
 
@@ -26,15 +26,16 @@ Os pacotes `csr_addr_consts`, `csr_value_consts`, `trap_consts` e `irq_consts` d
 
 ## 3. Decodificação no Estágio ID
 
-O `csr_decode` examina `opcode` e `funct3` da instrução.
+O `csr_decode` examina `opcode` e `funct3` da instrução e devolve o record do decodificador mestre.
 
-| Condição | `o_is_csr` | `o_we_reg` | `o_use_imm_i` |
-| :--- | :---: | :---: | :---: |
-| `opcode = SYSTEM` e `funct3` diferente de `000` e `100` (as seis instruções CSR) | `1` | `1` | `1` |
-| `opcode = SYSTEM` e `funct3` igual a `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) ou `100` (reservado) | `0` | `0` | `1` |
-| Qualquer outro `opcode` | `0` | `0` | `0` |
+| Condição | `claim` e `we_rd` | `uses_rs1` |
+| :--- | :---: | :---: |
+| `opcode = SYSTEM` e `funct3` igual a `001`, `010` ou `011` (`CSRRW`, `CSRRS`, `CSRRC`) | `1` | `1` |
+| `opcode = SYSTEM` e `funct3` igual a `101`, `110` ou `111` (formas com imediato) | `1` | `0` |
+| `opcode = SYSTEM` e `funct3` igual a `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) ou `100` (reservado) | `0` | `0` |
+| Qualquer outro `opcode` | `0` | `0` |
 
-O sinal `o_use_imm_i` obriga o extensor de imediato a produzir o campo tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O sinal `o_we_reg` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e segura o fetch enquanto o load que produz esse registrador está em EX ou em MEM, o que dá dois ciclos de parada quando o load é a instrução imediatamente anterior.
+Para toda a classe `SYSTEM`, a unidade de controle base escolhe o imediato tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O campo `we_rd` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e segura o fetch enquanto o load que produz esse registrador está em EX ou em MEM, o que dá dois ciclos de parada quando o load é a instrução imediatamente anterior.
 
 ## 4. Execução no Estágio EX
 

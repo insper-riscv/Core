@@ -12,18 +12,53 @@ The stages instantiate the unit of each extension directly with `entity work`, w
 
 ### 2.1. Decoding in the ID Stage
 
-The base control unit (`src/shared/control_unit.vhd`) decodes exclusively the RV32I base instruction set. Instructions belonging to optional extensions are claimed by dedicated decoders conditionally instantiated in `src/core/stage_id.vhd`:
+The ID stage instantiates a single block, the master decoder `decode_hub`, which decodes nothing: it instantiates the base control unit (RV32I only) and one decoder per execution unit of each enabled extension, and joins what they return.
 
-| Extension | Decoder in `stage_id` | Claim condition | Activated signals |
+```text
+stage_id
+  decode_hub
+    control_unit          RV32I, always present
+    m_decode              M or Zmmul
+    zicond_decode         Zicond
+    zimop_decode          Zimop
+    csr_decode            Zicsr
+    fencei_decode         Zifencei
+    zihintntl_decode      Zihintntl
+    zihintpause_decode    Zihintpause
+```
+
+Every decoder returns the same record, `decode_t`, from the `decode_pkg` package:
+
+| Field | What it says |
+| :--- | :--- |
+| `claim` | The instruction belongs to this decoder |
+| `hint` | A hint that runs as a `NOP` and writes no register |
+| `unit` | Execution unit, one bit per unit (ALU, multiply and divide, CSR, conditional zero, instruction synchronization) |
+| `set_op`, `op` | The operation replaces the one chosen by the base control unit |
+| `set_opcode`, `opcode` | The opcode seen by the later stages |
+| `uses_rd`, `uses_rs1`, `uses_rs2` | Instruction fields that are registers |
+| `we_rd` | The instruction writes `rd` |
+| `sel_pc_rs1` | The first operand is `rs1` |
+| `hold_rs1` | Hazard detection waits for the load on `rs1` even though the instruction does not read it |
+
+| Extension | Decoder | Claim condition | What the record carries |
 | :--- | :--- | :--- | :--- |
-| `M` | `src/M/m_decode.vhd` | `opcode = OPCODE_OP` (`"0110011"`) and `funct7 = FUNCT7_MULDIV` (`"0000001"`) | `o_is_muldiv = '1'`, `o_we_reg = '1'`, `o_sel_pc_rs1 = '1'` |
-| `Zicond` | `src/Zicond/zicond_decode.vhd` | `opcode = OPCODE_OP` (`"0110011"`), `funct7 = FUNCT7_ZICOND` (`"0000111"`) and `funct3` equal to `"101"` or `"111"` | `o_is_zicond = '1'`, `o_we_reg = '1'`, `o_sel_pc_rs1 = '1'` and `o_alu_op` with the code of the instruction |
-| `Zicsr` | `src/Zicsr/csr_decode.vhd` | `opcode = OPCODE_SYSTEM` (`"1110011"`) | `o_use_imm_i = '1'` for the entire `SYSTEM` class; `o_is_csr = '1'` and `o_we_reg = '1'` when `funct3` is neither `"000"` nor `"100"` |
-| `Zimop` | `src/Zimop/zimop_decode.vhd` | `opcode = OPCODE_SYSTEM`, `funct3 = "100"` and the fixed fields of `mop.r.n` and `mop.rr.n` (see [Zimop](../ISA/Zimop/instructions.md)) | `o_we_reg = '1'`; the ALU operation becomes `ALU_BGEU` (zero result) and the `opcode` shown to EX becomes `OPCODE_OP_IMM` |
-| `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = "0000000"`, `funct3 = "000"`, `rd` and `rs1` at `x0` and `rs2` from `x2` to `x5` (see [Zihintntl](../ISA/Zihintntl/instructions.md)) | `o_is_hint = '1'`; the ID stage disables the write to `rd` |
-| `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | The word `0x0100000F` (see [Zihintpause](../ISA/Zihintpause/instructions.md)) | `o_is_hint = '1'`; the ID stage disables the write to `rd` |
+| `M` | `src/M/m_decode.vhd` | `opcode = OPCODE_OP` and `funct7 = FUNCT7_MULDIV` | Multiply and divide unit, reads `rs1` and `rs2`, writes `rd` |
+| `Zicond` | `src/Zicond/zicond_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = FUNCT7_ZICOND` and `funct3` equal to `"101"` or `"111"` | Conditional zero unit, the code of the instruction in `op`, reads `rs1` and `rs2`, writes `rd` |
+| `Zicsr` | `src/Zicsr/csr_decode.vhd` | `opcode = OPCODE_SYSTEM` and `funct3` neither `"000"` nor `"100"` | CSR unit, writes `rd`, reads `rs1` when `funct3(2) = '0'` |
+| `Zimop` | `src/Zimop/zimop_decode.vhd` | `opcode = OPCODE_SYSTEM`, `funct3 = "100"` and the fixed fields of `mop.r.n` and `mop.rr.n` (see [Zimop](../ISA/Zimop/instructions.md)) | ALU unit, operation `ALU_BGEU` (zero result), opcode `OPCODE_OP_IMM`, writes `rd` |
+| `Zifencei` | `src/Zifencei/fencei_decode.vhd` | `opcode = OPCODE_MISC_MEM` and `funct3 = FUNCT3_FENCE_I` | Instruction synchronization unit |
+| `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `add x0, x0, x2` to `x5` (see [Zihintntl](../ISA/Zihintntl/instructions.md)) | Only `hint` |
+| `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | The word `0x0100000F` (see [Zihintpause](../ISA/Zihintpause/instructions.md)) | Only `hint` |
 
-The ID stage combines write enables by logical disjunction (`cu_we_reg <= (base_we_reg or m_we_reg or csr_we_reg or zimop_we_reg or zc_we_reg) and (not id_is_hint)`) and propagates the `o_is_muldiv` and `o_is_csr` indicators through the `reg_id_ex` barrier register into the EX stage.
+Join rules:
+
+1. The extension records are joined by OR, so a decoder with neither `claim` nor `hint` returns the whole record at zero.
+2. An instruction that nobody claims is illegal. The exception is the `SYSTEM` class, which the `trap_unit` judges.
+3. The same instruction never has two owners. The ID stage checks it with an `assert` every cycle, and the formal proof of `decode_hub` checks every 32-bit word.
+4. A hint is an RV32I encoding, which still belongs to the base control unit.
+
+A new extension comes with its decoder and one instance in `decode_hub`, without editing the ID stage.
 
 ### 2.2. Permitted Pipeline Effects
 

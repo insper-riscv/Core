@@ -94,7 +94,7 @@ $$
 
 Instruções, semântica e detalhes de implementação da `M`: [ISA/M/instructions.md](../ISA/M/instructions.md) e [ISA/M/description.md](../ISA/M/description.md). A multiplicação sozinha (`Zmmul`) está em [ISA/Zmmul/instructions.md](../ISA/Zmmul/instructions.md) e [ISA/Zmmul/description.md](../ISA/Zmmul/description.md).
 
-Quando `ISA_M = true`, o decodificador `m_decode` no estágio ID reconhece instruções R-type com `opcode = OPCODE_OP` (`"0110011"`) e `funct7 = FUNCT7_MULDIV` (`"0000001"`), ativando `o_is_muldiv = '1'`, `o_we_reg = '1'` e `o_sel_pc_rs1 = '1'`.
+Quando `ISA_M = true`, o decodificador `m_decode` no estágio ID reconhece instruções R-type com `opcode = OPCODE_OP` (`"0110011"`) e `funct7 = FUNCT7_MULDIV` (`"0000001"`), e devolve o record com a unidade de multiplicação e divisão, a leitura de `rs1` e `rs2` e a escrita em `rd`.
 
 Com `ISA_ZMMUL = true` e `ISA_M = false` (extensão Zmmul), o `m_decode` reconhece só as quatro multiplicações (`funct3(2) = '0'`) e a `multdiv` não instancia o divisor. `DIV`, `DIVU`, `REM` e `REMU` ficam sem dono, e a unidade de controle as trata como instruções ilegais.
 
@@ -124,7 +124,7 @@ O capítulo da extensão M recomenda executar uma só vez `MULH[[S]U]` seguido d
 
 A especificação das instruções e a descrição completa da implementação estão em [instructions.md](../ISA/Zicsr/instructions.md) e [description.md](../ISA/Zicsr/description.md).
 
-Quando `ISA_ZICSR = true`, o decodificador `csr_decode` no estágio ID identifica a classe `OPCODE_SYSTEM` (`"1110011"`), força a extração do imediato I-type (`instr[31:20]`) para transportar o endereço de 12 bits do CSR até EX e ativa `o_is_csr = '1'` e `o_we_reg = '1'` para as seis instruções de acesso a CSR (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`).
+Quando `ISA_ZICSR = true`, o decodificador `csr_decode` no estágio ID identifica a classe `OPCODE_SYSTEM` (`"1110011"`), reivindica as seis instruções de acesso a CSR (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`) com a unidade de CSR e a escrita em `rd`. O imediato I-type (`instr[31:20]`), que leva o endereço de 12 bits do CSR até EX, é escolhido pela unidade de controle base para toda a classe `SYSTEM`.
 
 No estágio EX:
 
