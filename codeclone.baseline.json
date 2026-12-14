@@ -7,15 +7,15 @@
     "schema_version": "2.1",
     "fingerprint_version": "1",
     "python_tag": "cp314",
-    "created_at": "2026-12-07T12:46:24Z",
-    "payload_sha256": "6f3b542f17e7de38b17d30b02ebefb96efcfdde4a045ccab95971ed93c2ce3c9",
-    "metrics_payload_sha256": "8c84a7d38918786233d9e66b1a2bc6322c92cb0be6e92fa9f60da81bfdf66301"
+    "created_at": "2026-12-14T14:23:10Z",
+    "payload_sha256": "f5c3d0d6d5f641f291f449f5df11607af0349d5e8691149d48e700a7e2a422b3",
+    "metrics_payload_sha256": "a27c6875d4a7a398df5cfb4c4d94b8c39ccc8531a36b56789c0493daf6dc7fe9"
   },
   "clones": {
     "functions": [
       "0219a58e16377fd593b27cb8d0b2ef0697da1351|0-19",
       "28facf09f29e27cfdcb6ad5208beaedc10bd88fc|0-19",
-      "f51136e59ae6d0e8ffb1a888e5c2cea66bce934e|0-19"
+      "9394597a388d41305e9561627a411f88519539dd|0-19"
     ],
     "blocks": [
       "08cc9fe0f0c9c9a5bdca48c0528c03ea4fe1015e|e0d4f08cf7ea4c609e2e983138c4e3a115110010|d4fd34748ec486b4e90ddb05a03aa0b97d1be598|3900ed2e65dc1e3642228c521ff5aa068a1a0b1b",
@@ -37,7 +37,7 @@
   "metrics": {
     "max_complexity": 9,
     "high_risk_functions": [],
-    "max_coupling": 10,
+    "max_coupling": 8,
     "high_coupling_classes": [],
     "max_cohesion": 2,
     "low_cohesion_classes": [],
@@ -48,7 +48,7 @@
     "health_grade": "B",
     "typing_param_permille": 1000,
     "typing_return_permille": 984,
-    "docstring_permille": 991,
-    "typing_any_count": 11
+    "docstring_permille": 988,
+    "typing_any_count": 8
   }
 }
