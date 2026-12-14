@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| Problem | The address exception of a load or store (misaligned access outside the main memory) depended on the ALU result, and the trap-take signal went from there to the PC, the pipeline registers, the CSRs and the RAM write |
+| Problem | The address exception of a load or store (misaligned access outside the main memory) depended on the ALU result, and the trap-take signal went from there to the PC, the pipeline registers, the CSRs and the data memory write |
 | Change | With Zicsr, the trap unit of the EX stage does not check the effective address; the one in the MEM stage does, over the address registered in EX/MEM |
 | Effect on behavior | The exception is taken one stage later, but for an instruction older than the one in EX, so the trap stays precise |
 | Effect on the core loop | The exception detection and clearing segments (7.3 ns of an 18.9 ns loop) leave the ALU path |

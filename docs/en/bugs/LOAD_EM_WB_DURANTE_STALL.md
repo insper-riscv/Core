@@ -7,13 +7,13 @@ While the multiply and divide unit (M) computes, the whole pipeline stalls and t
 | | |
 | :--- | :--- |
 | Symptom | The destination of a load holds the word of the next load after an `mul`, `div` or `rem` |
-| Condition | Two loads in a row from the internal RAM or from flash port 2, followed by an M instruction that does not depend on the second load |
+| Condition | Two loads in a row from the internal data memory or from port 2 of the instruction memory, followed by an M instruction that does not depend on the second load |
 | Fix | WB repeats the datum of its first cycle while it is held |
-| Test | `CoreLoadStall`, a core test with `ISA_M = true` and synchronous RAM and flash models |
+| Test | `CoreLoadStall`, a core test with `ISA_M = true` and synchronous data and instruction memory models |
 
 ## 2. How the Data of a Load Reaches WB
 
-The internal RAM and flash port 2 answer one cycle after the address, and the read enable of MEM stays high while the access is in MEM. In the cycle in which a load is in WB, the memory output is the word of its address, presented in the previous cycle.
+The internal data memory and port 2 of the instruction memory answer one cycle after the address, and the read enable of MEM stays high while the access is in MEM. In the cycle in which a load is in WB, the memory output is the word of its address, presented in the previous cycle.
 
 | Stage | Instruction | What the memory presents |
 | :--- | :--- | :--- |

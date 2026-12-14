@@ -6,7 +6,7 @@
 --      ou endereço de redirecionamento de trap/MRET/FENCE.I).
 --   2. Instanciação da unidade pc_fetch (registrador de PC e somador PC + 4).
 --   3. Decodificação combinacional do espaço de endereços de código entre
---      BOOT_MEMORY, FLASH direta e cache de instruções externa (barramento) usando as
+--      BOOT_MEMORY, memória de instruções direta e cache de instruções externa (barramento) usando as
 --      constantes centralizadas em mem_map_consts.
 --   4. Controle de espera da cache de instruções (if_wait) e invalidação por
 --      instrução FENCE.I (o_ic_inval).
@@ -61,7 +61,7 @@ entity stage_if is
         i_redirect_pc      : in    word_st;
         -- Palavra de instrução retornada pela memória BOOT_MEMORY.
         i_boot_memory_data : in    word_st;
-        -- Palavra de instrução retornada pela memória FLASH (porta 1).
+        -- Palavra de instrução retornada pela memória de instruções (porta 1).
         i_flash_data       : in    word_st;
         -- Palavra de instrução retornada pela cache de instruções externa (barramento).
         i_ic_data         : in    word_st;

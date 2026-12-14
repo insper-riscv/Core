@@ -152,7 +152,7 @@ def program(event: int, iterations: int, body: list[int]) -> list[int]:
     """Monta o programa que mede um evento.
 
     Seleciona `event` em mhpmevent3, roda `body` `iterations` vezes e
-    grava o contador em RAM[0].
+    grava o contador em dmem[0].
 
     Parameters
     ----------
@@ -268,7 +268,7 @@ READS = 16
 def timing_program(addr: int) -> list[int]:
     """Mede em ciclos READS leituras seguidas do CSR addr.
 
-    Guarda a diferença de mcycle em RAM[0].
+    Guarda a diferença de mcycle em dmem[0].
 
     Parameters
     ----------

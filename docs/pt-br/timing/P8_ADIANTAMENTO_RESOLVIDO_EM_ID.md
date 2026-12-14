@@ -30,7 +30,7 @@ O descarte de uma instrução à frente por `trap_take` ou por exceção de MEM 
 | O casamento só mantém o destino `x0` fora e respeita as validades | Teste de entidade `ForwardingMatch` e teste de `stage_id` |
 | A prioridade entre as fontes é EX/MEM, MEM/WB, WB2 | Teste de entidade `ForwardingUnit`, exaustivo |
 | Cada cópia comanda a sua fatia do operando | Teste de `stage_ex` com seletores diferentes por cópia |
-| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da RAM de antes da mudança |
+| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da memória de dados de antes da mudança |
 
 ---
 

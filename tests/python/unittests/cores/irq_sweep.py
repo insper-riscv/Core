@@ -75,7 +75,7 @@ def check_run(
     Parameters
     ----------
     ram : dict[int, int]
-        Conteúdo final da RAM.
+        Conteúdo final da memória de dados.
     prog : Program
         Programa gerado pela varredura.
     entries : list[Entry]

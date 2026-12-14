@@ -73,7 +73,7 @@ Análise de tempo do Quartus (modelo lento, 85 °C) sobre a plataforma `internal
 | Caminhos do M entre os 800 piores | presentes | nenhum |
 | Pior caminho do projeto | −7,623 ns | −7,267 ns |
 
-O pior caminho do projeto vem da leitura da RAM de dados até os registradores `reg_ex_mem` e `reg_id_ex`, e continua violando em um período de 10 ns. Esse caminho é independente do M.
+O pior caminho do projeto vem da leitura da memória de dados até os registradores `reg_ex_mem` e `reg_id_ex`, e continua violando em um período de 10 ns. Esse caminho é independente do M.
 
 Verificação funcional:
 
@@ -90,7 +90,7 @@ Verificação funcional:
 | Latência de uma operação M | 3 (DSP) ou 33 (Booth) e 35 ciclos, a mesma |
 | Sinais novos | nenhum no contrato do módulo; o stall continua sendo a saída `o_stall` |
 
-A mudança não eleva a frequência do core por si só: ela retira o M da lista de caminhos que violam o tempo. O limite passa a ser o caminho da leitura da RAM e o cruzamento entre os três clocks defasados do pipeline.
+A mudança não eleva a frequência do core por si só: ela retira o M da lista de caminhos que violam o tempo. O limite passa a ser o caminho da leitura da memória de dados e o cruzamento entre os três clocks defasados do pipeline.
 
 ---
 

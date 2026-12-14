@@ -16,23 +16,23 @@ The alignment of an access depends on the width of the instruction and on the tw
 | :--- | :--- | :--- |
 | Aligned | One memory access | No extra cycle |
 | Inside the word | One access, with the bytes chosen by the offset | No extra cycle |
-| Crosses the word | Two accesses to consecutive words | One extra cycle in the internal RAM |
+| Crosses the word | Two accesses to consecutive words | One extra cycle in the internal data memory |
 
 An access that crosses the word occupies the last bytes of a 32-bit word and the first bytes of the next one.
 
 ## 2. When the Hardware Executes the Access
 
-For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct FLASH, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` and `RAM_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
+For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct instruction memory, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` and `RAM_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
 
 | Region | Range as a function of the constants | Misaligned access in hardware |
 | :--- | :--- | :--- |
 | Boot memory | `[0, BOOT_MEMORY_END)` | No, raises an exception |
-| FLASH with `FLASH_ON_BUS` false | `[FLASH_BASE, FLASH_END)` | No, raises an exception |
-| FLASH with `FLASH_ON_BUS` true | `[FLASH_BASE, FLASH_END)` | Yes |
-| RAM, direct or on the bus | `[RAM_BASE, RAM_END)` | Yes |
+| Instructions with `FLASH_ON_BUS` false | `[FLASH_BASE, FLASH_END)` | No, raises an exception |
+| Instructions with `FLASH_ON_BUS` true | `[FLASH_BASE, FLASH_END)` | Yes |
+| Data, direct or on the bus | `[RAM_BASE, RAM_END)` | Yes |
 | Outside the three regions (bus) | The rest of `[0, 2**ADDR_BITS)` | Yes |
 
-Each platform fixes the constants in its `platform.yaml`. In the default map (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, both memories direct), the main memory starts at `0x00008000`, and what lies above `RAM_END` leaves through the external port, which answers an error if no slave takes the address. With the FLASH on the bus, the main memory includes the FLASH and starts right after the Boot memory.
+Each platform fixes the constants in its `platform.yaml`. In the default map (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, both memories direct), the main memory starts at `0x00008000`, and what lies above `RAM_END` leaves through the external port, which answers an error if no slave takes the address. With the instruction memory on the bus, the main memory includes the instruction memory and starts right after the Boot memory.
 
 A misaligned access that fits in one word (`LH`, `LHU` and `SH` with $o = 1$) is executed when the address is in the main memory. An access that crosses the word is executed only when it meets the two conditions below.
 
@@ -54,10 +54,10 @@ A flip-flop holds the current step. It becomes `1` when step 1 completes and ret
 
 Step 1 completes when two conditions hold in the same cycle.
 
-- The slave is ready. The internal RAM always is, since it answers in one cycle. The regions on the bus (the FLASH and the RAM on the bus, and everything outside the three regions) are ready only when the ready signal arrives.
+- The slave is ready. The internal data memory always is, since it answers in one cycle. The regions on the bus (the instruction and data memories on the bus, and everything outside the three regions) are ready only when the ready signal arrives.
 - The memory may advance, that is, the pipeline is not stalled by a multiplication or division or by waiting on an external region.
 
-During step 1 the stall signal of the unit freezes the earlier stages and keeps the instruction in MEM. In step 2 that signal drops, and the instruction leaves MEM when the pipeline advances, like an aligned access. In the internal RAM step 1 completes in the first cycle, so the instruction occupies the MEM stage for two cycles instead of one.
+During step 1 the stall signal of the unit freezes the earlier stages and keeps the instruction in MEM. In step 2 that signal drops, and the instruction leaves MEM when the pipeline advances, like an aligned access. In the internal data memory step 1 completes in the first cycle, so the instruction occupies the MEM stage for two cycles instead of one.
 
 ## 4. Store That Crosses the Word
 
@@ -106,7 +106,7 @@ For `LW` with $o = 1$, the result bytes come from word 1 (bytes 1, 2 and 3) and 
 | MEM | With Zicsr, detects the access that the hardware does not run and cancels it before it touches the memory. Splits the access that crosses the word into two steps, chooses the address, data and mask of each step, and stalls the pipeline in step 1 |
 | WB | Joins the two words of a load that crossed, aligns the result and extends it |
 
-An access that crosses the word costs one extra cycle in the internal RAM. In the external regions the cost grows with the wait of each step, since each depends on the ready signal of the slave.
+An access that crosses the word costs one extra cycle in the internal data memory. In the external regions the cost grows with the wait of each step, since each depends on the ready signal of the slave.
 
 ---
 

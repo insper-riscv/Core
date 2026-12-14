@@ -589,8 +589,8 @@ begin
         sig_tval  <= (others => '0');
         sig_mret  <= '0';
 
-        -- A busca vale se o PC da instrução cai na BOOT_MEMORY, na FLASH ou na RAM no barramento; sai de um registrador, fora do caminho
-        -- da ULA.
+        -- A busca vale se o PC da instrução cai na BOOT_MEMORY, na memória de instruções ou na de dados no barramento;
+        -- sai de um registrador, fora do caminho da ULA.
         fetch_ok <= '1' when (not PRIV_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
 
         inst_trap_unit : entity work.trap_unit

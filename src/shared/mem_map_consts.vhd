@@ -1,10 +1,10 @@
 -- =============================================================================
 -- Funções do mapa de memória do processador
 --
--- O núcleo conhece só três regiões do config_pkg, a BOOT_MEMORY, a FLASH e a RAM
+-- O núcleo conhece só três regiões do config_pkg, a BOOT_MEMORY, a de instruções e a de dados
 -- (BOOT_MEMORY_END, FLASH_BASE, FLASH_END, RAM_BASE e RAM_END), e este pacote
 -- reúne as decisões de que os pontos de decodificação precisam. A BOOT_MEMORY é
--- sempre alcançada pela porta direta; a FLASH e a RAM, pela porta direta ou pelo
+-- sempre alcançada pela porta direta; as memórias de instruções e de dados, pela porta direta ou pelo
 -- barramento, conforme FLASH_ON_BUS e RAM_ON_BUS; todo endereço fora das três
 -- regiões sai pela porta externa, que responde com erro quando nada o atende.
 -- A busca de instrução, o load e o store seguem a mesma regra de região.
@@ -23,35 +23,35 @@ package mem_map_consts is
 
     function is_boot_addr (addr : unsigned) return boolean;
 
-    -- O endereço pertence à janela da FLASH, [FLASH_BASE, FLASH_END), qualquer que seja o caminho dela.
+    -- O endereço pertence à janela da memória de instruções, [FLASH_BASE, FLASH_END), qualquer que seja o caminho dela.
 
     function is_flash_addr (addr : unsigned) return boolean;
 
-    -- O endereço pertence à janela da RAM, [RAM_BASE, RAM_END), qualquer que seja o caminho dela.
+    -- O endereço pertence à janela da memória de dados, [RAM_BASE, RAM_END), qualquer que seja o caminho dela.
 
     function is_ram_addr (addr : unsigned) return boolean;
 
-    -- O endereço é atendido pela porta direta de leitura de dados e de instruções: a BOOT_MEMORY, ou a FLASH quando
-    -- ela não está no barramento.
+    -- O endereço é atendido pela porta direta de leitura de dados e de instruções: a BOOT_MEMORY, ou a memória de
+    -- instruções quando ela não está no barramento.
 
     function is_direct_rom_addr (addr : unsigned) return boolean;
 
-    -- O endereço é atendido pela porta direta da RAM: a janela da RAM quando ela não está no barramento.
+    -- O endereço é atendido pela porta direta de dados: a janela da memória de dados quando ela não está no barramento.
 
     function is_direct_ram_addr (addr : unsigned) return boolean;
 
-    -- O endereço sai pela porta externa: tudo o que as portas diretas não atendem, isto é, a FLASH e a RAM no
-    -- barramento e todo endereço fora das três regiões.
+    -- O endereço sai pela porta externa: tudo o que as portas diretas não atendem, isto é, as memórias de instruções e
+    -- de dados no barramento e todo endereço fora das três regiões.
 
     function is_external_addr (addr : unsigned) return boolean;
 
-    -- O endereço cai numa memória alcançada pelo barramento com ready próprio: a FLASH ou a RAM, quando estão no
-    -- barramento (FLASH_ON_BUS e RAM_ON_BUS).
+    -- O endereço cai numa memória alcançada pelo barramento com ready próprio: a de instruções ou a de dados, quando
+    -- estão no barramento (FLASH_ON_BUS e RAM_ON_BUS).
 
     function is_bus_mem_addr (addr : unsigned) return boolean;
 
     -- O endereço está na memória principal, a única em que o acesso desalinhado é executado em hardware (Zicclsm): tudo
-    -- o que não é a BOOT_MEMORY nem a FLASH direta, que não repartem um acesso em duas leituras.
+    -- o que não é a BOOT_MEMORY nem a memória de instruções direta, que não repartem um acesso em duas leituras.
 
     function is_main_addr (addr : unsigned) return boolean;
 
@@ -60,12 +60,13 @@ package mem_map_consts is
 
     function is_last_word (addr : unsigned) return boolean;
 
-    -- O endereço aceita escrita no mapa do núcleo: tudo menos a BOOT_MEMORY e a FLASH, que são só de leitura. Um
-    -- endereço fora das três regiões aceita escrita aqui, e a porta externa responde erro se nada o atende.
+    -- O endereço aceita escrita no mapa do núcleo: tudo menos a BOOT_MEMORY e a memória de instruções, que são só de
+    -- leitura. Um endereço fora das três regiões aceita escrita aqui, e a porta externa responde erro se nada o atende.
 
     function addr_writable (addr : unsigned) return boolean;
 
-    -- O endereço aceita busca de instrução: a BOOT_MEMORY, a FLASH e a RAM no barramento (pela cache de instruções).
+    -- O endereço aceita busca de instrução: a BOOT_MEMORY, e as memórias de instruções e de dados no barramento (pela
+    -- cache de instruções).
 
     function addr_executable (addr : unsigned) return boolean;
 

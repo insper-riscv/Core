@@ -26,7 +26,7 @@ O trap tomado no ciclo $t$ descarta o conteúdo de `ID/EX`, de modo que a instru
 | `mepc`, `mcause` e `mtval` valem dois ciclos depois do trap | Prova formal `csr_file_props` (propriedade 4) e `stage_ex_irq_props`, com a hipótese de bolha no ciclo seguinte ao trap |
 | O cruzamento registrado é o que a unidade calculava em MEM | Testes de núcleo de acesso desalinhado (`cores/misaligned*`) e teste de entidade `RegExMem` |
 | A leitura do banco do Zihpm devolve o valor do ciclo do endereço | Testes de entidade `HpmCounterBankRegistered` e testes de núcleo do Zihpm |
-| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da RAM de antes da mudança |
+| O comportamento do núcleo é o mesmo | Todos os testes de núcleo (`cores/`) com o mesmo número de ciclos e o mesmo conteúdo final da memória de dados de antes da mudança |
 
 ---
 

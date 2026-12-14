@@ -197,9 +197,9 @@ architecture rtl of stage_id is
     signal   id_is_zicond    : std_logic;
     -- Indica uso de imediato I-type solicitado por csr_decode.
     signal   csr_use_imm_i   : std_logic;
-    -- Habilitação de escrita na RAM antes do bubble_mux.
+    -- Habilitação de escrita na memória de dados antes do bubble_mux.
     signal   cu_we_ram       : std_logic;
-    -- Habilitação de leitura na RAM antes do bubble_mux.
+    -- Habilitação de leitura na memória de dados antes do bubble_mux.
     signal   cu_re_ram       : std_logic;
     -- Casamentos de rs1 com as instruções à frente.
     signal   id_match_rs1    : fwd_match_st;
@@ -212,7 +212,7 @@ architecture rtl of stage_id is
     -- Índice do registrador rd de escrita no banco de registradores.
     signal   rf_rd_idx       : reg_st;
 
-    -- Habilitação geral da RAM antes do bubble_mux.
+    -- Habilitação geral da memória de dados antes do bubble_mux.
     signal cu_en_ram     : std_logic;
     -- Seletor de inserção de bolha gerado pela HDU.
     signal id_bubble_sel : std_logic;

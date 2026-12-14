@@ -642,7 +642,7 @@ def group_choices(options: dict[str, Any]) -> tuple[Group, ...]:
 
 
 def emit_tail(prog: Program) -> None:
-    """Guarda os resultados na RAM e sinaliza o fim do programa.
+    """Guarda os resultados nos dados e sinaliza o fim do programa.
 
     Parameters
     ----------
@@ -853,7 +853,7 @@ def read_log(ram: dict[int, int]) -> list[Entry]:
     Parameters
     ----------
     ram : dict[int, int]
-        Conteúdo da RAM ao fim da execução.
+        Conteúdo da memória de dados ao fim da execução.
 
     Returns
     -------
@@ -879,7 +879,7 @@ def check_sweep(
     Parameters
     ----------
     ram : dict[int, int]
-        Conteúdo da RAM ao fim da execução.
+        Conteúdo da memória de dados ao fim da execução.
     prog : Program
         Programa executado.
     entries : list
@@ -928,7 +928,7 @@ async def run_sweep(
     gaps: tuple[int, ...],
     **options: Any,
 ) -> tuple[dict[int, int], Program, list[Entry]]:
-    """Roda um programa sorteado e devolve (RAM, Program, registro).
+    """Roda um programa sorteado e devolve (dados, Program, registro).
 
     Parameters
     ----------
@@ -948,7 +948,7 @@ async def run_sweep(
     Returns
     -------
     tuple[dict[int, int], Program, list]
-        RAM final, programa e entradas do registro.
+        Memória de dados final, programa e entradas do registro.
     """
     imem, prog = build_sweep(base, seed, **options)
     lines = Lines(
