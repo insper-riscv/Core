@@ -21,7 +21,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
-use work.opcode_consts.all;
 
 entity hazard_detection_unit is
     port (
@@ -31,8 +30,10 @@ entity hazard_detection_unit is
         i_ifid_rs1     : in    reg_st;
         -- Endereço do registrador fonte rs2 da instrução no estágio ID.
         i_ifid_rs2     : in    reg_st;
-        -- Campo opcode da instrução no estágio ID (usado para identificar se lê rs1/rs2).
-        i_ifid_opcode  : in    opcode_st;
+        -- A instrução no estágio ID usa o registrador rs1, segundo o record de decodificação ('1' = usa).
+        i_ifid_uses_rs1 : in    std_logic;
+        -- A instrução no estágio ID usa o registrador rs2 ('1' = usa).
+        i_ifid_uses_rs2 : in    std_logic;
         -- Endereço do registrador destino rd da instrução no estágio EX.
         i_idex_rd      : in    reg_st;
         -- A instrução no estágio EX é um load com registrador destino diferente de x0 (registrado em ID/EX).
@@ -66,26 +67,10 @@ architecture rtl of hazard_detection_unit is
 begin
 
     -- Identifica se o formato da instrução em ID lê o registrador rs1.
-    ifid_uses_rs1 <= '1' when (i_ifid_valid = '1' and
-                                  (i_ifid_opcode = OPCODE_OP     or
-                                      i_ifid_opcode = OPCODE_OP_IMM or
-                                      i_ifid_opcode = OPCODE_LOAD   or
-                                      i_ifid_opcode = OPCODE_STORE  or
-                                      i_ifid_opcode = OPCODE_BRANCH or
-                                      i_ifid_opcode = OPCODE_JALR   or
-                                      i_ifid_opcode = OPCODE_SYSTEM)) else
-                     '0';
+    ifid_uses_rs1 <= i_ifid_valid and i_ifid_uses_rs1;
 
-    -- Identifica se o formato da instrução em ID lê o registrador rs2 (evita falsos positivos com imediato).
-    ifid_uses_rs2 <= '1' when (i_ifid_valid = '1' and
-                                  (i_ifid_opcode = OPCODE_OP    or
-                                      i_ifid_opcode = OPCODE_STORE or
-                                      i_ifid_opcode = OPCODE_BRANCH)) else
-                     '0';
+    ifid_uses_rs2 <= i_ifid_valid and i_ifid_uses_rs2;
 
-    -- Detecta conflito load-use quando a instrução em EX é um load para rd /= x0 usado em ID.
-    -- Um load só entrega o dado alinhado ao registrador WB2, dois estágios depois de MEM; o dependente espera
-    -- enquanto o load está em EX ou em MEM.
     load_use_hazard <= '1' when ((i_idex_ld = '1' and
                                      ((ifid_uses_rs1 = '1' and i_idex_rd = i_ifid_rs1) or
                                          (ifid_uses_rs2 = '1' and i_idex_rd = i_ifid_rs2))) or

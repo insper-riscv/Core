@@ -16,20 +16,26 @@ INPUTS = {
     "ifid_valid": ("i_ifid_valid", 0x1),
     "exmem_rd": ("i_exmem_rd", 0x1F),
     "exmem_reram": ("i_exmem_ld", 0x1),
+    "uses_rs1": ("i_ifid_uses_rs1", 0x1),
+    "uses_rs2": ("i_ifid_uses_rs2", 0x1),
 }
-# ifid_opcode "0110011" é R-type (usa rs1 e rs2)
-DEFAULTS = {"ifid_valid": 1, "exmem_rd": 0, "exmem_reram": 0}
+# Por padrão a instrução em ID lê rs1 e rs2, como uma do tipo R
+DEFAULTS = {
+    "ifid_valid": 1,
+    "exmem_rd": 0,
+    "exmem_reram": 0,
+    "uses_rs1": 1,
+    "uses_rs2": 1,
+}
 
 
-def set_inputs(dut: Dut, ifid_opcode: str = "0110011", **inputs: int) -> None:
+def set_inputs(dut: Dut, **inputs: int) -> None:
     """Apresente as entradas da unidade de hazard, mascaradas.
 
     Parameters
     ----------
     dut : Dut
         Dispositivo sob teste.
-    ifid_opcode : str
-        Opcode da instrução em ID, em binário.
     **inputs : int
         Valor de cada entrada de INPUTS, indexada pelo nome.
 
@@ -49,7 +55,6 @@ def set_inputs(dut: Dut, ifid_opcode: str = "0110011", **inputs: int) -> None:
             values[f"{stage}_reram"] = 0
     for name, (port, mask) in INPUTS.items():
         getattr(dut, port).value = values[name] & mask
-    dut.i_ifid_opcode.value = int(ifid_opcode, 2)
 
 
 def check_outputs(
@@ -255,3 +260,33 @@ async def test_load_in_mem_stage_with_x0_destination(
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=1, exp_ifid_we=1, exp_bubble=0)
+
+
+@cocotb.test()
+async def test_only_the_registers_read_stall(dut: Dut) -> None:
+    """Verifica que só o registrador que a instrução lê causa espera.
+
+    O que decide é o que o record de decodificação diz ser lido, não o
+    opcode: uma instrução nova que leia rs1 recebe o hazard.
+    """
+    for uses_rs1 in (0, 1):
+        for uses_rs2 in (0, 1):
+            for rs1, rs2, read in ((7, 1, uses_rs1), (1, 7, uses_rs2)):
+                set_inputs(
+                    dut,
+                    ifid_rs1=rs1,
+                    ifid_rs2=rs2,
+                    idex_rd=7,
+                    idex_reram=1,
+                    muldiv_busy=0,
+                    uses_rs1=uses_rs1,
+                    uses_rs2=uses_rs2,
+                )
+                await Timer(1, unit="ns")
+                check_outputs(
+                    dut,
+                    exp_pc_we=1 - read,
+                    exp_ifid_we=1 - read,
+                    exp_bubble=read,
+                    msg=f"uses=({uses_rs1},{uses_rs2}) rs=({rs1},{rs2})",
+                )

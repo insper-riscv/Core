@@ -98,10 +98,8 @@ entity stage_id is
         o_fwd_rs1       : out   fwd_sel_st;
         -- Seletor do adiantamento de rs2 no estágio EX, já resolvido pela prioridade entre as instruções à frente.
         o_fwd_rs2       : out   fwd_sel_st;
-        -- Indica que a instrução pertence à extensão M (multiplicação/divisão).
-        o_is_muldiv     : out   std_logic;
-        -- Indica que a instrução pertence à extensão Zicsr (acesso a registrador CSR).
-        o_is_csr        : out   std_logic;
+        -- Unidade que executa a instrução, um bit por unidade (record de decodificação).
+        o_unit          : out   unit_st;
         -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2 MRET,
         -- 3 WFI e 4 instrução SYSTEM ilegal.
         o_sysf          : out   std_logic_vector(5 downto 0);
@@ -183,12 +181,8 @@ architecture rtl of stage_id is
     signal id_bubble_sel : std_logic;
     -- Indica instrução que usa, como rd, rs1 ou rs2, um registrador x16 a x31 que o RV32E não tem.
     signal id_bad_reg    : std_logic;
-    -- Indica que o campo rd da instrução é um registrador de destino de fato.
-    signal id_uses_rd    : std_logic;
-    -- Indica que o campo rs1 da instrução é um registrador de origem de fato.
-    signal id_uses_rs1   : std_logic;
-    -- Indica que o campo rs2 da instrução é um registrador de origem de fato.
-    signal id_uses_rs2   : std_logic;
+    -- A detecção de hazard espera o load em rs1.
+    signal id_wait_rs1   : std_logic;
 
 begin
 
@@ -226,26 +220,15 @@ begin
 
     end process proc_claims_proc;
 
-    o_is_muldiv <= id_dec.unit(UNIT_MULDIV);
-    o_is_csr    <= id_dec.unit(UNIT_CSR);
+    o_unit <= id_dec.unit;
+
     -- No RV32E o bit mais alto de cada campo de registrador usado precisa ser zero.
-    id_uses_rd    <= '1' when (id_opcode = OPCODE_LUI or id_opcode = OPCODE_AUIPC or id_opcode = OPCODE_JAL or
-                                  id_opcode = OPCODE_JALR or id_opcode = OPCODE_LOAD or id_opcode = OPCODE_OP_IMM or
-                                  id_opcode = OPCODE_OP or
-                                  (id_opcode = OPCODE_SYSTEM and i_instr(14 downto 12) /= FUNCT3_PRIV)) else
-                     '0';
-    id_uses_rs1   <= '1' when (id_opcode = OPCODE_JALR or id_opcode = OPCODE_BRANCH or id_opcode = OPCODE_LOAD or
-                                  id_opcode = OPCODE_STORE or id_opcode = OPCODE_OP_IMM or id_opcode = OPCODE_OP or
-                                  (id_opcode = OPCODE_SYSTEM and i_instr(14) = '0' and
-                                      i_instr(14 downto 12) /= FUNCT3_PRIV)) else
-                     '0';
-    id_uses_rs2   <= '1' when (id_opcode = OPCODE_BRANCH or id_opcode = OPCODE_STORE or id_opcode = OPCODE_OP) else
-                     '0';
-    id_bad_reg    <= '1' when (RVE and
-                                  ((id_uses_rd = '1' and id_rd_idx(4) = '1') or
-                                      (id_uses_rs1 = '1' and id_rs1_idx(4) = '1') or
-                                      (id_uses_rs2 = '1' and id_rs2_idx(4) = '1'))) else
-                     '0';
+    id_bad_reg  <= '1' when (RVE and
+                                ((id_dec.uses_rd = '1' and id_rd_idx(4) = '1') or
+                                    (id_dec.uses_rs1 = '1' and id_rs1_idx(4) = '1') or
+                                    (id_dec.uses_rs2 = '1' and id_rs2_idx(4) = '1'))) else
+                   '0';
+    id_wait_rs1 <= id_dec.uses_rs1 or id_dec.hold_rs1;
     -- Classes da instrução SYSTEM, com as mesmas equações que a unidade de trap usaria em EX a partir dos campos da
     -- instrução: a decodificação sai do estágio EX e entra no ID/EX já pronta
     sys_is_system <= '1' when eff_opcode = OPCODE_SYSTEM else '0';
@@ -324,18 +307,19 @@ begin
 
     inst_hdu : entity work.hazard_detection_unit
         port map (
-            i_ifid_valid   => i_ifid_valid,
-            i_ifid_rs1     => rf_rs1_idx,
-            i_ifid_rs2     => rf_rs2_idx,
-            i_ifid_opcode  => id_opcode,
-            i_idex_rd      => i_ex_rd,
-            i_idex_ld      => i_ex_ld,
-            i_exmem_rd     => i_mem_rd,
-            i_exmem_ld     => i_mem_ld,
-            i_stall        => i_pipe_stall,
-            o_pc_we        => o_pc_we,
-            o_ifid_we      => o_ifid_we,
-            o_bubble_sel   => id_bubble_sel
+            i_ifid_valid    => i_ifid_valid,
+            i_ifid_rs1      => rf_rs1_idx,
+            i_ifid_rs2      => rf_rs2_idx,
+            i_ifid_uses_rs1 => id_wait_rs1,
+            i_ifid_uses_rs2 => id_dec.uses_rs2,
+            i_idex_rd       => i_ex_rd,
+            i_idex_ld       => i_ex_ld,
+            i_exmem_rd      => i_mem_rd,
+            i_exmem_ld      => i_mem_ld,
+            i_stall         => i_pipe_stall,
+            o_pc_we         => o_pc_we,
+            o_ifid_we       => o_ifid_we,
+            o_bubble_sel    => id_bubble_sel
         );
 
     inst_bubble_mux : entity work.bubble_mux

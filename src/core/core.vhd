@@ -12,6 +12,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
+use work.decode_pkg.all;
 use work.fwd_consts.all;
 use work.mem_map_consts.all;
 use work.trace_pkg.all;
@@ -159,22 +160,18 @@ architecture rtl of core is
     -- =========================================================================
     -- Sinais globais de avanço, stall e flush entre estágios
     -- =========================================================================
-    -- Indica que a unidade multdiv está ocupada no estágio EX.
+    -- Indica que a unidade multdiv está ocupada no estágio EX (evento 1 do Zihpm).
     signal muldiv_stall   : std_logic;
     -- Pulso de término de uma operação M fundida com a anterior (evento 9 do Zihpm).
     signal muldiv_fused   : std_logic;
     -- Indica que a porta externa está em espera no estágio MEM.
     signal sdram_wait     : std_logic;
-    -- Indica que a unidade FENCE.I aguarda o flush da cache de dados no estágio EX.
-    signal fencei_busy    : std_logic;
     -- Indica que os estágios EX e MEM estão livres de stalls de execução/memória.
     signal base_run       : std_logic;
     -- Stall global combinado para a unidade de detecção de hazards (HDU).
     signal pipe_stall     : std_logic;
     -- Habilitação de avanço para o registrador ID/EX e estágios anteriores a MEM.
     signal pipe_run       : std_logic;
-    -- Parada de um ciclo da instrução CSR que lê o banco do Zihpm (leitura registrada).
-    signal csr_wait       : std_logic;
     -- Vetor de eventos dos contadores do Zihpm, um bit por código de evento.
     signal hpm_events     : std_logic_vector(15 downto 0);
     -- Valor de mis_stall no ciclo anterior (para o pulso de início de um acesso desalinhado).
@@ -290,10 +287,8 @@ architecture rtl of core is
     signal id_fwd_rs1       : fwd_sel_st;
     -- Seletor do adiantamento de rs2 resolvido no estágio ID.
     signal id_fwd_rs2       : fwd_sel_st;
-    -- Indicador de instrução da extensão M gerado no estágio ID.
-    signal id_is_muldiv     : std_logic;
-    -- Indicador de instrução da extensão Zicsr gerado no estágio ID.
-    signal id_is_csr        : std_logic;
+    -- Unidade da instrução, decodificada em ID.
+    signal id_unit          : unit_st;
     -- Indicador de instrução inexistente gerado no estágio ID.
     signal id_illegal       : std_logic;
     -- Habilitação de escrita na memória de dados gerada no estágio ID.
@@ -346,10 +341,20 @@ architecture rtl of core is
     signal ex_fwd_rs1       : fwd_sel_bus_st;
     -- Cópias do seletor do adiantamento de rs2 registradas em ID/EX.
     signal ex_fwd_rs2       : fwd_sel_bus_st;
-    -- Indicador de instrução da extensão M registrado em ID/EX.
-    signal ex_is_muldiv     : std_logic;
-    -- Indicador de instrução da extensão Zicsr registrado em ID/EX.
-    signal ex_is_csr        : std_logic;
+    -- Unidade da instrução registrada em ID/EX.
+    signal ex_unit          : unit_st;
+    -- Unidades de EX que param o pipeline inteiro.
+    signal ex_unit_hold     : unit_st;
+    -- Unidades de EX que seguram a instrução enquanto MEM esvazia.
+    signal ex_unit_drain    : unit_st;
+    -- Unidades de EX que descartam as instruções de trás.
+    signal ex_unit_flush    : unit_st;
+    -- Alguma unidade para o pipeline inteiro neste ciclo.
+    signal unit_hold        : std_logic;
+    -- Alguma unidade segura a instrução em EX enquanto MEM esvazia.
+    signal unit_drain       : std_logic;
+    -- Alguma unidade descarta as instruções de trás.
+    signal unit_flush       : std_logic;
     -- Classes SYSTEM decodificadas em ID, em ID e em EX.
     signal id_sysf : std_logic_vector(5 downto 0);
     -- Classes SYSTEM registradas em ID/EX.
@@ -541,10 +546,15 @@ architecture rtl of core is
 begin
 
     -- Coordenação global de stalls e flushes entre os estágios.
-    mem_run       <= not (muldiv_stall or sdram_wait or csr_wait);
+    unit_hold     <= '1' when ex_unit_hold /= UNIT_NONE else '0';
+    unit_drain    <= '1' when ex_unit_drain /= UNIT_NONE else '0';
+    unit_flush    <= '1' when ex_unit_flush /= UNIT_NONE else '0';
+    muldiv_stall  <= ex_unit_hold(UNIT_MULDIV);
+    fencei_take   <= ex_unit_flush(UNIT_FENCEI);
+    mem_run       <= not (unit_hold or sdram_wait);
     base_run      <= mem_run and (not mis_stall);
-    pipe_stall    <= muldiv_stall or sdram_wait or csr_wait or fencei_busy or mis_stall;
-    pipe_run      <= base_run and (not fencei_busy);
+    pipe_stall    <= unit_hold or sdram_wait or unit_drain or mis_stall;
+    pipe_run      <= base_run and (not unit_drain);
     o_mem_advance <= mem_run;
     o_ext_is_mem  <= exmem_is_bus_mem;
     o_ex_ea       <= ex_ea(addr_st'range);
@@ -690,10 +700,10 @@ begin
     end generate gen_report;
 
     flush_if_id  <= redirect_q or trap_take or mem_trap_take or mret_take or
-                    fencei_take or if_replay;
+                    unit_flush or if_replay;
     flush_id_ex  <= redirect_q or trap_take or mem_trap_take or mret_take or
-                    fencei_take;
-    flush_ex_mem <= redirect_q or trap_take or trap_sig or mem_trap_take or (fencei_busy and base_run);
+                    unit_flush;
+    flush_ex_mem <= redirect_q or trap_take or trap_sig or mem_trap_take or (unit_drain and base_run);
 
     -- Validade das três instruções à frente depois da borda em que a instrução de ID entra em EX: o adiantamento
     -- é decidido já com ela e registrado em ID/EX. A exceção de EX ou de MEM (trap_take, mem_trap_take) que
@@ -799,8 +809,7 @@ begin
             o_alu_sel       => id_alu_sel,
             o_fwd_rs1       => id_fwd_rs1,
             o_fwd_rs2       => id_fwd_rs2,
-            o_is_muldiv     => id_is_muldiv,
-            o_is_csr        => id_is_csr,
+            o_unit          => id_unit,
             o_sysf          => id_sysf,
             o_illegal       => id_illegal,
             o_we_ram        => id_we_ram,
@@ -834,8 +843,7 @@ begin
             i_alu_sel       => id_alu_sel,
             i_fwd_rs1       => id_fwd_rs1,
             i_fwd_rs2       => id_fwd_rs2,
-            i_is_muldiv     => id_is_muldiv,
-            i_is_csr        => id_is_csr,
+            i_unit          => id_unit,
             i_sysf          => id_sysf,
             i_illegal       => id_illegal,
             i_we_ram        => id_we_ram,
@@ -861,8 +869,7 @@ begin
             o_alu_sel       => ex_alu_sel,
             o_fwd_rs1       => ex_fwd_rs1,
             o_fwd_rs2       => ex_fwd_rs2,
-            o_is_muldiv     => ex_is_muldiv,
-            o_is_csr        => ex_is_csr,
+            o_unit          => ex_unit,
             o_sysf          => ex_sysf,
             o_illegal       => ex_illegal,
             o_we_ram        => ex_we_ram,
@@ -912,8 +919,7 @@ begin
             i_sel_pc_rs1      => ex_sel_pc_rs1,
             i_alu_op          => ex_alu_op,
             i_alu_sel         => ex_alu_sel,
-            i_is_muldiv       => ex_is_muldiv,
-            i_is_csr          => ex_is_csr,
+            i_unit            => ex_unit,
             i_sysf            => ex_sysf,
             i_illegal         => ex_illegal,
             i_opcode          => ex_opcode,
@@ -942,12 +948,11 @@ begin
             o_trap_sig_cause  => o_trap_cause,
             o_trap_sig_pc     => o_trap_pc,
             o_mret_take       => mret_take,
-            o_fencei_take     => fencei_take,
             o_fencei_inval    => fencei_inval,
-            o_fencei_busy     => fencei_busy,
             o_dc_flush        => o_dc_flush,
-            o_muldiv_stall    => muldiv_stall,
-            o_csr_wait        => csr_wait,
+            o_unit_hold       => ex_unit_hold,
+            o_unit_drain      => ex_unit_drain,
+            o_unit_flush      => ex_unit_flush,
             o_muldiv_fused    => muldiv_fused
         );
 

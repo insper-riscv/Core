@@ -36,6 +36,12 @@ package decode_pkg is
     -- Vetor com um bit por unidade de execução
     subtype unit_st is std_logic_vector((UNIT_COUNT - 1) downto 0);
 
+    -- Nenhuma unidade
+    constant UNIT_NONE : unit_st := (others => '0');
+
+    -- Unidades que entregam o resultado do estágio EX no lugar da ULA
+    constant UNIT_WITH_RESULT : unit_st := (UNIT_MULDIV | UNIT_CSR | UNIT_ZICOND => '1', others => '0');
+
     -- O que um decodificador diz sobre a instrução
     type decode_t is record
         -- A instrução é deste decodificador

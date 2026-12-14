@@ -320,12 +320,14 @@ async def test_illegal_instructions(dut: Dut) -> None:
         check_equal(read(dut, ("illegal",))["illegal"], 1, hex(instr))
     await apply(dut, encode_r(OP_OP, (1, 0, 2, 3)), {})
     check_equal(
-        read(dut, ("illegal", "is_muldiv")),
-        {"illegal": 0, "is_muldiv": 0},
+        read(dut, ("illegal", "unit")),
+        {"illegal": 0, "unit": UNIT_ALU},
         "ADD",
     )
 
 
+# Bit da ULA no vetor de unidades (UNIT_ALU de decode_pkg)
+UNIT_ALU = 1
 # Códigos do seletor do adiantamento (FWD_* de fwd_consts).
 NONE, MEMWB, EXMEM, WB2 = 0, 1, 2, 3
 
