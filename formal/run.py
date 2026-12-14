@@ -1381,21 +1381,18 @@ def zicond_proofs(formal: Formal) -> None:
             Proof("zc.v", props, "cover", 2, "-DCOVER", "zc_cover"),
         ),
     )
-    print("zicond_decode")
-    props = FORMAL / "zicond_decode_props.sv"
-    zdec = SRC / "Zicond/zicond_decode.vhd"
-    formal.prove_unit(
-        Unit(zdec, "zicond_decode", "zd"),
+    decode_proofs(
+        formal,
         (
-            "exactly opcode 0110011, funct7 0000111 and funct3 101 or 111 are"
-            " claimed, with their codes (induction)",
-            "PASS",
-            Proof("zd.v", props, "prove", 2, "", "zd_safety"),
-        ),
-        (
-            "cover: both claims and the near misses are reachable",
-            "PASS",
-            Proof("zd.v", props, "cover", 2, "-DCOVER", "zd_cover"),
+            "zicond_decode",
+            SRC / "Zicond/zicond_decode.vhd",
+            FORMAL / "zicond_decode_props.sv",
+            "zd",
+            (
+                "exactly opcode 0110011, funct7 0000111 and funct3 101 or"
+                " 111 are claimed, with their codes (induction)",
+                "cover: both claims and the near misses are reachable",
+            ),
         ),
     )
 
