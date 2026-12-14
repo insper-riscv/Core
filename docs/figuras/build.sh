@@ -30,9 +30,9 @@ gerar() {
   local nome="$1-$2" driver='\def\pgfsysdriver{pgfsys-dvisvgm.def}'
   latex -interaction=nonstopmode -halt-on-error -output-directory="$3" \
     -jobname="${nome}" "${driver}\\def\\tema{$2}\\input{$1.tex}" >/dev/null || {
-    cat "$3/${nome}.log" >&2
-    return 1
-  }
+      cat "$3/${nome}.log" >&2
+      return 1
+    }
   dvisvgm --no-fonts --bbox=papersize --verbosity=1 "$3/${nome}.dvi" \
     --output="${nome}.svg"
   sed -i "1a <!-- fontes: $(resumo "$1") -->" "${nome}.svg"
