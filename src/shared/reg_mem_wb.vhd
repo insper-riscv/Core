@@ -67,6 +67,8 @@ entity reg_mem_wb is
         o_is_sdram   : out   std_logic;
         -- O load registrado cruza a palavra e usa a primeira palavra retida (decodificado na entrada).
         o_is_cross   : out   std_logic;
+        -- O endereço do load registrado passa de ADDR_BITS (decodificado na entrada).
+        o_is_beyond  : out   std_logic;
         -- Posição do dado dentro da palavra entregue ao extensor (zero no load que cruza), decodificada na entrada.
         o_ext_off    : out   byte_offset_st;
         -- Deslocamento do load que cruza, um bit por byte (bit 0 um byte, bit 2 três bytes), decodificado na entrada.
@@ -96,6 +98,10 @@ architecture rtl of reg_mem_wb is
     signal r_is_sdram   : std_logic    := '0';
     -- Load com cruzamento de palavra armazenado.
     signal r_is_cross   : std_logic    := '0';
+    -- Endereço acima de ADDR_BITS armazenado.
+    signal r_is_beyond  : std_logic    := '0';
+    -- Entrada: o endereço de i_alu_out passa de ADDR_BITS.
+    signal in_is_beyond : std_logic;
     -- Entrada: o endereço de i_alu_out pertence à memória de instruções (bits [31:15] em '0').
     signal in_is_imem   : std_logic;
     -- Entrada: o endereço de i_alu_out pertence à janela de SDRAM (bit 31 ou bit 30 em '1').
@@ -116,6 +122,7 @@ begin
     -- A região sai da comparação do endereço com os limites constantes do mapa.
     in_is_imem  <= '1' when is_direct_imem_addr(unsigned(i_alu_out)) else '0';
     in_is_sdram <= '1' when is_external_addr(unsigned(i_alu_out)) else '0';
+    in_is_beyond <= '1' when is_beyond_addr(unsigned(i_alu_out)) else '0';
     in_is_cross <= '1' when ((i_ext_dmem_op = EXT_DMEM_LW and i_alu_out(1 downto 0) /= BYTE_OFFSET_0) or
                                 ((i_ext_dmem_op = EXT_DMEM_LH or i_ext_dmem_op = EXT_DMEM_LHU) and
                                     i_alu_out(1 downto 0) = BYTE_OFFSET_3)) else
@@ -142,6 +149,7 @@ begin
                 r_is_imem    <= '0';
                 r_is_sdram   <= '0';
                 r_is_cross   <= '0';
+                r_is_beyond  <= '0';
                 r_ext_off    <= (others => '0');
                 r_cross_sel  <= (others => '0');
             elsif i_en = '1' then
@@ -154,6 +162,7 @@ begin
                 r_is_imem    <= in_is_imem;
                 r_is_sdram   <= in_is_sdram;
                 r_is_cross   <= in_is_cross;
+                r_is_beyond  <= in_is_beyond;
                 r_ext_off    <= in_ext_off;
                 r_cross_sel  <= in_cross_sel;
             end if;
@@ -182,6 +191,7 @@ begin
     o_is_imem    <= r_is_imem;
     o_is_sdram   <= r_is_sdram;
     o_is_cross   <= r_is_cross;
+    o_is_beyond  <= r_is_beyond;
     o_ext_off    <= r_ext_off;
     o_cross_sel  <= r_cross_sel;
 

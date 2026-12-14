@@ -22,6 +22,9 @@
 -- decide a falha sozinho, sem consultar i_ext_ready, porque o escravo só o levanta
 -- junto do ready; assim o ready, que depende do endereço que a própria falha
 -- muda, não volta a entrar na decisão.
+-- Um endereço acima de ADDR_BITS não emite acesso a memória nenhuma, para não alcançar o endereço cortado. Com
+-- PRIV_ACCESS_FAULTS ele gera a falha de acesso de load ou de store; sem, o store é descartado e o load lê zero
+-- (o estágio WB zera o dado).
 -- =============================================================================
 
 library ieee;
@@ -148,7 +151,13 @@ architecture rtl of stage_mem is
     signal trap_tval_int    : word_st;
     -- A porta externa concluiu o acesso em MEM com erro: falha de acesso de load ou de store.
     signal ext_fault        : std_logic;
-    -- Validade do acesso em MEM descontada a exceção: só o acesso que não gera trap chega às memórias.
+    -- O endereço apresentado neste ciclo passa de ADDR_BITS bits.
+    signal beyond           : std_logic;
+    -- O acesso em MEM passa de ADDR_BITS e há falhas de acesso: falha de acesso de load ou de store.
+    signal range_fault      : std_logic;
+    -- Falha de acesso de load ou de store, da porta externa ou do endereço acima de ADDR_BITS.
+    signal access_fault     : std_logic;
+    -- Validade do acesso em MEM descontada a exceção e o endereço acima de ADDR_BITS: só esse acesso chega às memórias.
     signal access_valid     : std_logic;
 
 begin
@@ -204,7 +213,11 @@ begin
         trap_take_int <= trap_take_unit;
     end generate gen_ea_decoded;
 
-    access_valid <= i_valid and (not trap_take_int);
+    beyond       <= '1' when is_beyond_addr(unsigned(i_alu_out)) else '0';
+    access_valid <= i_valid and (not trap_take_int) and (not beyond);
+
+    range_fault <= i_valid and (not trap_take_int) and (i_re_dmem or i_we_dmem) and beyond
+                   when (PRIV_ACCESS_FAULTS and check_ea) else '0';
 
     -- A resposta de erro da porta externa conclui o acesso que foi emitido neste ciclo e gera a falha de acesso de
     -- load (causa 5) ou de store (causa 7), com o endereço efetivo em mtval. O escravo só levanta o erro junto do
@@ -214,11 +227,13 @@ begin
     ext_fault <= sdram_access and i_ext_error
                  when (PRIV_ACCESS_FAULTS and check_ea) else '0';
 
-    o_trap_take  <= trap_take_int or ext_fault;
-    o_trap_cause <= CAUSE_STORE_FAULT when (ext_fault = '1' and mem_opcode = OPCODE_STORE) else
-                    CAUSE_LOAD_FAULT when ext_fault = '1' else
+    access_fault <= ext_fault or range_fault;
+
+    o_trap_take  <= trap_take_int or access_fault;
+    o_trap_cause <= CAUSE_STORE_FAULT when (access_fault = '1' and mem_opcode = OPCODE_STORE) else
+                    CAUSE_LOAD_FAULT when access_fault = '1' else
                     trap_cause_int;
-    o_trap_tval  <= i_ea when ext_fault = '1' else trap_tval_int;
+    o_trap_tval  <= i_ea when access_fault = '1' else trap_tval_int;
 
     -- A região sai da comparação do endereço com os limites constantes do mapa.
     is_imem_data     <= i_flag_imem when flags_registered else

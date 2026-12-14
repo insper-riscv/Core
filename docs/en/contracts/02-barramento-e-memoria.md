@@ -20,7 +20,10 @@ The path of an access follows the region, not the role of the access:
 | Boot memory | Direct port |
 | Instructions | Direct port with `INSTR_ON_BUS` false, bus with it true |
 | Data | Direct port with `DATA_ON_BUS` false, bus with it true |
-| Outside the three regions | Bus (external port); with no slave that takes the address, the external port answers an error |
+| Outside the three regions, up to `ADDR_BITS` | Bus (external port); with no slave that takes the address, the external port answers an error |
+| Above `ADDR_BITS` | No path: the access is not issued |
+
+Addresses, the PC and the address arithmetic stay at `XLEN` bits, and the physical bus can be narrower, with the `ADDR_BITS` width of the `config_pkg`. An address above it is not cut down to an address that exists. With `PRIV_ACCESS_FAULTS`, a load and a store raise the access fault (causes 5 and 7, with the whole address in `mtval`) and a fetch raises the instruction fault (cause 1). Without it, the store is discarded, the load reads zero and the fetch delivers the zero word, which is an illegal instruction. The `o_ex_ea` port carries only the low bits of the address in EX, for a cache to read its RAMs early, and starts no transaction. With `ADDR_BITS` equal to `XLEN` there is no address above the space, and this check generates no logic.
 
 The role of the access only chooses the cache, and only when the region is on the bus: the fetch goes through the instruction cache and the load and store through the data cache. Each region comes from comparing the address with constant limits, and the bases that are powers of 2 become bit tests in synthesis. The core has no peripheral window or external window: the interconnect, outside the core, decodes the peripherals.
 
