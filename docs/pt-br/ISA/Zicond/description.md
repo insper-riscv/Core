@@ -35,7 +35,7 @@ Para uma instrução reivindicada, o decodificador habilita a escrita em `rd`, s
 | `czero.eqz` | `01100` |
 | `czero.nez` | `01110` |
 
-Nenhum dos dois códigos é de uma operação da ULA, então o estágio EX distingue as instruções sem um sinal novo no registrador ID/EX. A seleção do resultado da ULA continua a de uma soma, e esse resultado não é usado.
+Nenhum dos dois códigos é de uma operação da ULA, então a unidade de execução distingue as instruções por ele. O record também marca a unidade de condicionais zero no campo `unit`, que o registrador ID/EX leva até EX. A seleção do resultado da ULA continua a de uma soma, e esse resultado não é usado.
 
 ## 4. Execução no Estágio EX
 
@@ -48,14 +48,14 @@ rs1 & \text{caso contrário}
 \end{cases}
 $$
 
-O resultado entra no multiplexador de resultado do estágio EX, que o escolhe quando o código de operação é o de uma das duas instruções. Dali segue pelo caminho comum de uma instrução aritmética: adiantamento para as instruções seguintes e escrita em `rd` no estágio WB. A instrução leva um ciclo no estágio EX e não para o pipeline.
+O resultado entra no multiplexador de resultado do estágio EX, que o escolhe quando a unidade da instrução é a de condicionais zero. Dali segue pelo caminho comum de uma instrução aritmética: adiantamento para as instruções seguintes e escrita em `rd` no estágio WB. A instrução leva um ciclo no estágio EX e não para o pipeline.
 
 ## 5. Verificação
 
 | Verificação | O que cobre |
 | :--- | :--- |
 | Teste de entidade do decodificador | As duas codificações, a independência dos campos de registrador e as codificações vizinhas que não são reivindicadas |
-| Teste de entidade da unidade de execução | A tabela de verdade, cada um dos 32 bits de `rs1` e de `rs2`, operandos pseudoaleatórios e os códigos de operação da ULA que não são reivindicados |
+| Teste de entidade da unidade de execução | A tabela de verdade, cada um dos 32 bits de `rs1` e de `rs2`, operandos pseudoaleatórios e os códigos de operação da ULA que não são da extensão, que deixam `rs1` passar |
 | Teste do núcleo com `ISA_ZICOND` | `rs2` igual e diferente de zero, `rd` igual a `rs1`, `rd` igual a `x0`, `rs1` igual a `x0`, `rs1` e `rs2` no mesmo registrador e o adiantamento do operando e do resultado |
 | Teste do núcleo sem `ISA_ZICOND` | As duas instruções geram a exceção de instrução ilegal (causa 2) |
 | Provas formais | A semântica da tabela da seção 2 de [instructions.md](instructions.md) e a exatidão da codificação reivindicada, cada propriedade com mutantes do VHDL que precisam ser pegos |

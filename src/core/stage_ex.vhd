@@ -23,6 +23,7 @@ use work.funct3_consts.all;
 use work.alu_consts.all;
 use work.fwd_consts.all;
 use work.byte_mask_consts.all;
+use work.decode_pkg.all;
 use ieee.numeric_std.all;
 use work.mem_map_consts.all;
 
@@ -84,10 +85,8 @@ entity stage_ex is
         i_alu_op          : in    alu_op_st;
         -- Seleção one-hot do resultado da ULA vinda do registrador ID/EX.
         i_alu_sel         : in    alu_sel_st;
-        -- Indica que a instrução em EX pertence à extensão M (decodificado no ID).
-        i_is_muldiv       : in    std_logic;
-        -- Indica que a instrução em EX pertence à extensão Zicsr (decodificado no ID).
-        i_is_csr          : in    std_logic;
+        -- Unidade que executa a instrução em EX, um bit por unidade (decodificado no ID).
+        i_unit            : in    unit_st;
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf            : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
@@ -155,19 +154,16 @@ entity stage_ex is
         o_trap_sig_pc     : out   word_st;
         -- Pulso que indica execução de retorno de exceção (MRET) no estágio EX.
         o_mret_take       : out   std_logic;
-        -- Pulso que indica conclusão de instrução FENCE.I no estágio EX.
-        o_fencei_take     : out   std_logic;
         -- Pulso de invalidação da cache de instruções: a conclusão de FENCE.I sem o descarte por exceção de MEM.
         o_fencei_inval    : out   std_logic;
-        -- Indica que a instrução FENCE.I em EX aguarda término do flush da D-cache.
-        o_fencei_busy     : out   std_logic;
         -- Pulso de requisição de flush enviado à cache de dados write-back.
         o_dc_flush        : out   std_logic;
-        -- Indica que a unidade multdiv está ocupada ou concluindo captura de resultado.
-        o_muldiv_stall    : out   std_logic;
-        -- Parada de um ciclo da instrução CSR que lê o banco do Zihpm: o valor lido sai de um registrador e só vale no
-        -- ciclo seguinte.
-        o_csr_wait        : out   std_logic;
+        -- Unidades que param o pipeline inteiro neste ciclo (o bit da ULA é o desvio que espera um ciclo).
+        o_unit_hold       : out   unit_st;
+        -- Unidades que seguram a instrução em EX enquanto MEM esvazia.
+        o_unit_drain      : out   unit_st;
+        -- Unidades cuja instrução descarta as que vêm atrás e reinicia a busca em o_redirect_pc.
+        o_unit_flush      : out   unit_st;
         -- Pulso de 1 ciclo no término de uma operação M fundida com a anterior (evento 9 do Zihpm).
         o_muldiv_fused    : out   std_logic
     );
@@ -285,6 +281,14 @@ architecture rtl of stage_ex is
     -- Bits de XLEN - 1 a 2 do alvo do desvio ou salto tomado.
     signal ex_cf_target_hi  : std_logic_vector((XLEN - 1) downto 2);
 
+    -- Parada da unidade multdiv.
+    signal muldiv_stall    : std_logic;
+    -- Parada da instrução CSR que espera a leitura registrada.
+    signal csr_hold        : std_logic;
+    -- Parada do desvio que espera um ciclo pela condição registrada.
+    signal cf_hold         : std_logic;
+    -- A unidade de FENCE.I aguarda o flush da cache de dados.
+    signal fencei_busy     : std_logic;
     -- Pulso interno de conclusão de FENCE.I.
     signal fencei_take_int : std_logic;
     -- Conclusão de FENCE.I antes do descarte pela exceção de MEM.
@@ -292,8 +296,6 @@ architecture rtl of stage_ex is
     -- Validade da instrução em EX que a unidade de FENCE.I enxerga.
     signal fencei_valid    : std_logic;
 
-    -- Indica que a instrução em EX é czero.eqz ou czero.nez.
-    signal ex_is_zicond      : std_logic;
     -- Resultado da instrução da extensão Zicond em EX.
     signal ex_zicond_result  : word_st;
     -- A ULA fornece o resultado final.
@@ -397,19 +399,19 @@ begin
                 i_clk       => i_clk,
                 i_rst       => i_rst,
                 i_valid     => i_valid,
-                i_is_muldiv => i_is_muldiv,
+                i_is_muldiv => i_unit(UNIT_MULDIV),
                 i_funct3    => i_funct3,
                 i_a         => ex_fwd_rs1_val,
                 i_b         => ex_fwd_rs2_val,
                 o_result    => ex_muldiv_result,
-                o_stall     => o_muldiv_stall,
+                o_stall     => muldiv_stall,
                 o_busy      => open,
                 o_done      => open,
                 o_fused     => o_muldiv_fused
             );
 
     else generate
-        o_muldiv_stall   <= '0';
+        muldiv_stall     <= '0';
         o_muldiv_fused   <= '0';
         ex_muldiv_result <= (others => '0');
     end generate gen_m;
@@ -425,12 +427,10 @@ begin
                 i_op     => i_alu_op,
                 i_rs1    => ex_fwd_rs1_val,
                 i_rs2    => ex_fwd_rs2_val,
-                o_active => ex_is_zicond,
                 o_result => ex_zicond_result
             );
 
     else generate
-        ex_is_zicond     <= '0';
         ex_zicond_result <= (others => '0');
     end generate gen_zicond;
 
@@ -450,13 +450,13 @@ begin
                 i_funct3    => i_funct3,
                 i_dc_done   => i_dc_done,
                 o_flush_req => o_dc_flush,
-                o_busy      => o_fencei_busy,
+                o_busy      => fencei_busy,
                 o_take      => fencei_take_raw
             );
 
     else generate
         fencei_take_raw <= '0';
-        o_fencei_busy   <= '0';
+        fencei_busy     <= '0';
         o_dc_flush      <= '0';
     end generate gen_fencei;
 
@@ -469,7 +469,6 @@ begin
     -- instruções: uma invalidação a mais só custa misses, e assim a invalidação não espera a conferência de
     -- endereço do estágio MEM, que vem de outro domínio de relógio.
     fencei_take_int <= fencei_take_raw and (not i_mem_trap_take);
-    o_fencei_take   <= fencei_take_int;
     o_fencei_inval  <= fencei_take_raw;
 
     -- =========================================================================
@@ -484,8 +483,8 @@ begin
         csr_trap_pc    <= i_mem_trap_pc when i_mem_trap_take = '1' else i_pc;
         csr_trap_tval  <= i_mem_trap_tval when i_mem_trap_take = '1' else trap_tval;
 
-        csr_commit   <= i_is_csr and i_valid and i_pipe_run;
-        csr_wait_now <= i_is_csr and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
+        csr_commit   <= i_unit(UNIT_CSR) and i_valid and i_pipe_run;
+        csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
         br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
@@ -511,7 +510,8 @@ begin
                          i_valid when (i_opcode = OPCODE_JAL or i_opcode = OPCODE_JALR) else
                          '0';
 
-        o_csr_wait   <= csr_wait_now or cf_wait;
+        csr_hold     <= csr_wait_now;
+        cf_hold      <= cf_wait;
 
         proc_csr_wait_proc : process (i_clk) is
         begin
@@ -666,7 +666,8 @@ begin
         ex_cf_target     <= (others => '0');
         csr_commit       <= '0';
         csr_wait_now     <= '0';
-        o_csr_wait       <= '0';
+        csr_hold         <= '0';
+        cf_hold          <= '0';
         csr_src_zero     <= '0';
         csr_wdata        <= (others => '0');
         csr_rdata        <= (others => '0');
@@ -695,14 +696,18 @@ begin
     -- =========================================================================
 
     -- O resultado da ULA é o último a chegar: entra num único E-OU final. As demais fontes, que partem de registradores
-    -- ou ficam prontas antes, são reunidas em paralelo; a prioridade é PC+4, multdiv, CSR, Zicond e ULA.
-    final_alu_en <= not (i_sel_pc4_alu or i_is_muldiv or i_is_csr or ex_is_zicond);
+    -- ou ficam prontas antes, são reunidas em paralelo; a unidade da instrução escolhe uma só, e PC + 4 (JAL e JALR,
+    -- que são do RV32I) vale sobre elas.
+    final_alu_en <= '1' when (i_sel_pc4_alu = '0' and (i_unit and UNIT_WITH_RESULT) = UNIT_NONE) else '0';
     final_other  <= i_pc4 when i_sel_pc4_alu = '1' else
-                    ex_muldiv_result when i_is_muldiv = '1' else
-                    csr_rdata when i_is_csr = '1' else
-                    ex_zicond_result when ex_is_zicond = '1' else
-                    (others => '0');
+                    (ex_muldiv_result and (word_st'range => i_unit(UNIT_MULDIV))) or
+                    (csr_rdata and (word_st'range => i_unit(UNIT_CSR))) or
+                    (ex_zicond_result and (word_st'range => i_unit(UNIT_ZICOND)));
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
+
+    o_unit_hold  <= (UNIT_ALU => cf_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0');
+    o_unit_drain <= (UNIT_FENCEI => fencei_busy, others => '0');
+    o_unit_flush <= (UNIT_FENCEI => fencei_take_int, others => '0');
 
     inst_branch_target_adder : entity work.adder
         generic map (

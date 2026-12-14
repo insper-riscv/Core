@@ -27,6 +27,7 @@ use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.fwd_consts.all;
+use work.decode_pkg.all;
 
 entity reg_id_ex is
     generic (
@@ -78,10 +79,8 @@ entity reg_id_ex is
         i_fwd_rs1       : in    fwd_sel_st;
         -- Seletor do adiantamento de rs2, calculado no estágio ID.
         i_fwd_rs2       : in    fwd_sel_st;
-        -- Indica instrução pertencente à extensão M (MulDiv).
-        i_is_muldiv     : in    std_logic;
-        -- Indica instrução pertencente à extensão Zicsr (acesso a registrador CSR).
-        i_is_csr        : in    std_logic := '0';
+        -- Unidade que executa a instrução, um bit por unidade.
+        i_unit          : in    unit_st := UNIT_NONE;
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf          : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Indica instrução inexistente (gera exceção de instrução ilegal no estágio EX).
@@ -132,10 +131,8 @@ entity reg_id_ex is
         o_fwd_rs1       : out   std_logic_vector((2 * fwd_copies) - 1 downto 0);
         -- Cópias do seletor de adiantamento de rs2 registrado, a cópia i nos bits (2i + 1 downto 2i).
         o_fwd_rs2       : out   std_logic_vector((2 * fwd_copies) - 1 downto 0);
-        -- Indicador de instrução MulDiv registrado para o estágio EX.
-        o_is_muldiv     : out   std_logic;
-        -- Indicador de instrução CSR registrado para o estágio EX.
-        o_is_csr        : out   std_logic;
+        -- Unidade registrada para o estágio EX.
+        o_unit          : out   unit_st;
         -- Classes SYSTEM registradas.
         o_sysf          : out   std_logic_vector(5 downto 0);
         -- Indica instrução ilegal registrada em ID/EX.
@@ -196,10 +193,8 @@ architecture rtl of reg_id_ex is
     signal r_fwd_rs1       : std_logic_vector((2 * fwd_copies) - 1 downto 0) := (others => '0');
     -- Cópias do seletor de adiantamento de rs2 armazenadas; o Quartus não as funde (preserve).
     signal r_fwd_rs2       : std_logic_vector((2 * fwd_copies) - 1 downto 0) := (others => '0');
-    -- Indicador de instrução MulDiv armazenado.
-    signal r_is_muldiv     : std_logic    := '0';
-    -- Indicador de instrução CSR armazenado.
-    signal r_is_csr        : std_logic    := '0';
+    -- Unidade armazenada.
+    signal r_unit          : unit_st       := UNIT_NONE;
     -- Indica instrução ilegal registrada.
     signal r_illegal       : std_logic    := '0';
     -- Habilitação de escrita na memória de dados armazenada.
@@ -243,8 +238,7 @@ begin
                 r_sel_pc_rs1    <= '0';
                 r_alu_op        <= (others => '0');
                 r_alu_sel       <= (others => '0');
-                r_is_muldiv     <= '0';
-                r_is_csr        <= '0';
+                r_unit          <= UNIT_NONE;
                 r_sysf          <= (others => '0');
                 r_illegal       <= '0';
                 r_we_ram        <= '0';
@@ -265,8 +259,7 @@ begin
                 r_sel_pc_rs1    <= i_sel_pc_rs1;
                 r_alu_op        <= i_alu_op;
                 r_alu_sel       <= i_alu_sel;
-                r_is_muldiv     <= i_is_muldiv;
-                r_is_csr        <= i_is_csr;
+                r_unit          <= i_unit;
                 r_sysf          <= i_sysf;
                 r_illegal       <= i_illegal;
                 r_we_ram        <= i_we_ram;
@@ -315,8 +308,7 @@ begin
     o_alu_sel       <= r_alu_sel;
     o_fwd_rs1       <= r_fwd_rs1;
     o_fwd_rs2       <= r_fwd_rs2;
-    o_is_muldiv     <= r_is_muldiv;
-    o_is_csr        <= r_is_csr;
+    o_unit          <= r_unit;
     o_sysf          <= r_sysf;
     o_illegal       <= r_illegal;
     o_we_ram        <= r_we_ram;

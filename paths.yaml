@@ -11,6 +11,7 @@ tree:
       muldiv_fusion: []
       trap_unit: []
       zicond_decode: []
+      decode_hub: [formal/decode_hub_props.sv]
       zicond_unit: [formal/zicond_props.sv]
       zimop_decode: [formal/zimop_props.sv]
       zihintntl_decode: [formal/zihintntl_props.sv]
@@ -45,6 +46,7 @@ provides:
     requires: [Common-Components/config]
     sources:
       - src/shared/pipeline_types.vhd
+      - src/shared/decode_pkg.vhd
       - src/shared/byte_mask_consts.vhd
       - src/shared/opcode_consts.vhd
       - src/shared/funct3_consts.vhd
@@ -105,14 +107,18 @@ provides:
     requires: [constants, Common-Components/registers, Common-Components/counter64]
     sources:
       - src/Zicntr/tick_divider.vhd
+      - src/Zicntr/csr_counter_bank.vhd
   Zihpm:
     requires: [constants, Zicntr, Common-Components/registers, Common-Components/mux, Common-Components/counter64]
     sources:
       - src/Zihpm/hpm_counter_bank.vhd
+      - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
     requires: [constants, Zicntr, Zihpm, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
+      - src/Zicsr/csr_mmode_bank.vhd
+      - src/Zicsr/csr_inhibit_bank.vhd
       - src/Zicsr/csr_file.vhd
       - src/Zicsr/trap_unit.vhd
   Zicond:
@@ -127,6 +133,7 @@ provides:
   Zifencei:
     requires: [constants, Common-Components/registers]
     sources:
+      - src/Zifencei/fencei_decode.vhd
       - src/Zifencei/fencei_unit.vhd
   Zihintntl:
     requires: [constants]
@@ -146,6 +153,7 @@ provides:
     requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux]
     sources:
       - src/core/stage_if.vhd
+      - src/core/decode_hub.vhd
       - src/core/stage_id.vhd
       - src/core/stage_ex.vhd
       - src/core/stage_mem.vhd

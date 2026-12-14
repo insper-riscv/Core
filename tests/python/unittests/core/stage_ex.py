@@ -48,8 +48,7 @@ IDLE = {
     "sel_pc_rs1": 1,
     "alu_op": ALU["ADD"],
     "alu_sel": 1,
-    "is_muldiv": 0,
-    "is_csr": 0,
+    "unit": 0,
     "illegal": 0,
     "opcode": OP_OP,
     "funct3": 0,
@@ -73,8 +72,8 @@ OUTPUTS = (
     "trap_sig_cause",
     "trap_sig_pc",
     "mret_take",
-    "fencei_take",
-    "muldiv_stall",
+    "unit_flush",
+    "unit_hold",
 )
 
 

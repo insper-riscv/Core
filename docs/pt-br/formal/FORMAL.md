@@ -20,6 +20,8 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `csr_file` com Zihpm | `csr_hpm_props.sv` | BMC, cover, com 29, 5, 4, 3 e 2 contadores reais e larguras de 0 a 64 bits |
 | `csr_file` com Sscofpmf | `csr_ofp_props.sv` | BMC, cover, com `OF`, `MINH`, `LCOFIP`, `LCOFIE` e a prioridade do timer sobre o estouro, em um índice simbólico |
 | `zicond_unit` | `zicond_props.sv` | indução, cover |
+| bancos de CSR do `csr_file` | `csr_bank_props.sv` | indução, cover, por sonda: nenhum endereço responde em dois bancos |
+| `decode_hub` | `decode_hub_props.sv` | indução, cover, com toda extensão que tem decodificador: a mesma instrução nunca tem dois donos |
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
 | `zimop_decode` | `zimop_props.sv` | indução, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | indução, cover |
@@ -29,6 +31,10 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, com as habilitações do pipeline, a marca `intr` e o pulso de exceção de um ciclo |
 
 Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e esse resultado esperado é `fail`. Uma prova de indução ou de BMC espera `pass`, e um cover espera `pass` quando o objetivo é alcançável. Os mutantes estão em `formal/mutants.json`, um por entrada, com a expressão `sed` que aplica o defeito a uma cópia do arquivo.
+
+As provas dos decodificadores de extensão usam os envoltórios `tests/vhdl/*_decode_wrap.vhd`, que expõem os campos do record como portas, porque a netlist Verilog do GHDL não os nomeia.
+
+A netlist sai do GHDL com `--no-formal`, que leva só a lógica do projeto. Um `assert` de tempo de execução do VHDL viraria `$fatal`, que o Yosys não lê, e vale apenas na simulação. Os `assert` de elaboração continuam cobrados na síntese. A colisão de decodificadores, que o estágio ID confere na simulação, é provada no `decode_hub` para todas as palavras de 32 bits.
 
 ## 2. Engines
 

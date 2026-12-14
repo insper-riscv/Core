@@ -3,8 +3,8 @@
 --
 -- Encapsula a decodificação de instruções, leitura/escrita no banco de
 -- registradores e detecção de hazards no segundo estágio do pipeline:
---   1. Unidade de controle base RV32I (control_unit) e decodificadores opcionais
---      das extensões M (m_decode), Zicsr (csr_decode) e Zicond (zicond_decode).
+--   1. Decodificador mestre (decode_hub), que junta o RV32I e o decodificador de
+--      cada extensão habilitada.
 --   2. Extensor de imediatos de 32 bits (extender_imm).
 --   3. Banco de 32 (RV32I) ou 16 (RV32E) registradores de uso geral (reg_file), recebendo a escrita
 --      vinda do estágio WB.
@@ -24,6 +24,7 @@ use work.funct3_consts.all;
 use work.trap_consts.all;
 use work.alu_consts.all;
 use work.fwd_consts.all;
+use work.decode_pkg.all;
 
 entity stage_id is
     port (
@@ -97,10 +98,8 @@ entity stage_id is
         o_fwd_rs1       : out   fwd_sel_st;
         -- Seletor do adiantamento de rs2 no estágio EX, já resolvido pela prioridade entre as instruções à frente.
         o_fwd_rs2       : out   fwd_sel_st;
-        -- Indica que a instrução pertence à extensão M (multiplicação/divisão).
-        o_is_muldiv     : out   std_logic;
-        -- Indica que a instrução pertence à extensão Zicsr (acesso a registrador CSR).
-        o_is_csr        : out   std_logic;
+        -- Unidade que executa a instrução, um bit por unidade (record de decodificação).
+        o_unit          : out   unit_st;
         -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2 MRET,
         -- 3 WFI e 4 instrução SYSTEM ilegal.
         o_sysf          : out   std_logic_vector(5 downto 0);
@@ -114,7 +113,7 @@ entity stage_id is
         o_opcode        : out   opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução.
         o_funct3        : out   funct3_st;
-        -- Instrução inexistente em RV32I e fora da extensão M ('1' = ilegal).
+        -- Instrução que nenhum decodificador reivindica, ou registrador que o RV32E não tem ('1' = ilegal).
         o_illegal       : out   std_logic
     );
 end entity stage_id;
@@ -151,52 +150,16 @@ architecture rtl of stage_id is
     -- Alias para o campo do registrador fonte rs2 (bits [24:20]), de 5 bits.
     alias id_rs2_idx : reg_field_st is i_instr(24 downto 20);
 
-    -- Operação do extensor de imediato gerada pela unidade de controle base.
-    signal   cu_ext_imm_op   : ext_imm_op_st;
-    -- Código de operação da ULA gerado pela unidade de controle.
-    signal   cu_alu_op       : alu_op_st;
-    -- Código de operação da ULA efetivo, com a substituição feita pela extensão Zimop.
-    signal   id_alu_op       : alu_op_st;
-    -- Opcode gerado pela unidade de controle, antes da substituição feita pela extensão Zimop.
-    signal   cu_opcode       : opcode_st;
-    -- Indica uma dica (ntl.* ou pause) decodificada no estágio ID, que executa como nop.
-    signal   id_is_hint      : std_logic;
-    -- Indica uma dica ntl.* da extensão Zihintntl.
-    signal   id_is_ntl       : std_logic;
-    -- Indica a dica pause da extensão Zihintpause.
-    signal   id_is_pause     : std_logic;
-    -- Indica instrução da extensão Zimop (mop.r.n ou mop.rr.n) decodificada no estágio ID.
-    signal   id_is_zimop     : std_logic;
-    -- Habilitação de escrita em registrador do decodificador Zimop.
-    signal   zimop_we_reg    : std_logic;
-    -- Operação da ULA sem resultado de dados do decodificador Zimop.
-    signal   zimop_alu_op    : alu_op_st;
-    -- Opcode que o decodificador Zimop apresenta aos estágios seguintes.
-    signal   zimop_opcode    : opcode_st;
-    -- Operação efetiva do extensor de imediato (forçada para EXT_IMM_I em instruções SYSTEM/CSR).
+    -- O que a instrução faz, segundo o decodificador mestre.
+    signal   id_dec          : decode_t;
+    -- Operação da ULA que comanda a seleção do resultado.
+    signal   id_alu_sel_op   : alu_op_st;
+    -- Claim de cada decodificador.
+    signal   id_claims       : std_logic_vector(5 downto 0);
+    -- Seletor do formato de imediato.
     signal   id_ext_imm_op   : ext_imm_op_st;
-    -- Habilitação de escrita em registrador da unidade de controle base RV32I.
-    signal   base_we_reg     : std_logic;
-    -- Habilitação de escrita em registrador do decodificador da extensão M.
-    signal   m_we_reg        : std_logic;
-    -- Habilitação de escrita em registrador do decodificador Zicsr.
-    signal   csr_we_reg      : std_logic;
-    -- Habilitação de escrita em registrador do decodificador Zicond.
-    signal   zc_we_reg       : std_logic;
-    -- Habilitação de escrita em registrador combinada antes do bubble_mux.
-    signal   cu_we_reg       : std_logic;
-    -- Seletor PC/rs1 da unidade de controle base RV32I.
-    signal   base_sel_pc_rs1 : std_logic;
-    -- Seletor PC/rs1 do decodificador da extensão M.
-    signal   m_sel_pc_rs1    : std_logic;
-    -- Seletor PC/rs1 do decodificador da extensão Zicond.
-    signal   zc_sel_pc_rs1   : std_logic;
-    -- Código de operação entregue ao estágio EX pelo decodificador da extensão Zicond.
-    signal   zc_alu_op       : alu_op_st;
-    -- Indica instrução da extensão Zicond decodificada no estágio ID.
-    signal   id_is_zicond    : std_logic;
-    -- Indica uso de imediato I-type solicitado por csr_decode.
-    signal   csr_use_imm_i   : std_logic;
+    -- Indica instrução do opcode SYSTEM na palavra da instrução.
+    signal   sys_opcode      : std_logic;
     -- Habilitação de escrita na memória de dados antes do bubble_mux.
     signal   cu_we_ram       : std_logic;
     -- Habilitação de leitura na memória de dados antes do bubble_mux.
@@ -216,20 +179,10 @@ architecture rtl of stage_id is
     signal cu_en_ram     : std_logic;
     -- Seletor de inserção de bolha gerado pela HDU.
     signal id_bubble_sel : std_logic;
-    -- Instrução ilegal segundo o control_unit, antes de a extensão M reivindicá-la.
-    signal cu_illegal    : std_logic;
-    -- Indica instrução da extensão M decodificada no estágio ID.
-    signal id_is_muldiv  : std_logic;
-    -- Indica FENCE.I decodificado no estágio ID e legal porque a extensão Zifencei existe.
-    signal id_is_fencei  : std_logic;
     -- Indica instrução que usa, como rd, rs1 ou rs2, um registrador x16 a x31 que o RV32E não tem.
     signal id_bad_reg    : std_logic;
-    -- Indica que o campo rd da instrução é um registrador de destino de fato.
-    signal id_uses_rd    : std_logic;
-    -- Indica que o campo rs1 da instrução é um registrador de origem de fato.
-    signal id_uses_rs1   : std_logic;
-    -- Indica que o campo rs2 da instrução é um registrador de origem de fato.
-    signal id_uses_rs2   : std_logic;
+    -- A detecção de hazard espera o load em rs1.
+    signal id_wait_rs1   : std_logic;
 
 begin
 
@@ -237,142 +190,45 @@ begin
     o_rs2_idx <= id_rs2_idx;
     o_rd_idx  <= id_rd_idx;
 
-    inst_control_unit : entity work.control_unit
+    inst_decode_hub : entity work.decode_hub
         port map (
-            i_inst        => i_instr,
+            i_instr       => i_instr,
+            o_dec         => id_dec,
+            o_alu_sel_op  => id_alu_sel_op,
+            o_claims      => id_claims,
+            o_ext_imm_op  => id_ext_imm_op,
             o_sel_pc4_alu => o_sel_pc4_alu,
-            o_ext_imm_op  => cu_ext_imm_op,
             o_wb_sel      => o_wb_sel,
-            o_we_reg      => base_we_reg,
             o_ext_ram_op  => o_ext_ram_op,
             o_sel_rs2_imm => o_sel_rs2_imm,
-            o_sel_pc_rs1  => base_sel_pc_rs1,
-            o_alu_op      => cu_alu_op,
             o_we_ram      => cu_we_ram,
             o_re_ram      => cu_re_ram,
             o_en_ram      => cu_en_ram,
-            o_opcode      => cu_opcode,
-            o_funct3      => o_funct3,
-            o_illegal     => cu_illegal
+            o_funct3      => o_funct3
         );
 
-    gen_m_decode : if ISA_ZMMUL generate
+    -- Dois decodificadores na mesma instrução são colisão de codificação. A checagem é na borda do clock, com a
+    -- decodificação já assentada.
+    proc_claims_proc : process (i_clk) is
+    begin
 
-        inst_m_decode : entity work.m_decode
-            port map (
-                i_instr      => i_instr,
-                o_is_muldiv  => id_is_muldiv,
-                o_we_reg     => m_we_reg,
-                o_sel_pc_rs1 => m_sel_pc_rs1
-            );
+        if rising_edge(i_clk) then
+            assert i_rst /= '0' or i_ifid_valid /= '1' or at_most_one(id_claims)
+                report "decode_hub: a instrucao foi reivindicada por mais de um decodificador"
+                severity failure;
+        end if;
 
-    else generate
-        id_is_muldiv <= '0';
-        m_we_reg     <= '0';
-        m_sel_pc_rs1 <= '0';
-    end generate gen_m_decode;
+    end process proc_claims_proc;
 
-    gen_zicond_decode : if ISA_ZICOND generate
+    o_unit <= id_dec.unit;
 
-        inst_zicond_decode : entity work.zicond_decode
-            port map (
-                i_instr      => i_instr,
-                o_is_zicond  => id_is_zicond,
-                o_alu_op     => zc_alu_op,
-                o_we_reg     => zc_we_reg,
-                o_sel_pc_rs1 => zc_sel_pc_rs1
-            );
-
-    else generate
-        id_is_zicond  <= '0';
-        zc_alu_op     <= (others => '0');
-        zc_we_reg     <= '0';
-        zc_sel_pc_rs1 <= '0';
-    end generate gen_zicond_decode;
-
-    gen_zimop_decode : if ISA_ZIMOP generate
-
-        inst_zimop_decode : entity work.zimop_decode
-            port map (
-                i_instr    => i_instr,
-                o_is_zimop => id_is_zimop,
-                o_we_reg   => zimop_we_reg,
-                o_alu_op   => zimop_alu_op,
-                o_opcode   => zimop_opcode
-            );
-
-    else generate
-        id_is_zimop  <= '0';
-        zimop_we_reg <= '0';
-        zimop_alu_op <= ALU_ADD;
-        zimop_opcode <= OPCODE_OP_IMM;
-    end generate gen_zimop_decode;
-
-    gen_zihintntl_decode : if ISA_ZIHINTNTL generate
-
-        inst_zihintntl_decode : entity work.zihintntl_decode
-            port map (
-                i_instr   => i_instr,
-                o_is_hint => id_is_ntl
-            );
-
-    else generate
-        id_is_ntl <= '0';
-    end generate gen_zihintntl_decode;
-
-    gen_zihintpause_decode : if ISA_ZIHINTPAUSE generate
-
-        inst_zihintpause_decode : entity work.zihintpause_decode
-            port map (
-                i_instr   => i_instr,
-                o_is_hint => id_is_pause
-            );
-
-    else generate
-        id_is_pause <= '0';
-    end generate gen_zihintpause_decode;
-
-    id_is_hint <= id_is_ntl or id_is_pause;
-
-    gen_csr_decode : if ISA_ZICSR generate
-
-        inst_csr_decode : entity work.csr_decode
-            port map (
-                i_instr     => i_instr,
-                o_is_csr    => o_is_csr,
-                o_we_reg    => csr_we_reg,
-                o_use_imm_i => csr_use_imm_i
-            );
-
-    else generate
-        -- Sem CSRs, SYSTEM ainda carrega o imediato tipo I: o detector de exceções distingue ECALL de EBREAK por ele.
-        csr_use_imm_i <= '1' when i_instr(6 downto 0) = OPCODE_SYSTEM else '0';
-        o_is_csr      <= '0';
-        csr_we_reg    <= '0';
-    end generate gen_csr_decode;
-
-    o_is_muldiv   <= id_is_muldiv;
-    id_is_fencei  <= '1' when (ISA_ZIFENCEI and id_opcode = OPCODE_MISC_MEM and
-                                  i_instr(14 downto 12) = FUNCT3_FENCE_I) else
-                     '0';
     -- No RV32E o bit mais alto de cada campo de registrador usado precisa ser zero.
-    id_uses_rd    <= '1' when (id_opcode = OPCODE_LUI or id_opcode = OPCODE_AUIPC or id_opcode = OPCODE_JAL or
-                                  id_opcode = OPCODE_JALR or id_opcode = OPCODE_LOAD or id_opcode = OPCODE_OP_IMM or
-                                  id_opcode = OPCODE_OP or
-                                  (id_opcode = OPCODE_SYSTEM and i_instr(14 downto 12) /= FUNCT3_PRIV)) else
-                     '0';
-    id_uses_rs1   <= '1' when (id_opcode = OPCODE_JALR or id_opcode = OPCODE_BRANCH or id_opcode = OPCODE_LOAD or
-                                  id_opcode = OPCODE_STORE or id_opcode = OPCODE_OP_IMM or id_opcode = OPCODE_OP or
-                                  (id_opcode = OPCODE_SYSTEM and i_instr(14) = '0' and
-                                      i_instr(14 downto 12) /= FUNCT3_PRIV)) else
-                     '0';
-    id_uses_rs2   <= '1' when (id_opcode = OPCODE_BRANCH or id_opcode = OPCODE_STORE or id_opcode = OPCODE_OP) else
-                     '0';
-    id_bad_reg    <= '1' when (RVE and
-                                  ((id_uses_rd = '1' and id_rd_idx(4) = '1') or
-                                      (id_uses_rs1 = '1' and id_rs1_idx(4) = '1') or
-                                      (id_uses_rs2 = '1' and id_rs2_idx(4) = '1'))) else
-                     '0';
+    id_bad_reg  <= '1' when (RVE and
+                                ((id_dec.uses_rd = '1' and id_rd_idx(4) = '1') or
+                                    (id_dec.uses_rs1 = '1' and id_rs1_idx(4) = '1') or
+                                    (id_dec.uses_rs2 = '1' and id_rs2_idx(4) = '1'))) else
+                   '0';
+    id_wait_rs1 <= id_dec.uses_rs1 or id_dec.hold_rs1;
     -- Classes da instrução SYSTEM, com as mesmas equações que a unidade de trap usaria em EX a partir dos campos da
     -- instrução: a decodificação sai do estágio EX e entra no ID/EX já pronta
     sys_is_system <= '1' when eff_opcode = OPCODE_SYSTEM else '0';
@@ -389,10 +245,10 @@ begin
     sys_fencei    <= '1' when (eff_opcode = OPCODE_MISC_MEM and i_instr(14 downto 12) = FUNCT3_FENCE_I) else '0';
     o_sysf        <= sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
 
-    o_illegal     <= (cu_illegal and (not id_is_muldiv) and (not id_is_fencei) and (not id_is_zicond)) or id_bad_reg;
-    cu_we_reg     <= (base_we_reg or m_we_reg or csr_we_reg or zimop_we_reg or zc_we_reg) and (not id_is_hint);
-    o_sel_pc_rs1  <= base_sel_pc_rs1 or m_sel_pc_rs1 or zc_sel_pc_rs1;
-    id_ext_imm_op <= EXT_IMM_I when csr_use_imm_i = '1' else cu_ext_imm_op;
+    -- A legalidade de SYSTEM é da trap_unit (o_sysf); o resto é ilegal quando ninguém reivindica.
+    sys_opcode   <= '1' when id_opcode = OPCODE_SYSTEM else '0';
+    o_illegal    <= ((not id_dec.claim) and (not sys_opcode)) or id_bad_reg;
+    o_sel_pc_rs1 <= id_dec.sel_pc_rs1;
 
     inst_extender_imm : entity work.extender_imm
         port map (
@@ -423,11 +279,10 @@ begin
             o_fwd_rs2   => o_fwd_rs2
         );
 
-    id_alu_op <= zimop_alu_op when id_is_zimop = '1' else cu_alu_op;
-    eff_opcode <= zimop_opcode when id_is_zimop = '1' else cu_opcode;
+    eff_opcode <= id_dec.opcode;
     o_opcode   <= eff_opcode;
-    o_alu_op  <= zc_alu_op when id_is_zicond = '1' else id_alu_op;
-    o_alu_sel <= alu_result_select(id_alu_op);
+    o_alu_op   <= id_dec.op;
+    o_alu_sel  <= alu_result_select(id_alu_sel_op);
 
     rf_rs1_idx <= id_rs1_idx(reg_st'range);
     rf_rs2_idx <= id_rs2_idx(reg_st'range);
@@ -452,24 +307,25 @@ begin
 
     inst_hdu : entity work.hazard_detection_unit
         port map (
-            i_ifid_valid   => i_ifid_valid,
-            i_ifid_rs1     => rf_rs1_idx,
-            i_ifid_rs2     => rf_rs2_idx,
-            i_ifid_opcode  => id_opcode,
-            i_idex_rd      => i_ex_rd,
-            i_idex_ld      => i_ex_ld,
-            i_exmem_rd     => i_mem_rd,
-            i_exmem_ld     => i_mem_ld,
-            i_stall        => i_pipe_stall,
-            o_pc_we        => o_pc_we,
-            o_ifid_we      => o_ifid_we,
-            o_bubble_sel   => id_bubble_sel
+            i_ifid_valid    => i_ifid_valid,
+            i_ifid_rs1      => rf_rs1_idx,
+            i_ifid_rs2      => rf_rs2_idx,
+            i_ifid_uses_rs1 => id_wait_rs1,
+            i_ifid_uses_rs2 => id_dec.uses_rs2,
+            i_idex_rd       => i_ex_rd,
+            i_idex_ld       => i_ex_ld,
+            i_exmem_rd      => i_mem_rd,
+            i_exmem_ld      => i_mem_ld,
+            i_stall         => i_pipe_stall,
+            o_pc_we         => o_pc_we,
+            o_ifid_we       => o_ifid_we,
+            o_bubble_sel    => id_bubble_sel
         );
 
     inst_bubble_mux : entity work.bubble_mux
         port map (
             i_sel    => id_bubble_sel,
-            i_we_reg => cu_we_reg,
+            i_we_reg => id_dec.we_rd,
             i_we_ram => cu_we_ram,
             i_re_ram => cu_re_ram,
             i_en_ram => cu_en_ram,

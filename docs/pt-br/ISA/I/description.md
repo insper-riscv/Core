@@ -40,17 +40,17 @@ A unidade de controle é combinacional. Seus sinais partem de valores padrão qu
 
 | Sinal | Função |
 | :--- | :--- |
-| `o_sel_pc_rs1` | Operando A da ULA, `rs1` quando `1` e `pc` quando `0` (`AUIPC`, `JAL`, `LUI`) |
+| `o_dec.sel_pc_rs1` | Operando A da ULA, `rs1` quando `1` e `pc` quando `0` (`AUIPC`, `JAL`, `LUI`) |
 | `o_sel_rs2_imm` | Operando B da ULA, imediato quando `1` e `rs2` quando `0` |
 | `o_sel_pc4_alu` | Seleciona $\text{pc} + 4$ como resultado de EX em `JAL` e `JALR` |
 | `o_ext_imm_op` | Formato do imediato (U, I, I com `shamt`, S, B ou J) |
-| `o_alu_op` | Código de 5 bits da operação da ULA |
-| `o_we_reg` | Habilita a escrita em `rd` |
+| `o_dec.op` | Código de 5 bits da operação da ULA |
+| `o_dec.we_rd` | Habilita a escrita em `rd` |
 | `o_wb_sel` | Origem do dado gravado, ULA (`WB_SEL_ALU`) ou memória (`WB_SEL_RAM`) |
 | `o_re_ram`, `o_we_ram`, `o_en_ram` | Leitura, escrita e habilitação do acesso à memória de dados |
 | `o_ext_ram_op` | Largura e extensão do load (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
 
-Um segundo processo calcula `o_illegal`. A palavra é legal quando os bits 1 e 0 valem `11` e a combinação de `opcode`, `funct3` e `funct7` é uma das aceitas na seção 8 de [instructions.md](instructions.md). `FENCE` e as instruções SYSTEM são legais nesse processo, e o detector de exceções da extensão Zicsr decide depois quais SYSTEM são válidas.
+Um segundo processo calcula a legalidade, que sai no campo `claim` do record `o_dec`. A palavra é legal quando os bits 1 e 0 valem `11` e a combinação de `opcode`, `funct3` e `funct7` é uma das aceitas na seção 8 de [instructions.md](instructions.md). `FENCE` e as instruções SYSTEM são legais nesse processo, e o detector de exceções da extensão Zicsr decide depois quais SYSTEM são válidas. Em `SYSTEM`, o `claim` só sobe com `funct3 = 000`: as outras codificações são de quem tiver o decodificador.
 
 ## 5. Imediatos
 
@@ -148,7 +148,7 @@ O dado final de um load só existe ao fim de WB. Por isso o adiantamento de um l
 | Deslocamento por registrador | Usa só os 5 bits baixos de `rs2` |
 | `SLLI`, `SRLI` ou `SRAI` com `funct7` inválido | Instrução ilegal |
 | `FENCE` com campos reservados | Executa como `NOP` |
-| Palavra desconhecida | Sinais de `NOP` e `o_illegal` em `1` |
+| Palavra desconhecida | Sinais de `NOP` e `claim` em `0`, que o estágio ID trata como instrução ilegal |
 
 ---
 

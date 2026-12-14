@@ -8,11 +8,11 @@ from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.common.control_unit import build_instruction
-from tests.python.unittests.dut import Dut
+from tests.python.unittests.dut import Dut, signal
 
 OP_R = 0b0110011
 OP_IMM = 0b0010011
-OUTPUTS = ("o_is_muldiv", "o_we_reg", "o_sel_pc_rs1")
+OUTPUTS = ("o_dec.claim", "o_dec.we_rd", "o_dec.sel_pc_rs1")
 
 
 async def _outputs(dut: Dut, instr: int) -> tuple[int, ...]:
@@ -32,7 +32,7 @@ async def _outputs(dut: Dut, instr: int) -> tuple[int, ...]:
     """
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
-    return tuple(int(getattr(dut, n).value) for n in OUTPUTS)
+    return tuple(int(signal(dut, n).value) for n in OUTPUTS)
 
 
 @cocotb.test()

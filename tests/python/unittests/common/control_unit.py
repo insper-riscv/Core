@@ -7,7 +7,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal, log_info
-from tests.python.unittests.dut import Dut
+from tests.python.unittests.dut import Dut, signal
 
 
 def _parse_field(val: str, _width: int) -> int:
@@ -115,16 +115,17 @@ def build_instruction(opcode: int, funct3: int, funct7: int) -> int:
     return instr & 0xFFFFFFFF
 
 
-# (rotulo, coluna do CSV, largura do campo, sinal do DUT, formato)
+# (rotulo, coluna do CSV, largura do campo, porta ou campo do DUT,
+# formato)
 OUTPUT_CHECKS = (
     ("selMuxPc4ALU", "SelMuxPc4ALU", 1, "o_sel_pc4_alu", ""),
     ("opExImm", "opExImm[2:0]", 3, "o_ext_imm_op", "03b"),
     ("selMuxALURAM", "selMuxALURAM", 1, "o_wb_sel", "b"),
-    ("weReg", "weReg", 1, "o_we_reg", ""),
+    ("weReg", "weReg", 1, "o_dec.we_rd", ""),
     ("opExRAM", "opExRAM[2:0]", 3, "o_ext_ram_op", "03b"),
     ("selMuxRS2Imm", "selMuxRS2Imm", 1, "o_sel_rs2_imm", ""),
-    ("selPCRS1", "selMUXPcRS1", 1, "o_sel_pc_rs1", ""),
-    ("opALU", "opALU[4:0]", 5, "o_alu_op", "05b"),
+    ("selPCRS1", "selMUXPcRS1", 1, "o_dec.sel_pc_rs1", ""),
+    ("opALU", "opALU[4:0]", 5, "o_dec.op", "05b"),
     ("reRAM", "reRAM", 1, "o_re_ram", ""),
     ("eRAM", "eRAM", 1, "o_en_ram", ""),
     ("weRAM", "weRAM", 1, "o_we_ram", ""),
@@ -142,9 +143,9 @@ def _check_outputs(dut: Dut, row: dict[str, str]) -> None:
         Linha da tabela de referência.
     """
     inst_name = row["INST"]
-    for label, column, width, signal, fmt in OUTPUT_CHECKS:
+    for label, column, width, port, fmt in OUTPUT_CHECKS:
         expected = _parse_field(row[column], width)
-        got = int(getattr(dut, signal).value)
+        got = int(signal(dut, port).value)
         check_equal(
             got,
             expected,
@@ -168,7 +169,7 @@ def _check_passthrough(
     funct3 : int
         Funct3 esperado.
     """
-    got_op_code = int(dut.o_opcode.value)
+    got_op_code = int(signal(dut, "o_dec.opcode").value)
     got_funct3 = int(dut.o_funct3.value)
     check_equal(
         got_op_code,
@@ -217,9 +218,9 @@ async def test_control_unit_m_is_not_decoded_here(
     """Verifica que a extensão M não é decodificada aqui.
 
     O control_unit e' so' da base: as 8 instrucoes da extensao M (R-type
-    com funct7=0000001) nao sobem o_we_reg aqui (quem as reivindica e'
-    M/m_decode), mas o_funct3 segue a instrucao, porque a unidade M usa
-    funct3 como operacao.
+    com funct7=0000001) nao sobem a escrita em rd aqui (quem as
+    reivindica e' M/m_decode), mas o_funct3 segue a instrucao, porque a
+    unidade M usa funct3 como operacao.
     """
     for funct3 in range(8):
         dut.i_inst.value = build_instruction(
@@ -228,9 +229,9 @@ async def test_control_unit_m_is_not_decoded_here(
         await Timer(1, unit="ns")
 
         check_equal(
-            int(dut.o_we_reg.value),
+            int(signal(dut, "o_dec.we_rd").value),
             0,
-            f"funct3={funct3:03b}: o_we_reg deveria ser 0",
+            f"funct3={funct3:03b}: we_rd deveria ser 0",
         )
         got_funct3 = int(dut.o_funct3.value)
         check_equal(
@@ -243,6 +244,7 @@ async def test_control_unit_m_is_not_decoded_here(
 OPCODE_LOW_BITS = 0b11
 OPCODE_OP_IMM = 0b0010011
 OPCODE_OP = 0b0110011
+OPCODE_SYSTEM = 0b1110011
 FUNCT3_SLL = 1
 FUNCT3_SRL_SRA = 5
 FUNCT7_SUB_SRA = 0b0100000
@@ -329,33 +331,35 @@ def _legal(opcode: int, funct3: int, funct7: int) -> bool:
 
 
 @cocotb.test()
-async def test_illegal_flag(dut: Dut) -> None:
-    """Verifica a flag de instrução ilegal.
+async def test_claim_flag(dut: Dut) -> None:
+    """Verifica o claim do RV32I.
 
-    o_illegal marca exatamente as codificações que o RV32I não define.
+    A control_unit reivindica exatamente as codificações que o RV32I
+    define; em SYSTEM, só o funct3 de privilégio.
     """
     for opcode in range(128):
         for funct3 in range(8):
             for funct7 in (0, 1, 2, 0b0100000, 0b0100001, 0b1000000, 0x7F):
                 dut.i_inst.value = build_instruction(opcode, funct3, funct7)
                 await Timer(1, unit="ns")
-                got = int(dut.o_illegal.value)
-                want = int(not _legal(opcode, funct3, funct7))
+                got = int(signal(dut, "o_dec.claim").value)
+                other_system = opcode == OPCODE_SYSTEM and funct3 != 0
+                want = int(_legal(opcode, funct3, funct7) and not other_system)
                 check_equal(
                     got,
                     want,
                     f"opcode={opcode:07b} funct3={funct3:03b} "
                     f"funct7={funct7:07b}: "
-                    f"o_illegal got={got} exp={want}",
+                    f"claim got={got} exp={want}",
                 )
 
 
 @cocotb.test()
-async def test_table_instructions_are_legal(dut: Dut) -> None:
-    """Verifica que as instruções da tabela são legais.
+async def test_table_instructions_are_claimed(dut: Dut) -> None:
+    """Verifica que as instruções da tabela são reivindicadas.
 
-    Toda instrução da tabela de referência é legal, exceto a linha NOP
-    (a palavra toda zero, que o RISC-V define como ilegal).
+    Toda instrução da tabela de referência é do RV32I, exceto a linha
+    NOP (a palavra toda zero, que o RISC-V define como ilegal).
     """
     for row in load_reference():
         if row["INST"] == "NOP":
@@ -366,5 +370,40 @@ async def test_table_instructions_are_legal(dut: Dut) -> None:
         dut.i_inst.value = build_instruction(opcode, funct3, funct7)
         await Timer(1, unit="ns")
         check_equal(
-            int(dut.o_illegal.value), 0, f"{row['INST']} is flagged illegal"
+            int(signal(dut, "o_dec.claim").value),
+            1,
+            f"{row['INST']} is not claimed",
         )
+
+
+@cocotb.test()
+async def test_register_reads(dut: Dut) -> None:
+    """Verifica os registradores que o record diz serem usados.
+
+    Os campos saem do opcode (e do funct3 em SYSTEM); a espera da
+    detecção de hazard em rs1 inclui todo SYSTEM.
+    """
+    reads = {
+        0b0110111: (1, 0, 0),  # lui
+        0b0010111: (1, 0, 0),  # auipc
+        0b1101111: (1, 0, 0),  # jal
+        0b1100111: (1, 1, 0),  # jalr
+        0b1100011: (0, 1, 1),  # branch
+        0b0000011: (1, 1, 0),  # load
+        0b0100011: (0, 1, 1),  # store
+        0b0010011: (1, 1, 0),  # op-imm
+        0b0110011: (1, 1, 1),  # op
+        0b0001111: (0, 0, 0),  # misc-mem
+    }
+    names = ("uses_rd", "uses_rs1", "uses_rs2", "hold_rs1")
+    for funct3 in range(8):
+        for opcode, want in reads.items():
+            dut.i_inst.value = build_instruction(opcode, funct3, 0)
+            await Timer(1, unit="ns")
+            got = tuple(int(signal(dut, f"o_dec.{n}").value) for n in names)
+            check_equal(got, (*want, 0), f"{opcode:07b}/{funct3}: {got}")
+        dut.i_inst.value = build_instruction(OPCODE_SYSTEM, funct3, 0)
+        await Timer(1, unit="ns")
+        got = tuple(int(signal(dut, f"o_dec.{n}").value) for n in names)
+        csr_reg = int(funct3 in (1, 2, 3))
+        check_equal(got, (int(funct3 != 0), csr_reg, 0, 1), f"system/{funct3}")

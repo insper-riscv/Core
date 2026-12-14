@@ -18,23 +18,35 @@ The extension is enabled by the `ISA_ZICSR` constant of the `config_pkg` (defaul
 
 | Block | Stage | Function |
 | :--- | :--- | :--- |
-| `csr_decode` | ID | Recognizes the `SYSTEM` class, marks the six CSR access instructions and forces extraction of the I-type immediate |
-| `csr_file` | EX | Holds the CSRs, reads the old value and applies the write at the end of the cycle |
-| `trap_unit` | EX and MEM | Detects synchronous exceptions and the `MRET` return |
+| `csr_decode` | ID | Claims the six CSR access instructions |
+| `csr_file` | EX | Master of the CSRs: applies the operation, decides illegality and joins the reads of the banks |
+| `trap_unit` | EX and MEM | Detects the synchronous exceptions and the `MRET` return |
+
+Each extension brings its CSR bank in its own folder, and `csr_file` instantiates the enabled ones.
+
+| Bank | CSRs | Present when |
+| :--- | :--- | :--- |
+| `src/Zicsr/csr_mmode_bank.vhd` | The machine mode ones, with the interrupts and, with Sscofpmf, bit 13 of `mip` and `mie` | `ISA_ZICSR` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` and the read-only mirrors | `ISA_ZICNTR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` or `ISA_ZIHPM` |
+| `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, the high halves, the mirrors and `mhpmeventKh` | `ISA_ZIHPM` |
+
+No address answers in two banks. `csr_file` checks it with an `assert` and the formal proof walks all 4096 addresses. `misa` is built bit by bit: `E` (bit 4) with `RVE`, `I` (bit 8) without it and `M` (bit 12) with `ISA_M`.
 
 The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. The Core implements only machine mode, and `mstatus.MPP` always reads `11`.
 
 ## 3. Decoding in the ID Stage
 
-`csr_decode` examines the instruction `opcode` and `funct3`.
+`csr_decode` examines the instruction `opcode` and `funct3` and returns the record of the master decoder.
 
-| Condition | `o_is_csr` | `o_we_reg` | `o_use_imm_i` |
-| :--- | :---: | :---: | :---: |
-| `opcode = SYSTEM` and `funct3` different from `000` and `100` (the six CSR instructions) | `1` | `1` | `1` |
-| `opcode = SYSTEM` and `funct3` equal to `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) or `100` (reserved) | `0` | `0` | `1` |
-| Any other `opcode` | `0` | `0` | `0` |
+| Condition | `claim` and `we_rd` | `uses_rs1` |
+| :--- | :---: | :---: |
+| `opcode = SYSTEM` and `funct3` equal to `001`, `010` or `011` (`CSRRW`, `CSRRS`, `CSRRC`) | `1` | `1` |
+| `opcode = SYSTEM` and `funct3` equal to `101`, `110` or `111` (immediate forms) | `1` | `0` |
+| `opcode = SYSTEM` and `funct3` equal to `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) or `100` (reserved) | `0` | `0` |
+| Any other `opcode` | `0` | `0` |
 
-The `o_use_imm_i` signal forces the immediate extender to produce the I-type field (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `o_we_reg` signal enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and holds the fetch while the load that produces that register is in EX or in MEM, which gives two stall cycles when the load is the immediately preceding instruction.
+For the whole `SYSTEM` class, the base control unit selects the I-type immediate (`instr[31:20]`), which carries the 12-bit CSR address (or the `funct12` of the privileged instructions) to the EX stage. The `we_rd` field enables the write of `rd` with the old CSR value. The hazard detection unit counts `SYSTEM` among the instructions that read `rs1`, and holds the fetch while the load that produces that register is in EX or in MEM, which gives two stall cycles when the load is the immediately preceding instruction.
 
 ## 4. Execution in the EX Stage
 

@@ -4,8 +4,8 @@
 -- Identifica no estágio ID as 32 codificações de mop.r.n e as 8 de mop.rr.n
 -- (classe SYSTEM, funct3 = FUNCT3_SYSTEM_RESERVED, campos fixos em
 -- zimop_consts). A instrução escreve zero em rd e nunca gera exceção de
--- instrução ilegal. Para isso o decodificador:
---   - habilita a escrita em rd (o_we_reg = '1');
+-- instrução ilegal. Para isso o record devolvido:
+--   - habilita a escrita em rd;
 --   - escolhe uma operação da ULA sem resultado de dados (ALU_BGEU), cujo
 --     resultado é zero, já que a ULA só seleciona resultado de dados nas
 --     demais operações;
@@ -22,19 +22,14 @@ use work.opcode_consts.all;
 use work.funct3_consts.all;
 use work.alu_consts.all;
 use work.zimop_consts.all;
+use work.decode_pkg.all;
 
 entity zimop_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr    : in    word_st;
-        -- Indica que a instrução é um mop.r.n ou um mop.rr.n.
-        o_is_zimop : out   std_logic;
-        -- Habilita a escrita de zero no registrador destino rd.
-        o_we_reg   : out   std_logic;
-        -- Operação da ULA sem resultado de dados, que faz o resultado valer zero.
-        o_alu_op   : out   alu_op_st;
-        -- Opcode apresentado ao estágio EX no lugar de SYSTEM.
-        o_opcode   : out   opcode_st
+        i_instr : in    word_st;
+        -- O que a instrução faz, se for um mop.r.n ou um mop.rr.n.
+        o_dec   : out   decode_t
     );
 end entity zimop_decode;
 
@@ -53,6 +48,10 @@ architecture rtl of zimop_decode is
     signal is_mop_rr : std_logic;
     -- Indica uma das 40 codificações.
     signal is_mop    : std_logic;
+    -- Operação da ULA sem resultado de dados, zero fora da extensão.
+    signal op        : alu_op_st;
+    -- Opcode apresentado ao estágio EX no lugar de SYSTEM, zero fora da extensão.
+    signal as_opcode : opcode_st;
 
 begin
 
@@ -68,9 +67,24 @@ begin
 
     is_mop <= is_mop_r or is_mop_rr;
 
-    o_is_zimop <= is_mop;
-    o_we_reg   <= is_mop;
-    o_alu_op   <= ALU_BGEU;
-    o_opcode   <= OPCODE_OP_IMM;
+    op        <= ALU_BGEU when is_mop = '1' else (others => '0');
+    as_opcode <= OPCODE_OP_IMM when is_mop = '1' else (others => '0');
+
+    o_dec <=
+    (
+        claim      => is_mop,
+        unit       => (UNIT_ALU => is_mop, others => '0'),
+        set_op     => is_mop,
+        op         => op,
+        set_opcode => is_mop,
+        opcode     => as_opcode,
+        uses_rd    => is_mop,
+        we_rd      => is_mop,
+        hint       => '0',
+        uses_rs1   => '0',
+        uses_rs2   => '0',
+        sel_pc_rs1 => '0',
+        hold_rs1   => '0'
+    );
 
 end architecture rtl;

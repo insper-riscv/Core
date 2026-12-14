@@ -5,10 +5,8 @@
 -- (opcode = OPCODE_OP e funct7 = FUNCT7_MULDIV: MUL, MULH, MULHSU, MULHU,
 -- DIV, DIVU, REM, REMU). Com ISA_M falso (extensão Zmmul) só as quatro
 -- multiplicações (funct3(2) = '0') são reivindicadas; DIV, DIVU, REM e REMU
--- ficam sem dono e a unidade de controle as trata como ilegais. Ativa os sinais de controle necessários:
---   - o_is_muldiv  = '1' (seleciona o resultado da unidade multdiv no estágio EX)
---   - o_we_reg     = '1' (habilita escrita no registrador de destino rd no WB)
---   - o_sel_pc_rs1 = '1' (seleciona rs1 como operando A no estágio EX)
+-- ficam sem dono e, sem outro decodificador que as reivindique, são ilegais. O record devolvido diz que a
+-- unidade é a de multiplicação e divisão, que a instrução lê rs1 e rs2 e escreve rd, e que o operando A é rs1.
 -- =============================================================================
 
 library ieee;
@@ -17,17 +15,14 @@ use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.opcode_consts.all;
 use work.funct7_consts.all;
+use work.decode_pkg.all;
 
 entity m_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr      : in    word_st;
-        -- Indica que a instrução pertence à extensão M (multiplicação ou divisão).
-        o_is_muldiv  : out   std_logic;
-        -- Habilita a escrita no banco de registradores para a instrução M.
-        o_we_reg     : out   std_logic;
-        -- Seleciona o registrador rs1 como primeiro operando no estágio EX.
-        o_sel_pc_rs1 : out   std_logic
+        i_instr : in    word_st;
+        -- O que a instrução faz, se for da extensão M.
+        o_dec   : out   decode_t
     );
 end entity m_decode;
 
@@ -52,8 +47,21 @@ begin
 
     is_m_instr <= '1' when (opcode = OPCODE_OP and funct7 = FUNCT7_MULDIV and is_claimed_funct3 = '1') else '0';
 
-    o_is_muldiv  <= is_m_instr;
-    o_we_reg     <= is_m_instr;
-    o_sel_pc_rs1 <= is_m_instr;
+    o_dec <=
+    (
+        claim      => is_m_instr,
+        unit       => (UNIT_MULDIV => is_m_instr, others => '0'),
+        uses_rd    => is_m_instr,
+        uses_rs1   => is_m_instr,
+        uses_rs2   => is_m_instr,
+        we_rd      => is_m_instr,
+        sel_pc_rs1 => is_m_instr,
+        hint       => '0',
+        set_op     => '0',
+        op         => (others => '0'),
+        set_opcode => '0',
+        opcode     => (others => '0'),
+        hold_rs1   => '0'
+    );
 
 end architecture rtl;

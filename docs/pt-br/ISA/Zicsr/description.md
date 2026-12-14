@@ -18,23 +18,35 @@ A extensão é ligada pela constante `ISA_ZICSR` do `config_pkg` (padrão `false
 
 | Bloco | Estágio | Função |
 | :--- | :--- | :--- |
-| `csr_decode` | ID | Reconhece a classe `SYSTEM`, marca as seis instruções de acesso a CSR e força a extração do imediato tipo I |
-| `csr_file` | EX | Guarda os CSRs, lê o valor antigo e aplica a escrita no fim do ciclo |
+| `csr_decode` | ID | Reivindica as seis instruções de acesso a CSR |
+| `csr_file` | EX | Mestre dos CSRs: aplica a operação, decide a ilegalidade e junta a leitura dos bancos |
 | `trap_unit` | EX e MEM | Detecta as exceções síncronas e o retorno `MRET` |
+
+Cada extensão traz o seu banco de CSRs na própria pasta, e o `csr_file` instancia os que estão habilitados.
+
+| Banco | CSRs | Presente quando |
+| :--- | :--- | :--- |
+| `src/Zicsr/csr_mmode_bank.vhd` | Os do modo máquina, com as interrupções e, com o Sscofpmf, o bit 13 de `mip` e de `mie` | `ISA_ZICSR` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` e os espelhos somente leitura | `ISA_ZICNTR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` ou `ISA_ZIHPM` |
+| `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, as metades altas, os espelhos e `mhpmeventKh` | `ISA_ZIHPM` |
+
+Nenhum endereço responde em dois bancos. O `csr_file` confere com um `assert` e a prova formal percorre os 4096 endereços. O `misa` é montado bit a bit: `E` (bit 4) com `RVE`, `I` (bit 8) sem ele e `M` (bit 12) com `ISA_M`.
 
 Os pacotes `csr_addr_consts`, `csr_value_consts`, `trap_consts` e `irq_consts` definem os endereços de CSR, os códigos de operação e de `misa`, e as constantes de `ECALL`, `EBREAK`, `MRET`, `WFI` e de `mcause`, além das posições de bit e das causas das interrupções de máquina. O Core implementa apenas o modo máquina, e `mstatus.MPP` lê sempre `11`.
 
 ## 3. Decodificação no Estágio ID
 
-O `csr_decode` examina `opcode` e `funct3` da instrução.
+O `csr_decode` examina `opcode` e `funct3` da instrução e devolve o record do decodificador mestre.
 
-| Condição | `o_is_csr` | `o_we_reg` | `o_use_imm_i` |
-| :--- | :---: | :---: | :---: |
-| `opcode = SYSTEM` e `funct3` diferente de `000` e `100` (as seis instruções CSR) | `1` | `1` | `1` |
-| `opcode = SYSTEM` e `funct3` igual a `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) ou `100` (reservado) | `0` | `0` | `1` |
-| Qualquer outro `opcode` | `0` | `0` | `0` |
+| Condição | `claim` e `we_rd` | `uses_rs1` |
+| :--- | :---: | :---: |
+| `opcode = SYSTEM` e `funct3` igual a `001`, `010` ou `011` (`CSRRW`, `CSRRS`, `CSRRC`) | `1` | `1` |
+| `opcode = SYSTEM` e `funct3` igual a `101`, `110` ou `111` (formas com imediato) | `1` | `0` |
+| `opcode = SYSTEM` e `funct3` igual a `000` (`ECALL`, `EBREAK`, `MRET`, `WFI`) ou `100` (reservado) | `0` | `0` |
+| Qualquer outro `opcode` | `0` | `0` |
 
-O sinal `o_use_imm_i` obriga o extensor de imediato a produzir o campo tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O sinal `o_we_reg` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e segura o fetch enquanto o load que produz esse registrador está em EX ou em MEM, o que dá dois ciclos de parada quando o load é a instrução imediatamente anterior.
+Para toda a classe `SYSTEM`, a unidade de controle base escolhe o imediato tipo I (`instr[31:20]`), que leva o endereço de 12 bits do CSR (ou o `funct12` das instruções privilegiadas) até o estágio EX. O campo `we_rd` habilita a escrita de `rd` com o valor antigo do CSR. A unidade de detecção de hazards conta `SYSTEM` entre as instruções que leem `rs1`, e segura o fetch enquanto o load que produz esse registrador está em EX ou em MEM, o que dá dois ciclos de parada quando o load é a instrução imediatamente anterior.
 
 ## 4. Execução no Estágio EX
 

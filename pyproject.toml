@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.13.16"
+version = "0.13.19"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -115,14 +115,15 @@ include = ["tests", "formal"]
 [tool.pyrefly]
 preset = "strict"
 project-includes = ["tests", "formal"]
-search-path = ["."]
+# O formal/run.py importa o módulo ao lado dele, formal/netlist.py.
+search-path = [".", "formal"]
 python-version = "3.14"
 
 [tool.pylint.main]
 ignore = [".venv", "build", "sim_build"]
 ignore-paths = ["^src/common/"]
 fail-under = 10
-init-hook = "import sys; sys.path.append('.')"
+init-hook = "import sys; sys.path.extend(['.', 'formal'])"
 
 [tool.pylint.basic]
 # The test packages are named after the ISA extensions (I, M, Zicsr, Zicntr).
@@ -143,6 +144,7 @@ max-module-lines = 1500
 disable = ["duplicate-code"]
 
 [tool.deptry]
+known_first_party = ["netlist"]
 # The default exclude list also skips tests/, which is the only Python of
 # this repository.
 exclude = [

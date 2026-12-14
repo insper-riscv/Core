@@ -12,30 +12,67 @@ Os estágios instanciam as unidades de cada extensão diretamente por `entity wo
 
 ### 2.1. Decodificação no Estágio ID
 
-A unidade de controle base (`src/shared/control_unit.vhd`) decodifica exclusivamente o conjunto RV32I. Instruções de extensões opcionais são reivindicadas por decodificadores dedicados instanciados condicionalmente em `src/core/stage_id.vhd`:
+O estágio ID instancia um único bloco, o decodificador mestre `decode_hub`, que não decodifica nada: ele instancia a unidade de controle base (só RV32I) e um decodificador por unidade de execução de cada extensão habilitada, e junta o que eles devolvem.
 
-| Extensão | Decodificador em `stage_id` | Condição de reivindicação | Sinais ativados |
+```text
+stage_id
+  decode_hub
+    control_unit          RV32I, sempre presente
+    m_decode              M ou Zmmul
+    zicond_decode         Zicond
+    zimop_decode          Zimop
+    csr_decode            Zicsr
+    fencei_decode         Zifencei
+    zihintntl_decode      Zihintntl
+    zihintpause_decode    Zihintpause
+```
+
+Todo decodificador devolve o mesmo record, `decode_t`, do pacote `decode_pkg`:
+
+| Campo | O que diz |
+| :--- | :--- |
+| `claim` | A instrução é deste decodificador |
+| `hint` | Dica que executa como `NOP`, sem escrever registrador |
+| `unit` | Unidade de execução, um bit por unidade (ULA, multiplicação e divisão, CSR, condicionais zero, sincronização de instruções) |
+| `set_op`, `op` | A operação substitui a que a unidade de controle base escolheu |
+| `set_opcode`, `opcode` | O opcode que os estágios seguintes veem |
+| `uses_rd`, `uses_rs1`, `uses_rs2` | Campos da instrução que são registradores |
+| `we_rd` | A instrução escreve `rd` |
+| `sel_pc_rs1` | O primeiro operando é `rs1` |
+| `hold_rs1` | A detecção de hazard espera o load em `rs1` mesmo sem a instrução o ler |
+
+| Extensão | Decodificador | Condição de reivindicação | O que o record traz |
 | :--- | :--- | :--- | :--- |
-| `M` | `src/M/m_decode.vhd` | `opcode = OPCODE_OP` (`"0110011"`) e `funct7 = FUNCT7_MULDIV` (`"0000001"`) | `o_is_muldiv = '1'`, `o_we_reg = '1'`, `o_sel_pc_rs1 = '1'` |
-| `Zicond` | `src/Zicond/zicond_decode.vhd` | `opcode = OPCODE_OP` (`"0110011"`), `funct7 = FUNCT7_ZICOND` (`"0000111"`) e `funct3` igual a `"101"` ou `"111"` | `o_is_zicond = '1'`, `o_we_reg = '1'`, `o_sel_pc_rs1 = '1'` e `o_alu_op` com o código da instrução |
-| `Zicsr` | `src/Zicsr/csr_decode.vhd` | `opcode = OPCODE_SYSTEM` (`"1110011"`) | `o_use_imm_i = '1'` para toda a classe `SYSTEM`; `o_is_csr = '1'` e `o_we_reg = '1'` quando `funct3` é diferente de `"000"` e `"100"` |
-| `Zimop` | `src/Zimop/zimop_decode.vhd` | `opcode = OPCODE_SYSTEM`, `funct3 = "100"` e os campos fixos de `mop.r.n` e `mop.rr.n` (ver [Zimop](../ISA/Zimop/instructions.md)) | `o_we_reg = '1'`; a operação da ULA vira `ALU_BGEU` (resultado zero) e o `opcode` apresentado a EX vira `OPCODE_OP_IMM` |
-| `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = "0000000"`, `funct3 = "000"`, `rd` e `rs1` em `x0` e `rs2` de `x2` a `x5` (ver [Zihintntl](../ISA/Zihintntl/instructions.md)) | `o_is_hint = '1'`; o estágio ID desabilita a escrita em `rd` |
-| `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | A palavra `0x0100000F` (ver [Zihintpause](../ISA/Zihintpause/instructions.md)) | `o_is_hint = '1'`; o estágio ID desabilita a escrita em `rd` |
+| `M` | `src/M/m_decode.vhd` | `opcode = OPCODE_OP` e `funct7 = FUNCT7_MULDIV` | Unidade de multiplicação e divisão, lê `rs1` e `rs2`, escreve `rd` |
+| `Zicond` | `src/Zicond/zicond_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = FUNCT7_ZICOND` e `funct3` igual a `"101"` ou `"111"` | Unidade de condicionais zero, o código da instrução em `op`, lê `rs1` e `rs2`, escreve `rd` |
+| `Zicsr` | `src/Zicsr/csr_decode.vhd` | `opcode = OPCODE_SYSTEM` e `funct3` diferente de `"000"` e `"100"` | Unidade de CSR, escreve `rd`, lê `rs1` quando `funct3(2) = '0'` |
+| `Zimop` | `src/Zimop/zimop_decode.vhd` | `opcode = OPCODE_SYSTEM`, `funct3 = "100"` e os campos fixos de `mop.r.n` e `mop.rr.n` (ver [Zimop](../ISA/Zimop/instructions.md)) | Unidade ULA, operação `ALU_BGEU` (resultado zero), opcode `OPCODE_OP_IMM`, escreve `rd` |
+| `Zifencei` | `src/Zifencei/fencei_decode.vhd` | `opcode = OPCODE_MISC_MEM` e `funct3 = FUNCT3_FENCE_I` | Unidade de sincronização de instruções |
+| `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `add x0, x0, x2` a `x5` (ver [Zihintntl](../ISA/Zihintntl/instructions.md)) | Só `hint` |
+| `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | A palavra `0x0100000F` (ver [Zihintpause](../ISA/Zihintpause/instructions.md)) | Só `hint` |
 
-O estágio ID combina as habilitações de escrita por disjunção lógica (`cu_we_reg <= (base_we_reg or m_we_reg or csr_we_reg or zimop_we_reg or zc_we_reg) and (not id_is_hint)`) e propaga os indicadores `o_is_muldiv` e `o_is_csr` pelo registrador de barreira `reg_id_ex` até o estágio EX.
+Regras da junção:
+
+1. Os records das extensões juntam-se por OU, então um decodificador sem `claim` e sem `hint` devolve o record inteiro em zero.
+2. Uma instrução que ninguém reivindica é ilegal. A exceção é a classe `SYSTEM`, que a `trap_unit` julga.
+3. A mesma instrução nunca tem dois donos. O estágio ID confere com um `assert` a cada ciclo, e a prova formal do `decode_hub` confere todas as palavras de 32 bits.
+4. Uma dica é uma codificação do RV32I, que continua sendo da unidade de controle base.
+
+Uma extensão nova entra com o seu decodificador e uma instância no `decode_hub`, sem editar o estágio ID.
 
 ### 2.2. Efeitos Permitidos no Pipeline
 
-Uma extensão interage com o controle global do pipeline em `src/core/core.vhd` exclusivamente por três mecanismos:
+O record do decodificador segue pelo pipeline: a detecção de hazard usa os campos de leitura de registradores, e o registrador `reg_id_ex` leva o campo `unit` até o estágio EX. O `stage_ex` diz ao topo, por unidade de execução, o que ela pede ao pipeline, e `src/core/core.vhd` junta os bits sem citar extensão:
 
-1. **Parada por ocupação multiciclo (`o_muldiv_stall`, `o_fencei_busy`, `o_csr_wait` e o `mis_stall` do Zicclsm):** congela os estágios anteriores enquanto a operação aguarda conclusão.
-2. **Descarte e redirecionamento de fluxo (`o_fencei_take`, `o_mret_take`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`.
-3. **Exceção síncrona ou interrupção (`o_trap_take`):** além de esvaziar `reg_if_id` e `reg_id_ex` e redirecionar o PC para `mtvec`, aplica flush em `reg_ex_mem` para impedir que a instrução faltante altere registradores ou memória.
+1. **Parada do pipeline inteiro (`o_unit_hold`):** a multiplicação e divisão em andamento, a instrução CSR que espera a leitura registrada e o desvio que espera a condição registrada (bit da ULA). O `mis_stall` do Zicclsm, que é do estágio MEM, soma-se à parada.
+2. **Retenção da instrução em EX (`o_unit_drain`):** os estágios anteriores param e MEM esvazia, como no `FENCE.I` que aguarda o flush da cache de dados.
+3. **Descarte das instruções de trás (`o_unit_flush`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`, como no `FENCE.I` concluído.
+
+O retorno de exceção (`o_mret_take`) e a tomada de exceção ou interrupção (`o_trap_take`) são do modo máquina e têm sinais próprios. Os dois esvaziam `reg_if_id` e `reg_id_ex` e redirecionam o PC, e a exceção também aplica flush em `reg_ex_mem`, para que a instrução faltante não altere registradores nem memória.
 
 ### 2.3. Caminho de Resultado e Forwarding
 
-No estágio EX (`src/core/stage_ex.vhd`), o resultado produzido pela extensão (`ex_muldiv_result` quando `i_is_muldiv = '1'` ou `csr_rdata` quando `i_is_csr = '1'`) é reunido em `o_final_result` com `ex_alu_result`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
+No estágio EX (`src/core/stage_ex.vhd`), o campo `unit` escolhe o resultado: o da ULA ou o da unidade de multiplicação e divisão, do banco de CSRs ou dos condicionais zero, que se juntam em `o_final_result`. `JAL` e `JALR` entregam `PC + 4`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
 
 ## 3. Especificação por Extensão
 
@@ -61,10 +98,10 @@ O perfil `rv32im_zicsr` habilita `ISA_ZICSR = true`. O banco de CSRs e a unidade
 
 | Aspecto | Especificação |
 | :--- | :--- |
-| Leitura de CSR | Registrada: toda instrução CSR espera um ciclo em EX (`o_csr_wait`), e `o_rdata` retorna o valor anterior à escrita da instrução |
-| Escrita em CSR | Efetivada na borda de subida quando `i_commit = i_is_csr and i_valid and i_pipe_run = '1'` sem exceção ativa; `CSRRW`/`CSRRWI` sempre escrevem, enquanto `CSRRS`/`CSRRC` e suas formas imediatas só escrevem se `i_src_zero = '0'` |
+| Leitura de CSR | Registrada: toda instrução CSR espera um ciclo em EX (bit de CSR de `o_unit_hold`), e `o_rdata` retorna o valor anterior à escrita da instrução |
+| Escrita em CSR | Efetivada na borda de subida quando `i_commit = i_unit(UNIT_CSR) and i_valid and i_pipe_run = '1'` sem exceção ativa; `CSRRW`/`CSRRWI` sempre escrevem, enquanto `CSRRS`/`CSRRC` e suas formas imediatas só escrevem se `i_src_zero = '0'` |
 | Operando de escrita | `ex_fwd_rs1_val` para instruções por registrador (`i_funct3(2) = '0'`) ou o índice `i_rs1_idx` estendido com zero para 32 bits nas formas imediatas (`i_funct3(2) = '1'`) |
-| Hazard load-use | A `hazard_detection_unit` inclui `OPCODE_SYSTEM` entre os leitores de `rs1`, inserindo 1 ciclo de stall quando precedido por um load para o mesmo registrador |
+| Hazard load-use | A unidade de controle base liga `hold_rs1` em todo `SYSTEM`, inserindo ciclos de stall quando ele é precedido por um load para o registrador nos bits de `rs1` |
 | Acesso ilegal | `csr_file` asserta `o_illegal = '1'` para endereços CSR não implementados ou tentativas de escrita efetiva em CSRs somente leitura (`i_addr[11:10] = "11"`) |
 | `misa` | Lê RV32I, mais a extensão M (bit 12) quando `ISA_M = true`; a Zmmul não tem bit próprio; escritas são ignoradas |
 | Interrupções | Com `PRIV_M_INTERRUPTS = true`, `mip` espelha as portas `i_irq_software`, `i_irq_timer` e `i_irq_external`, `mie` guarda os bits 3, 7 e 11 e a `trap_unit` toma a interrupção de maior prioridade (externa, software, timer) sobre a instrução em EX quando `mstatus.MIE`, o bit de `mie` e o de `mip` valem `1` (ver [Zicsr](../ISA/Zicsr/description.md)); sem a constante, `mie` e `mip` leem zero e ignoram escritas |

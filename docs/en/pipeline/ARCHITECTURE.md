@@ -44,7 +44,7 @@ The aligned and extended datum of a load exists only at the end of the WB stage,
 
 Because the datum of a load reaches the WB2 register two stages after MEM, an instruction in ID that depends on a load in the EX stage (`i_idex_ld = '1'`, the registered load bit with `rd /= x0`) or in the MEM stage (`i_exmem_ld = '1'`, the same registered bit) must wait until the load is in WB. That costs two cycles for an immediate dependency and one when an instruction sits between the load and its consumer:
 
-1. The hazard detection unit checks the `opcode` of the instruction in ID to determine whether it actually reads `rs1` (`OP`, `OP_IMM`, `LOAD`, `STORE`, `BRANCH`, `JALR`, `SYSTEM`) and whether it actually reads `rs2` (`OP`, `STORE`, `BRANCH`), avoiding false stalls when the `rs2` bit field is part of an immediate.
+1. The hazard detection unit takes from the decode record whether the instruction in ID reads `rs1` and `rs2`, without an opcode list of its own, which avoids false stalls when the `rs2` bits are part of the immediate. The base control unit also asks for the wait on `rs1` on every `SYSTEM`.
 2. When the hazard is confirmed, the HDU deasserts `o_pc_we` and `o_ifid_we` (freezing the PC and the IF/ID register) and asserts `o_bubble_sel = '1'`.
 3. The bubble multiplexer (`bubble_mux`) zeroes the four side-effect control signals (`o_we_reg`, `o_we_ram`, `o_re_ram`, and `o_en_ram`) and the ID stage marks `o_idex_valid = '0'`, injecting a `NOP` into the ID/EX register.
 
@@ -84,7 +84,7 @@ $$
 
 Instructions, semantics and implementation details of `M`: [ISA/M/instructions.md](../ISA/M/instructions.md) and [ISA/M/description.md](../ISA/M/description.md). Multiplication alone (`Zmmul`) is in [ISA/Zmmul/instructions.md](../ISA/Zmmul/instructions.md) and [ISA/Zmmul/description.md](../ISA/Zmmul/description.md).
 
-When `ISA_M = true`, the `m_decode` decoder in the ID stage recognizes R-type instructions with `opcode = OPCODE_OP` (`"0110011"`) and `funct7 = FUNCT7_MULDIV` (`"0000001"`), asserting `o_is_muldiv = '1'`, `o_we_reg = '1'`, and `o_sel_pc_rs1 = '1'`.
+When `ISA_M = true`, the `m_decode` decoder in the ID stage recognizes R-type instructions with `opcode = OPCODE_OP` (`"0110011"`) and `funct7 = FUNCT7_MULDIV` (`"0000001"`), and returns the record with the multiply and divide unit, the read of `rs1` and `rs2` and the write of `rd`.
 
 With `ISA_ZMMUL = true` and `ISA_M = false` (the Zmmul extension), `m_decode` recognizes only the four multiplications (`funct3(2) = '0'`) and `multdiv` does not instantiate the divider. `DIV`, `DIVU`, `REM` and `REMU` have no owner, and the control unit treats them as illegal instructions.
 
@@ -114,11 +114,11 @@ The M chapter recommends running `MULH[[S]U]` followed by `MUL`, and `DIV[U]` fo
 
 The instruction specification and the full implementation description are in [instructions.md](../ISA/Zicsr/instructions.md) and [description.md](../ISA/Zicsr/description.md).
 
-When `ISA_ZICSR = true`, the `csr_decode` decoder in the ID stage identifies the `OPCODE_SYSTEM` class (`"1110011"`), forces I-type immediate extraction (`instr[31:20]`) to carry the 12-bit CSR address into EX, and asserts `o_is_csr = '1'` and `o_we_reg = '1'` for the six CSR access instructions (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`).
+When `ISA_ZICSR = true`, the `csr_decode` decoder in the ID stage claims the six CSR access instructions (`CSRRW`, `CSRRS`, `CSRRC`, `CSRRWI`, `CSRRSI`, `CSRRCI`) with the CSR unit and the write of `rd`. The I-type immediate (`instr[31:20]`), which carries the 12-bit CSR address to EX, is selected by the base control unit for the whole `SYSTEM` class.
 
 In the EX stage:
 
-1. The `csr_file` bank delivers the current CSR value (`o_rdata`) from a register, after one wait cycle in EX, and, on the rising clock edge when `i_commit = i_is_csr and i_valid and i_pipe_run`, atomically updates the register according to `i_op(1 downto 0)` (`"01"` = direct write, `"10"` = bit set, `"11"` = bit clear). In `CSRRS`/`CSRRC` operations with a zero source operand (`rs1 = x0` or `zimm = 0`), no write is performed.
+1. The `csr_file` bank delivers the current CSR value (`o_rdata`) from a register, after one wait cycle in EX, and, on the rising clock edge when `i_commit = i_unit(UNIT_CSR) and i_valid and i_pipe_run`, atomically updates the register according to `i_op(1 downto 0)` (`"01"` = direct write, `"10"` = bit set, `"11"` = bit clear). In `CSRRS`/`CSRRC` operations with a zero source operand (`rs1 = x0` or `zimm = 0`), no write is performed.
 2. The `trap_unit` checks for jump/branch target address misalignment (`mcause = 0`), illegal `SYSTEM` instruction or CSR access (`mcause = 2`), `EBREAK` (`mcause = 3`), and `ECALL` (`mcause = 11`), as well as `MRET` return. With Zicsr, the effective address of loads (`mcause = 4`) and stores (`mcause = 6`) is not checked in EX but in MEM, by another instance of the same unit that reads the address already registered in `EX/MEM`.
 3. On an exception (`o_trap_take = '1'`), `reg_ex_mem` is flushed to cancel the faulting instruction's side effects, `csr_file` copies `MIE` into `MPIE`, clears `MIE`, keeps the PC, the cause and the trap value in trap registers that write `mepc`, `mcause` and `mtval` in the next cycle (the instruction in EX in that cycle is a bubble), and the PC is redirected to `mtvec`.
 

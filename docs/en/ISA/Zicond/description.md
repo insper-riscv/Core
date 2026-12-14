@@ -35,7 +35,7 @@ For a claimed instruction, the decoder enables the write to `rd`, selects `rs1` 
 | `czero.eqz` | `01100` |
 | `czero.nez` | `01110` |
 
-Neither code is an ALU operation, so the EX stage tells the instructions apart without a new signal in the ID/EX register. The ALU result selection stays that of an addition, and that result is not used.
+Neither code is that of an ALU operation, so the execution unit tells the instructions apart by it. The record also marks the conditional zero unit in the `unit` field, which the ID/EX register carries to EX. The ALU result selection stays that of an addition, and that result is not used.
 
 ## 4. Execution in the EX Stage
 
@@ -48,14 +48,14 @@ rs1 & \text{otherwise}
 \end{cases}
 $$
 
-The result enters the EX stage result multiplexer, which picks it when the operation code is one of the two instructions. From there it follows the common path of an arithmetic instruction: forwarding to the following instructions and the write to `rd` in the WB stage. The instruction takes one cycle in the EX stage and does not stall the pipeline.
+The result enters the EX stage result multiplexer, which picks it when the unit of the instruction is the conditional zero one. From there it follows the common path of an arithmetic instruction: forwarding to the following instructions and the write to `rd` in the WB stage. The instruction takes one cycle in the EX stage and does not stall the pipeline.
 
 ## 5. Verification
 
 | Check | What it covers |
 | :--- | :--- |
 | Decoder entity test | The two encodings, the independence from the register fields and the neighboring encodings that are not claimed |
-| Execution unit entity test | The truth table, each of the 32 bits of `rs1` and `rs2`, pseudorandom operands and the ALU operation codes that are not claimed |
+| Execution unit entity test | The truth table, each of the 32 bits of `rs1` and `rs2`, pseudorandom operands and the ALU operation codes outside the extension, which let `rs1` through |
 | Core test with `ISA_ZICOND` | `rs2` zero and nonzero, `rd` equal to `rs1`, `rd` equal to `x0`, `rs1` equal to `x0`, `rs1` and `rs2` in the same register and forwarding of the operand and of the result |
 | Core test without `ISA_ZICOND` | Both instructions raise the illegal-instruction exception (cause 2) |
 | Formal proofs | The semantics of the table in section 2 of [instructions.md](instructions.md) and the exactness of the claimed encoding, each property with VHDL mutants that must be caught |

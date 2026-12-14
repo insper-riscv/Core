@@ -40,17 +40,17 @@ The control unit is combinational. Its signals start from defaults that form a `
 
 | Signal | Function |
 | :--- | :--- |
-| `o_sel_pc_rs1` | ALU operand A, `rs1` when `1` and `pc` when `0` (`AUIPC`, `JAL`, `LUI`) |
+| `o_dec.sel_pc_rs1` | ALU operand A, `rs1` when `1` and `pc` when `0` (`AUIPC`, `JAL`, `LUI`) |
 | `o_sel_rs2_imm` | ALU operand B, immediate when `1` and `rs2` when `0` |
 | `o_sel_pc4_alu` | Selects $\text{pc} + 4$ as the EX result in `JAL` and `JALR` |
 | `o_ext_imm_op` | Immediate format (U, I, I with `shamt`, S, B, or J) |
-| `o_alu_op` | 5-bit ALU operation code |
-| `o_we_reg` | Enables the write to `rd` |
+| `o_dec.op` | 5-bit ALU operation code |
+| `o_dec.we_rd` | Enables the write to `rd` |
 | `o_wb_sel` | Source of the written data, ALU (`WB_SEL_ALU`) or memory (`WB_SEL_RAM`) |
 | `o_re_ram`, `o_we_ram`, `o_en_ram` | Read, write, and enable of the data-memory access |
 | `o_ext_ram_op` | Load width and extension (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
 
-A second process computes `o_illegal`. A word is legal when bits 1 and 0 are `11` and the combination of `opcode`, `funct3`, and `funct7` is one of those accepted in section 8 of [instructions.md](instructions.md). `FENCE` and the SYSTEM instructions are legal in this process, and the exception detector of the Zicsr extension later decides which SYSTEM instructions are valid.
+A second process computes legality, which comes out in the `claim` field of the `o_dec` record. A word is legal when bits 1 and 0 are `11` and the combination of `opcode`, `funct3`, and `funct7` is one of those accepted in section 8 of [instructions.md](instructions.md). `FENCE` and the SYSTEM instructions are legal in this process, and the exception detector of the Zicsr extension later decides which SYSTEM instructions are valid. In `SYSTEM`, `claim` only rises with `funct3 = 000`: the other encodings belong to whoever has the decoder.
 
 ## 5. Immediates
 
@@ -148,7 +148,7 @@ The final data of a load exists only at the end of WB. For this reason load forw
 | Register shift | Uses only the 5 low bits of `rs2` |
 | `SLLI`, `SRLI`, or `SRAI` with invalid `funct7` | Illegal instruction |
 | `FENCE` with reserved fields | Executes as a `NOP` |
-| Unknown word | `NOP` signals and `o_illegal` at `1` |
+| Unknown word | `NOP` signals and `claim` at `0`, which the ID stage treats as an illegal instruction |
 
 ---
 

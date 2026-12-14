@@ -1,6 +1,6 @@
 # Base Control Unit Decoding Table (RV32I)
 
-The base control unit (`src/shared/control_unit.vhd`) combinationally decodes the `opcode` (`i_inst[6:0]`), `funct3` (`i_inst[14:12]`), and `funct7` (`i_inst[31:25]`) fields of the 37 RV32I instructions. Any instruction outside this table (including instructions from the `M`, `Zicsr`, and `Zifencei` extensions) receives the default side-effect-free `NOP` control word in this unit (`o_we_reg = '0'`, `o_we_ram = '0'`, `o_re_ram = '0'`, `o_en_ram = '0'`).
+The base control unit (`src/shared/control_unit.vhd`) combinationally decodes the `opcode` (`i_inst[6:0]`), `funct3` (`i_inst[14:12]`), and `funct7` (`i_inst[31:25]`) fields of the 37 RV32I instructions. Any instruction outside this table (including instructions from the `M`, `Zicsr`, and `Zifencei` extensions) receives the default side-effect-free `NOP` control word in this unit (`we_rd = '0'`, `o_we_ram = '0'`, `o_re_ram = '0'`, `o_en_ram = '0'`). In the tables, `o_we_reg`, `o_sel_pc_rs1` and `o_alu_op` are the `we_rd`, `sel_pc_rs1` and `op` fields of the `o_dec` record, described in the [extension contract](../../contracts/01-contrato-de-extensao.md). The `SYSTEM` class only selects the I-type immediate (`EXT_IMM_I`), which carries the CSR address or the code of `ECALL`, `EBREAK`, `MRET` and `WFI`.
 
 ## 1. Control Signals per Instruction
 

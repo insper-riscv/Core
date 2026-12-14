@@ -1,9 +1,9 @@
 // Properties of zihintntl_decode (combinational), checked on the Verilog netlist GHDL synthesizes.
 module props (input clk);
   (* anyseq *) wire [31:0] instr;
-  wire is_hint;
+  wire is_hint, claim;
 
-  zihintntl_decode dut (.i_instr(instr), .o_is_hint(is_hint));
+  zihintntl_decode_wrap dut (.i_instr(instr), .o_is_hint(is_hint), .o_claim(claim));
 
   localparam OP = 7'b0110011;
 
@@ -14,6 +14,8 @@ module props (input clk);
   always @(*) begin
     // The decoder claims exactly the four encodings.
     assert (is_hint == ntl);
+    // A hint is an RV32I encoding: the decoder never claims it.
+    assert (!claim);
 `ifdef COVER
     cover (ntl);
     cover (instr[6:0] == OP && instr[11:7] == 5'd0 && instr[19:15] == 5'd0 && !ntl);

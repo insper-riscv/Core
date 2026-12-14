@@ -17,7 +17,7 @@
 // registers of the CSR bank. No other instruction is constrained. The properties depend only on the state at t and
 // t + 1, so they are proven by induction.
 // Every CSR read costs one wait cycle (the value comes from a register): the pipeline holds the instruction while the
-// stage asks for it (o_csr_wait), and the cycles counted above are the ones without a wait.
+// stage asks for it (the unit_hold bit of the CSR unit), and the cycles counted above are the ones without a wait.
 module props (input clk);
   (* anyseq *) wire reset, base_run, pipe_run, valid, valid_raw, retire, sel_pc4_alu, sel_rs2_imm, sel_pc_rs1;
   (* anyseq *) wire is_muldiv, is_csr, illegal, irq_sw, irq_tm, irq_ex, dc_done;
@@ -29,9 +29,12 @@ module props (input clk);
   (* anyseq *) wire [7:0] fwd1, fwd2;
   wire [31:0] final_result, store_data, branch_target, jalr_target, redirect_pc, sig_cause, sig_pc;
   wire [3:0] store_mask;
-  wire branch_taken, jalr_taken, trap_take, trap_sig, mret_take, fencei_take, fencei_inval, fencei_busy, dc_flush;
-  wire muldiv_stall, muldiv_fused;
-  wire csr_wait;
+  wire branch_taken, jalr_taken, trap_take, trap_sig, mret_take, fencei_inval, dc_flush;
+  wire muldiv_fused;
+  // One bit per execution unit (decode_pkg): 0 ALU, 1 multiply and divide, 2 CSR, 3 conditional zero, 4 FENCE.I.
+  wire [4:0] unit_hold, unit_drain, unit_flush;
+  // The CSR instruction that waits for the registered read and the branch that waits for its condition.
+  wire csr_wait = unit_hold[2] | unit_hold[0];
 
   // The SYSTEM classes the ID stage decodes and registers (ECALL, EBREAK, MRET, WFI, SYSTEM illegal): the decode of the
   // fields of the instruction, as stage_id writes it, so the proof sees the flags the pipeline would hand to EX.
@@ -51,7 +54,7 @@ module props (input clk);
     .i_clk(clk), .i_rst(reset), .i_base_run(base_run), .i_pipe_run(pipe_run), .i_valid(valid), .i_retire(retire),
     .i_pc(pc), .i_pc4(pc4), .i_rs1_idx(rs1_idx), .i_rd_idx(rd_idx), .i_rs1_val(rs1_val), .i_rs2_val(rs2_val),
     .i_imm(imm), .i_sel_pc4_alu(sel_pc4_alu), .i_sel_rs2_imm(sel_rs2_imm), .i_sel_pc_rs1(sel_pc_rs1),
-    .i_alu_op(alu_op), .i_alu_sel(alu_sel), .i_is_muldiv(is_muldiv), .i_is_csr(is_csr), .i_illegal(illegal),
+    .i_alu_op(alu_op), .i_alu_sel(alu_sel), .i_unit({2'b00, is_csr, is_muldiv, 1'b0}), .i_illegal(illegal),
     .i_opcode(opcode), .i_funct3(funct3), .i_sysf(sysf), .i_fwd_rs1(fwd1), .i_fwd_rs2(fwd2),
     .i_exmem_alu_out(exmem_alu_out),
     .i_memwb_alu_out(memwb_alu_out), .i_wb2_data(wb2_data), .i_dc_done(dc_done), .i_valid_raw(valid_raw),
@@ -59,9 +62,9 @@ module props (input clk);
     .o_final_result(final_result), .o_store_data(store_data), .o_store_byte_mask(store_mask),
     .o_branch_taken(branch_taken), .o_jalr_taken(jalr_taken), .o_branch_target(branch_target),
     .o_jalr_target(jalr_target), .o_redirect_pc(redirect_pc), .o_trap_take(trap_take), .o_trap_sig(trap_sig),
-    .o_trap_sig_cause(sig_cause), .o_trap_sig_pc(sig_pc), .o_mret_take(mret_take), .o_fencei_take(fencei_take),
-    .o_fencei_inval(fencei_inval), .o_fencei_busy(fencei_busy), .o_dc_flush(dc_flush),
-    .o_muldiv_stall(muldiv_stall), .o_muldiv_fused(muldiv_fused), .o_csr_wait(csr_wait));
+    .o_trap_sig_cause(sig_cause), .o_trap_sig_pc(sig_pc), .o_mret_take(mret_take),
+    .o_unit_flush(unit_flush), .o_fencei_inval(fencei_inval), .o_unit_drain(unit_drain), .o_dc_flush(dc_flush),
+    .o_unit_hold(unit_hold), .o_muldiv_fused(muldiv_fused));
 
   localparam [6:0] SYSTEM = 7'b1110011, OP_IMM = 7'b0010011;
 

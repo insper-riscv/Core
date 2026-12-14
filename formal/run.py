@@ -53,10 +53,27 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-ROOT = Path(__file__).resolve().parents[1]
+from netlist import (
+    BANK,
+    BANK_PROBES,
+    CORE_FILE,
+    CORE_PROFILE,
+    DEFAULT_CONFIG,
+    HUB_EXTENSIONS,
+    HUB_SOURCES,
+    IRQ_PROBES,
+    ROOT,
+    SRC,
+    Outcome,
+    Proof,
+    Unit,
+    unit_files,
+)
+
 OUT = ROOT / "build/formal"
-SRC = ROOT / "src"
 FORMAL = ROOT / "formal"
+# Envoltórios VHDL das provas, na pasta de VHDL de teste.
+WRAPPERS = ROOT / "tests/vhdl"
 SBY_FAIL = 2
 SBY_ERROR = 16
 SBY_TIMEOUT = 124
@@ -89,104 +106,9 @@ WARNING_SUMMARY = re.compile(
     r"warnings?: 0 (unique )?(messages|total)", re.IGNORECASE
 )
 
-DEFAULT_CONFIG = SRC / "common/src/config_pkg.vhd"
-BANK = SRC / "Zihpm/hpm_counter_bank.vhd"
-# Fontes de uma netlist, em ordem de análise; o config_pkg e o banco de
-# contadores de eventos podem ser trocados por unidade.
-NETLIST_SOURCES = (
-    SRC / "common/src/utils_pkg.vhd",
-    DEFAULT_CONFIG,
-    SRC / "shared/pipeline_types.vhd",
-    SRC / "shared/byte_mask_consts.vhd",
-    SRC / "shared/opcode_consts.vhd",
-    SRC / "shared/funct3_consts.vhd",
-    SRC / "shared/funct7_consts.vhd",
-    SRC / "shared/alu_consts.vhd",
-    SRC / "Zimop/zimop_consts.vhd",
-    SRC / "Zihintntl/zihintntl_consts.vhd",
-    SRC / "Zihintpause/zihintpause_consts.vhd",
-    SRC / "common/src/flip_flop.vhd",
-    SRC / "common/src/generic_register.vhd",
-    SRC / "shared/mem_map_consts.vhd",
-    SRC / "shared/word_consts.vhd",
-    SRC / "Zicond/zicond_consts.vhd",
-    SRC / "Zicsr/trap_consts.vhd",
-    SRC / "Zicsr/csr_addr_consts.vhd",
-    SRC / "Zicsr/csr_event_consts.vhd",
-    SRC / "Zicsr/csr_value_consts.vhd",
-    SRC / "Zicsr/irq_consts.vhd",
-    SRC / "common/src/mux_tree.vhd",
-    SRC / "common/src/counter64.vhd",
-    SRC / "Zicntr/tick_divider.vhd",
-    BANK,
-)
-CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
-CORE_FILE = SRC / "core/core.vhd"
-STAGE_EX = SRC / "core/stage_ex.vhd"
-IRQ_PROBES = (
-    "pr_en=dut.irq_en_reg",
-    "pr_mie=dut.mstatus_mie",
-    "pr_mpie=dut.mstatus_mpie",
-    "pr_mode=dut.mtvec_mode",
-    "pr_mtvec=dut.mtvec_reg",
-)
-
 
 class FormalError(Exception):
     """Falha que interrompe a execução inteira."""
-
-
-@dataclass(frozen=True)
-class Unit:
-    """Uma netlist: o arquivo analisado por último e como sintetizá-lo.
-
-    ``replaces`` nomeia o arquivo da lista de fontes que ``vhdl`` (um
-    mutante) substitui; ``bank`` troca o banco de contadores de eventos;
-    ``config`` troca o config_pkg; ``extra`` acrescenta fontes antes de
-    ``vhdl``.
-    """
-
-    vhdl: Path
-    entity: str
-    name: str
-    generics: tuple[str, ...] = ()
-    config: Path | None = None
-    extra: tuple[Path, ...] = ()
-    replaces: Path | None = None
-    bank: Path | None = None
-
-
-@dataclass(frozen=True)
-class Proof:
-    """Uma chamada ao sby: netlist, propriedades, modo e opções.
-
-    ``probes`` liga fios de ``props`` a redes da netlist achatada
-    (``<fio>=<rede>``), para uma invariante que amarra um modelo ao
-    registrador da unidade.
-    """
-
-    netlist: str
-    props: Path
-    mode: str
-    depth: int
-    defines: str
-    tag: str
-    probes: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class Outcome:
-    """Resultado de uma prova, como o ``expect`` o registra.
-
-    ``status`` é PASS, FAIL, SKIP ou ERROR; ``verdict`` é o texto da
-    coluna do TSV.
-    """
-
-    status: str
-    verdict: str
-    rc: str = "0"
-    ms: int = 0
-    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -322,16 +244,6 @@ def split_generics(generics: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
         else:
             flags.append(flag)
     return sets, tuple(flags)
-
-
-def unit_files(unit: Unit, config: Path) -> list[Path]:
-    """Lista de fontes da unidade, na ordem de análise do GHDL."""
-    trade = {DEFAULT_CONFIG: config, BANK: unit.bank or BANK}
-    files = [trade.get(source, source) for source in NETLIST_SOURCES]
-    if unit.replaces in files:
-        files[files.index(unit.replaces)] = unit.vhdl
-        return [*files, *unit.extra]
-    return [*files, *unit.extra, unit.vhdl]
 
 
 def sby_file(engine: str, proof: Proof) -> str:
@@ -501,7 +413,13 @@ class Formal:
         for file in files:
             command = [ghdl, "-a", "--std=08", f"--workdir={work}", str(file)]
             self._must(run_tool(command, log), log)
+        # --no-formal deixa na netlist só a lógica: o GHDL traduz um
+        # assert de tempo de execução em $fatal, que o Yosys não lê, e
+        # as propriedades provadas são as dos arquivos .sv. Os assert
+        # de elaboração, de faixa de generic e do check_isa, continuam
+        # valendo.
         synth = [ghdl, "--synth", "--std=08", f"--workdir={work}"]
+        synth += ["--no-formal"]
         synth += ["--out=verilog", *flags, entity]
         self._must(run_tool(synth, log, OUT / f"{name}.v"), log)
         self.scan_warnings(log)
@@ -663,7 +581,10 @@ class Formal:
             print(f"mutant {spec.name}: the edit did not change the file")
             raise FormalError("a mutant edit changed nothing")
         self._mutant_netlist(spec, copy, tag)
-        probes = IRQ_PROBES if spec.probes else ()
+        probes: tuple[str, ...] = ()
+        if spec.probes:
+            bank_proof = spec.props.name == "csr_bank_props.sv"
+            probes = BANK_PROBES if bank_proof else IRQ_PROBES
         proof = Proof(
             f"{tag}.v",
             spec.props,
@@ -695,6 +616,9 @@ class Formal:
                 spec.generics,
                 extra=spec.extra,
                 replaces=spec.source,
+                top=csr
+                if spec.entity == "csr_file" and spec.source != csr
+                else None,
             )
             self.netlist(unit)
 
@@ -732,6 +656,49 @@ def csr_file_proofs(formal: Formal) -> None:
             "cover: an mtvec write and a trap together with a commit",
             "PASS",
             Proof("csr.v", props, "cover", 12, "-DCOVER", "csr_cover"),
+        ),
+    )
+
+
+def csr_bank_proofs(formal: Formal) -> None:
+    """Prova de que nenhum endereço de CSR responde em dois bancos.
+
+    Todos os bancos presentes (Zicntr, Zihpm e Sscofpmf), por sonda no
+    vetor de reconhecimento do csr_file.
+    """
+    print("csr_file banks")
+    props = FORMAL / "csr_bank_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "Zicsr/csr_file.vhd",
+            "csr_file",
+            "csrb",
+            (
+                "-gisa_zicntr=true",
+                "-gisa_zihpm=true",
+                "-gisa_sscofpmf=true",
+                "-gpriv_m_interrupts=true",
+            ),
+        ),
+        (
+            "no CSR address answers in two banks, over all 4096 addresses"
+            " (induction)",
+            "PASS",
+            Proof("csrb.v", props, "prove", 2, "", "csrb_safety", BANK_PROBES),
+        ),
+        (
+            "cover: each bank answers some address, and some address answers"
+            " in none",
+            "PASS",
+            Proof(
+                "csrb.v",
+                props,
+                "cover",
+                2,
+                "-DCOVER",
+                "csrb_cover",
+                BANK_PROBES,
+            ),
         ),
     )
 
@@ -926,6 +893,7 @@ def decoder_proofs(formal: Formal) -> None:
             Proof("fus.v", fus_props, "cover", 10, "-DCOVER", "fus_cover"),
         ),
     )
+    hub_proofs(formal)
     decode_proofs(
         formal,
         (
@@ -971,14 +939,46 @@ def decoder_proofs(formal: Formal) -> None:
     )
 
 
+def hub_proofs(formal: Formal) -> None:
+    """Prova de que só um decodificador reivindica cada instrução."""
+    print("decode_hub")
+    props = FORMAL / "decode_hub_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "core/decode_hub.vhd",
+            "decode_hub",
+            "hub",
+            HUB_EXTENSIONS,
+            extra=HUB_SOURCES,
+        ),
+        (
+            "no instruction is claimed by two decoders, with every extension"
+            " that has one (induction)",
+            "PASS",
+            Proof("hub.v", props, "prove", 2, "", "hub_safety"),
+        ),
+        (
+            "cover: each decoder claims something, and some word is claimed"
+            " by none",
+            "PASS",
+            Proof("hub.v", props, "cover", 2, "-DCOVER", "hub_cover"),
+        ),
+    )
+
+
 def decode_proofs(
     formal: Formal, spec: tuple[str, Path, Path, str, tuple[str, str]]
 ) -> None:
-    """Prova de um decodificador: ``safety`` por indução e um cover."""
+    """Prova de um decodificador: ``safety`` por indução e um cover.
+
+    A netlist é a do envoltório ``tests/vhdl/<entidade>_wrap.vhd``, que
+    expõe os campos do record como portas.
+    """
     entity, vhdl, props, short, labels = spec
     print(entity)
+    wrap = f"{entity}_wrap"
     formal.prove_unit(
-        Unit(vhdl, entity, short),
+        Unit(WRAPPERS / f"{wrap}.vhd", wrap, short, extra=(vhdl,)),
         (
             labels[0],
             "PASS",
@@ -1312,21 +1312,18 @@ def zicond_proofs(formal: Formal) -> None:
             Proof("zc.v", props, "cover", 2, "-DCOVER", "zc_cover"),
         ),
     )
-    print("zicond_decode")
-    props = FORMAL / "zicond_decode_props.sv"
-    zdec = SRC / "Zicond/zicond_decode.vhd"
-    formal.prove_unit(
-        Unit(zdec, "zicond_decode", "zd"),
+    decode_proofs(
+        formal,
         (
-            "exactly opcode 0110011, funct7 0000111 and funct3 101 or 111 are"
-            " claimed, with their codes (induction)",
-            "PASS",
-            Proof("zd.v", props, "prove", 2, "", "zd_safety"),
-        ),
-        (
-            "cover: both claims and the near misses are reachable",
-            "PASS",
-            Proof("zd.v", props, "cover", 2, "-DCOVER", "zd_cover"),
+            "zicond_decode",
+            SRC / "Zicond/zicond_decode.vhd",
+            FORMAL / "zicond_decode_props.sv",
+            "zd",
+            (
+                "exactly opcode 0110011, funct7 0000111 and funct3 101 or"
+                " 111 are claimed, with their codes (induction)",
+                "cover: both claims and the near misses are reachable",
+            ),
         ),
     )
 
@@ -1429,6 +1426,7 @@ def read_engine() -> str:
 def run(formal: Formal) -> None:
     """Roda todas as provas e os mutantes."""
     csr_file_proofs(formal)
+    csr_bank_proofs(formal)
     trap_unit_proofs(formal)
     stage_mem_proofs(formal)
     decoder_proofs(formal)
