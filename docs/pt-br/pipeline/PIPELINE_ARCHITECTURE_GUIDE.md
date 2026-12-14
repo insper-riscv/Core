@@ -48,8 +48,8 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 | Faixa de endereço (`if_pc`) | Região selecionada | Palavra entregue em `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Memória de boot | `i_boot_memory_data` |
-| `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória de instruções (porta 1) | `i_flash_data` |
-| No barramento (memória de instruções com `FLASH_ON_BUS`, de dados com `RAM_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
+| `[INSTR_BASE, INSTR_END)` com `INSTR_ON_BUS` falso | Memória de instruções (porta 1) | `i_imem_data` |
+| No barramento (memória de instruções com `INSTR_ON_BUS`, de dados com `DATA_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
 
 ### 2.2. Estágio 2: Decodificação e Leitura de Registradores (`stage_id`)
 
@@ -61,7 +61,7 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 O estágio ID reúne os subblocos abaixo:
 
 1. **Decodificador mestre (`decode_hub`):** instancia os decodificadores e junta o que eles devolvem no record `decode_t` (ver o [contrato de extensão](../contracts/01-contrato-de-extensao.md)).
-2. **Unidade de controle base (`control_unit`):** decodifica o RV32I, gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_we_ram`, `o_re_ram`, `o_en_ram`, `o_funct3` e o record `o_dec`.
+2. **Unidade de controle base (`control_unit`):** decodifica o RV32I, gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_we_dmem`, `o_re_dmem`, `o_en_dmem`, `o_funct3` e o record `o_dec`.
 3. **Decodificadores de extensão:** `m_decode`, `zicond_decode`, `zimop_decode`, `csr_decode`, `fencei_decode`, `zihintntl_decode` e `zihintpause_decode` entram cada um com a constante da sua extensão e devolvem o mesmo record.
 4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`, como mostra a tabela abaixo.
 
@@ -75,7 +75,7 @@ O estágio ID reúne os subblocos abaixo:
 | `EXT_IMM_B` | `"101"` | $\text{sext}(\text{instr}[31] \,\&\, \text{instr}[7] \,\&\, \text{instr}[30\ldots 25] \,\&\, \text{instr}[11\ldots 8] \,\&\, \texttt{'0'})$ (`BEQ`..`BGEU`) |
 
 5. **Banco de registradores (`reg_file`):** 32 registradores de 32 bits (`x0` fixo em zero e `x1`..`x31` instanciados com `generic_register`), decodificação de escrita via `onehot_decoder`, leitura combinacional dupla via `mux_tree` e bypass write-through via `mux_2x1` quando `i_enable = '1'` e o endereço lido coincide com `i_rd /= x0`.
-6. **Detecção de hazards (`hazard_detection_unit`) e inserção de bolha (`bubble_mux`):** congela PC e IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) e zera `o_we_reg`, `o_we_ram`, `o_re_ram` e `o_en_ram` (`o_bubble_sel = '1'`) durante conflitos load-use ou stalls multiciclo (`i_pipe_stall = '1'`).
+6. **Detecção de hazards (`hazard_detection_unit`) e inserção de bolha (`bubble_mux`):** congela PC e IF/ID (`o_pc_we = '0'`, `o_ifid_we = '0'`) e zera `o_we_reg`, `o_we_dmem`, `o_re_dmem` e `o_en_dmem` (`o_bubble_sel = '1'`) durante conflitos load-use ou stalls multiciclo (`i_pipe_stall = '1'`).
 7. **Comparação do adiantamento (`forwarding_match`):** compara `rs1` e `rs2` da instrução em ID com o destino `rd` das três instruções à frente (ID/EX, EX/MEM e MEM/WB), que no ciclo seguinte estarão em EX/MEM, MEM/WB e WB2. Um destino `x0` ou sem escrita válida nunca casa, e a validade de cada instrução à frente já considera o descarte que ela sofre na mesma borda de clock. Os três bits de casamento de cada operando (`fwd_match_st`, posições `FWD_MATCH_EXMEM`, `FWD_MATCH_MEMWB` e `FWD_MATCH_WB2` de `src/shared/fwd_consts.vhd`) passam pela `forwarding_unit`, que escolhe a fonte mais nova que casa, e o seletor de 2 bits resultante é registrado em ID/EX em `FWD_COPIES` cópias por operando.
 
 ### 2.3. Estágio 3: Execução (`stage_ex`)
@@ -133,8 +133,8 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
 
 | Faixa de endereço (`i_alu_out`) | Subsistema de memória acionado | Sinais ativos |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` e `[FLASH_BASE, FLASH_END)` com `FLASH_ON_BUS` falso | Memória de instruções (porta 2, somente leitura) | `o_flash_addr2`, `o_flash_rden2 = i_re_ram and access_valid and is_flash_data` |
-| `[RAM_BASE, RAM_END)` com `RAM_ON_BUS` falso | Memória de dados direta (1 ciclo de latência) | `o_ram_addr`, `o_ram_wdata`, `o_ram_byteena`, `o_ram_en`, `o_ram_wren`, `o_ram_rden` |
+| `< BOOT_MEMORY_END` e `[INSTR_BASE, INSTR_END)` com `INSTR_ON_BUS` falso | Memória de instruções (porta 2, somente leitura) | `o_imem_addr2`, `o_imem_rden2 = i_re_dmem and access_valid and is_imem_data` |
+| `[DATA_BASE, DATA_END)` com `DATA_ON_BUS` falso | Memória de dados direta (1 ciclo de latência) | `o_dmem_addr`, `o_dmem_wdata`, `o_dmem_byteena`, `o_dmem_en`, `o_dmem_wren`, `o_dmem_rden` |
 | O restante: as memórias de instruções e de dados no barramento e tudo fora das três regiões | Porta externa | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
 ### 2.5. Estágio 5: Write-Back (`stage_wb`)
@@ -144,7 +144,7 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
   <img src="../../figuras/wb-light.svg" alt="Estágio WB">
 </picture>
 
-No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_data2`, `i_ext_rdata` e `i_ram_rdata` pelos bits de região `i_is_flash` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
+No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_imem_data2`, `i_ext_rdata` e `i_dmem_rdata` pelos bits de região `i_is_imem` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
 
 | Constante | Código (`i_ext_ram_op`) | Operação de alinhamento e extensão |
 | :--- | :--- | :--- |
@@ -159,7 +159,7 @@ Por fim, o multiplexador `inst_mux_wb` (`mux_2x1`) seleciona `o_wb_data` de acor
 | Constante | Código (`i_wb_sel`) | Dado selecionado para escrita no banco de registradores |
 | :--- | :--- | :--- |
 | `WB_SEL_ALU` | `"0"` | `i_alu_out` (resultado da ULA, da unidade MulDiv ou leitura de CSR, e endereço de retorno de `JAL` e `JALR`) |
-| `WB_SEL_RAM` | `"1"` | `wb_ram_extended` (dado de load formatado pelo `extender_ram`) |
+| `WB_SEL_DMEM` | `"1"` | `wb_dmem_extended` (dado de load formatado pelo `extender_ram`) |
 
 ---
 

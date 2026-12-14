@@ -130,7 +130,7 @@ The datapath construction divides the base RV32I instructions into six progressi
 
 - **Effective address calculation:** `ALU_ADD` adds `rs1` to the `EXT_IMM_I` (loads) or `EXT_IMM_S` (stores) immediate.
 - **Store alignment (`store_manager` in the EX stage):** positions `rs2` into the byte lanes selected by `ea[1:0]` and drives `o_byte_mask`.
-- **Load extension (`extender_ram` in the WB stage):** selects the byte or halfword indicated by `ea[1:0]` and extends it according to `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), writing the result back via `WB_SEL_RAM`.
+- **Load extension (`extender_ram` in the WB stage):** selects the byte or halfword indicated by `ea[1:0]` and extends it according to `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), writing the result back via `WB_SEL_DMEM`.
 
 ---
 

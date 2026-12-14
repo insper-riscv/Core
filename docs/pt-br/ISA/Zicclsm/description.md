@@ -22,22 +22,22 @@ Um acesso que cruza a palavra ocupa os bytes finais de uma palavra de 32 bits e 
 
 ## 2. Quando o Hardware Executa o Acesso
 
-Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a memória de instruções direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `FLASH_BASE`, `FLASH_END`, `FLASH_ON_BUS`, `RAM_BASE`, `RAM_END` e `RAM_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
+Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a memória de instruções direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` e `DATA_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
 
 | Região | Faixa em função das constantes | Acesso desalinhado em hardware |
 | :--- | :--- | :--- |
 | Memória de boot | `[0, BOOT_MEMORY_END)` | Não, gera exceção |
-| Instruções com `FLASH_ON_BUS` falso | `[FLASH_BASE, FLASH_END)` | Não, gera exceção |
-| Instruções com `FLASH_ON_BUS` verdadeiro | `[FLASH_BASE, FLASH_END)` | Sim |
-| Dados, direta ou no barramento | `[RAM_BASE, RAM_END)` | Sim |
+| Instruções com `INSTR_ON_BUS` falso | `[INSTR_BASE, INSTR_END)` | Não, gera exceção |
+| Instruções com `INSTR_ON_BUS` verdadeiro | `[INSTR_BASE, INSTR_END)` | Sim |
+| Dados, direta ou no barramento | `[DATA_BASE, DATA_END)` | Sim |
 | Fora das três regiões (barramento) | O restante de `[0, 2**ADDR_BITS)` | Sim |
 
-Cada plataforma fixa as constantes no seu `platform.yaml`. No mapa padrão (`FLASH_END = 0x00008000`, `RAM_END = 0x40000000`, as duas memórias diretas), a memória principal começa em `0x00008000`, e o que está acima de `RAM_END` sai pela porta externa, que responde erro se nenhum escravo atende o endereço. Com a memória de instruções no barramento, a memória principal passa a incluir a memória de instruções, e começa logo depois da Memória de boot.
+Cada plataforma fixa as constantes no seu `platform.yaml`. No mapa padrão (`INSTR_END = 0x00008000`, `DATA_END = 0x40000000`, as duas memórias diretas), a memória principal começa em `0x00008000`, e o que está acima de `DATA_END` sai pela porta externa, que responde erro se nenhum escravo atende o endereço. Com a memória de instruções no barramento, a memória principal passa a incluir a memória de instruções, e começa logo depois da Memória de boot.
 
 Um acesso desalinhado que cabe numa palavra (`LH`, `LHU` e `SH` com $o = 1$) é executado quando o endereço está na memória principal. Um acesso que cruza a palavra é executado apenas quando atende às duas condições abaixo.
 
 1. O endereço está na memória principal do mapa em uso.
-2. O endereço não pertence à última palavra de uma região de caminho próprio, nem ao topo do espaço de endereços. As duas palavras do acesso precisam ficar na mesma região, e a palavra seguinte à última de cada região (`FLASH_END`, `RAM_END`) pertence à região vizinha, mesmo quando os endereços são contíguos (por exemplo, `0x3FFFFFFC` no mapa padrão).
+2. O endereço não pertence à última palavra de uma região de caminho próprio, nem ao topo do espaço de endereços. As duas palavras do acesso precisam ficar na mesma região, e a palavra seguinte à última de cada região (`INSTR_END`, `DATA_END`) pertence à região vizinha, mesmo quando os endereços são contíguos (por exemplo, `0x3FFFFFFC` no mapa padrão).
 
 Quando alguma condição falha, ou quando `ISA_ZICCLSM` é falso, o acesso gera exceção de endereço desalinhado. A instrução é anulada antes de acessar a memória, o que ocorre no estágio MEM quando o Core tem Zicsr e no estágio EX quando não tem. Com Zicsr ativo, a exceção usa `mcause = 4` para load e `mcause = 6` para store, e `mtval` recebe o endereço efetivo. Sem Zicsr, a exceção é só sinalizada nas saídas do Core, como descrito em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). A combinação sem Zicsr e sem Zicclsm é uma configuração válida.
 

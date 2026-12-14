@@ -46,8 +46,8 @@ A unidade de controle é combinacional. Seus sinais partem de valores padrão qu
 | `o_ext_imm_op` | Formato do imediato (U, I, I com `shamt`, S, B ou J) |
 | `o_dec.op` | Código de 5 bits da operação da ULA |
 | `o_dec.we_rd` | Habilita a escrita em `rd` |
-| `o_wb_sel` | Origem do dado gravado, ULA (`WB_SEL_ALU`) ou memória (`WB_SEL_RAM`) |
-| `o_re_ram`, `o_we_ram`, `o_en_ram` | Leitura, escrita e habilitação do acesso à memória de dados |
+| `o_wb_sel` | Origem do dado gravado, ULA (`WB_SEL_ALU`) ou memória (`WB_SEL_DMEM`) |
+| `o_re_dmem`, `o_we_dmem`, `o_en_dmem` | Leitura, escrita e habilitação do acesso à memória de dados |
 | `o_ext_ram_op` | Largura e extensão do load (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
 
 Um segundo processo calcula a legalidade, que sai no campo `claim` do record `o_dec`. A palavra é legal quando os bits 1 e 0 valem `11` e a combinação de `opcode`, `funct3` e `funct7` é uma das aceitas na seção 8 de [instructions.md](instructions.md). `FENCE` e as instruções SYSTEM são legais nesse processo, e o detector de exceções da extensão Zicsr decide depois quais SYSTEM são válidas. Em `SYSTEM`, o `claim` só sobe com `funct3 = 000`: as outras codificações são de quem tiver o decodificador.

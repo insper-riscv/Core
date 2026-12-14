@@ -46,7 +46,7 @@ Because the datum of a load reaches the WB2 register two stages after MEM, an in
 
 1. The hazard detection unit takes from the decode record whether the instruction in ID reads `rs1` and `rs2`, without an opcode list of its own, which avoids false stalls when the `rs2` bits are part of the immediate. The base control unit also asks for the wait on `rs1` on every `SYSTEM`.
 2. When the hazard is confirmed, the HDU deasserts `o_pc_we` and `o_ifid_we` (freezing the PC and the IF/ID register) and asserts `o_bubble_sel = '1'`.
-3. The bubble multiplexer (`bubble_mux`) zeroes the four side-effect control signals (`o_we_reg`, `o_we_ram`, `o_re_ram`, and `o_en_ram`) and the ID stage marks `o_idex_valid = '0'`, injecting a `NOP` into the ID/EX register.
+3. The bubble multiplexer (`bubble_mux`) zeroes the four side-effect control signals (`o_we_reg`, `o_we_dmem`, `o_re_dmem`, and `o_en_dmem`) and the ID stage marks `o_idex_valid = '0'`, injecting a `NOP` into the ID/EX register.
 
 ### 2.3. Control Hazards and PC Redirection
 

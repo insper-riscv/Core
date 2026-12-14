@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | Da comparação do desvio em EX, pelo `pc_src`, pela habilitação do PC e pela escolha da fonte, até o registrador do PC | O desvio ou salto tomado entra só no seletor final e na habilitação do `pc_fetch` (`i_late_take` e `i_late_jalr`), e o `pc_src` e a habilitação da HDU deixam de depender dele | Nenhum |
 | Dos dois bits baixos do endereço registrado em MEM/WB, pelo deslocamento do load que cruza a palavra e pelo extensor, até o dado de write-back registrado | O MEM/WB registra a posição do dado (`o_ext_off`) e o deslocamento em um bit por byte (`o_cross_sel`), e o estágio WB junta as palavras por E-OU em vez de um deslocador | Nenhum |
-| Do `r_re_ram` e do `rd` de ID/EX e de EX/MEM, pelas comparações da detecção de load-use, até a habilitação do PC | ID/EX e EX/MEM registram o bit de load com `rd` diferente de `x0` (`o_ld`), e a HDU deixa de comparar `rd` com zero | Nenhum |
+| Do `r_re_dmem` e do `rd` de ID/EX e de EX/MEM, pelas comparações da detecção de load-use, até a habilitação do PC | ID/EX e EX/MEM registram o bit de load com `rd` diferente de `x0` (`o_ld`), e a HDU deixa de comparar `rd` com zero | Nenhum |
 | Da comparação do desvio em EX, pela exceção de endereço de desvio desalinhado, até as escritas dos contadores e dos CSRs | O `trap_unit` entrega também a exceção sem a de desvio desalinhado (`o_take_nocf`), e o `csr_file` barra as escritas de CSR com ela (`i_trap_early`), porque uma instrução CSR nunca toma desvio | Nenhum |
 
 ## 2. Decisão tardia do PC
@@ -29,7 +29,7 @@ e a palavra entregue ao extensor é a leitura da memória com $c = 0$ ou a junç
 
 ## 4. Load registrado e exceção sem desvio
 
-A detecção de dependência de load usa o bit registrado $ld = re\_ram \cdot [\,rd \ne x0\,]$ de ID/EX e de EX/MEM, de modo que a comparação com zero sai do caminho que termina na habilitação do PC.
+A detecção de dependência de load usa o bit registrado $ld = re\_dmem \cdot [\,rd \ne x0\,]$ de ID/EX e de EX/MEM, de modo que a comparação com zero sai do caminho que termina na habilitação do PC.
 
 A exceção $trap = early \lor cf$ do estágio EX tem a parte $cf$ (desvio ou salto tomado com alvo desalinhado) dependente da comparação do desvio. As escritas dos contadores e dos CSRs de máquina só valem para uma instrução CSR, que nunca é desvio, então usam $early$. A entrada na exceção (`mstatus`, `mepc`, `mcause`) continua usando a exceção completa.
 

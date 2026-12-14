@@ -6,11 +6,11 @@
 
   \node[porta] (in) at (0,1.5) {De EX/MEM\\endereço, dado\\máscara de bytes\\\texttt{we}, \texttt{re}, \texttt{en}};
   \node[opcional, minimum width=34mm] (mis) at (4,1.5) {\texttt{misaligned\_unit}\\(Zicclsm, no \texttt{core})\\duas etapas};
-  \node[ctrl, minimum width=36mm] (reg) at (8.6,1.5) {escolha da região\\\texttt{i\_flag\_flash}\\\texttt{i\_flag\_sdram}\\(registrados em EX/MEM)};
+  \node[ctrl, minimum width=36mm] (reg) at (8.6,1.5) {escolha da região\\\texttt{i\_flag\_imem}\\\texttt{i\_flag\_sdram}\\(registrados em EX/MEM)};
   \node[ctrl, minimum width=36mm] (trap) at (8.6,-1.9) {\texttt{trap\_unit}\\exceção de endereço\\ou falha de acesso};
 
-  \node[externo, minimum width=58mm] (fl) at (15.2,3.7) {memória de instruções, porta 2\\\texttt{o\_flash\_addr2}, \texttt{o\_flash\_rden2}\\inclui a \texttt{BOOT\_MEMORY}};
-  \node[externo, minimum width=58mm] (ram) at (15.2,1.5) {memória de dados, porta direta\\\texttt{o\_ram\_addr}, \texttt{o\_ram\_wdata}\\\texttt{o\_ram\_en}, \texttt{wren}, \texttt{rden}, \texttt{byteena}};
+  \node[externo, minimum width=58mm] (fl) at (15.2,3.7) {memória de instruções, porta 2\\\texttt{o\_imem\_addr2}, \texttt{o\_imem\_rden2}\\inclui a \texttt{BOOT\_MEMORY}};
+  \node[externo, minimum width=58mm] (ram) at (15.2,1.5) {memória de dados, porta direta\\\texttt{o\_dmem\_addr}, \texttt{o\_dmem\_wdata}\\\texttt{o\_dmem\_en}, \texttt{wren}, \texttt{rden}, \texttt{byteena}};
   \node[externo, minimum width=58mm] (ext) at (15.2,-0.7) {porta externa (barramento)\\\texttt{o\_ext\_addr}, \texttt{o\_ext\_wdata}\\\texttt{o\_ext\_rden}, \texttt{wren}, \texttt{byteena}};
 
   \draw[dado] (in) -- (mis);

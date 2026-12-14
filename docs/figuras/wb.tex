@@ -4,8 +4,8 @@
 \begin{tikzpicture}
   \node[titulo] at (8,4.6) {Estágio WB (Write-Back) e registrador WB2};
 
-  \node[externo, minimum width=42mm] (fl) at (0,3) {porta 2 da memória\\de instruções\\\texttt{i\_flash\_data2}};
-  \node[externo, minimum width=42mm] (ram) at (0,1.2) {memória de dados\\\texttt{i\_ram\_rdata}};
+  \node[externo, minimum width=42mm] (fl) at (0,3) {porta 2 da memória\\de instruções\\\texttt{i\_imem\_data2}};
+  \node[externo, minimum width=42mm] (ram) at (0,1.2) {memória de dados\\\texttt{i\_dmem\_rdata}};
   \node[externo, minimum width=42mm] (ext) at (0,-0.6) {porta externa\\\texttt{i\_ext\_rdata}};
   \node[seletor, minimum height=24mm] (sel) at (4,1.2) {\rotatebox{90}{palavra}};
   \node[opcional, minimum width=30mm] (cross) at (7.3,1.2) {junta o load\\que cruza\\\texttt{i\_first\_word}};
@@ -20,7 +20,7 @@
   \draw[dado] (cross) -- (er);
   \draw[dado] (er.east) -- ++(0.4,0) |- ([yshift=4mm]wbm.west);
   \draw[dado] (alu.east) -- ++(0.7,0) |- ([yshift=-4mm]wbm.west);
-  \node[porta] (flags) at (4,-1.2) {\texttt{i\_is\_flash}\\\texttt{i\_is\_sdram}};
+  \node[porta] (flags) at (4,-1.2) {\texttt{i\_is\_imem}\\\texttt{i\_is\_sdram}};
   \draw[sinal] (flags) -- (sel);
   \node[porta] (cs) at (7.3,-1.2) {\texttt{i\_is\_cross}\\\texttt{i\_cross\_sel}};
   \draw[sinal] (cs) -- (cross);

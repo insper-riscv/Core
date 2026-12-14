@@ -11,7 +11,7 @@
 
 ## 2. Registered bus classification
 
-The core knows only the BOOT_MEMORY, the instruction and data memories, and already registered the region of the access in EX. With $F$ and $R$ the instruction memory and data memory windows, and $f_b$ and $r_b$ the generics `FLASH_ON_BUS` and `RAM_ON_BUS`, the new bit is
+The core knows only the BOOT_MEMORY, the instruction and data memories, and already registered the region of the access in EX. With $F$ and $R$ the instruction memory and data memory windows, and $f_b$ and $r_b$ the generics `INSTR_ON_BUS` and `DATA_ON_BUS`, the new bit is
 
 $$ b = f_b\,[\,a \in F\,] + r_b\,[\,a \in R\,] $$
 
@@ -27,7 +27,7 @@ The ALU delivers the final result after the shift and the OR select of the opera
 
 | Guarantee | Verification |
 | :--- | :--- |
-| The registered bit is the classification of the address, at every region-edge address, with the instruction memory on the bus and off it | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkFlashBus`, against a model of the windows |
+| The registered bit is the classification of the address, at every region-edge address, with the instruction memory on the bus and off it | Entity tests `RegExMemAddrOk` and `RegExMemAddrOkInstrBus`, against a model of the windows |
 | The direct sum is the sum of A and B | Entity test `ALU`, which checks `o_sum` in every addition |
 | The interconnect with the port receives the same bit that the comparison would give | Simulation assertion in the interconnect on every access, in the platform tests of Insper-RISC-V |
 | The core keeps its behavior and cycles | Entity and core tests, formal proofs and profiles of the Core, with no change of result |

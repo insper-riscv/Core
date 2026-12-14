@@ -70,7 +70,7 @@ O vetor de eventos tem 16 bits, um por código, e o bit 0 é sempre zero.
 | 4 | Acesso desalinhado | Primeiro ciclo de um acesso desalinhado executado em duas etapas | Core |
 | 5 | Falha da cache de instruções | Pulso da cache de instruções, no bit 0 da entrada externa de eventos | Fora do Core |
 | 6 | Falha da cache de dados | Pulso da cache de dados, no bit 1 da entrada externa de eventos | Fora do Core |
-| 7 | Espera por FLASH | Ciclo de espera por FLASH, no bit 2 da entrada externa de eventos | Fora do Core |
+| 7 | Espera pela memória de instruções | Ciclo de espera pela memória de instruções, no bit 2 da entrada externa de eventos | Fora do Core |
 | 8 | Parada por dependência de load | Ciclo em que a detecção de load-use segura o fetch sem outra parada ativa | Core |
 | 9 | Operação fundida | Ciclo em que a unidade M conclui uma operação reaproveitando o resultado da anterior | Core |
 | 10 a 15 | Reservados | Nunca contam | Não se aplica |

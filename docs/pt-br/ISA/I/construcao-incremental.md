@@ -130,7 +130,7 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 
 - **Cálculo de endereço efetivo:** `ALU_ADD` soma `rs1` ao imediato `EXT_IMM_I` (loads) ou `EXT_IMM_S` (stores).
 - **Escrita (`store_manager` no estágio EX):** posiciona `rs2` nas lanes de byte segundo `ea[1:0]` e produz `o_byte_mask`.
-- **Leitura (`extender_ram` no estágio WB):** seleciona o byte ou meia-palavra segundo `ea[1:0]` e estende conforme `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), gravando o resultado via `WB_SEL_RAM`.
+- **Leitura (`extender_ram` no estágio WB):** seleciona o byte ou meia-palavra segundo `ea[1:0]` e estende conforme `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), gravando o resultado via `WB_SEL_DMEM`.
 
 ---
 

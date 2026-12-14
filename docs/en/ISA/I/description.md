@@ -46,8 +46,8 @@ The control unit is combinational. Its signals start from defaults that form a `
 | `o_ext_imm_op` | Immediate format (U, I, I with `shamt`, S, B, or J) |
 | `o_dec.op` | 5-bit ALU operation code |
 | `o_dec.we_rd` | Enables the write to `rd` |
-| `o_wb_sel` | Source of the written data, ALU (`WB_SEL_ALU`) or memory (`WB_SEL_RAM`) |
-| `o_re_ram`, `o_we_ram`, `o_en_ram` | Read, write, and enable of the data-memory access |
+| `o_wb_sel` | Source of the written data, ALU (`WB_SEL_ALU`) or memory (`WB_SEL_DMEM`) |
+| `o_re_dmem`, `o_we_dmem`, `o_en_dmem` | Read, write, and enable of the data-memory access |
 | `o_ext_ram_op` | Load width and extension (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
 
 A second process computes legality, which comes out in the `claim` field of the `o_dec` record. A word is legal when bits 1 and 0 are `11` and the combination of `opcode`, `funct3`, and `funct7` is one of those accepted in section 8 of [instructions.md](instructions.md). `FENCE` and the SYSTEM instructions are legal in this process, and the exception detector of the Zicsr extension later decides which SYSTEM instructions are valid. In `SYSTEM`, `claim` only rises with `funct3 = 000`: the other encodings belong to whoever has the decoder.
