@@ -62,15 +62,17 @@ A new extension comes with its decoder and one instance in `decode_hub`, without
 
 ### 2.2. Permitted Pipeline Effects
 
-An extension interacts with global pipeline control in `src/core/core.vhd` exclusively through three mechanisms:
+The record of the decoder follows the pipeline: hazard detection uses the register read fields, and the `reg_id_ex` register carries the `unit` field to the EX stage. `stage_ex` tells the top level, per execution unit, what it asks of the pipeline, and `src/core/core.vhd` joins the bits without naming any extension:
 
-1. **Multi-cycle busy stall (`o_muldiv_stall`, `o_fencei_busy`, `o_csr_wait` and the Zicclsm `mis_stall`):** freezes earlier stages while the operation awaits completion.
-2. **Flow discard and redirection (`o_fencei_take`, `o_mret_take`):** flushes `reg_if_id` and `reg_id_ex` and redirects the PC to `o_redirect_pc`.
-3. **Synchronous exception or interrupt (`o_trap_take`):** in addition to flushing `reg_if_id` and `reg_id_ex` and redirecting the PC to `mtvec`, flushes `reg_ex_mem` to prevent the faulting instruction from modifying registers or memory.
+1. **Stall of the whole pipeline (`o_unit_hold`):** the multiplication or division in progress, the CSR instruction that waits for the registered read and the branch that waits for the registered condition (ALU bit). The `mis_stall` of Zicclsm, which belongs to the MEM stage, adds to the stall.
+2. **Hold of the instruction in EX (`o_unit_drain`):** the earlier stages stop and MEM drains, as in the `FENCE.I` that waits for the data cache flush.
+3. **Discard of the instructions behind (`o_unit_flush`):** flushes `reg_if_id` and `reg_id_ex` and redirects the PC to `o_redirect_pc`, as in a completed `FENCE.I`.
+
+The exception return (`o_mret_take`) and the take of an exception or interrupt (`o_trap_take`) belong to machine mode and have their own signals. Both flush `reg_if_id` and `reg_id_ex` and redirect the PC, and the exception also flushes `reg_ex_mem`, so the faulting instruction changes neither registers nor memory.
 
 ### 2.3. Result Path and Forwarding
 
-In the EX stage (`src/core/stage_ex.vhd`), the result produced by the extension (`ex_muldiv_result` when `i_is_muldiv = '1'` or `csr_rdata` when `i_is_csr = '1'`) is merged into `o_final_result` with `ex_alu_result`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
+In the EX stage (`src/core/stage_ex.vhd`), the `unit` field selects the result: that of the ALU or that of the multiply and divide unit, the CSR bank or the conditional zero unit, which are merged into `o_final_result`. `JAL` and `JALR` deliver `PC + 4`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
 
 ## 3. Specification per Extension
 
@@ -96,10 +98,10 @@ The `rv32im_zicsr` profile enables `ISA_ZICSR = true`. The CSR file and trap uni
 
 | Aspect | Specification |
 | :--- | :--- |
-| CSR read | Registered: every CSR instruction waits one cycle in EX (`o_csr_wait`), and `o_rdata` returns the value prior to the instruction's write |
-| CSR write | Committed on the rising clock edge when `i_commit = i_is_csr and i_valid and i_pipe_run = '1'` with no active exception; `CSRRW`/`CSRRWI` always write, whereas `CSRRS`/`CSRRC` and their immediate forms write only if `i_src_zero = '0'` |
+| CSR read | Registered: every CSR instruction waits one cycle in EX (the CSR bit of `o_unit_hold`), and `o_rdata` returns the value prior to the instruction's write |
+| CSR write | Committed on the rising clock edge when `i_commit = i_unit(UNIT_CSR) and i_valid and i_pipe_run = '1'` with no active exception; `CSRRW`/`CSRRWI` always write, whereas `CSRRS`/`CSRRC` and their immediate forms write only if `i_src_zero = '0'` |
 | Write operand | `ex_fwd_rs1_val` for register instructions (`i_funct3(2) = '0'`) or the 5-bit `i_rs1_idx` zero-extended to 32 bits for immediate forms (`i_funct3(2) = '1'`) |
-| Load-use hazard | The `hazard_detection_unit` includes `OPCODE_SYSTEM` among `rs1` readers, inserting a 1-cycle stall when preceded by a load to the same register |
+| Load-use hazard | The base control unit sets `hold_rs1` on every `SYSTEM`, inserting stall cycles when it is preceded by a load to the register in the `rs1` bits |
 | Illegal access | `csr_file` asserts `o_illegal = '1'` for unimplemented CSR addresses or effective write attempts to read-only CSRs (`i_addr[11:10] = "11"`) |
 | `misa` | Reads RV32I, plus the M extension (bit 12) when `ISA_M = true`; Zmmul has no bit of its own; writes are ignored |
 | Interrupts | With `PRIV_M_INTERRUPTS = true`, `mip` mirrors the ports `i_irq_software`, `i_irq_timer` and `i_irq_external`, `mie` holds bits 3, 7 and 11, and the `trap_unit` takes the highest-priority interrupt (external, software, timer) on the instruction in EX when `mstatus.MIE`, the `mie` bit and the `mip` bit are `1` (see [Zicsr](../ISA/Zicsr/description.md)); without the constant, `mie` and `mip` read zero and ignore writes |

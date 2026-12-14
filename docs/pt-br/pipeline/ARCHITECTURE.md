@@ -54,7 +54,7 @@ O dado alinhado e estendido de um load só existe no fim do estágio WB, então 
 
 Como o dado de um load só chega ao registrador WB2 dois estágios depois de MEM, uma instrução em ID que dependa de um load nos estágios EX (`i_idex_ld = '1'`, o bit registrado de load com `rd /= x0`) ou MEM (`i_exmem_ld = '1'`, o mesmo bit registrado) precisa aguardar até o load chegar a WB. Isso custa dois ciclos quando a dependência é imediata e um quando há uma instrução entre o load e o dependente:
 
-1. A unidade de detecção de hazards verifica pelo `opcode` da instrução em ID se ela efetivamente lê `rs1` (`OP`, `OP_IMM`, `LOAD`, `STORE`, `BRANCH`, `JALR`, `SYSTEM`) e se efetivamente lê `rs2` (`OP`, `STORE`, `BRANCH`), evitando paradas falsas quando os bits de `rs2` fazem parte do imediato.
+1. A unidade de detecção de hazards recebe do record de decodificação se a instrução em ID lê `rs1` e `rs2`, sem lista própria de opcodes, evitando paradas falsas quando os bits de `rs2` fazem parte do imediato. A unidade de controle base também pede a espera em `rs1` em todo `SYSTEM`.
 2. Quando o conflito é confirmado, a HDU desativa `o_pc_we` e `o_ifid_we` (congelando o PC e o registrador IF/ID) e ativa `o_bubble_sel = '1'`.
 3. O multiplexador de bolha (`bubble_mux`) zera os quatro sinais de controle com efeito colateral (`o_we_reg`, `o_we_ram`, `o_re_ram` e `o_en_ram`) e o estágio ID marca `o_idex_valid = '0'`, injetando um `NOP` no registrador ID/EX.
 
@@ -128,7 +128,7 @@ Quando `ISA_ZICSR = true`, o decodificador `csr_decode` no estágio ID identific
 
 No estágio EX:
 
-1. O banco `csr_file` entrega o valor atual do CSR (`o_rdata`) por um registrador, depois de um ciclo de espera em EX, e, na borda de subida com `i_commit = i_is_csr and i_valid and i_pipe_run`, atualiza atomicamente o registrador conforme `i_op(1 downto 0)` (`"01"` = escrita direta, `"10"` = set de bits, `"11"` = clear de bits). Nas operações `CSRRS`/`CSRRC` com operando fonte zero (`rs1 = x0` ou `zimm = 0`), nenhuma escrita efetiva é realizada.
+1. O banco `csr_file` entrega o valor atual do CSR (`o_rdata`) por um registrador, depois de um ciclo de espera em EX, e, na borda de subida com `i_commit = i_unit(UNIT_CSR) and i_valid and i_pipe_run`, atualiza atomicamente o registrador conforme `i_op(1 downto 0)` (`"01"` = escrita direta, `"10"` = set de bits, `"11"` = clear de bits). Nas operações `CSRRS`/`CSRRC` com operando fonte zero (`rs1 = x0` ou `zimm = 0`), nenhuma escrita efetiva é realizada.
 2. A unidade `trap_unit` verifica desalinhamento de endereço alvo de salto/branch (`mcause = 0`), instrução `SYSTEM` ou acesso CSR ilegal (`mcause = 2`), `EBREAK` (`mcause = 3`) e `ECALL` (`mcause = 11`), além do retorno `MRET`. Com Zicsr, o endereço efetivo de load (`mcause = 4`) e de store (`mcause = 6`) não é conferido em EX, e sim em MEM, por outra instância da mesma unidade que lê o endereço já registrado em `EX/MEM`.
 3. Em caso de exceção (`o_trap_take = '1'`), o registrador `reg_ex_mem` sofre flush para anular os efeitos da instrução faltante, `csr_file` move `MIE` para `MPIE`, zera `MIE`, guarda o PC, a causa e o valor informativo em registradores de trap, que gravam `mepc`, `mcause` e `mtval` no ciclo seguinte (a instrução em EX nesse ciclo é uma bolha), e o PC é redirecionado para `mtvec`.
 

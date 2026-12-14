@@ -62,15 +62,17 @@ Uma extensão nova entra com o seu decodificador e uma instância no `decode_hub
 
 ### 2.2. Efeitos Permitidos no Pipeline
 
-Uma extensão interage com o controle global do pipeline em `src/core/core.vhd` exclusivamente por três mecanismos:
+O record do decodificador segue pelo pipeline: a detecção de hazard usa os campos de leitura de registradores, e o registrador `reg_id_ex` leva o campo `unit` até o estágio EX. O `stage_ex` diz ao topo, por unidade de execução, o que ela pede ao pipeline, e `src/core/core.vhd` junta os bits sem citar extensão:
 
-1. **Parada por ocupação multiciclo (`o_muldiv_stall`, `o_fencei_busy`, `o_csr_wait` e o `mis_stall` do Zicclsm):** congela os estágios anteriores enquanto a operação aguarda conclusão.
-2. **Descarte e redirecionamento de fluxo (`o_fencei_take`, `o_mret_take`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`.
-3. **Exceção síncrona ou interrupção (`o_trap_take`):** além de esvaziar `reg_if_id` e `reg_id_ex` e redirecionar o PC para `mtvec`, aplica flush em `reg_ex_mem` para impedir que a instrução faltante altere registradores ou memória.
+1. **Parada do pipeline inteiro (`o_unit_hold`):** a multiplicação e divisão em andamento, a instrução CSR que espera a leitura registrada e o desvio que espera a condição registrada (bit da ULA). O `mis_stall` do Zicclsm, que é do estágio MEM, soma-se à parada.
+2. **Retenção da instrução em EX (`o_unit_drain`):** os estágios anteriores param e MEM esvazia, como no `FENCE.I` que aguarda o flush da cache de dados.
+3. **Descarte das instruções de trás (`o_unit_flush`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`, como no `FENCE.I` concluído.
+
+O retorno de exceção (`o_mret_take`) e a tomada de exceção ou interrupção (`o_trap_take`) são do modo máquina e têm sinais próprios. Os dois esvaziam `reg_if_id` e `reg_id_ex` e redirecionam o PC, e a exceção também aplica flush em `reg_ex_mem`, para que a instrução faltante não altere registradores nem memória.
 
 ### 2.3. Caminho de Resultado e Forwarding
 
-No estágio EX (`src/core/stage_ex.vhd`), o resultado produzido pela extensão (`ex_muldiv_result` quando `i_is_muldiv = '1'` ou `csr_rdata` quando `i_is_csr = '1'`) é reunido em `o_final_result` com `ex_alu_result`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
+No estágio EX (`src/core/stage_ex.vhd`), o campo `unit` escolhe o resultado: o da ULA ou o da unidade de multiplicação e divisão, do banco de CSRs ou dos condicionais zero, que se juntam em `o_final_result`. `JAL` e `JALR` entregam `PC + 4`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
 
 ## 3. Especificação por Extensão
 
@@ -96,10 +98,10 @@ O perfil `rv32im_zicsr` habilita `ISA_ZICSR = true`. O banco de CSRs e a unidade
 
 | Aspecto | Especificação |
 | :--- | :--- |
-| Leitura de CSR | Registrada: toda instrução CSR espera um ciclo em EX (`o_csr_wait`), e `o_rdata` retorna o valor anterior à escrita da instrução |
-| Escrita em CSR | Efetivada na borda de subida quando `i_commit = i_is_csr and i_valid and i_pipe_run = '1'` sem exceção ativa; `CSRRW`/`CSRRWI` sempre escrevem, enquanto `CSRRS`/`CSRRC` e suas formas imediatas só escrevem se `i_src_zero = '0'` |
+| Leitura de CSR | Registrada: toda instrução CSR espera um ciclo em EX (bit de CSR de `o_unit_hold`), e `o_rdata` retorna o valor anterior à escrita da instrução |
+| Escrita em CSR | Efetivada na borda de subida quando `i_commit = i_unit(UNIT_CSR) and i_valid and i_pipe_run = '1'` sem exceção ativa; `CSRRW`/`CSRRWI` sempre escrevem, enquanto `CSRRS`/`CSRRC` e suas formas imediatas só escrevem se `i_src_zero = '0'` |
 | Operando de escrita | `ex_fwd_rs1_val` para instruções por registrador (`i_funct3(2) = '0'`) ou o índice `i_rs1_idx` estendido com zero para 32 bits nas formas imediatas (`i_funct3(2) = '1'`) |
-| Hazard load-use | A `hazard_detection_unit` inclui `OPCODE_SYSTEM` entre os leitores de `rs1`, inserindo 1 ciclo de stall quando precedido por um load para o mesmo registrador |
+| Hazard load-use | A unidade de controle base liga `hold_rs1` em todo `SYSTEM`, inserindo ciclos de stall quando ele é precedido por um load para o registrador nos bits de `rs1` |
 | Acesso ilegal | `csr_file` asserta `o_illegal = '1'` para endereços CSR não implementados ou tentativas de escrita efetiva em CSRs somente leitura (`i_addr[11:10] = "11"`) |
 | `misa` | Lê RV32I, mais a extensão M (bit 12) quando `ISA_M = true`; a Zmmul não tem bit próprio; escritas são ignoradas |
 | Interrupções | Com `PRIV_M_INTERRUPTS = true`, `mip` espelha as portas `i_irq_software`, `i_irq_timer` e `i_irq_external`, `mie` guarda os bits 3, 7 e 11 e a `trap_unit` toma a interrupção de maior prioridade (externa, software, timer) sobre a instrução em EX quando `mstatus.MIE`, o bit de `mie` e o de `mip` valem `1` (ver [Zicsr](../ISA/Zicsr/description.md)); sem a constante, `mie` e `mip` leem zero e ignoram escritas |
