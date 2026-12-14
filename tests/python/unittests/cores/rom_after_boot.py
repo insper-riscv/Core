@@ -51,8 +51,8 @@ ROM_CODE = [
 
 
 @cocotb.test()
-"""Verifica as instruções externas logo depois da BOOT_MEMORY.
-    """Verifica a memória de instruções externa logo depois da BOOT_MEMORY.
+async def test_rom_after_the_boot_memory(dut: Dut) -> None:
+    """Verifica as instruções externas logo depois da BOOT_MEMORY.
 
     O código roda a partir de 0x1000, o dado da memória de instruções
     vem da porta externa e a memória de dados em 0x8000 continua

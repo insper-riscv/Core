@@ -252,8 +252,8 @@ class _Model:
                 int(dut.o_ram_byteena.value),
             )
 
-    """Aplica a invalidação, os stores na SDRAM e o tráfego de dados.
-        """Aplica a invalidação, os stores na SDRAM e o tráfego da memória de dados.
+    def serve_memory(self, dut: Dut) -> None:
+        """Aplica a invalidação, os stores na SDRAM e os dados.
 
         Parameters
         ----------
@@ -270,8 +270,8 @@ class _Model:
 
 async def run(
     dut: Dut, fence: int, latency: int = 2, flush_latency: int | None = None
-"""Roda o programa e devolve (dados, (pulsos de inval., flushes)).
-    """Roda o programa e devolve (memória de dados, (pulsos de inval., flushes)).
+) -> tuple[dict[int, int], tuple[int, int]]:
+    """Roda o programa e devolve (dados, (pulsos de inval., flushes)).
 
     Com flush_latency a cache de dados é write-back: um store fica sujo
     na cache e só chega à memória de apoio quando o núcleo pede um flush

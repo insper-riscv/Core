@@ -35,8 +35,8 @@ W0, W1 = 0x11223344, 0x55667788
 PROGRAM = [
     addi(0, 0, 0),  # nop: a primeira palavra após o reset não executa
     lui(1, FLASH_BASE >> 12),  # x1 = base da memória de instruções
+    lui(2, SDRAM_BASE >> 12),  # x2 = base da SDRAM
     lui(7, RAM_BASE >> 12),  # x7 = base de dmem (área de resultado)
-    lui(7, RAM_BASE >> 12),  # x7 = base da memória de dados interna (área de resultado)
     lw(3, 1, 0),  # x3 = imem[0]
     lw(4, 1, 4),  # x4 = imem[4], em sequência na porta externa
     sw(3, 2, 0),  # SDRAM[0] = x3
@@ -78,8 +78,8 @@ def _check(ram: dict[int, int], external: dict[int, int]) -> None:
 @cocotb.test()
 async def test_flash_and_the_window_share_the_external_port(
     dut: Dut,
-"""Verifica que as instruções e a janela dividem a porta externa."""
-    """Verifica que a memória de instruções e a janela dividem a porta externa."""
+) -> None:
+    """Verifica que as instruções e a janela dividem a porta externa."""
     _check(*await _run(dut))
 
 
@@ -92,8 +92,8 @@ async def test_the_same_result_with_stalls(dut: Dut) -> None:
 @cocotb.test()
 async def test_code_in_the_flash_is_fetched_through_the_instruction_cache(
     dut: Dut,
-"""Verifica a busca de código externo pela cache de instruções.
-    """Verifica a busca de código da memória de instruções pela cache de instruções.
+) -> None:
+    """Verifica a busca de código externo pela cache de instruções.
 
     O PC passa da memória de boot para a memória de instruções; a
     palavra vem da porta da cache, não da porta da memória de

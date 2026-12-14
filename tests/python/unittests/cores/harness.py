@@ -294,8 +294,8 @@ async def run_program(
     program: list[int],
     max_cycles: int = 4000,
     **options: Unpack[RunOptions],
-"""Roda até o programa gravar 1 em DONE_ADDR e devolve os dados.
-    """Roda até o programa gravar 1 em DONE_ADDR e devolve a memória de dados.
+) -> dict[int, int]:
+    """Roda até o programa gravar 1 em DONE_ADDR e devolve os dados.
 
     A memória de dados volta como {endereço: palavra}. As opções vêm por
     nome.

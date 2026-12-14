@@ -278,8 +278,8 @@ def check(ram: dict[int, int]) -> None:
         Conteúdo da memória de dados ao fim do programa.
     """
     for a, want in EXPECTED_RAM.items():
-        ram.get(a), want, f"dmem[{a:#x}]={ram.get(a)}, expected {want:#x}"
-            ram.get(a), want, f"dmem[{a:#x}] = {ram.get(a)}, expected {want:#x}"
+        check_equal(
+            ram.get(a), want, f"dmem[{a:#x}]={ram.get(a)}, expected {want:#x}"
         )
 
 

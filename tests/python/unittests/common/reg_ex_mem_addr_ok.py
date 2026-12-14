@@ -260,6 +260,6 @@ async def check_map(dut: Dut, memory: Map) -> None:
 @cocotb.test()
 async def test_address_exception_matches_the_trap_unit(
     dut: Dut,
-"""Confere a exceção com a memória de instruções na porta direta."""
-    """Confere a exceção de endereço com a memória de instruções pela porta direta."""
+) -> None:
+    """Confere a exceção com a memória de instruções na porta direta."""
     await check_map(dut, Map(0x1800, 0x1800, LAST_WORDS, WORDS))
