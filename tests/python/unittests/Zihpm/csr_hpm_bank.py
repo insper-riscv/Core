@@ -8,6 +8,8 @@ from tests.python.unittests.checks import check_equal
 from tests.python.unittests.dut import Dut
 
 MHPMCOUNTER3, HPMCOUNTER3 = 0xB03, 0xC03
+# Menor índice de contador que o banco responde
+FIRST_INDEX = 3
 RANGES = (0x320, 0xB00, 0xB80, 0xC00, 0xC80)
 
 
@@ -37,7 +39,7 @@ async def test_answers_indexes_3_to_31(dut: Dut) -> None:
     for addr in range(4096):
         dut.i_addr.value = addr
         await Timer(1, unit="ns")
-        own = (addr & 0xFE0) in RANGES and (addr & 0x1F) >= 3
+        own = addr & 0xFE0 in RANGES and addr & 0x1F >= FIRST_INDEX
         check_equal(int(dut.o_known.value), int(own), f"{addr:#x}")
         if not own:
             check_equal(int(dut.o_rdata.value), 0, f"{addr:#x}")
