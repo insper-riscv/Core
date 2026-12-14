@@ -5,7 +5,9 @@ module props (input clk);
   wire [3:0] pr_claims;
 
   csr_file dut (.i_clk(clk), .i_rst(1'b0), .i_commit(1'b0), .i_addr(addr), .i_op(3'b010), .i_wdata(32'h0),
-    .i_src_zero(1'b1));
+    .i_src_zero(1'b1), .i_trap_take(1'b0), .i_trap_early(1'b0), .i_trap_cause(32'h0), .i_trap_pc(32'h0),
+    .i_trap_tval(32'h0), .i_mret_take(1'b0), .i_retire(1'b0), .i_retire_cancel(1'b0), .i_retire_hold(1'b0),
+    .i_events('0), .i_mtime(64'h0), .i_irq_software(1'b0), .i_irq_timer(1'b0), .i_irq_external(1'b0));
 
   always @(*) begin
     // Zero or one bit set.
