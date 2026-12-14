@@ -532,7 +532,13 @@ class Formal:
         for file in files:
             command = [ghdl, "-a", "--std=08", f"--workdir={work}", str(file)]
             self._must(run_tool(command, log), log)
+        # --no-formal deixa na netlist só a lógica: o GHDL traduz um
+        # assert de tempo de execução em $fatal, que o Yosys não lê, e
+        # as propriedades provadas são as dos arquivos .sv. Os assert
+        # de elaboração, de faixa de generic e do check_isa, continuam
+        # valendo.
         synth = [ghdl, "--synth", "--std=08", f"--workdir={work}"]
+        synth += ["--no-formal"]
         synth += ["--out=verilog", *flags, entity]
         self._must(run_tool(synth, log, OUT / f"{name}.v"), log)
         self.scan_warnings(log)

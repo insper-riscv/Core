@@ -33,6 +33,8 @@ Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e e
 
 As provas dos decodificadores de extensão usam os envoltórios `tests/vhdl/*_decode_wrap.vhd`, que expõem os campos do record como portas, porque a netlist Verilog do GHDL não os nomeia.
 
+A netlist sai do GHDL com `--no-formal`, que leva só a lógica do projeto. Um `assert` de tempo de execução do VHDL viraria `$fatal`, que o Yosys não lê, e vale apenas na simulação. Os `assert` de elaboração continuam cobrados na síntese. A colisão de decodificadores, que o estágio ID confere na simulação, é provada no `decode_hub` para todas as palavras de 32 bits.
+
 ## 2. Engines
 
 O engine é escolhido pela variável `FORMAL_ENGINE`.
