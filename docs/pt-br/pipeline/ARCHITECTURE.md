@@ -2,24 +2,14 @@
 
 Este documento descreve a organização microarquitetural do processador, a divisão estrutural em cinco estágios, o tratamento de hazards de dados e controle e a integração das extensões `M`, `Zicsr` e `Zifencei`.
 
-![Pipeline Diagram](../../img/multi-stage-rv32m_pipeline_final-Pipeline.jpg)
-
 ## 1. Visão Geral e Decomposição Estrutural
 
 O processador executa o conjunto de instruções RISC-V de 32 bits em um pipeline em ordem de 5 estágios sincronizados pela borda de subida de um único relógio (`i_clk`). O topo estrutural conecta exclusivamente os cinco estágios e os quatro registradores de barreira temporal:
 
-```text
-┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
-│ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
-└──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
-     ▲                        │                       ▲  ▲                                                  │
-     │                        ▼                       │  │                                                  │
-     │                  ┌──────────┐       ┌──────────────────────┐                                         │
-     │                  │   HDU    │       │   Forwarding Unit    │                                         │
-     │                  │ (stall)  │       │  EX/MEM e MEM/WB     │                                         │
-     │                  └──────────┘       └──────────────────────┘                                         │
-     └───────────────────────────────────────── wb_data / redirecionamento de PC ◄──────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="Pipeline de 5 estágios do Core">
+</picture>
 
 | Camada | Papel arquitetural |
 | :--- | :--- |
