@@ -20,8 +20,8 @@ O processador é dividido em cinco entidades de estágio localizadas em `core/` 
 | 3 | `stage_ex` | `src/core/stage_ex.vhd` | Forwarding de operandos, execução na ULA, unidade MulDiv, banco de CSRs e Trap Unit, unidade `FENCE.I`, cálculo de desvios e alinhamento de store |
 | Barreira 3 | `reg_ex_mem` | `src/shared/reg_ex_mem.vhd` | Registro síncrono do resultado de EX, dados e máscara de bytes de store, destino `rd` e controles de memória/WB entre EX e MEM |
 | 4 | `stage_mem` | `src/core/stage_mem.vhd` | Decodificação do espaço de dados (porta 2 da memória de instruções, memória de dados direta e porta externa), falha de acesso por `i_ext_error` e controle de espera `o_ext_wait` |
-| Barreira 4 | `reg_mem_wb` | `src/shared/reg_mem_wb.vhd` | Registro síncrono de `o_alu_out`, `o_rd`, `o_we_reg`, `o_ext_ram_op` e `o_wb_sel` entre MEM e WB |
-| 5 | `stage_wb` | `src/core/stage_wb.vhd` | Seleção da palavra lida da memória, extensão de byte/meia-palavra (`extender_ram`) e seleção do valor final de escrita no banco de registradores |
+| Barreira 4 | `reg_mem_wb` | `src/shared/reg_mem_wb.vhd` | Registro síncrono de `o_alu_out`, `o_rd`, `o_we_reg`, `o_ext_dmem_op` e `o_wb_sel` entre MEM e WB |
+| 5 | `stage_wb` | `src/core/stage_wb.vhd` | Seleção da palavra lida da memória, extensão de byte/meia-palavra (`extender_dmem`) e seleção do valor final de escrita no banco de registradores |
 
 ## 2. Detalhamento por Estágio
 
@@ -61,7 +61,7 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 O estágio ID reúne os subblocos abaixo:
 
 1. **Decodificador mestre (`decode_hub`):** instancia os decodificadores e junta o que eles devolvem no record `decode_t` (ver o [contrato de extensão](../contracts/01-contrato-de-extensao.md)).
-2. **Unidade de controle base (`control_unit`):** decodifica o RV32I, gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_we_dmem`, `o_re_dmem`, `o_en_dmem`, `o_funct3` e o record `o_dec`.
+2. **Unidade de controle base (`control_unit`):** decodifica o RV32I, gerando `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_dmem_op`, `o_sel_rs2_imm`, `o_we_dmem`, `o_re_dmem`, `o_en_dmem`, `o_funct3` e o record `o_dec`.
 3. **Decodificadores de extensão:** `m_decode`, `zicond_decode`, `zimop_decode`, `csr_decode`, `fencei_decode`, `zihintntl_decode` e `zihintpause_decode` entram cada um com a constante da sua extensão e devolvem o mesmo record.
 4. **Extensor de imediatos (`extender_imm`):** reconstrói o imediato de 32 bits de acordo com `src/shared/ext_imm_consts.vhd`, como mostra a tabela abaixo.
 
@@ -144,22 +144,22 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
   <img src="../../figuras/wb-light.svg" alt="Estágio WB">
 </picture>
 
-No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_imem_data2`, `i_ext_rdata` e `i_dmem_rdata` pelos bits de região `i_is_imem` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
+No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_imem_data2`, `i_ext_rdata` e `i_dmem_rdata` pelos bits de região `i_is_imem` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_dmem` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_dmem_consts.vhd`:
 
-| Constante | Código (`i_ext_ram_op`) | Operação de alinhamento e extensão |
+| Constante | Código (`i_ext_dmem_op`) | Operação de alinhamento e extensão |
 | :--- | :--- | :--- |
-| `EXT_RAM_LW` | `"000"` | Palavra completa de 32 bits (`i_data`) |
-| `EXT_RAM_LH` | `"001"` | Meia-palavra selecionada por `i_byte_offset(1)` com extensão de sinal |
-| `EXT_RAM_LHU` | `"010"` | Meia-palavra selecionada por `i_byte_offset(1)` com extensão por zero |
-| `EXT_RAM_LB` | `"011"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão de sinal |
-| `EXT_RAM_LBU` | `"100"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão por zero |
+| `EXT_DMEM_LW` | `"000"` | Palavra completa de 32 bits (`i_data`) |
+| `EXT_DMEM_LH` | `"001"` | Meia-palavra selecionada por `i_byte_offset(1)` com extensão de sinal |
+| `EXT_DMEM_LHU` | `"010"` | Meia-palavra selecionada por `i_byte_offset(1)` com extensão por zero |
+| `EXT_DMEM_LB` | `"011"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão de sinal |
+| `EXT_DMEM_LBU` | `"100"` | Byte selecionado por `i_byte_offset(1 downto 0)` com extensão por zero |
 
 Por fim, o multiplexador `inst_mux_wb` (`mux_2x1`) seleciona `o_wb_data` de acordo com `src/shared/wb_sel_consts.vhd`:
 
 | Constante | Código (`i_wb_sel`) | Dado selecionado para escrita no banco de registradores |
 | :--- | :--- | :--- |
 | `WB_SEL_ALU` | `"0"` | `i_alu_out` (resultado da ULA, da unidade MulDiv ou leitura de CSR, e endereço de retorno de `JAL` e `JALR`) |
-| `WB_SEL_DMEM` | `"1"` | `wb_dmem_extended` (dado de load formatado pelo `extender_ram`) |
+| `WB_SEL_DMEM` | `"1"` | `wb_dmem_extended` (dado de load formatado pelo `extender_dmem`) |
 
 ---
 

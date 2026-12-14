@@ -27,7 +27,7 @@ use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.mem_map_consts.all;
 use work.byte_mask_consts.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 use work.funct3_consts.all;
 
 entity reg_ex_mem is
@@ -66,7 +66,7 @@ entity reg_ex_mem is
         -- Habilita acesso à memória de dados no estágio MEM.
         i_en_dmem     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados.
-        i_ext_ram_op  : in    ext_ram_op_st;
+        i_ext_dmem_op  : in    ext_dmem_op_st;
         -- Seletor da fonte de escrita no estágio WB.
         i_wb_sel      : in    wb_sel_st;
         -- Validade da instrução registrada no estágio MEM.
@@ -92,7 +92,7 @@ entity reg_ex_mem is
         -- Habilitação de acesso à memória de dados registrada para o estágio MEM.
         o_en_dmem     : out   std_logic;
         -- Modo de extensão de leitura da memória de dados registrado para o estágio MEM.
-        o_ext_ram_op  : out   ext_ram_op_st;
+        o_ext_dmem_op  : out   ext_dmem_op_st;
         -- Seletor de write-back registrado para o estágio MEM.
         o_wb_sel      : out   wb_sel_st;
         -- PC da instrução registrado para o estágio MEM.
@@ -161,7 +161,7 @@ architecture rtl of reg_ex_mem is
     -- Habilitação de acesso à memória de dados armazenada.
     signal r_en_dmem    : std_logic    := '0';
     -- Modo de extensão da memória de dados armazenado.
-    signal r_ext_ram_op : ext_ram_op_st := (others => '0');
+    signal r_ext_dmem_op : ext_dmem_op_st := (others => '0');
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
     -- O endereço registrado é atendido pela porta direta de dados da BOOT_MEMORY e da memória de instruções.
@@ -250,7 +250,7 @@ begin
 
     -- O cruzamento da palavra também sai de EX e fica registrado: o estágio MEM só confere o bit.
     in_rd_nz <= '1' when i_rd /= REG_IDX_ZERO else '0';
-    in_cross <= is_cross_access(i_re_dmem, i_we_dmem, i_ext_ram_op, i_byte_mask, i_ea(1 downto 0)) when ISA_ZICCLSM else '0';
+    in_cross <= is_cross_access(i_re_dmem, i_we_dmem, i_ext_dmem_op, i_byte_mask, i_ea(1 downto 0)) when ISA_ZICCLSM else '0';
 
     -- A exceção de endereço do acesso (as causas 4 e 6 do desalinhamento que o hardware não executa e a falha de store
     -- da causa 7 em região só de leitura) é decidida em MEM por três bits que saem de EX só do funct3, dos controles e
@@ -296,7 +296,7 @@ begin
                 r_re_dmem    <= '0';
                 r_ld         <= '0';
                 r_en_dmem    <= '0';
-                r_ext_ram_op <= (others => '0');
+                r_ext_dmem_op <= (others => '0');
                 r_wb_sel     <= (others => '0');
                 r_is_imem    <= '0';
                 r_is_sdram   <= '0';
@@ -318,7 +318,7 @@ begin
                 r_re_dmem    <= i_re_dmem;
                 r_ld         <= i_re_dmem and in_rd_nz;
                 r_en_dmem    <= i_en_dmem;
-                r_ext_ram_op <= i_ext_ram_op;
+                r_ext_dmem_op <= i_ext_dmem_op;
                 r_wb_sel     <= i_wb_sel;
                 r_is_imem    <= in_is_imem;
                 r_is_sdram   <= in_is_sdram;
@@ -364,7 +364,7 @@ begin
     o_re_dmem     <= r_re_dmem;
     o_ld          <= r_ld;
     o_en_dmem     <= r_en_dmem;
-    o_ext_ram_op  <= r_ext_ram_op;
+    o_ext_dmem_op  <= r_ext_dmem_op;
     o_wb_sel      <= r_wb_sel;
     o_is_imem     <= r_is_imem;
     o_is_sdram    <= r_is_sdram;

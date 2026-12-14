@@ -30,7 +30,7 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.byte_mask_consts.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 use work.mem_map_consts.all;
 
 entity misaligned_unit is
@@ -52,8 +52,8 @@ entity misaligned_unit is
         i_re         : in    std_logic;
         -- A instrução em MEM é um store.
         i_we         : in    std_logic;
-        -- Operação de extensão do load em MEM (EXT_RAM_LW, EXT_RAM_LH, EXT_RAM_LHU, EXT_RAM_LB, EXT_RAM_LBU).
-        i_ext_op     : in    ext_ram_op_st;
+        -- Operação de extensão do load em MEM (EXT_DMEM_LW, EXT_DMEM_LH, EXT_DMEM_LHU, EXT_DMEM_LB, EXT_DMEM_LBU).
+        i_ext_op     : in    ext_dmem_op_st;
         -- Máscara de bytes do store em MEM, como saiu do store_manager.
         i_byte_mask  : in    byte_mask_st;
         -- O endereço efetivo cai na janela externa, a SDRAM (com flags_registered).

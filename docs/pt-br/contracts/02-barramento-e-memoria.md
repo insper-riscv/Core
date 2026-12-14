@@ -44,7 +44,7 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 
 ## 3. Interfaces de Memória de Dados (Estágios MEM e WB)
 
-No estágio MEM (`src/core/stage_mem.vhd`), o endereço efetivo calculado no estágio EX é roteado para uma das três interfaces de dados. No estágio WB (`src/core/stage_wb.vhd`), o dado lido correspondente é selecionado e alinhado pelo módulo `src/I-E/extender_ram.vhd`.
+No estágio MEM (`src/core/stage_mem.vhd`), o endereço efetivo calculado no estágio EX é roteado para uma das três interfaces de dados. No estágio WB (`src/core/stage_wb.vhd`), o dado lido correspondente é selecionado e alinhado pelo módulo `src/I-E/extender_dmem.vhd`.
 
 ### 3.1. Porta de Dados da Memória de Instruções (Memória de boot e memória de instruções direta)
 
@@ -104,7 +104,7 @@ O contrato K1 é esta porta externa. Nele, o prefixo das portas é `ext` (`o_ext
 
 O barramento de dados opera sempre sobre palavras de 32 bits acompanhadas de `byteena`:
 
-- **Acessos naturalmente alinhados (`LB`/`LBU`/`SB` em qualquer endereço, `LH`/`LHU`/`SH` em endereços pares, `LW`/`SW` em múltiplos de 4):** no store, `src/I-E/store_manager.vhd` replica o byte ou meia-palavra nas lanes correspondentes aos bits `ea[1:0]` e ativa os bits respectivos da máscara `o_byte_mask`; no load, `src/I-E/extender_ram.vhd` extrai a faixa selecionada por `ea[1:0]` e aplica extensão de sinal ou zero no estágio WB.
+- **Acessos naturalmente alinhados (`LB`/`LBU`/`SB` em qualquer endereço, `LH`/`LHU`/`SH` em endereços pares, `LW`/`SW` em múltiplos de 4):** no store, `src/I-E/store_manager.vhd` replica o byte ou meia-palavra nas lanes correspondentes aos bits `ea[1:0]` e ativa os bits respectivos da máscara `o_byte_mask`; no load, `src/I-E/extender_dmem.vhd` extrai a faixa selecionada por `ea[1:0]` e aplica extensão de sinal ou zero no estágio WB.
 - **Acessos desalinhados (`LW`/`SW` com `ea[1:0] /= "00"` ou `LH`/`LHU`/`SH` com `ea[0] = '1'`):** com `ISA_ZICCLSM = true` (extensão Zicclsm), o hardware executa o acesso quando ele cai na memória principal, que é tudo o que não é a Memória de boot nem a memória de instruções direta. Um acesso que cabe numa palavra (`LH`, `LHU` e `SH` com `ea[1:0] = "01"`) completa num ciclo, e um acesso que ocupa duas palavras (`LW` e `SW` com offset 1 a 3, `LH`, `LHU` e `SH` com offset 3) roda em duas etapas na `misaligned_unit`. Na etapa 1 o pipeline espera e a unidade apresenta a palavra do primeiro byte, na etapa 2 apresenta a palavra seguinte, e o estágio WB junta as duas palavras de um load. O acesso que cruza a palavra não é atômico, porque a primeira metade pode ter sido escrita quando a segunda falha. As duas palavras precisam estar na mesma região, e um acesso fora da memória principal ou entre regiões é um acesso que o hardware não executa. Com `ISA_ZICSR = true`, a instância de `src/Zicsr/trap_unit.vhd` no estágio MEM detecta esse acesso sobre os bits registrados em EX/MEM, nenhum acesso à memória é emitido, a instrução e a que está em EX são descartadas (`mem_trap_take`) e ela dispara exceção síncrona com `mcause = 4` (Load Address Misaligned) ou `mcause = 6` (Store Address Misaligned), gravando o endereço efetivo em `mtval`. Com `ISA_ZICCLSM = false` todo acesso desalinhado é um acesso que o hardware não executa, e essa combinação exige `ISA_ZICSR = true`, caso contrário a elaboração falha.
 
 ## 5. Exceções Sem Zicsr

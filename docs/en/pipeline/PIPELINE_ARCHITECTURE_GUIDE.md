@@ -20,8 +20,8 @@ The processor is divided into five stage entities located in `core/` and four ba
 | 3 | `stage_ex` | `src/core/stage_ex.vhd` | Operand forwarding, ALU execution, MulDiv unit, CSR file and Trap Unit, `FENCE.I` unit, branch target calculation, and store alignment |
 | Barrier 3 | `reg_ex_mem` | `src/shared/reg_ex_mem.vhd` | Synchronous registration of EX result, store data and byte mask, destination `rd`, and memory/WB controls between EX and MEM |
 | 4 | `stage_mem` | `src/core/stage_mem.vhd` | Data-space decoding (port 2 of the instruction memory, direct data memory, and external port), access fault by `i_ext_error`, and wait control `o_ext_wait` |
-| Barrier 4 | `reg_mem_wb` | `src/shared/reg_mem_wb.vhd` | Synchronous registration of `o_alu_out`, `o_rd`, `o_we_reg`, `o_ext_ram_op`, and `o_wb_sel` between MEM and WB |
-| 5 | `stage_wb` | `src/core/stage_wb.vhd` | Selection of the word read from memory, byte/halfword extension (`extender_ram`), and selection of the final value written to the register file |
+| Barrier 4 | `reg_mem_wb` | `src/shared/reg_mem_wb.vhd` | Synchronous registration of `o_alu_out`, `o_rd`, `o_we_reg`, `o_ext_dmem_op`, and `o_wb_sel` between MEM and WB |
+| 5 | `stage_wb` | `src/core/stage_wb.vhd` | Selection of the word read from memory, byte/halfword extension (`extender_dmem`), and selection of the final value written to the register file |
 
 ## 2. Stage-by-Stage Breakdown
 
@@ -61,7 +61,7 @@ Instruction fetch address (`if_pc`) decoding uses the bounds from `src/shared/me
 The ID stage comprises the sub-blocks below:
 
 1. **Master decoder (`decode_hub`):** instantiates the decoders and joins what they return in the `decode_t` record (see the [extension contract](../contracts/01-contrato-de-extensao.md)).
-2. **Base control unit (`control_unit`):** decodes RV32I, producing `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_ram_op`, `o_sel_rs2_imm`, `o_we_dmem`, `o_re_dmem`, `o_en_dmem`, `o_funct3` and the `o_dec` record.
+2. **Base control unit (`control_unit`):** decodes RV32I, producing `o_sel_pc4_alu`, `o_ext_imm_op`, `o_wb_sel`, `o_ext_dmem_op`, `o_sel_rs2_imm`, `o_we_dmem`, `o_re_dmem`, `o_en_dmem`, `o_funct3` and the `o_dec` record.
 3. **Extension decoders:** `m_decode`, `zicond_decode`, `zimop_decode`, `csr_decode`, `fencei_decode`, `zihintntl_decode` and `zihintpause_decode` each come with the constant of their extension and return the same record.
 4. **Immediate extender (`extender_imm`):** reconstructs the 32-bit immediate according to `src/shared/ext_imm_consts.vhd`, as the table below shows.
 
@@ -144,22 +144,22 @@ The MEM stage decodes the effective address `i_alu_out` using the bounds in `src
   <img src="../../figuras/wb-light.svg" alt="WB stage">
 </picture>
 
-In the WB stage, the word read in the previous cycle is selected from `i_imem_data2`, `i_ext_rdata`, or `i_dmem_rdata` by the region bits `i_is_imem` and `i_is_sdram` registered in MEM/WB (a load that crosses the word is joined with `i_first_word`). The `extender_ram` module extracts the byte or halfword indicated by `i_ext_off`, the position that MEM/WB registers decoded and applies the extension mode defined in `src/shared/ext_ram_consts.vhd`:
+In the WB stage, the word read in the previous cycle is selected from `i_imem_data2`, `i_ext_rdata`, or `i_dmem_rdata` by the region bits `i_is_imem` and `i_is_sdram` registered in MEM/WB (a load that crosses the word is joined with `i_first_word`). The `extender_dmem` module extracts the byte or halfword indicated by `i_ext_off`, the position that MEM/WB registers decoded and applies the extension mode defined in `src/shared/ext_dmem_consts.vhd`:
 
-| Constant | Code (`i_ext_ram_op`) | Alignment and extension operation |
+| Constant | Code (`i_ext_dmem_op`) | Alignment and extension operation |
 | :--- | :--- | :--- |
-| `EXT_RAM_LW` | `"000"` | Full 32-bit word (`i_data`) |
-| `EXT_RAM_LH` | `"001"` | Halfword selected by `i_byte_offset(1)` with sign extension |
-| `EXT_RAM_LHU` | `"010"` | Halfword selected by `i_byte_offset(1)` with zero extension |
-| `EXT_RAM_LB` | `"011"` | Byte selected by `i_byte_offset(1 downto 0)` with sign extension |
-| `EXT_RAM_LBU` | `"100"` | Byte selected by `i_byte_offset(1 downto 0)` with zero extension |
+| `EXT_DMEM_LW` | `"000"` | Full 32-bit word (`i_data`) |
+| `EXT_DMEM_LH` | `"001"` | Halfword selected by `i_byte_offset(1)` with sign extension |
+| `EXT_DMEM_LHU` | `"010"` | Halfword selected by `i_byte_offset(1)` with zero extension |
+| `EXT_DMEM_LB` | `"011"` | Byte selected by `i_byte_offset(1 downto 0)` with sign extension |
+| `EXT_DMEM_LBU` | `"100"` | Byte selected by `i_byte_offset(1 downto 0)` with zero extension |
 
 Finally, the `inst_mux_wb` (`mux_2x1`) multiplexer selects `o_wb_data` according to `src/shared/wb_sel_consts.vhd`:
 
 | Constant | Code (`i_wb_sel`) | Datum selected for register-file writeback |
 | :--- | :--- | :--- |
 | `WB_SEL_ALU` | `"0"` | `i_alu_out` (result from the ALU, MulDiv unit, or CSR read, and the return address of `JAL` and `JALR`) |
-| `WB_SEL_DMEM` | `"1"` | `wb_dmem_extended` (load datum formatted by `extender_ram`) |
+| `WB_SEL_DMEM` | `"1"` | `wb_dmem_extended` (load datum formatted by `extender_dmem`) |
 
 ---
 

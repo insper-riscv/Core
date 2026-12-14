@@ -16,7 +16,7 @@ This document describes how the Core implements the RV32I base integer set. The 
 | :--- | :--- | :--- |
 | `alu` | `src/I-E/` | Integer operations, effective address, `JALR` target, and branch condition ([ULA.md](ULA.md)) |
 | `extender_imm` | `src/I-E/` | Builds the 32-bit immediate of each format |
-| `extender_ram` | `src/I-E/` | Selects and extends the byte or halfword read by a load |
+| `extender_dmem` | `src/I-E/` | Selects and extends the byte or halfword read by a load |
 | `store_manager` | `src/I-E/` | Positions the store data in the word and generates the byte mask |
 | `control_unit` | `src/shared/` | Decodes `opcode`, `funct3`, and `funct7` into control signals ([DECODER.md](DECODER.md)) and detects illegal instructions |
 | `reg_file` | `src/shared/` | Register file with two read ports and one write port |
@@ -48,7 +48,7 @@ The control unit is combinational. Its signals start from defaults that form a `
 | `o_dec.we_rd` | Enables the write to `rd` |
 | `o_wb_sel` | Source of the written data, ALU (`WB_SEL_ALU`) or memory (`WB_SEL_DMEM`) |
 | `o_re_dmem`, `o_we_dmem`, `o_en_dmem` | Read, write, and enable of the data-memory access |
-| `o_ext_ram_op` | Load width and extension (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
+| `o_ext_dmem_op` | Load width and extension (`LB`, `LH`, `LW`, `LBU`, `LHU`) |
 
 A second process computes legality, which comes out in the `claim` field of the `o_dec` record. A word is legal when bits 1 and 0 are `11` and the combination of `opcode`, `funct3`, and `funct7` is one of those accepted in section 8 of [instructions.md](instructions.md). `FENCE` and the SYSTEM instructions are legal in this process, and the exception detector of the Zicsr extension later decides which SYSTEM instructions are valid. In `SYSTEM`, `claim` only rises with `funct3 = 000`: the other encodings belong to whoever has the decoder.
 

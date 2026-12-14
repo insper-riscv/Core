@@ -53,7 +53,7 @@ provides:
       - src/shared/funct7_consts.vhd
       - src/shared/alu_consts.vhd
       - src/shared/ext_imm_consts.vhd
-      - src/shared/ext_ram_consts.vhd
+      - src/shared/ext_dmem_consts.vhd
       - src/shared/wb_sel_consts.vhd
       - src/shared/pc_src_consts.vhd
       - src/shared/mem_map_consts.vhd
@@ -88,7 +88,7 @@ provides:
     sources:
       - src/I-E/alu.vhd
       - src/I-E/extender_imm.vhd
-      - src/I-E/extender_ram.vhd
+      - src/I-E/extender_dmem.vhd
       - src/I-E/store_manager.vhd
   M:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux]

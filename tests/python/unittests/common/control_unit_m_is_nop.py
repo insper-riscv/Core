@@ -19,7 +19,7 @@ CONTROL_OUTPUTS = (
     "o_ext_imm_op",
     "o_wb_sel",
     "o_dec.we_rd",
-    "o_ext_ram_op",
+    "o_ext_dmem_op",
     "o_sel_rs2_imm",
     "o_dec.sel_pc_rs1",
     "o_dec.op",

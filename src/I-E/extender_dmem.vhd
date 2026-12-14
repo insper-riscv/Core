@@ -4,31 +4,31 @@
 -- Seleciona o subcampo (byte, meia-palavra ou palavra completa) da palavra de
 -- 32 bits lida da memória de acordo com os 2 bits menos significativos do
 -- endereço efetivo (i_byte_offset) e aplica extensão de sinal ou extensão por
--- zero conforme a operação selecionada em i_op (EXT_RAM_LW, EXT_RAM_LH,
--- EXT_RAM_LHU, EXT_RAM_LB, EXT_RAM_LBU).
+-- zero conforme a operação selecionada em i_op (EXT_DMEM_LW, EXT_DMEM_LH,
+-- EXT_DMEM_LHU, EXT_DMEM_LB, EXT_DMEM_LBU).
 -- =============================================================================
 
 library ieee;
 use ieee.std_logic_1164.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 use work.byte_mask_consts.all;
 
-entity extender_ram is
+entity extender_dmem is
     port (
         -- Palavra bruta de 32 bits lida da memória de dados.
         i_data        : in    word_st;
-        -- Seletor do modo de extensão de leitura (EXT_RAM_LW, EXT_RAM_LH, EXT_RAM_LHU, EXT_RAM_LB, EXT_RAM_LBU).
-        i_op          : in    ext_ram_op_st;
+        -- Seletor do modo de extensão de leitura (EXT_DMEM_LW, EXT_DMEM_LH, EXT_DMEM_LHU, EXT_DMEM_LB, EXT_DMEM_LBU).
+        i_op          : in    ext_dmem_op_st;
         -- Deslocamento de byte dentro da palavra (bits [1:0] do endereço efetivo calculado).
         i_byte_offset : in    std_logic_vector(1 downto 0);
         -- Dado final de 32 bits alinhado e estendido para escrita no banco de registradores.
         o_data        : out   word_st
     );
-end entity extender_ram;
+end entity extender_dmem;
 
-architecture rtl of extender_ram is
+architecture rtl of extender_dmem is
 
     -- Meia-palavra (16 bits) selecionada pelo bit 1 do endereço efetivo.
     signal selected_half : std_logic_vector(15 downto 0);
@@ -52,11 +52,11 @@ begin
 
     -- Extensão de sinal ou zero conforme o tipo de instrução de load.
     with i_op select o_data <=
-        i_data when EXT_RAM_LW,
-        (XLEN - 1 downto 16 => selected_half(15)) & selected_half when EXT_RAM_LH,
-        (XLEN - 1 downto 16 => '0') & selected_half when EXT_RAM_LHU,
-        (XLEN - 1 downto 8  => selected_byte(7)) & selected_byte when EXT_RAM_LB,
-        (XLEN - 1 downto 8  => '0') & selected_byte when EXT_RAM_LBU,
+        i_data when EXT_DMEM_LW,
+        (XLEN - 1 downto 16 => selected_half(15)) & selected_half when EXT_DMEM_LH,
+        (XLEN - 1 downto 16 => '0') & selected_half when EXT_DMEM_LHU,
+        (XLEN - 1 downto 8  => selected_byte(7)) & selected_byte when EXT_DMEM_LB,
+        (XLEN - 1 downto 8  => '0') & selected_byte when EXT_DMEM_LBU,
         (others => '0') when others;
 
 end architecture rtl;

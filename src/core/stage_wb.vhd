@@ -4,7 +4,7 @@
 -- Seleciona a palavra bruta retornada pelo subsistema de memória acessado no
 -- ciclo anterior (porta 2 da memória de instruções, memória de dados interna ou SDRAM externa) usando as
 -- constantes centralizadas em mem_map_consts, aplica o alinhamento e extensão
--- de sinal/zero para instruções de load (extender_ram) e seleciona o dado
+-- de sinal/zero para instruções de load (extender_dmem) e seleciona o dado
 -- final a ser gravado no banco de registradores (mux_4x1).
 -- =============================================================================
 
@@ -15,7 +15,7 @@ use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.byte_mask_consts.all;
 use work.mem_map_consts.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 
 entity stage_wb is
     port (
@@ -28,7 +28,7 @@ entity stage_wb is
         -- Habilitação de escrita no banco de registradores vinda do registrador MEM/WB.
         i_we_reg     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados vindo do registrador MEM/WB.
-        i_ext_ram_op : in    ext_ram_op_st;
+        i_ext_dmem_op : in    ext_dmem_op_st;
         -- Seletor de fonte de Write-Back vindo do registrador MEM/WB.
         i_wb_sel     : in    wb_sel_st;
         -- O endereço do load pertence à memória de instruções (decodificado no registrador MEM/WB).
@@ -62,7 +62,7 @@ architecture rtl of stage_wb is
 
     -- Palavra bruta de 32 bits selecionada entre memória de instruções, SDRAM e memória de dados interna.
     signal mem_read_data    : word_st;
-    -- Palavra de 32 bits alinhada e estendida pelo módulo extender_ram.
+    -- Palavra de 32 bits alinhada e estendida pelo módulo extender_dmem.
     signal wb_dmem_extended : word_st;
     -- Palavra do load que cruzou, deslocada de um byte: o dado alinhado ao byte 0.
     signal cross_word1      : word_st;
@@ -89,10 +89,10 @@ begin
                 (cross_word2 and (word_st'range => i_cross_sel(1))) or
                 (cross_word3 and (word_st'range => i_cross_sel(2)));
 
-    inst_extender_ram : entity work.extender_ram
+    inst_extender_dmem : entity work.extender_dmem
         port map (
             i_data        => ext_data,
-            i_op          => i_ext_ram_op,
+            i_op          => i_ext_dmem_op,
             i_byte_offset => i_ext_off,
             o_data        => wb_dmem_extended
         );

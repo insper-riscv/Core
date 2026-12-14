@@ -42,7 +42,7 @@ package pipeline_types is
     subtype ext_imm_op_st is std_logic_vector(2 downto 0);
 
     -- Seletor de modo de extensão de leitura da memória de dados (3 bits).
-    subtype ext_ram_op_st is std_logic_vector(2 downto 0);
+    subtype ext_dmem_op_st is std_logic_vector(2 downto 0);
 
     -- Seletor de fonte para escrita no estágio WB (1 bit: 0 = resultado de EX, 1 = dado lido da memória).
     subtype wb_sel_st is std_logic_vector(0 downto 0);

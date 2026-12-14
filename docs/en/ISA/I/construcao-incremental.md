@@ -29,7 +29,7 @@ The datapath construction divides the base RV32I instructions into six progressi
 3. **Group 3 (full R-type):** `ADD`, `SUB`, `XOR`, `OR`, `AND`, `SLL`, `SRL`, `SRA`, `SLT`, and `SLTU` introduce the second read port (`rs2`) and `o_sel_rs2_imm` selection between register and immediate.
 4. **Group 4 (unconditional jumps):** `JAL` and `JALR` introduce writing $\text{PC} + 4$ into the link register (through the EX result, with `o_sel_pc4_alu`) and PC redirection, registered in EX and applied in the following cycle.
 5. **Group 5 (conditional branches):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU`, and `BGEU` add `EXT_IMM_B` extension and the branch comparator of the EX stage.
-6. **Group 6 (loads and stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH`, and `SB` complete data-memory access with write alignment (`store_manager`) and read extension (`extender_ram`).
+6. **Group 6 (loads and stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH`, and `SB` complete data-memory access with write alignment (`store_manager`) and read extension (`extender_dmem`).
 
 ## 3. Breakdown of the Six Instruction Groups
 
@@ -130,7 +130,7 @@ The datapath construction divides the base RV32I instructions into six progressi
 
 - **Effective address calculation:** `ALU_ADD` adds `rs1` to the `EXT_IMM_I` (loads) or `EXT_IMM_S` (stores) immediate.
 - **Store alignment (`store_manager` in the EX stage):** positions `rs2` into the byte lanes selected by `ea[1:0]` and drives `o_byte_mask`.
-- **Load extension (`extender_ram` in the WB stage):** selects the byte or halfword indicated by `ea[1:0]` and extends it according to `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), writing the result back via `WB_SEL_DMEM`.
+- **Load extension (`extender_dmem` in the WB stage):** selects the byte or halfword indicated by `ea[1:0]` and extends it according to `o_ext_dmem_op` (`EXT_DMEM_LW`, `EXT_DMEM_LH`, `EXT_DMEM_LHU`, `EXT_DMEM_LB`, `EXT_DMEM_LBU`), writing the result back via `WB_SEL_DMEM`.
 
 ---
 
