@@ -11,11 +11,11 @@ INPUTS = {
     "ifid_rs1": ("i_ifid_rs1", 0x1F),
     "ifid_rs2": ("i_ifid_rs2", 0x1F),
     "idex_rd": ("i_idex_rd", 0x1F),
-    "idex_reram": ("i_idex_ld", 0x1),
+    "idex_redmem": ("i_idex_ld", 0x1),
     "muldiv_busy": ("i_stall", 0x1),
     "ifid_valid": ("i_ifid_valid", 0x1),
     "exmem_rd": ("i_exmem_rd", 0x1F),
-    "exmem_reram": ("i_exmem_ld", 0x1),
+    "exmem_redmem": ("i_exmem_ld", 0x1),
     "uses_rs1": ("i_ifid_uses_rs1", 0x1),
     "uses_rs2": ("i_ifid_uses_rs2", 0x1),
 }
@@ -23,7 +23,7 @@ INPUTS = {
 DEFAULTS = {
     "ifid_valid": 1,
     "exmem_rd": 0,
-    "exmem_reram": 0,
+    "exmem_redmem": 0,
     "uses_rs1": 1,
     "uses_rs2": 1,
 }
@@ -52,7 +52,7 @@ def set_inputs(dut: Dut, **inputs: int) -> None:
     # A porta leva o load com rd diferente de x0 (do registrador).
     for stage in ("idex", "exmem"):
         if values[f"{stage}_rd"] & 0x1F == 0:
-            values[f"{stage}_reram"] = 0
+            values[f"{stage}_redmem"] = 0
     for name, (port, mask) in INPUTS.items():
         getattr(dut, port).value = values[name] & mask
 
@@ -102,7 +102,7 @@ async def test_no_hazard(dut: Dut) -> None:
     instrucao em ID. Pipeline deve fluir normalmente.
     """
     set_inputs(
-        dut, ifid_rs1=1, ifid_rs2=2, idex_rd=5, idex_reram=0, muldiv_busy=0
+        dut, ifid_rs1=1, ifid_rs2=2, idex_rd=5, idex_redmem=0, muldiv_busy=0
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=1, exp_ifid_we=1, exp_bubble=0)
@@ -116,7 +116,7 @@ async def test_load_use_hazard_rs1(dut: Dut) -> None:
     Instrucao em EX e load com rd=5, instrucao em ID usa rs1=5.
     """
     set_inputs(
-        dut, ifid_rs1=5, ifid_rs2=2, idex_rd=5, idex_reram=1, muldiv_busy=0
+        dut, ifid_rs1=5, ifid_rs2=2, idex_rd=5, idex_redmem=1, muldiv_busy=0
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=0, exp_ifid_we=0, exp_bubble=1)
@@ -130,7 +130,7 @@ async def test_load_use_hazard_rs2(dut: Dut) -> None:
     Load-use hazard: load em EX com rd=10, instrucao em ID usa rs2=10.
     """
     set_inputs(
-        dut, ifid_rs1=1, ifid_rs2=10, idex_rd=10, idex_reram=1, muldiv_busy=0
+        dut, ifid_rs1=1, ifid_rs2=10, idex_rd=10, idex_redmem=1, muldiv_busy=0
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=0, exp_ifid_we=0, exp_bubble=1)
@@ -144,7 +144,7 @@ async def test_muldiv_busy(dut: Dut) -> None:
     muldiv_busy='1' deve congelar o pipeline mesmo sem load-use hazard.
     """
     set_inputs(
-        dut, ifid_rs1=1, ifid_rs2=2, idex_rd=5, idex_reram=0, muldiv_busy=1
+        dut, ifid_rs1=1, ifid_rs2=2, idex_rd=5, idex_redmem=0, muldiv_busy=1
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=0, exp_ifid_we=0, exp_bubble=1)
@@ -159,7 +159,7 @@ async def test_no_hazard_x0_destination(dut: Dut) -> None:
     hazard (x0 e sempre zero).
     """
     set_inputs(
-        dut, ifid_rs1=0, ifid_rs2=0, idex_rd=0, idex_reram=1, muldiv_busy=0
+        dut, ifid_rs1=0, ifid_rs2=0, idex_rd=0, idex_redmem=1, muldiv_busy=0
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=1, exp_ifid_we=1, exp_bubble=0)
@@ -178,7 +178,7 @@ async def test_all_registers(dut: Dut) -> None:
             ifid_rs1=rd,
             ifid_rs2=0,
             idex_rd=rd,
-            idex_reram=1,
+            idex_redmem=1,
             muldiv_busy=0,
         )
         await Timer(1, unit="ns")
@@ -200,10 +200,10 @@ async def test_load_in_mem_stage_also_stalls(dut: Dut) -> None:
         ifid_rs1=3,
         ifid_rs2=2,
         idex_rd=9,
-        idex_reram=0,
+        idex_redmem=0,
         muldiv_busy=0,
         exmem_rd=3,
-        exmem_reram=1,
+        exmem_redmem=1,
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=0, exp_ifid_we=0, exp_bubble=1, msg="rs1")
@@ -212,10 +212,10 @@ async def test_load_in_mem_stage_also_stalls(dut: Dut) -> None:
         ifid_rs1=1,
         ifid_rs2=4,
         idex_rd=9,
-        idex_reram=0,
+        idex_redmem=0,
         muldiv_busy=0,
         exmem_rd=4,
-        exmem_reram=1,
+        exmem_redmem=1,
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=0, exp_ifid_we=0, exp_bubble=1, msg="rs2")
@@ -234,10 +234,10 @@ async def test_non_load_in_mem_stage_does_not_stall(
         ifid_rs1=3,
         ifid_rs2=2,
         idex_rd=9,
-        idex_reram=0,
+        idex_redmem=0,
         muldiv_busy=0,
         exmem_rd=3,
-        exmem_reram=0,
+        exmem_redmem=0,
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=1, exp_ifid_we=1, exp_bubble=0)
@@ -253,10 +253,10 @@ async def test_load_in_mem_stage_with_x0_destination(
         ifid_rs1=0,
         ifid_rs2=0,
         idex_rd=9,
-        idex_reram=0,
+        idex_redmem=0,
         muldiv_busy=0,
         exmem_rd=0,
-        exmem_reram=1,
+        exmem_redmem=1,
     )
     await Timer(1, unit="ns")
     check_outputs(dut, exp_pc_we=1, exp_ifid_we=1, exp_bubble=0)
@@ -277,7 +277,7 @@ async def test_only_the_registers_read_stall(dut: Dut) -> None:
                     ifid_rs1=rs1,
                     ifid_rs2=rs2,
                     idex_rd=7,
-                    idex_reram=1,
+                    idex_redmem=1,
                     muldiv_busy=0,
                     uses_rs1=uses_rs1,
                     uses_rs2=uses_rs2,

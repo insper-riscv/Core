@@ -24,7 +24,7 @@ entity stage_if is
     generic (
         -- Endereço adiantado às memórias de instrução (ver pc_fetch): o_if_addr_nx traz o PC do ciclo seguinte, e a
         -- instrução do alvo de um desvio, salto ou exceção chega um ciclo depois.
-        early_addr         : boolean := false
+        early_addr : boolean := false
     );
     port (
         -- Sinal de clock principal do processador.
@@ -62,9 +62,9 @@ entity stage_if is
         -- Palavra de instrução retornada pela memória BOOT_MEMORY.
         i_boot_memory_data : in    word_st;
         -- Palavra de instrução retornada pela memória de instruções (porta 1).
-        i_flash_data       : in    word_st;
+        i_imem_data        : in    word_st;
         -- Palavra de instrução retornada pela cache de instruções externa (barramento).
-        i_ic_data         : in    word_st;
+        i_ic_data          : in    word_st;
         -- Indica que a cache de instruções externa possui a palavra válida para o PC atual.
         i_ic_ready         : in    std_logic;
         -- Endereço atual do Program Counter (enviado ao registrador IF/ID).
@@ -179,7 +179,7 @@ begin
 
     o_instr <= i_boot_memory_data when is_boot_memory_if = '1' else
                i_ic_data when if_in_sdram = '1' else
-               i_flash_data;
+               i_imem_data;
 
     o_pc          <= if_pc;
     o_if_addr     <= if_pc(addr_st'range);

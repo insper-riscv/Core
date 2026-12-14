@@ -21,10 +21,12 @@ async def test_fence_i_flushes_the_data_cache_first(
 ) -> None:
     """Verifica que FENCE.I faz o flush da cache de dados primeiro."""
     for latency in (-1, 0, 1, 4, 20):
-        ram, (pulses, flushes) = await run(dut, FENCE_I, flush_latency=latency)
-        check_equal(ram.get(0x8004), 1, f"first run, flush latency {latency}")
+        dmem, (pulses, flushes) = await run(
+            dut, FENCE_I, flush_latency=latency
+        )
+        check_equal(dmem.get(0x8004), 1, f"first run, flush latency {latency}")
         check_equal(
-            ram.get(0x8000),
+            dmem.get(0x8000),
             2,
             f"the rewritten instruction did not run (flush latency {latency})",
         )
@@ -36,6 +38,6 @@ async def test_without_fence_i_the_dirty_store_is_not_seen(
     dut: Dut,
 ) -> None:
     """Verifica que sem FENCE.I o store sujo não é visto."""
-    ram, (pulses, flushes) = await run(dut, NOP, flush_latency=4)
-    check_equal(ram.get(0x8000), 1)
+    dmem, (pulses, flushes) = await run(dut, NOP, flush_latency=4)
+    check_equal(dmem.get(0x8000), 1)
     check_true(pulses == 0 and flushes == 0)

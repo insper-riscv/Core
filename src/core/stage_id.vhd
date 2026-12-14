@@ -104,11 +104,11 @@ entity stage_id is
         -- 3 WFI e 4 instrução SYSTEM ilegal.
         o_sysf          : out   std_logic_vector(5 downto 0);
         -- Habilitação de escrita na memória de dados (filtrada pelo bubble_mux).
-        o_we_ram        : out   std_logic;
+        o_we_dmem        : out   std_logic;
         -- Habilitação de leitura na memória de dados (filtrada pelo bubble_mux).
-        o_re_ram        : out   std_logic;
+        o_re_dmem        : out   std_logic;
         -- Habilitação geral da memória de dados (filtrada pelo bubble_mux).
-        o_en_ram        : out   std_logic;
+        o_en_dmem        : out   std_logic;
         -- Campo opcode (bits [6:0]) da instrução.
         o_opcode        : out   opcode_st;
         -- Campo funct3 (bits [14:12]) da instrução.
@@ -121,7 +121,7 @@ end entity stage_id;
 architecture rtl of stage_id is
 
     -- Alias para o campo opcode (bits [6:0]) da instrução em IF/ID.
-    alias id_opcode  : opcode_st is i_instr(6 downto 0);
+    alias id_opcode      : opcode_st is i_instr(6 downto 0);
     -- Classes da instrução SYSTEM decodificadas em ID (ver o_sysf).
     -- Opcode que o ID entrega ao EX: o da instrução, ou o que o Zimop põe no lugar.
     signal eff_opcode    : opcode_st;
@@ -144,39 +144,39 @@ architecture rtl of stage_id is
     -- Indicador de instrução SYSTEM ilegal.
     signal sys_illegal   : std_logic;
     -- Alias para o campo do registrador destino rd (bits [11:7]), de 5 bits.
-    alias id_rd_idx  : reg_field_st is i_instr(11 downto 7);
+    alias id_rd_idx      : reg_field_st is i_instr(11 downto 7);
     -- Alias para o campo do registrador fonte rs1 (bits [19:15]), de 5 bits.
-    alias id_rs1_idx : reg_field_st is i_instr(19 downto 15);
+    alias id_rs1_idx     : reg_field_st is i_instr(19 downto 15);
     -- Alias para o campo do registrador fonte rs2 (bits [24:20]), de 5 bits.
-    alias id_rs2_idx : reg_field_st is i_instr(24 downto 20);
+    alias id_rs2_idx     : reg_field_st is i_instr(24 downto 20);
 
     -- O que a instrução faz, segundo o decodificador mestre.
-    signal   id_dec          : decode_t;
+    signal   id_dec        : decode_t;
     -- Operação da ULA que comanda a seleção do resultado.
-    signal   id_alu_sel_op   : alu_op_st;
+    signal   id_alu_sel_op : alu_op_st;
     -- Claim de cada decodificador.
-    signal   id_claims       : std_logic_vector(5 downto 0);
+    signal   id_claims     : std_logic_vector(5 downto 0);
     -- Seletor do formato de imediato.
-    signal   id_ext_imm_op   : ext_imm_op_st;
+    signal   id_ext_imm_op : ext_imm_op_st;
     -- Indica instrução do opcode SYSTEM na palavra da instrução.
-    signal   sys_opcode      : std_logic;
+    signal   sys_opcode    : std_logic;
     -- Habilitação de escrita na memória de dados antes do bubble_mux.
-    signal   cu_we_ram       : std_logic;
+    signal   cu_we_dmem    : std_logic;
     -- Habilitação de leitura na memória de dados antes do bubble_mux.
-    signal   cu_re_ram       : std_logic;
+    signal   cu_re_dmem    : std_logic;
     -- Casamentos de rs1 com as instruções à frente.
-    signal   id_match_rs1    : fwd_match_st;
+    signal   id_match_rs1  : fwd_match_st;
     -- Casamentos de rs2 com as instruções à frente.
-    signal   id_match_rs2    : fwd_match_st;
+    signal   id_match_rs2  : fwd_match_st;
     -- Índice do registrador rs1 no banco de registradores: os reg_st'length bits baixos do campo da instrução.
-    signal   rf_rs1_idx      : reg_st;
+    signal   rf_rs1_idx    : reg_st;
     -- Índice do registrador rs2 no banco de registradores.
-    signal   rf_rs2_idx      : reg_st;
+    signal   rf_rs2_idx    : reg_st;
     -- Índice do registrador rd de escrita no banco de registradores.
-    signal   rf_rd_idx       : reg_st;
+    signal   rf_rd_idx     : reg_st;
 
     -- Habilitação geral da memória de dados antes do bubble_mux.
-    signal cu_en_ram     : std_logic;
+    signal cu_en_dmem    : std_logic;
     -- Seletor de inserção de bolha gerado pela HDU.
     signal id_bubble_sel : std_logic;
     -- Indica instrução que usa, como rd, rs1 ou rs2, um registrador x16 a x31 que o RV32E não tem.
@@ -201,9 +201,9 @@ begin
             o_wb_sel      => o_wb_sel,
             o_ext_ram_op  => o_ext_ram_op,
             o_sel_rs2_imm => o_sel_rs2_imm,
-            o_we_ram      => cu_we_ram,
-            o_re_ram      => cu_re_ram,
-            o_en_ram      => cu_en_ram,
+            o_we_dmem     => cu_we_dmem,
+            o_re_dmem     => cu_re_dmem,
+            o_en_dmem     => cu_en_dmem,
             o_funct3      => o_funct3
         );
 
@@ -324,15 +324,15 @@ begin
 
     inst_bubble_mux : entity work.bubble_mux
         port map (
-            i_sel    => id_bubble_sel,
-            i_we_reg => id_dec.we_rd,
-            i_we_ram => cu_we_ram,
-            i_re_ram => cu_re_ram,
-            i_en_ram => cu_en_ram,
-            o_we_reg => o_we_reg,
-            o_we_ram => o_we_ram,
-            o_re_ram => o_re_ram,
-            o_en_ram => o_en_ram
+            i_sel     => id_bubble_sel,
+            i_we_reg  => id_dec.we_rd,
+            i_we_dmem => cu_we_dmem,
+            i_re_dmem => cu_re_dmem,
+            i_en_dmem => cu_en_dmem,
+            o_we_reg  => o_we_reg,
+            o_we_dmem => o_we_dmem,
+            o_re_dmem => o_re_dmem,
+            o_en_dmem => o_en_dmem
         );
 
     o_idex_valid <= i_ifid_valid and (not id_bubble_sel);

@@ -43,11 +43,11 @@ entity decode_hub is
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato).
         o_sel_rs2_imm : out   std_logic;
         -- Habilita a escrita na memória de dados.
-        o_we_ram      : out   std_logic;
+        o_we_dmem     : out   std_logic;
         -- Habilita a leitura da memória de dados.
-        o_re_ram      : out   std_logic;
+        o_re_dmem     : out   std_logic;
         -- Habilita o acesso à memória de dados.
-        o_en_ram      : out   std_logic;
+        o_en_dmem     : out   std_logic;
         -- Campo funct3 da instrução.
         o_funct3      : out   funct3_st
     );
@@ -90,9 +90,9 @@ begin
             o_wb_sel      => o_wb_sel,
             o_ext_ram_op  => o_ext_ram_op,
             o_sel_rs2_imm => o_sel_rs2_imm,
-            o_we_ram      => o_we_ram,
-            o_re_ram      => o_re_ram,
-            o_en_ram      => o_en_ram,
+            o_we_dmem     => o_we_dmem,
+            o_re_dmem     => o_re_dmem,
+            o_en_dmem     => o_en_dmem,
             o_funct3      => o_funct3,
             o_dec         => dec_base
         );

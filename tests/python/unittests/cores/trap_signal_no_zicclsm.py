@@ -14,8 +14,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import NOP
@@ -90,7 +90,7 @@ def build() -> list[int]:
     return [
         NOP,
         addi(24, 0, SENTINEL),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lw(24, 7, 2),
         sw(24, 7, 2),
         lh(24, 7, 1),
@@ -98,7 +98,7 @@ def build() -> list[int]:
         ECALL,
         sw(24, 7, 8),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -107,7 +107,7 @@ EXPECTED = [(3 * 4, 4), (4 * 4, 6), (5 * 4, 4), (6 * 4, 6), (7 * 4, 11)]
 
 
 @cocotb.test()
-async def test_misaligned_access_in_ram_traps_without_effect(
+async def test_misaligned_access_in_data_memory_traps_without_effect(
     dut: Dut,
 ) -> None:
     """Verifica que acesso desalinhado nos dados gera trap sem efeito.
@@ -133,12 +133,14 @@ async def test_misaligned_access_in_ram_traps_without_effect(
                 (int(dut.o_trap_pc.value), int(dut.o_trap_cause.value))
             )
 
-    ram = await run_program(dut, build(), monitor=watch, max_cycles=2000)
+    dmem = await run_program(dut, build(), monitor=watch, max_cycles=2000)
     check_equal(seen, EXPECTED, f"signalled {seen}, expected {EXPECTED}")
     check_equal(
-        ram[RAM_BASE + 8],
+        dmem[DATA_BASE + 8],
         SENTINEL,
         "a trapped load wrote its destination, or the aligned store did not "
         "run",
     )
-    check_equal(ram.get(RAM_BASE, 0), 0, "a trapped store reached the memory")
+    check_equal(
+        dmem.get(DATA_BASE, 0), 0, "a trapped store reached the memory"
+    )

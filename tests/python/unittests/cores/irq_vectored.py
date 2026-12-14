@@ -11,8 +11,8 @@ import cocotb
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -145,10 +145,10 @@ def build(seed: int, groups: int = 90) -> Program:
         prog.emit(word)
     prog.emit(csrrw(0, MTVEC, 5))
     prog.emit(csrrs(6, MTVEC, 0))
-    for reg, value in ((7, RAM_BASE), (27, ACK_BASE), (28, LOG_BASE)):
+    for reg, value in ((7, DATA_BASE), (27, ACK_BASE), (28, LOG_BASE)):
         for word in load_immediate(reg, value):
             prog.emit(word)
-    prog.emit(sw(6, 7, RESULT_BASE - RAM_BASE))
+    prog.emit(sw(6, 7, RESULT_BASE - DATA_BASE))
     prog.emit(addi(14, 0, 1))
     prog.emit(addi(15, 0, 1))
     for word in load_immediate(5, SOFTWARE | TIMER | EXTERNAL):
@@ -158,8 +158,8 @@ def build(seed: int, groups: int = 90) -> Program:
     rng = Prng(seed)
     for _ in range(groups):
         GROUPS[rng.getrandbits(8) % len(GROUPS)](prog)
-    prog.emit(sw(10, 7, RESULT_BASE - RAM_BASE + 4))
-    prog.emit(sw(14, 7, DONE_ADDR - RAM_BASE))
+    prog.emit(sw(10, 7, RESULT_BASE - DATA_BASE + 4))
+    prog.emit(sw(14, 7, DONE_ADDR - DATA_BASE))
     prog.emit(jal_self())
     check_true(prog.pc < TABLE)
     return prog
@@ -200,11 +200,11 @@ async def test_vectored_entry_points(dut: Dut) -> None:
     """Verifica BASE + 4 x causa nas interrupções, BASE nas exceções."""
     prog = build(0xABCD)
     lines = Lines((SOFTWARE, TIMER, EXTERNAL), (4, 11, 2, 19, 7, 0), masked=())
-    ram = await run_program(
+    dmem = await run_program(
         dut, [], imem=memory_image(prog), monitor=lines, max_cycles=12000
     )
-    check_equal(ram[RESULT_BASE], TABLE | 1, "leitura de mtvec")
-    entries = read_log(ram)
+    check_equal(dmem[RESULT_BASE], TABLE | 1, "leitura de mtvec")
+    entries = read_log(dmem)
     irqs = [ident for ident, _, _ in entries if ident != ID_EXCEPTION]
     check_true(ID_BAD not in irqs, "vetor errado")
     check_count(irqs, 30)
@@ -216,4 +216,4 @@ async def test_vectored_entry_points(dut: Dut) -> None:
         check_equal(snapshot, prog.expected[epc], f"x10 em {epc:#x}")
         if ident == ID_EXCEPTION:
             check_equal(prog.kinds[epc], "ecall", "exceção fora de ecall")
-    check_equal(ram[RESULT_BASE + 4], prog.count)
+    check_equal(dmem[RESULT_BASE + 4], prog.count)

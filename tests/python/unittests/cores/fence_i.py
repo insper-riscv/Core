@@ -24,7 +24,7 @@ from tests.python.unittests.cores.fetch_stall import (
     sw,
 )
 from tests.python.unittests.cores.sdram_stall import (
-    RAM_BASE,
+    DATA_BASE,
     SDRAM_BASE,
     bytes_merge,
 )
@@ -52,7 +52,7 @@ def program(fence: int) -> list[int]:
     """
     return [
         lui(1, CODE_BASE >> 12),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(10, NEW_INSTR >> 12),
         addi(10, 10, NEW_INSTR & 0xFFF),
         jal(5, (TARGET - 4) * 4),  # primeira execução do alvo: x9 = 1
@@ -72,9 +72,9 @@ def program(fence: int) -> list[int]:
 
 INPUT_PORTS = (
     "i_boot_memory_data",
-    "i_flash_data",
-    "i_flash_data2",
-    "i_ram_rdata",
+    "i_imem_data",
+    "i_imem_data2",
+    "i_dmem_rdata",
     "i_ic_data",
     "i_ext_rdata",
 )
@@ -114,7 +114,7 @@ class _Model:
         ] = {}  # stores retidos pela cache de dados (write-back)
         self.flush_countdown: int | None = None
         self.flushes = 0
-        self.ram: dict[int, int] = {}
+        self.dmem: dict[int, int] = {}
         self.inval_pulses = 0
         self.read_pending = 0
         self.last_addr: int | None = None
@@ -130,10 +130,10 @@ class _Model:
             Módulo sob teste.
         """
         addr = int(dut.o_if_addr.value) & ~3
-        dut.i_ram_rdata.value = self.read_pending
+        dut.i_dmem_rdata.value = self.read_pending
         word = self.boot.get(addr, 0)
         dut.i_boot_memory_data.value = word
-        dut.i_flash_data.value = word
+        dut.i_imem_data.value = word
         if int(dut.o_ic_sel.value) != 1:
             self.last_addr = None
             dut.i_ic_ready.value = 1
@@ -221,8 +221,8 @@ class _Model:
             # a memória de dados no barramento (config da cache de
             # dados): os resultados do programa ficam no modelo da
             # memória de dados
-            target = self.ram
-            base = self.ram.get(a, 0)
+            target = self.dmem
+            base = self.dmem.get(a, 0)
         else:
             target = self.backing if self.flush_latency is None else self.dirty
             base = target.get(a, self.backing.get(a, 0))
@@ -232,7 +232,7 @@ class _Model:
             int(dut.o_ext_byteena.value),
         )
 
-    def _access_ram(self, dut: Dut) -> None:
+    def _access_dmem(self, dut: Dut) -> None:
         """Aplica a leitura e a escrita da memória de dados interna.
 
         Parameters
@@ -240,16 +240,16 @@ class _Model:
         dut : Dut
             Módulo sob teste.
         """
-        if not int(dut.o_ram_en.value):
+        if not int(dut.o_dmem_en.value):
             return
-        a = int(dut.o_ram_addr.value) & ~3
-        if int(dut.o_ram_rden.value):
-            self.read_pending = self.ram.get(a, 0)
-        if int(dut.o_ram_wren.value):
-            self.ram[a] = bytes_merge(
-                self.ram.get(a, 0),
-                int(dut.o_ram_wdata.value),
-                int(dut.o_ram_byteena.value),
+        a = int(dut.o_dmem_addr.value) & ~3
+        if int(dut.o_dmem_rden.value):
+            self.read_pending = self.dmem.get(a, 0)
+        if int(dut.o_dmem_wren.value):
+            self.dmem[a] = bytes_merge(
+                self.dmem.get(a, 0),
+                int(dut.o_dmem_wdata.value),
+                int(dut.o_dmem_byteena.value),
             )
 
     def serve_memory(self, dut: Dut) -> None:
@@ -265,7 +265,7 @@ class _Model:
             self.inval_pulses += 1
         if int(dut.o_ext_wren.value) and int(dut.o_mem_advance.value):
             self._store_external(dut)
-        self._access_ram(dut)
+        self._access_dmem(dut)
 
 
 async def run(
@@ -316,9 +316,9 @@ async def run(
         # a resposta da cache de dados chega ao núcleo
         await Timer(1, unit="ns")
         model.serve_memory(dut)
-        if model.ram.get(DONE_FLAG) == 1:
+        if model.dmem.get(DONE_FLAG) == 1:
             break
-    return model.ram, (model.inval_pulses, model.flushes)
+    return model.dmem, (model.inval_pulses, model.flushes)
 
 
 @cocotb.test()
@@ -326,12 +326,12 @@ async def test_fence_i_makes_the_new_instruction_run(
     dut: Dut,
 ) -> None:
     """Verifica que a FENCE.I faz a nova instrução executar."""
-    ram, (pulses, _) = await run(dut, FENCE_I)
-    check_equal(ram.get(0x8004), 1, "the first run of the target")
+    dmem, (pulses, _) = await run(dut, FENCE_I)
+    check_equal(dmem.get(0x8004), 1, "the first run of the target")
     check_equal(
-        ram.get(0x8000),
+        dmem.get(0x8000),
         2,
-        f"the rewritten instruction did not run: x9 = {ram.get(0x8000)}",
+        f"the rewritten instruction did not run: x9 = {dmem.get(0x8000)}",
     )
     check_equal(pulses, 1, f"{pulses} invalidate pulses for one FENCE.I")
 
@@ -345,8 +345,8 @@ async def test_without_fence_i_the_cache_is_stale(
     O modelo pega a falta da fence: um NOP no lugar dela deixa a
     instrução antiga na cache.
     """
-    ram, (pulses, _) = await run(dut, NOP)
-    check_equal(ram.get(0x8000), 1)
+    dmem, (pulses, _) = await run(dut, NOP)
+    check_equal(dmem.get(0x8000), 1)
     check_equal(pulses, 0)
 
 
@@ -354,6 +354,6 @@ async def test_without_fence_i_the_cache_is_stale(
 async def test_fence_i_with_other_latencies(dut: Dut) -> None:
     """Verifica a FENCE.I com outras latências."""
     for lat in (0, 1, 5):
-        ram, _ = await run(dut, FENCE_I, latency=lat)
-        check_equal(ram.get(0x8000), 2, f"latency {lat}")
-        check_equal(ram.get(0x8004), 1, f"latency {lat}")
+        dmem, _ = await run(dut, FENCE_I, latency=lat)
+        check_equal(dmem.get(0x8000), 2, f"latency {lat}")
+        check_equal(dmem.get(0x8004), 1, f"latency {lat}")

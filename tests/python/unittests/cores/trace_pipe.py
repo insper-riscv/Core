@@ -11,8 +11,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -56,14 +56,14 @@ def build() -> list[int]:
         fim em DONE_ADDR.
     """
     return [
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         addi(5, 0, 21),
         addi(6, 5, 21),
         sw(6, 7, 0),
         JAL_X0_PLUS_8,
         addi(14, 0, 2),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -107,8 +107,8 @@ async def test_data_reaches_wb(dut: Dut) -> None:
             check_equal(data, seen[pc], f"dados mudaram em {pc:#x}")
         seen[pc] = data
 
-    ram = await run_program(dut, program, max_cycles=400, monitor=monitor)
-    check_equal(ram[RAM_BASE], SUM, "o programa nao rodou")
+    dmem = await run_program(dut, program, max_cycles=400, monitor=monitor)
+    check_equal(dmem[DATA_BASE], SUM, "o programa nao rodou")
     check_true(len(seen) >= MIN_SEEN, "instrucoes nao chegaram a WB")
 
     add = seen[ADDI_SUM_PC]
@@ -120,9 +120,9 @@ async def test_data_reaches_wb(dut: Dut) -> None:
     store = seen[STORE_PC]
     check_equal(store["rs1_addr"], 7, "rs1 do store")
     check_equal(store["rs2_addr"], 6, "rs2 do store")
-    check_equal(store["rs1_rdata"], RAM_BASE, "base do store")
+    check_equal(store["rs1_rdata"], DATA_BASE, "base do store")
     check_equal(store["rs2_rdata"], SUM, "dado do store")
-    check_equal(store["mem_addr"], RAM_BASE, "endereco do store")
+    check_equal(store["mem_addr"], DATA_BASE, "endereco do store")
     check_equal(store["mem_wdata"], SUM, "palavra do store")
     check_equal(store["mem_wmask"], WORD_MASK, "mascara do store")
 

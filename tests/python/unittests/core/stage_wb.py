@@ -74,12 +74,12 @@ def expected_data(fields: dict[str, int]) -> int:
     int
         Dado esperado no write-back.
     """
-    if fields["is_flash"]:
-        raw = fields["flash_data2"]
+    if fields["is_imem"]:
+        raw = fields["imem_data2"]
     elif fields["is_sdram"]:
         raw = fields["ext_rdata"]
     else:
-        raw = fields["ram_rdata"]
+        raw = fields["dmem_rdata"]
     offset = fields["alu_out"] & 3
     if fields["is_cross"]:
         pair = (raw << 32) | fields["first_word"]
@@ -105,15 +105,15 @@ def random_fields(prng: Prng) -> dict[str, int]:
         name: prng.getrandbits(32)
         for name in (
             "alu_out",
-            "flash_data2",
-            "ram_rdata",
+            "imem_data2",
+            "dmem_rdata",
             "first_word",
             "ext_rdata",
         )
     }
     fields["rd_idx"] = prng.getrandbits(5)
     fields["ext_ram_op"] = prng.randint(0, 7)
-    for name in ("valid", "we_reg", "wb_sel", "is_flash", "is_sdram"):
+    for name in ("valid", "we_reg", "wb_sel", "is_imem", "is_sdram"):
         fields[name] = prng.getrandbits(1)
     fields["is_cross"] = prng.getrandbits(1)
     if fields["is_cross"] and fields["alu_out"] & 3 == 0:

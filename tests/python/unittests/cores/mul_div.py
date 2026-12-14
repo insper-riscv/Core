@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -38,7 +38,7 @@ PAIRS = (
     (100000, 70000),
     (0x80000000, 2),
 )
-DONE_OFFSET = DONE_ADDR - RAM_BASE
+DONE_OFFSET = DONE_ADDR - DATA_BASE
 OPS = ("mul", "mulh", "mulhsu", "mulhu", "div", "divu", "rem", "remu")
 
 
@@ -216,14 +216,14 @@ def build() -> tuple[list[int], dict[int, int]]:
         O programa e o valor esperado em cada endereço da memória de
         dados.
     """
-    program = [addi(0, 0, 0), lui(7, RAM_BASE >> 12)]
+    program = [addi(0, 0, 0), lui(7, DATA_BASE >> 12)]
     expected: dict[int, int] = {}
     offset = 0
     for a, b in PAIRS:
         program += li(1, a) + li(2, b)
         for op in OPS:
             program += [m_op(op, 3, 1, 2), sw(3, 7, offset)]
-            expected[RAM_BASE + offset] = model(op, a, b)
+            expected[DATA_BASE + offset] = model(op, a, b)
             offset += 4
         # o REM lê o resultado do MUL da instrução logo antes dele
         program += [
@@ -231,7 +231,7 @@ def build() -> tuple[list[int], dict[int, int]]:
             m_op("rem", 5, 4, 2),
             sw(5, 7, offset),
         ]
-        expected[RAM_BASE + offset] = model("rem", model("mul", a, b), b)
+        expected[DATA_BASE + offset] = model("rem", model("mul", a, b), b)
         offset += 4
     check_true(offset < DONE_OFFSET)
     program += [addi(14, 0, 1), sw(14, 7, DONE_OFFSET), jal_self()]
@@ -246,10 +246,10 @@ async def test_every_operation(dut: Dut) -> None:
     forwarding.
     """
     program, expected = build()
-    ram = await run_program(dut, program, max_cycles=20000)
+    dmem = await run_program(dut, program, max_cycles=20000)
     for addr, want in expected.items():
         check_equal(
-            ram.get(addr),
+            dmem.get(addr),
             want,
-            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {dmem.get(addr, 0):#x}, expected {want:#x}",
         )

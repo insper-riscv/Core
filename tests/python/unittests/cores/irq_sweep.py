@@ -68,20 +68,20 @@ def ic_latency(count: int) -> int:
 
 
 def check_run(
-    ram: dict[int, int], prog: Program, entries: list[Entry]
+    dmem: dict[int, int], prog: Program, entries: list[Entry]
 ) -> None:
     """Confere a soma e a causa de cada entrada do programa.
 
     Parameters
     ----------
-    ram : dict[int, int]
+    dmem : dict[int, int]
         Conteúdo final da memória de dados.
     prog : Program
         Programa gerado pela varredura.
     entries : list[Entry]
         Entradas do tratador: causa, mepc e x10.
     """
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     for cause, _, _ in entries:
         check_equal(cause, CAUSE_TIMER)
 
@@ -90,8 +90,8 @@ def check_run(
 async def test_timer_at_many_instants(dut: Dut) -> None:
     """Verifica mepc preciso com a interrupção em muitos instantes."""
     # Semente que cobre todos os tipos com o desvio resolvido depois.
-    ram, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 9, GAPS)
-    check_run(ram, prog, entries)
+    dmem, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 9, GAPS)
+    check_run(dmem, prog, entries)
     check_count(entries, 31)
     kinds = covered_kinds(prog, entries)
     check_true(kinds >= ALL_KINDS, f"tipos não cobertos: {ALL_KINDS - kinds}")
@@ -104,10 +104,10 @@ async def test_timer_over_synchronous_exceptions(dut: Dut) -> None:
     A interrupção tem prioridade: a instrução que ia gerar a exceção
     fica como a de retorno e a exceção ocorre depois, uma vez só.
     """
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut, 0, SEEDS[1], GAPS_FAST, extra=FAULTS
     )
-    check_run(ram, prog, entries)
+    check_run(dmem, prog, entries)
     kinds = covered_kinds(prog, entries)
     check_true(kinds >= {"ecall", "ill"}, f"tipos não cobertos: {kinds}")
 
@@ -115,25 +115,25 @@ async def test_timer_over_synchronous_exceptions(dut: Dut) -> None:
 @cocotb.test()
 async def test_timer_back_to_back(dut: Dut) -> None:
     """Verifica interrupções com intervalos mínimos entre elas."""
-    ram, prog, entries = await run_sweep(dut, 0, SEEDS[1], GAPS_FAST)
-    check_run(ram, prog, entries)
+    dmem, prog, entries = await run_sweep(dut, 0, SEEDS[1], GAPS_FAST)
+    check_run(dmem, prog, entries)
     check_count(entries, 51)
 
 
 @cocotb.test()
 async def test_timer_with_sdram_data(dut: Dut) -> None:
     """Verifica a interrupção com dados na SDRAM e paradas variáveis."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut, 0, SEEDS[2], GAPS, sdram=True, sdram_stall=sdram_stall
     )
-    check_run(ram, prog, entries)
+    check_run(dmem, prog, entries)
     check_count(entries, 21)
 
 
 @cocotb.test()
 async def test_timer_with_fetch_wait(dut: Dut) -> None:
     """Verifica a interrupção com código na SDRAM e esperas."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut,
         SDRAM_BASE,
         SEEDS[0],
@@ -142,24 +142,24 @@ async def test_timer_with_fetch_wait(dut: Dut) -> None:
         max_cycles=20000,
         boot_jump=True,
     )
-    check_run(ram, prog, entries)
+    check_run(dmem, prog, entries)
     check_count(entries, 21)
 
 
 @cocotb.test()
 async def test_masked_by_mie_bit(dut: Dut) -> None:
     """Verifica que o bit de mie em zero barra a linha de timer."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut, 0, SEEDS[1], GAPS, enable=SOFTWARE | EXTERNAL, masked=()
     )
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     check_equal(entries, [], "interrupção tomada com MTIE em zero")
 
 
 @cocotb.test()
 async def test_masked_by_mstatus_mie(dut: Dut) -> None:
     """Verifica que mstatus.MIE em zero barra todas as interrupções."""
-    ram, prog, entries = await run_sweep(
+    dmem, prog, entries = await run_sweep(
         dut,
         0,
         SEEDS[1],
@@ -169,5 +169,5 @@ async def test_masked_by_mstatus_mie(dut: Dut) -> None:
         masked=(SOFTWARE, EXTERNAL),
         no_masked_window=True,
     )
-    check_sweep(ram, prog, entries)
+    check_sweep(dmem, prog, entries)
     check_equal(entries, [], "interrupção tomada com MIE em zero")

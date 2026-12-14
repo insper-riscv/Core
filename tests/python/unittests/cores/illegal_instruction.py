@@ -12,8 +12,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.sdram_stall import (
@@ -28,7 +28,7 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-LOG_BASE = RAM_BASE + 0x100
+LOG_BASE = DATA_BASE + 0x100
 HANDLER_WORD = 64
 MTVEC, MEPC, MCAUSE = 0x305, 0x341, 0x342
 SYSTEM = 0x73
@@ -114,7 +114,7 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         addi(1, 0, 0x55),  # x1 sobrevive a toda instrução ilegal que o escreve
@@ -128,7 +128,7 @@ def build() -> list[int]:
         sw(1, 7, 0),
         sw(10, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD)
@@ -152,21 +152,21 @@ async def test_illegal_instructions_trap(dut: Dut) -> None:
     Toda palavra ilegal causa um trap com causa 2, retoma depois dela e
     não muda nada.
     """
-    ram = await run_program(dut, build(), max_cycles=4000)
+    dmem = await run_program(dut, build(), max_cycles=4000)
     for i in range(len(ILLEGAL)):
         check_equal(
-            ram.get(LOG_BASE + 4 * i),
+            dmem.get(LOG_BASE + 4 * i),
             2,
-            f"trap {i}: mcause {ram.get(LOG_BASE + 4 * i)}",
+            f"trap {i}: mcause {dmem.get(LOG_BASE + 4 * i)}",
         )
     check_true(
-        LOG_BASE + 4 * len(ILLEGAL) not in ram, "a legal instruction trapped"
+        LOG_BASE + 4 * len(ILLEGAL) not in dmem, "a legal instruction trapped"
     )
     check_equal(
-        ram[RAM_BASE], 0x55, "an illegal instruction wrote its destination"
+        dmem[DATA_BASE], 0x55, "an illegal instruction wrote its destination"
     )
     check_equal(
-        ram[RAM_BASE + 4],
+        dmem[DATA_BASE + 4],
         len(ILLEGAL) + len(LEGAL),
         "the program did not resume after each trap",
     )

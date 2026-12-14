@@ -1,4 +1,4 @@
-"""Testes do módulo rom_after_boot.
+"""Testes do módulo instr_after_boot.
 
 O núcleo com uma memória de instruções externa logo depois da
 BOOT_MEMORY, [0x1000, 0x8000), e a memória de dados interna em 0x8000.
@@ -22,9 +22,9 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-ROM_BASE = 0x1000
-ROM_DATA = 0x2000
-RAM_BASE = 0x8000
+INSTR_BASE = 0x1000
+IMEM_DATA = 0x2000
+DATA_BASE = 0x8000
 WORD = 0xCAFEBABE
 
 
@@ -34,24 +34,24 @@ def _jalr(rd: int, rs1: int, imm: int):
 
 BOOT = [
     addi(0, 0, 0),
-    lui(1, ROM_BASE >> 12),  # x1 = 0x1000
+    lui(1, INSTR_BASE >> 12),  # x1 = 0x1000
     _jalr(0, 1, 0),  # salta para a memória de instruções
 ]
-ROM_CODE = [
-    lui(7, RAM_BASE >> 12),
+IMEM_CODE = [
+    lui(7, DATA_BASE >> 12),
     addi(2, 0, 0x55),
     sw(2, 7, 0),  # dmem[0x8000] = 0x55, a memória de dados interna
-    lui(3, ROM_DATA >> 12),
+    lui(3, IMEM_DATA >> 12),
     lw(4, 3, 0),  # x4 = imem[0x2000], pela porta externa
     sw(4, 7, 4),  # dmem[0x8004]
     addi(10, 0, 1),
-    sw(10, 7, DONE_ADDR - RAM_BASE),
+    sw(10, 7, DONE_ADDR - DATA_BASE),
     jal_self(),
 ]
 
 
 @cocotb.test()
-async def test_rom_after_the_boot_memory(dut: Dut) -> None:
+async def test_instruction_memory_after_the_boot_memory(dut: Dut) -> None:
     """Verifica as instruções externas logo depois da BOOT_MEMORY.
 
     O código roda a partir de 0x1000, o dado da memória de instruções
@@ -59,13 +59,13 @@ async def test_rom_after_the_boot_memory(dut: Dut) -> None:
     interna.
     """
     imem = {4 * i: w for i, w in enumerate(BOOT)}
-    imem.update({ROM_BASE + 4 * i: w for i, w in enumerate(ROM_CODE)})
-    ram = await run_program(
+    imem.update({INSTR_BASE + 4 * i: w for i, w in enumerate(IMEM_CODE)})
+    dmem = await run_program(
         dut,
         [],
         imem=imem,
-        flash_port_value=0xFFFFFFFF,
-        sdram={ROM_DATA: WORD},
+        imem_port_value=0xFFFFFFFF,
+        sdram={IMEM_DATA: WORD},
     )
-    check_equal(ram[RAM_BASE], 0x55)
-    check_equal(ram[RAM_BASE + 4], WORD)
+    check_equal(dmem[DATA_BASE], 0x55)
+    check_equal(dmem[DATA_BASE + 4], WORD)

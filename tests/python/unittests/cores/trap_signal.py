@@ -14,8 +14,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import NOP
@@ -29,7 +29,7 @@ ECALL = 0x00000073
 EBREAK = 0x00100073
 UNDEFINED = 0xFFFFFFFF
 SENTINEL = 0x55
-FLASH_PAGE = 0x2
+IMEM_PAGE = 0x2
 
 
 def build() -> list[int]:
@@ -43,8 +43,8 @@ def build() -> list[int]:
     return [
         NOP,
         addi(24, 0, SENTINEL),
-        lui(16, FLASH_PAGE),
-        lui(7, RAM_BASE >> 12),
+        lui(16, IMEM_PAGE),
+        lui(7, DATA_BASE >> 12),
         ECALL,
         EBREAK,
         UNDEFINED,
@@ -52,7 +52,7 @@ def build() -> list[int]:
         sw(24, 16, 2),
         sw(24, 7, 8),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
 
@@ -97,10 +97,10 @@ async def test_trap_is_signalled_without_effect(dut: Dut) -> None:
             "a trapped access reached the bus",
         )
 
-    ram = await run_program(dut, build(), monitor=watch, max_cycles=2000)
+    dmem = await run_program(dut, build(), monitor=watch, max_cycles=2000)
     check_equal(seen, EXPECTED, f"signalled {seen}, expected {EXPECTED}")
     check_equal(
-        ram[RAM_BASE + 8],
+        dmem[DATA_BASE + 8],
         SENTINEL,
         "a trapped instruction wrote its destination register",
     )

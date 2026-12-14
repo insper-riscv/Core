@@ -77,7 +77,7 @@ def is_unaligned(address: int, funct3: int, controls: tuple[int, int]) -> bool:
     funct3 : int
         Campo funct3 da instrução.
     controls : tuple[int, int]
-        Controles (re_ram, we_ram).
+        Controles (re_dmem, we_dmem).
 
     Returns
     -------
@@ -85,8 +85,8 @@ def is_unaligned(address: int, funct3: int, controls: tuple[int, int]) -> bool:
         Verdadeiro se o acesso é desalinhado.
     """
     low = address & OFFSET_3
-    re_ram, we_ram = controls
-    is_load, is_store = bool(re_ram), bool(we_ram and not re_ram)
+    re_dmem, we_dmem = controls
+    is_load, is_store = bool(re_dmem), bool(we_dmem and not re_dmem)
     word = funct3 == FUNCT3_WORD and low != 0
     half_load = funct3 in FUNCT3_HALF and bool(low & 1)
     half_store = funct3 == FUNCT3_SH and bool(low & 1)
@@ -136,7 +136,7 @@ def expected_ok(
     funct3 : int
         Campo funct3 da instrução.
     controls : tuple[int, int]
-        Controles (re_ram, we_ram).
+        Controles (re_dmem, we_dmem).
     memory : Map
         Mapa de memória do teste.
 
@@ -207,11 +207,11 @@ async def apply(
     funct3 : int
         Campo funct3 da instrução.
     controls : tuple[int, int]
-        Controles (re_ram, we_ram).
+        Controles (re_dmem, we_dmem).
     """
     dut.i_ea.value = address
     dut.i_funct3.value = funct3
-    dut.i_re_ram.value, dut.i_we_ram.value = controls
+    dut.i_re_dmem.value, dut.i_we_dmem.value = controls
     await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
 

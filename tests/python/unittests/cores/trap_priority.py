@@ -17,8 +17,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -40,7 +40,7 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-LOG_BASE = RAM_BASE + 0x100
+LOG_BASE = DATA_BASE + 0x100
 HANDLER_WORD = 128
 MTVAL = 0x343
 CAUSE_ILLEGAL = 2
@@ -151,7 +151,7 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         addi(2, 0, 6),
@@ -163,7 +163,7 @@ def build() -> list[int]:
     program += [
         sw(10, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     check_true(len(program) < HANDLER_WORD, len(program))
@@ -185,17 +185,17 @@ def build() -> list[int]:
 @cocotb.test()
 async def test_trap_priority_and_csr_space(dut: Dut) -> None:
     """Verifica a causa e o mtval de cada caso; os legais não trapam."""
-    ram = await run_program(dut, build(), max_cycles=12000)
+    dmem = await run_program(dut, build(), max_cycles=12000)
     slot = 0
     for index, (_word, cause, tval) in enumerate(CASES):
         if cause is None:
             continue
-        got = ram.get(LOG_BASE + 8 * slot)
+        got = dmem.get(LOG_BASE + 8 * slot)
         check_equal(got, cause, f"caso {index}: mcause {got}")
-        got_tval = ram.get(LOG_BASE + 8 * slot + 4)
+        got_tval = dmem.get(LOG_BASE + 8 * slot + 4)
         check_equal(got_tval, tval, f"caso {index}: mtval {got_tval}")
         slot += 1
     check_true(
-        LOG_BASE + 8 * slot not in ram, "uma instrução legal gerou trap"
+        LOG_BASE + 8 * slot not in dmem, "uma instrução legal gerou trap"
     )
-    check_equal(ram[RAM_BASE + 4], len(CASES), "o programa não retomou")
+    check_equal(dmem[DATA_BASE + 4], len(CASES), "o programa não retomou")

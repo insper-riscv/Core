@@ -8,8 +8,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.illegal_instruction import (
@@ -41,7 +41,7 @@ def build() -> list[int]:
         NOP,
         addi(5, 0, HANDLER_WORD * 4),
         csrrw(0, MTVEC, 5),
-        lui(7, RAM_BASE >> 12),
+        lui(7, DATA_BASE >> 12),
         lui(11, LOG_BASE >> 12),
         addi(11, 11, LOG_BASE & 0xFFF),
         addi(10, 0, 0),
@@ -51,7 +51,7 @@ def build() -> list[int]:
         addi(10, 10, 1),
         sw(10, 7, 4),
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     program += [NOP] * (HANDLER_WORD - len(program))
@@ -73,8 +73,9 @@ async def test_fence_i_is_legal_with_zifencei(dut: Dut) -> None:
 
     Dois FENCE.I rodam sem trap e a instrução depois de cada um executa.
     """
-    ram = await run_program(dut, build(), max_cycles=2000)
+    dmem = await run_program(dut, build(), max_cycles=2000)
     check_true(
-        LOG_BASE not in ram, f"FENCE.I trapped with mcause {ram.get(LOG_BASE)}"
+        LOG_BASE not in dmem,
+        f"FENCE.I trapped with mcause {dmem.get(LOG_BASE)}",
     )
-    check_equal(ram[RAM_BASE + 4], 2)
+    check_equal(dmem[DATA_BASE + 4], 2)

@@ -55,29 +55,29 @@ entity core is
         -- Palavra de instrução retornada pela BOOT_MEMORY.
         i_boot_memory_data : in    word_st;
         -- Palavra de instrução retornada pela memória de instruções (porta 1).
-        i_flash_data       : in    word_st;
+        i_imem_data        : in    word_st;
 
         -- Endereço de leitura de dados na segunda porta da memória de instruções (estágio MEM).
-        o_flash_addr2 : out   addr_st;
+        o_imem_addr2 : out   addr_st;
         -- Habilitação de leitura de dados na segunda porta da memória de instruções (estágio MEM).
-        o_flash_rden2 : out   std_logic;
+        o_imem_rden2 : out   std_logic;
         -- Palavra de dados lida da segunda porta da memória de instruções (recebida no estágio WB).
-        i_flash_data2 : in    word_st;
+        i_imem_data2 : in    word_st;
 
         -- Endereço de acesso à memória de dados interna (estágio MEM).
-        o_ram_addr    : out   addr_st;
+        o_dmem_addr    : out   addr_st;
         -- Palavra de dados alinhada para escrita na memória de dados interna (estágio MEM).
-        o_ram_wdata   : out   word_st;
+        o_dmem_wdata   : out   word_st;
         -- Palavra de dados lida da memória de dados interna (recebida no estágio WB).
-        i_ram_rdata   : in    word_st;
+        i_dmem_rdata   : in    word_st;
         -- Habilitação geral da memória de dados interna (estágio MEM).
-        o_ram_en      : out   std_logic;
+        o_dmem_en      : out   std_logic;
         -- Habilitação de escrita na memória de dados interna (estágio MEM).
-        o_ram_wren    : out   std_logic;
+        o_dmem_wren    : out   std_logic;
         -- Habilitação de leitura na memória de dados interna (estágio MEM).
-        o_ram_rden    : out   std_logic;
+        o_dmem_rden    : out   std_logic;
         -- Máscara de habilitação de escrita por byte na memória de dados interna (estágio MEM).
-        o_ram_byteena : out   byte_mask_st;
+        o_dmem_byteena : out   byte_mask_st;
 
         -- Endereço de acesso à porta externa de dados (estágio MEM): as memórias de instruções e de dados no barramento
         -- e todo endereço fora da BOOT_MEMORY e dessas duas memórias.
@@ -141,8 +141,9 @@ entity core is
         o_retire         : out   std_logic;
         -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com dbg_trace em false.
         o_trace          : out   trace_t;
-        -- Eventos das caches e da FLASH para os contadores do Zihpm: bit 0 falha da cache de instruções (evento 5),
-        -- bit 1 falha da cache de dados (6), bit 2 ciclo de espera por FLASH (7); pulsos de um ciclo.
+        -- Eventos das caches e da memória de instruções para os contadores do Zihpm: bit 0 falha da cache de
+        -- instruções (evento 5), bit 1 falha da cache de dados (6), bit 2 ciclo de espera pela memória de
+        -- instruções (7); pulsos de um ciclo.
         i_hpm_ext_events : in    std_logic_vector(2 downto 0)  := (others => '0');
         -- Interrupção de software de máquina (MSIP), de nível, no domínio de clock do núcleo; fontes de outro domínio
         -- passam por um synchronizer.
@@ -182,44 +183,44 @@ architecture rtl of core is
     signal load_use_stall : std_logic;
 
     -- Sinal de flush síncrono do registrador IF/ID.
-    signal flush_if_id    : std_logic;
+    signal flush_if_id     : std_logic;
     -- Sinal de flush síncrono do registrador ID/EX.
-    signal flush_id_ex    : std_logic;
+    signal flush_id_ex     : std_logic;
     -- Sinal de flush síncrono do registrador EX/MEM.
-    signal flush_ex_mem   : std_logic;
+    signal flush_ex_mem    : std_logic;
     -- Pulso de exceção sinalizada sem Zicsr, que mata a instrução em EX sem redirecionar o PC.
-    signal trap_sig       : std_logic;
+    signal trap_sig        : std_logic;
     -- A memória avança neste ciclo: sem parada de multdiv nem espera da porta externa, mesmo com a etapa 1 de um acesso
     -- desalinhado.
-    signal mem_run        : std_logic;
+    signal mem_run         : std_logic;
     -- O acesso em MEM cruza a palavra e é executado em duas etapas.
-    signal mis_cross      : std_logic;
+    signal mis_cross       : std_logic;
     -- Etapa 1 de um acesso desalinhado em andamento: o pipeline espera.
-    signal mis_stall      : std_logic;
+    signal mis_stall       : std_logic;
     -- Endereço da etapa corrente do acesso desalinhado.
-    signal mis_addr       : word_st;
+    signal mis_addr        : word_st;
     -- Dado de escrita da etapa corrente do acesso desalinhado.
-    signal mis_data       : word_st;
+    signal mis_data        : word_st;
     -- Máscara de bytes da etapa corrente do acesso desalinhado.
-    signal mis_mask       : byte_mask_st;
+    signal mis_mask        : byte_mask_st;
     -- Primeira palavra lida por um load desalinhado, retida para o estágio WB.
-    signal mis_first_word : word_st;
+    signal mis_first_word  : word_st;
     -- Região de instruções do load em WB, decodificada na entrada do registrador MEM/WB.
-    signal memwb_is_flash : std_logic;
+    signal memwb_is_imem   : std_logic;
     -- Região da porta externa do load em WB, decodificada na entrada do registrador MEM/WB.
-    signal memwb_is_sdram : std_logic;
+    signal memwb_is_sdram  : std_logic;
     -- Cruzamento de palavra do load em WB, decodificado na entrada do registrador MEM/WB.
-    signal memwb_is_cross : std_logic;
+    signal memwb_is_cross  : std_logic;
     -- Posição do dado do load em WB, decodificada na entrada do registrador MEM/WB.
-    signal memwb_ext_off  : std_logic_vector(1 downto 0);
+    signal memwb_ext_off   : std_logic_vector(1 downto 0);
     -- Deslocamento do load que cruza em WB, um bit por byte, decodificado na entrada do registrador MEM/WB.
     signal memwb_cross_sel : std_logic_vector(2 downto 0);
     -- Endereço que o estágio MEM de fato apresenta às memórias.
-    signal mem_addr       : word_st;
+    signal mem_addr        : word_st;
     -- Dado de escrita que o estágio MEM de fato apresenta às memórias.
-    signal mem_wdata      : word_st;
+    signal mem_wdata       : word_st;
     -- Máscara de bytes que o estágio MEM de fato apresenta às memórias.
-    signal mem_mask       : byte_mask_st;
+    signal mem_mask        : byte_mask_st;
 
     -- =========================================================================
     -- Sinais do Estágio IF -> Registrador IF/ID
@@ -249,131 +250,131 @@ architecture rtl of core is
     -- Sinais do Estágio ID -> Registrador ID/EX (e HDU)
     -- =========================================================================
     -- Habilitação de atualização do PC gerada pela HDU no estágio ID.
-    signal id_pc_we         : std_logic;
+    signal id_pc_we       : std_logic;
     -- Habilitação de atualização do registrador IF/ID gerada pela HDU no estágio ID.
-    signal ifid_write_en    : std_logic;
+    signal ifid_write_en  : std_logic;
     -- Repetição da busca: a instrução de IF/ID veio sem resposta da I-cache.
-    signal if_replay        : std_logic;
+    signal if_replay      : std_logic;
     -- Bit de validade de entrada do registrador ID/EX após filtragem de bolha.
-    signal id_valid_out     : std_logic;
+    signal id_valid_out   : std_logic;
     -- Índice do registrador fonte rs1 decodificado no estágio ID.
-    signal id_rs1_idx       : reg_field_st;
+    signal id_rs1_idx     : reg_field_st;
     -- Índice do registrador fonte rs2 decodificado no estágio ID.
-    signal id_rs2_idx       : reg_field_st;
+    signal id_rs2_idx     : reg_field_st;
     -- Índice do registrador destino rd decodificado no estágio ID.
-    signal id_rd_idx        : reg_field_st;
+    signal id_rd_idx      : reg_field_st;
     -- Valor de 32 bits lido de rs1 no estágio ID.
-    signal id_rs1_val       : word_st;
+    signal id_rs1_val     : word_st;
     -- Valor de 32 bits lido de rs2 no estágio ID.
-    signal id_rs2_val       : word_st;
+    signal id_rs2_val     : word_st;
     -- Imediato estendido de 32 bits gerado no estágio ID.
-    signal id_imm           : word_st;
+    signal id_imm         : word_st;
     -- Seletor entre resultado de execução e PC + 4 gerado no estágio ID.
-    signal id_sel_pc4_alu   : std_logic;
+    signal id_sel_pc4_alu : std_logic;
     -- Seletor de fonte de Write-Back gerado no estágio ID.
-    signal id_wb_sel        : wb_sel_st;
+    signal id_wb_sel      : wb_sel_st;
     -- Habilitação de escrita no banco de registradores gerada no estágio ID.
-    signal id_we_reg        : std_logic;
+    signal id_we_reg      : std_logic;
     -- Modo de extensão de leitura da memória de dados gerado no estágio ID.
-    signal id_ext_ram_op    : ext_ram_op_st;
+    signal id_ext_ram_op  : ext_ram_op_st;
     -- Seletor entre rs2 e imediato gerado no estágio ID.
-    signal id_sel_rs2_imm   : std_logic;
+    signal id_sel_rs2_imm : std_logic;
     -- Seletor entre PC e rs1 gerado no estágio ID.
-    signal id_sel_pc_rs1    : std_logic;
+    signal id_sel_pc_rs1  : std_logic;
     -- Código de operação da ULA gerado no estágio ID.
-    signal id_alu_op        : alu_op_st;
+    signal id_alu_op      : alu_op_st;
     -- Seleção one-hot do resultado da ULA decodificada no estágio ID.
-    signal id_alu_sel       : alu_sel_st;
+    signal id_alu_sel     : alu_sel_st;
     -- Seletor do adiantamento de rs1 resolvido no estágio ID.
-    signal id_fwd_rs1       : fwd_sel_st;
+    signal id_fwd_rs1     : fwd_sel_st;
     -- Seletor do adiantamento de rs2 resolvido no estágio ID.
-    signal id_fwd_rs2       : fwd_sel_st;
+    signal id_fwd_rs2     : fwd_sel_st;
     -- Unidade da instrução, decodificada em ID.
-    signal id_unit          : unit_st;
+    signal id_unit        : unit_st;
     -- Indicador de instrução inexistente gerado no estágio ID.
-    signal id_illegal       : std_logic;
+    signal id_illegal     : std_logic;
     -- Habilitação de escrita na memória de dados gerada no estágio ID.
-    signal id_we_ram        : std_logic;
+    signal id_we_dmem     : std_logic;
     -- Habilitação de leitura na memória de dados gerada no estágio ID.
-    signal id_re_ram        : std_logic;
+    signal id_re_dmem     : std_logic;
     -- Habilitação geral da memória de dados gerada no estágio ID.
-    signal id_en_ram        : std_logic;
+    signal id_en_dmem     : std_logic;
     -- Campo opcode extraído no estágio ID.
-    signal id_opcode        : opcode_st;
+    signal id_opcode      : opcode_st;
     -- Campo funct3 extraído no estágio ID.
-    signal id_funct3        : funct3_st;
+    signal id_funct3      : funct3_st;
 
     -- =========================================================================
     -- Sinais do Registrador ID/EX -> Estágio EX
     -- =========================================================================
     -- Bit de validade registrado em ID/EX.
-    signal ex_valid         : std_logic;
+    signal ex_valid       : std_logic;
     -- Endereço PC registrado em ID/EX.
-    signal ex_pc            : word_st;
+    signal ex_pc          : word_st;
     -- Endereço PC + 4 registrado em ID/EX.
-    signal ex_pc4           : word_st;
+    signal ex_pc4         : word_st;
     -- Índice do registrador fonte rs1 registrado em ID/EX.
-    signal ex_rs1_idx       : reg_field_st;
+    signal ex_rs1_idx     : reg_field_st;
     -- Índice do registrador destino rd registrado em ID/EX.
-    signal ex_rd_idx        : reg_field_st;
+    signal ex_rd_idx      : reg_field_st;
     -- Valor de rs1 registrado em ID/EX.
-    signal ex_rs1_val       : word_st;
+    signal ex_rs1_val     : word_st;
     -- Valor de rs2 registrado em ID/EX.
-    signal ex_rs2_val       : word_st;
+    signal ex_rs2_val     : word_st;
     -- Imediato estendido registrado em ID/EX.
-    signal ex_imm           : word_st;
+    signal ex_imm         : word_st;
     -- Seletor entre execução e PC + 4 registrado em ID/EX.
-    signal ex_sel_pc4_alu   : std_logic;
+    signal ex_sel_pc4_alu : std_logic;
     -- Seletor de fonte de Write-Back registrado em ID/EX.
-    signal ex_wb_sel        : wb_sel_st;
+    signal ex_wb_sel      : wb_sel_st;
     -- Habilitação de escrita em registrador registrada em ID/EX.
-    signal ex_we_reg        : std_logic;
+    signal ex_we_reg      : std_logic;
     -- Modo de extensão de leitura da memória registrado em ID/EX.
-    signal ex_ext_ram_op    : ext_ram_op_st;
+    signal ex_ext_ram_op  : ext_ram_op_st;
     -- Seletor rs2/imediato registrado em ID/EX.
-    signal ex_sel_rs2_imm   : std_logic;
+    signal ex_sel_rs2_imm : std_logic;
     -- Seletor PC/rs1 registrado em ID/EX.
-    signal ex_sel_pc_rs1    : std_logic;
+    signal ex_sel_pc_rs1  : std_logic;
     -- Código de operação da ULA registrado em ID/EX.
-    signal ex_alu_op        : alu_op_st;
+    signal ex_alu_op      : alu_op_st;
     -- Seleção one-hot do resultado da ULA registrada em ID/EX.
-    signal ex_alu_sel       : alu_sel_st;
+    signal ex_alu_sel     : alu_sel_st;
     -- Cópias do seletor do adiantamento de rs1 registradas em ID/EX.
-    signal ex_fwd_rs1       : fwd_sel_bus_st;
+    signal ex_fwd_rs1     : fwd_sel_bus_st;
     -- Cópias do seletor do adiantamento de rs2 registradas em ID/EX.
-    signal ex_fwd_rs2       : fwd_sel_bus_st;
+    signal ex_fwd_rs2     : fwd_sel_bus_st;
     -- Unidade da instrução registrada em ID/EX.
-    signal ex_unit          : unit_st;
+    signal ex_unit        : unit_st;
     -- Unidades de EX que param o pipeline inteiro.
-    signal ex_unit_hold     : unit_st;
+    signal ex_unit_hold   : unit_st;
     -- Unidades de EX que seguram a instrução enquanto MEM esvazia.
-    signal ex_unit_drain    : unit_st;
+    signal ex_unit_drain  : unit_st;
     -- Unidades de EX que descartam as instruções de trás.
-    signal ex_unit_flush    : unit_st;
+    signal ex_unit_flush  : unit_st;
     -- Alguma unidade para o pipeline inteiro neste ciclo.
-    signal unit_hold        : std_logic;
+    signal unit_hold      : std_logic;
     -- Alguma unidade segura a instrução em EX enquanto MEM esvazia.
-    signal unit_drain       : std_logic;
+    signal unit_drain     : std_logic;
     -- Alguma unidade descarta as instruções de trás.
-    signal unit_flush       : std_logic;
+    signal unit_flush     : std_logic;
     -- Classes SYSTEM decodificadas em ID, em ID e em EX.
-    signal id_sysf : std_logic_vector(5 downto 0);
+    signal id_sysf        : std_logic_vector(5 downto 0);
     -- Classes SYSTEM registradas em ID/EX.
-    signal ex_sysf : std_logic_vector(5 downto 0);
+    signal ex_sysf        : std_logic_vector(5 downto 0);
     -- Indicador de instrução inexistente registrado em ID/EX.
-    signal ex_illegal       : std_logic;
+    signal ex_illegal     : std_logic;
     -- Habilitação de escrita na memória registrada em ID/EX.
-    signal ex_we_ram        : std_logic;
+    signal ex_we_dmem     : std_logic;
     -- Habilitação de leitura na memória registrada em ID/EX.
-    signal ex_re_ram        : std_logic;
+    signal ex_re_dmem     : std_logic;
     -- A instrução em EX é um load com rd diferente de x0, registrado em ID/EX.
-    signal ex_ld            : std_logic;
+    signal ex_ld          : std_logic;
     -- Habilitação geral da memória registrada em ID/EX.
-    signal ex_en_ram        : std_logic;
+    signal ex_en_dmem     : std_logic;
     -- Campo opcode registrado em ID/EX.
-    signal ex_opcode        : opcode_st;
+    signal ex_opcode      : opcode_st;
     -- Campo funct3 registrado em ID/EX.
-    signal ex_funct3        : funct3_st;
+    signal ex_funct3      : funct3_st;
 
     -- =========================================================================
     -- Sinais do Estágio EX -> Registrador EX/MEM e Realimentação de Controle para IF
@@ -440,7 +441,7 @@ architecture rtl of core is
     signal exmem_funct3      : funct3_st;
     -- O endereço em MEM é atendido pela porta direta da BOOT_MEMORY e da memória de instruções, classificado em EX e
     -- registrado em EX/MEM.
-    signal exmem_is_flash    : std_logic;
+    signal exmem_is_imem     : std_logic;
     -- Resultado da ULA em EX (o endereço efetivo de um load ou store).
     signal ex_alu_result     : word_st;
     -- Endereço efetivo de um load ou store em EX, direto do somador da ULA.
@@ -492,13 +493,13 @@ architecture rtl of core is
     -- Habilitação de escrita em registrador registrada em EX/MEM.
     signal exmem_we_reg     : std_logic;
     -- Habilitação de escrita na memória registrada em EX/MEM.
-    signal exmem_we_ram     : std_logic;
+    signal exmem_we_dmem    : std_logic;
     -- Habilitação de leitura na memória registrada em EX/MEM.
-    signal exmem_re_ram     : std_logic;
+    signal exmem_re_dmem    : std_logic;
     -- A instrução em MEM é um load com rd diferente de x0, registrado em EX/MEM.
     signal exmem_ld         : std_logic;
     -- Habilitação geral da memória registrada em EX/MEM.
-    signal exmem_en_ram     : std_logic;
+    signal exmem_en_dmem    : std_logic;
     -- Modo de extensão de leitura da memória registrado em EX/MEM.
     signal exmem_ext_ram_op : ext_ram_op_st;
     -- Seletor de fonte de Write-Back registrado em EX/MEM.
@@ -560,7 +561,7 @@ begin
     o_ext_is_mem  <= exmem_is_bus_mem;
     o_ex_ea       <= ex_ea(addr_st'range);
     o_ext_cross   <= mis_cross;
-    o_ext_store   <= exmem_we_ram;
+    o_ext_store   <= exmem_we_dmem;
     -- Com CSRs, a exceção de endereço do load ou store é tomada em MEM (mem_trap_take): é de uma instrução mais
     -- antiga que a de EX, então redireciona o pipeline e descarta a instrução de EX. Sem CSRs, o endereço é
     -- conferido em EX junto das demais causas, que só são sinalizadas, e mem_trap_take fica em zero.
@@ -574,7 +575,7 @@ begin
     retire_pulse <= ex_valid_live and pipe_run and (not trap_take) and (not trap_sig);
 
     -- Eventos do Zihpm (códigos de csr_event_consts): 1 parada de multdiv, 2 espera externa, 3 desvio tomado,
-    -- 4 início de acesso desalinhado, 5 a 7 das caches e da FLASH, 8 parada por dependência de load,
+    -- 4 início de acesso desalinhado, 5 a 7 das caches e da memória de instruções, 8 parada por dependência de load,
     -- 9 operação fundida de multiplicação ou divisão.
     load_use_stall <= (not id_pc_we) and (not pipe_stall);
 
@@ -739,7 +740,7 @@ begin
             i_jalr_target      => ex_jalr_target,
             i_redirect_pc      => ex_redirect_pc,
             i_boot_memory_data => i_boot_memory_data,
-            i_flash_data       => i_flash_data,
+            i_imem_data        => i_imem_data,
             i_ic_data          => i_ic_data,
             i_ic_ready         => i_ic_ready,
             o_pc               => if_pc,
@@ -775,110 +776,110 @@ begin
     -- =========================================================================
     inst_stage_id : entity work.stage_id
         port map (
-            i_clk           => i_clk,
-            i_rst           => i_rst,
-            i_ifid_valid    => ifid_valid,
-            i_instr         => ifid_instr,
-            i_wb_we         => wb2_we,
-            i_wb_rd         => wb2_rd,
-            i_wb_data       => wb2_data,
-            i_mem_rd        => exmem_rd_idx,
-            i_mem_we_reg    => fwd_mem_ok,
-            i_memwb_rd      => memwb_rd_idx,
-            i_memwb_we_reg  => wb_we,
-            i_mem_ld        => exmem_ld,
-            i_ex_rd         => ex_rd_idx(reg_st'range),
-            i_ex_we_reg     => fwd_ex_ok,
-            i_ex_ld         => ex_ld,
-            i_pipe_stall    => pipe_stall,
-            o_pc_we         => id_pc_we,
-            o_ifid_we       => ifid_write_en,
-            o_idex_valid    => id_valid_out,
-            o_rs1_idx       => id_rs1_idx,
-            o_rs2_idx       => id_rs2_idx,
-            o_rd_idx        => id_rd_idx,
-            o_rs1_val       => id_rs1_val,
-            o_rs2_val       => id_rs2_val,
-            o_imm           => id_imm,
-            o_sel_pc4_alu   => id_sel_pc4_alu,
-            o_wb_sel        => id_wb_sel,
-            o_we_reg        => id_we_reg,
-            o_ext_ram_op    => id_ext_ram_op,
-            o_sel_rs2_imm   => id_sel_rs2_imm,
-            o_sel_pc_rs1    => id_sel_pc_rs1,
-            o_alu_op        => id_alu_op,
-            o_alu_sel       => id_alu_sel,
-            o_fwd_rs1       => id_fwd_rs1,
-            o_fwd_rs2       => id_fwd_rs2,
-            o_unit          => id_unit,
-            o_sysf          => id_sysf,
-            o_illegal       => id_illegal,
-            o_we_ram        => id_we_ram,
-            o_re_ram        => id_re_ram,
-            o_en_ram        => id_en_ram,
-            o_opcode        => id_opcode,
-            o_funct3        => id_funct3
+            i_clk          => i_clk,
+            i_rst          => i_rst,
+            i_ifid_valid   => ifid_valid,
+            i_instr        => ifid_instr,
+            i_wb_we        => wb2_we,
+            i_wb_rd        => wb2_rd,
+            i_wb_data      => wb2_data,
+            i_mem_rd       => exmem_rd_idx,
+            i_mem_we_reg   => fwd_mem_ok,
+            i_memwb_rd     => memwb_rd_idx,
+            i_memwb_we_reg => wb_we,
+            i_mem_ld       => exmem_ld,
+            i_ex_rd        => ex_rd_idx(reg_st'range),
+            i_ex_we_reg    => fwd_ex_ok,
+            i_ex_ld        => ex_ld,
+            i_pipe_stall   => pipe_stall,
+            o_pc_we        => id_pc_we,
+            o_ifid_we      => ifid_write_en,
+            o_idex_valid   => id_valid_out,
+            o_rs1_idx      => id_rs1_idx,
+            o_rs2_idx      => id_rs2_idx,
+            o_rd_idx       => id_rd_idx,
+            o_rs1_val      => id_rs1_val,
+            o_rs2_val      => id_rs2_val,
+            o_imm          => id_imm,
+            o_sel_pc4_alu  => id_sel_pc4_alu,
+            o_wb_sel       => id_wb_sel,
+            o_we_reg       => id_we_reg,
+            o_ext_ram_op   => id_ext_ram_op,
+            o_sel_rs2_imm  => id_sel_rs2_imm,
+            o_sel_pc_rs1   => id_sel_pc_rs1,
+            o_alu_op       => id_alu_op,
+            o_alu_sel      => id_alu_sel,
+            o_fwd_rs1      => id_fwd_rs1,
+            o_fwd_rs2      => id_fwd_rs2,
+            o_unit         => id_unit,
+            o_sysf         => id_sysf,
+            o_illegal      => id_illegal,
+            o_we_dmem      => id_we_dmem,
+            o_re_dmem      => id_re_dmem,
+            o_en_dmem      => id_en_dmem,
+            o_opcode       => id_opcode,
+            o_funct3       => id_funct3
         );
 
     inst_reg_id_ex : entity work.reg_id_ex
         port map (
-            i_clk           => i_clk,
-            i_rst           => i_rst,
-            i_en            => pipe_run,
-            i_flush         => flush_id_ex,
-            i_valid         => id_valid_out,
-            i_pc            => ifid_pc,
-            i_pc4           => ifid_pc4,
-            i_rs1           => id_rs1_idx,
-            i_rd            => id_rd_idx,
-            i_rs1_val       => id_rs1_val,
-            i_rs2_val       => id_rs2_val,
-            i_imm           => id_imm,
-            i_sel_pc4_alu   => id_sel_pc4_alu,
-            i_wb_sel        => id_wb_sel,
-            i_we_reg        => id_we_reg,
-            i_ext_ram_op    => id_ext_ram_op,
-            i_sel_rs2_imm   => id_sel_rs2_imm,
-            i_sel_pc_rs1    => id_sel_pc_rs1,
-            i_alu_op        => id_alu_op,
-            i_alu_sel       => id_alu_sel,
-            i_fwd_rs1       => id_fwd_rs1,
-            i_fwd_rs2       => id_fwd_rs2,
-            i_unit          => id_unit,
-            i_sysf          => id_sysf,
-            i_illegal       => id_illegal,
-            i_we_ram        => id_we_ram,
-            i_re_ram        => id_re_ram,
-            i_en_ram        => id_en_ram,
-            i_opcode        => id_opcode,
-            i_funct3        => id_funct3,
-            o_valid         => ex_valid,
-            o_pc            => ex_pc,
-            o_pc4           => ex_pc4,
-            o_rs1           => ex_rs1_idx,
-            o_rd            => ex_rd_idx,
-            o_rs1_val       => ex_rs1_val,
-            o_rs2_val       => ex_rs2_val,
-            o_imm           => ex_imm,
-            o_sel_pc4_alu   => ex_sel_pc4_alu,
-            o_wb_sel        => ex_wb_sel,
-            o_we_reg        => ex_we_reg,
-            o_ext_ram_op    => ex_ext_ram_op,
-            o_sel_rs2_imm   => ex_sel_rs2_imm,
-            o_sel_pc_rs1    => ex_sel_pc_rs1,
-            o_alu_op        => ex_alu_op,
-            o_alu_sel       => ex_alu_sel,
-            o_fwd_rs1       => ex_fwd_rs1,
-            o_fwd_rs2       => ex_fwd_rs2,
-            o_unit          => ex_unit,
-            o_sysf          => ex_sysf,
-            o_illegal       => ex_illegal,
-            o_we_ram        => ex_we_ram,
-            o_re_ram        => ex_re_ram,
-            o_ld            => ex_ld,
-            o_en_ram        => ex_en_ram,
-            o_opcode        => ex_opcode,
-            o_funct3        => ex_funct3
+            i_clk         => i_clk,
+            i_rst         => i_rst,
+            i_en          => pipe_run,
+            i_flush       => flush_id_ex,
+            i_valid       => id_valid_out,
+            i_pc          => ifid_pc,
+            i_pc4         => ifid_pc4,
+            i_rs1         => id_rs1_idx,
+            i_rd          => id_rd_idx,
+            i_rs1_val     => id_rs1_val,
+            i_rs2_val     => id_rs2_val,
+            i_imm         => id_imm,
+            i_sel_pc4_alu => id_sel_pc4_alu,
+            i_wb_sel      => id_wb_sel,
+            i_we_reg      => id_we_reg,
+            i_ext_ram_op  => id_ext_ram_op,
+            i_sel_rs2_imm => id_sel_rs2_imm,
+            i_sel_pc_rs1  => id_sel_pc_rs1,
+            i_alu_op      => id_alu_op,
+            i_alu_sel     => id_alu_sel,
+            i_fwd_rs1     => id_fwd_rs1,
+            i_fwd_rs2     => id_fwd_rs2,
+            i_unit        => id_unit,
+            i_sysf        => id_sysf,
+            i_illegal     => id_illegal,
+            i_we_dmem     => id_we_dmem,
+            i_re_dmem     => id_re_dmem,
+            i_en_dmem     => id_en_dmem,
+            i_opcode      => id_opcode,
+            i_funct3      => id_funct3,
+            o_valid       => ex_valid,
+            o_pc          => ex_pc,
+            o_pc4         => ex_pc4,
+            o_rs1         => ex_rs1_idx,
+            o_rd          => ex_rd_idx,
+            o_rs1_val     => ex_rs1_val,
+            o_rs2_val     => ex_rs2_val,
+            o_imm         => ex_imm,
+            o_sel_pc4_alu => ex_sel_pc4_alu,
+            o_wb_sel      => ex_wb_sel,
+            o_we_reg      => ex_we_reg,
+            o_ext_ram_op  => ex_ext_ram_op,
+            o_sel_rs2_imm => ex_sel_rs2_imm,
+            o_sel_pc_rs1  => ex_sel_pc_rs1,
+            o_alu_op      => ex_alu_op,
+            o_alu_sel     => ex_alu_sel,
+            o_fwd_rs1     => ex_fwd_rs1,
+            o_fwd_rs2     => ex_fwd_rs2,
+            o_unit        => ex_unit,
+            o_sysf        => ex_sysf,
+            o_illegal     => ex_illegal,
+            o_we_dmem     => ex_we_dmem,
+            o_re_dmem     => ex_re_dmem,
+            o_ld          => ex_ld,
+            o_en_dmem     => ex_en_dmem,
+            o_opcode      => ex_opcode,
+            o_funct3      => ex_funct3
         );
 
     -- =========================================================================
@@ -972,9 +973,9 @@ begin
             i_byte_mask   => ex_store_byteena,
             i_rd          => ex_rd_idx(reg_st'range),
             i_we_reg      => ex_we_reg,
-            i_we_ram      => ex_we_ram,
-            i_re_ram      => ex_re_ram,
-            i_en_ram      => ex_en_ram,
+            i_we_dmem     => ex_we_dmem,
+            i_re_dmem     => ex_re_dmem,
+            i_en_dmem     => ex_en_dmem,
             i_ext_ram_op  => ex_ext_ram_op,
             i_wb_sel      => ex_wb_sel,
             o_valid       => exmem_valid,
@@ -984,15 +985,15 @@ begin
             o_rd          => exmem_rd_idx,
             o_we_reg      => exmem_we_reg,
             o_we_ok       => open,
-            o_we_ram      => exmem_we_ram,
-            o_re_ram      => exmem_re_ram,
+            o_we_dmem     => exmem_we_dmem,
+            o_re_dmem     => exmem_re_dmem,
             o_ld          => exmem_ld,
-            o_en_ram      => exmem_en_ram,
+            o_en_dmem     => exmem_en_dmem,
             o_ext_ram_op  => exmem_ext_ram_op,
             o_wb_sel      => exmem_wb_sel,
             o_pc          => exmem_pc,
             o_funct3      => exmem_funct3,
-            o_is_flash    => exmem_is_flash,
+            o_is_imem     => exmem_is_imem,
             o_is_sdram    => exmem_is_sdram,
             o_is_bus_mem  => exmem_is_bus_mem,
             o_in_main     => exmem_in_main,
@@ -1017,9 +1018,9 @@ begin
             i_clk        => i_clk,
             i_rst        => i_rst,
             i_valid      => mis_valid,
-            i_en         => exmem_en_ram,
-            i_re         => exmem_re_ram,
-            i_we         => exmem_we_ram,
+            i_en         => exmem_en_dmem,
+            i_re         => exmem_re_dmem,
+            i_we         => exmem_we_dmem,
             i_ext_op     => exmem_ext_ram_op,
             i_byte_mask  => exmem_byteena,
             i_addr       => exmem_alu_out,
@@ -1027,7 +1028,7 @@ begin
             i_ready      => i_ext_ready,
             i_advance    => mem_run,
             i_base_run   => base_run,
-            i_ram_rdata  => i_ram_rdata,
+            i_dmem_rdata => i_dmem_rdata,
             i_ext_rdata  => i_ext_rdata,
             o_cross      => mis_cross,
             o_stall      => mis_stall,
@@ -1050,42 +1051,42 @@ begin
             ea_ok_registered => true
         )
         port map (
-            i_flag_ok_wr  => exmem_ok_wr,
-            i_flag_xlast  => exmem_ea_xlast,
-            i_flag_unal   => exmem_ea_unal,
-            i_flag_stf    => exmem_ea_stf,
-            i_flag_flash  => exmem_is_flash,
-            i_flag_sdram  => exmem_is_sdram,
-            i_flag_main   => exmem_in_main,
-            i_flag_same   => exmem_same_region,
-            i_valid       => exmem_valid,
-            i_alu_out     => mem_addr,
-            i_ea          => exmem_alu_out,
-            i_funct3      => exmem_funct3,
-            i_store_data  => mem_wdata,
-            i_byte_mask   => mem_mask,
-            i_we_ram      => exmem_we_ram,
-            i_re_ram      => exmem_re_ram,
-            i_en_ram      => exmem_en_ram,
-            i_ext_ready   => i_ext_ready,
-            i_ext_error   => i_ext_error,
-            o_flash_addr2 => o_flash_addr2,
-            o_flash_rden2 => o_flash_rden2,
-            o_ram_addr    => o_ram_addr,
-            o_ram_wdata   => o_ram_wdata,
-            o_ram_en      => o_ram_en,
-            o_ram_wren    => o_ram_wren,
-            o_ram_rden    => o_ram_rden,
-            o_ram_byteena => o_ram_byteena,
-            o_ext_addr    => o_ext_addr,
-            o_ext_wdata   => o_ext_wdata,
-            o_ext_byteena => o_ext_byteena,
-            o_ext_rden    => o_ext_rden,
-            o_ext_wren    => o_ext_wren,
-            o_ext_wait    => sdram_wait,
-            o_trap_take   => mem_trap_take,
-            o_trap_cause  => mem_trap_cause,
-            o_trap_tval   => mem_trap_tval
+            i_flag_ok_wr   => exmem_ok_wr,
+            i_flag_xlast   => exmem_ea_xlast,
+            i_flag_unal    => exmem_ea_unal,
+            i_flag_stf     => exmem_ea_stf,
+            i_flag_imem    => exmem_is_imem,
+            i_flag_sdram   => exmem_is_sdram,
+            i_flag_main    => exmem_in_main,
+            i_flag_same    => exmem_same_region,
+            i_valid        => exmem_valid,
+            i_alu_out      => mem_addr,
+            i_ea           => exmem_alu_out,
+            i_funct3       => exmem_funct3,
+            i_store_data   => mem_wdata,
+            i_byte_mask    => mem_mask,
+            i_we_dmem      => exmem_we_dmem,
+            i_re_dmem      => exmem_re_dmem,
+            i_en_dmem      => exmem_en_dmem,
+            i_ext_ready    => i_ext_ready,
+            i_ext_error    => i_ext_error,
+            o_imem_addr2   => o_imem_addr2,
+            o_imem_rden2   => o_imem_rden2,
+            o_dmem_addr    => o_dmem_addr,
+            o_dmem_wdata   => o_dmem_wdata,
+            o_dmem_en      => o_dmem_en,
+            o_dmem_wren    => o_dmem_wren,
+            o_dmem_rden    => o_dmem_rden,
+            o_dmem_byteena => o_dmem_byteena,
+            o_ext_addr     => o_ext_addr,
+            o_ext_wdata    => o_ext_wdata,
+            o_ext_byteena  => o_ext_byteena,
+            o_ext_rden     => o_ext_rden,
+            o_ext_wren     => o_ext_wren,
+            o_ext_wait     => sdram_wait,
+            o_trap_take    => mem_trap_take,
+            o_trap_cause   => mem_trap_cause,
+            o_trap_tval    => mem_trap_tval
         );
 
     inst_reg_mem_wb : entity work.reg_mem_wb
@@ -1107,7 +1108,7 @@ begin
             o_we_ok      => open,
             o_ext_ram_op => memwb_ext_ram_op,
             o_wb_sel     => memwb_wb_sel,
-            o_is_flash   => memwb_is_flash,
+            o_is_imem    => memwb_is_imem,
             o_is_sdram   => memwb_is_sdram,
             o_is_cross   => memwb_is_cross,
             o_ext_off    => memwb_ext_off,
@@ -1119,24 +1120,24 @@ begin
     -- =========================================================================
     inst_stage_wb : entity work.stage_wb
         port map (
-            i_valid       => memwb_valid,
-            i_alu_out     => memwb_alu_out,
-            i_rd_idx      => memwb_rd_idx,
-            i_we_reg      => memwb_we_reg,
-            i_ext_ram_op  => memwb_ext_ram_op,
-            i_wb_sel      => memwb_wb_sel,
-            i_is_flash    => memwb_is_flash,
-            i_is_sdram    => memwb_is_sdram,
-            i_is_cross    => memwb_is_cross,
-            i_ext_off     => memwb_ext_off,
-            i_cross_sel   => memwb_cross_sel,
-            i_flash_data2 => i_flash_data2,
-            i_ram_rdata   => i_ram_rdata,
-            i_first_word  => mis_first_word,
-            i_ext_rdata   => i_ext_rdata,
-            o_wb_we       => wb_we,
-            o_wb_rd       => wb_rd,
-            o_wb_data     => wb_data_raw
+            i_valid      => memwb_valid,
+            i_alu_out    => memwb_alu_out,
+            i_rd_idx     => memwb_rd_idx,
+            i_we_reg     => memwb_we_reg,
+            i_ext_ram_op => memwb_ext_ram_op,
+            i_wb_sel     => memwb_wb_sel,
+            i_is_imem    => memwb_is_imem,
+            i_is_sdram   => memwb_is_sdram,
+            i_is_cross   => memwb_is_cross,
+            i_ext_off    => memwb_ext_off,
+            i_cross_sel  => memwb_cross_sel,
+            i_imem_data2 => i_imem_data2,
+            i_dmem_rdata => i_dmem_rdata,
+            i_first_word => mis_first_word,
+            i_ext_rdata  => i_ext_rdata,
+            o_wb_we      => wb_we,
+            o_wb_rd      => wb_rd,
+            o_wb_data    => wb_data_raw
         );
 
     -- A instrução em WB é segurada enquanto base_run = '0' e escreve o banco de registradores e o

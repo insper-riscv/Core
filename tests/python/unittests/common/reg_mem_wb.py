@@ -19,7 +19,7 @@ FIELDS = {
 }
 
 # Limites do mapa de endereços (generics padrão), em bytes.
-ROM_END = 32 * 1024
+INSTR_END = 32 * 1024
 EXT_BASE = 1048576 * 1024
 EXT_RAM_LW, EXT_RAM_LH, EXT_RAM_LHU = 0, 1, 2
 LAST_BYTE = 3
@@ -66,7 +66,7 @@ def derived(values: dict[str, int]) -> dict[str, int]:
     cross = is_cross(values["ext_ram_op"], address)
     return {
         "we_ok": values["we_reg"] & values["valid"],
-        "is_flash": int(address < ROM_END),
+        "is_imem": int(address < INSTR_END),
         "is_sdram": int(address >= EXT_BASE),
         "is_cross": int(cross),
         "ext_off": 0 if cross else address & 3,
@@ -85,7 +85,7 @@ async def test_regions(dut: Dut) -> None:
     """Varre as fronteiras das regiões, os loads e os deslocamentos."""
     reg = StageRegister(dut, FIELDS, derived, KEEP)
     await start(reg)
-    for base in (0, ROM_END - 4, ROM_END, EXT_BASE - 4, EXT_BASE):
+    for base in (0, INSTR_END - 4, INSTR_END, EXT_BASE - 4, EXT_BASE):
         for op in range(5):
             for offset in range(4):
                 values = reg.random_inputs()

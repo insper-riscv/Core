@@ -22,8 +22,8 @@ import cocotb
 
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.harness import (
+    DATA_BASE,
     DONE_ADDR,
-    RAM_BASE,
     run_program,
 )
 from tests.python.unittests.cores.misaligned_half import load_constant
@@ -37,7 +37,7 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-FLASH_DATA = 0x200
+IMEM_DATA = 0x200
 
 
 def mul(rd: int, rs1: int, rs2: int) -> int:
@@ -104,7 +104,7 @@ NOP = addi(0, 0, 0)
 
 PROGRAM = [
     NOP,
-    lui(7, RAM_BASE >> 12),  # x7 = base da memória de dados interna
+    lui(7, DATA_BASE >> 12),  # x7 = base da memória de dados interna
     addi(2, 0, 0x11),
     addi(3, 0, 0x22),
     sw(2, 7, 0),  # dmem[0x8000] = 0x11
@@ -121,7 +121,7 @@ PROGRAM = [
     sw(4, 7, 16),
     sw(5, 7, 20),
     sw(6, 7, 24),  # 0x11 * 0x22
-    addi(9, 0, FLASH_DATA),
+    addi(9, 0, IMEM_DATA),
     lw(10, 9, 0),  # porta 2 de instruções, em WB enquanto o divu para
     lw(11, 9, 4),
     divu(12, 3, 2),  # 0x22 / 0x11
@@ -134,13 +134,13 @@ PROGRAM = [
     sw(12, 7, 36),
     sw(13, 7, 40),
     addi(14, 0, 1),
-    sw(14, 7, DONE_ADDR - RAM_BASE),  # o programa terminou
+    sw(14, 7, DONE_ADDR - DATA_BASE),  # o programa terminou
     jal_self(),
 ]
 
-FLASH = {FLASH_DATA: 0xA5A5, FLASH_DATA + 4: 0x5A5A}
+IMEM = {IMEM_DATA: 0xA5A5, IMEM_DATA + 4: 0x5A5A}
 
-EXPECTED_RAM = {
+EXPECTED_DMEM = {
     0x8010: 0x11,
     0x8014: 0x22,
     0x8018: 0x242,
@@ -158,12 +158,12 @@ async def test_load_in_wb_during_m_stall(dut: Dut) -> None:
     Os registradores guardam as palavras lidas e os resultados de M
     depois das paradas.
     """
-    ram = await run_program(dut, PROGRAM, flash=FLASH, max_cycles=1500)
-    for addr, want in EXPECTED_RAM.items():
+    dmem = await run_program(dut, PROGRAM, imem_data=IMEM, max_cycles=1500)
+    for addr, want in EXPECTED_DMEM.items():
         check_equal(
-            ram.get(addr),
+            dmem.get(addr),
             want,
-            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {dmem.get(addr, 0):#x}, expected {want:#x}",
         )
 
 
@@ -183,7 +183,7 @@ def _crossing_program() -> tuple[list[int], dict[int, int]]:
     tuple[list[int], dict[int, int]]
         O programa e o valor que cada posição de resultado deve ter.
     """
-    program = [NOP, lui(7, RAM_BASE >> 12), addi(8, 7, CROSSING_BUFFER)]
+    program = [NOP, lui(7, DATA_BASE >> 12), addi(8, 7, CROSSING_BUFFER)]
     for index, word in enumerate(CROSSING_WORDS):
         program += [*load_constant(6, word), sw(6, 8, 4 * index)]
     program += [addi(2, 0, 3), NOP, NOP, NOP]
@@ -200,12 +200,12 @@ def _crossing_program() -> tuple[list[int], dict[int, int]]:
             sw(result, 7, CROSSING_SLOT + 4 * number),
         ]
         end = offset + 4
-        expected[RAM_BASE + CROSSING_SLOT + 4 * number] = int.from_bytes(
+        expected[DATA_BASE + CROSSING_SLOT + 4 * number] = int.from_bytes(
             memory[offset:end], "little"
         )
     program += [
         addi(14, 0, 1),
-        sw(14, 7, DONE_ADDR - RAM_BASE),
+        sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
     return program, expected
@@ -221,10 +221,10 @@ async def test_crossing_load_in_wb_during_m_stall(
     pipeline fica parado com a memória respondendo a segunda palavra.
     """
     program, expected = _crossing_program()
-    ram = await run_program(dut, program, max_cycles=1500)
+    dmem = await run_program(dut, program, max_cycles=1500)
     for addr, want in expected.items():
         check_equal(
-            ram.get(addr),
+            dmem.get(addr),
             want,
-            f"dmem[0x{addr:08X}] = {ram.get(addr, 0):#x}, expected {want:#x}",
+            f"dmem[0x{addr:08X}] = {dmem.get(addr, 0):#x}, expected {want:#x}",
         )

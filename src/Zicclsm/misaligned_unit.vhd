@@ -71,7 +71,7 @@ entity misaligned_unit is
         -- O pipeline avança neste ciclo e a instrução deixa o estágio MEM.
         i_base_run   : in    std_logic;
         -- Palavra lida da memória de dados interna.
-        i_ram_rdata  : in    word_st;
+        i_dmem_rdata : in    word_st;
         -- Palavra lida da SDRAM.
         i_ext_rdata  : in    word_st;
         -- A instrução em MEM cruza a palavra e é executada por esta unidade.
@@ -194,7 +194,7 @@ begin
             o_d      => next_word_q
         );
 
-    region_rdata <= i_ext_rdata when is_sdram = '1' else i_ram_rdata;
+    region_rdata <= i_ext_rdata when is_sdram = '1' else i_dmem_rdata;
 
     inst_first_word_reg : entity work.generic_register
         generic map (

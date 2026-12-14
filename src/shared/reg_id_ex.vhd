@@ -86,11 +86,11 @@ entity reg_id_ex is
         -- Indica instrução inexistente (gera exceção de instrução ilegal no estágio EX).
         i_illegal       : in    std_logic := '0';
         -- Habilita escrita na memória de dados (pós-bubble_mux).
-        i_we_ram        : in    std_logic;
+        i_we_dmem        : in    std_logic;
         -- Habilita leitura da memória de dados (pós-bubble_mux).
-        i_re_ram        : in    std_logic;
+        i_re_dmem        : in    std_logic;
         -- Habilita acesso à memória de dados (pós-bubble_mux).
-        i_en_ram        : in    std_logic;
+        i_en_dmem        : in    std_logic;
         -- Campo opcode da instrução.
         i_opcode        : in    opcode_st;
         -- Campo funct3 da instrução.
@@ -138,13 +138,13 @@ entity reg_id_ex is
         -- Indica instrução ilegal registrada em ID/EX.
         o_illegal       : out   std_logic;
         -- Habilitação de escrita na memória de dados registrada para o estágio EX.
-        o_we_ram        : out   std_logic;
+        o_we_dmem        : out   std_logic;
         -- Habilitação de leitura da memória de dados registrada para o estágio EX.
-        o_re_ram        : out   std_logic;
+        o_re_dmem        : out   std_logic;
         -- A instrução em EX é um load com rd diferente de x0 (para a detecção load-use em ID).
         o_ld            : out   std_logic;
         -- Habilitação de acesso à memória de dados registrada para o estágio EX.
-        o_en_ram        : out   std_logic;
+        o_en_dmem        : out   std_logic;
         -- Campo opcode registrado para o estágio EX.
         o_opcode        : out   opcode_st;
         -- Campo funct3 registrado para o estágio EX.
@@ -198,15 +198,15 @@ architecture rtl of reg_id_ex is
     -- Indica instrução ilegal registrada.
     signal r_illegal       : std_logic    := '0';
     -- Habilitação de escrita na memória de dados armazenada.
-    signal r_we_ram        : std_logic    := '0';
+    signal r_we_dmem        : std_logic    := '0';
     -- Habilitação de leitura da memória de dados armazenada.
-    signal r_re_ram        : std_logic    := '0';
+    signal r_re_dmem        : std_logic    := '0';
     -- Load com rd diferente de x0 armazenado.
     signal r_ld            : std_logic    := '0';
     -- Entrada: o registrador destino é diferente de x0.
     signal in_rd_nz        : std_logic;
     -- Habilitação de acesso à memória de dados armazenada.
-    signal r_en_ram        : std_logic    := '0';
+    signal r_en_dmem        : std_logic    := '0';
     -- Campo opcode armazenado.
     signal r_opcode        : opcode_st     := (others => '0');
     -- Classes SYSTEM armazenadas (o_sysf de ID).
@@ -241,10 +241,10 @@ begin
                 r_unit          <= UNIT_NONE;
                 r_sysf          <= (others => '0');
                 r_illegal       <= '0';
-                r_we_ram        <= '0';
-                r_re_ram        <= '0';
+                r_we_dmem        <= '0';
+                r_re_dmem        <= '0';
                 r_ld            <= '0';
-                r_en_ram        <= '0';
+                r_en_dmem        <= '0';
                 r_opcode        <= (others => '0');
                 r_funct3        <= (others => '0');
             elsif i_en = '1' then
@@ -262,10 +262,10 @@ begin
                 r_unit          <= i_unit;
                 r_sysf          <= i_sysf;
                 r_illegal       <= i_illegal;
-                r_we_ram        <= i_we_ram;
-                r_re_ram        <= i_re_ram;
-                r_ld            <= i_re_ram and in_rd_nz;
-                r_en_ram        <= i_en_ram;
+                r_we_dmem        <= i_we_dmem;
+                r_re_dmem        <= i_re_dmem;
+                r_ld            <= i_re_dmem and in_rd_nz;
+                r_en_dmem        <= i_en_dmem;
                 r_opcode        <= i_opcode;
                 r_funct3        <= i_funct3;
             end if;
@@ -311,10 +311,10 @@ begin
     o_unit          <= r_unit;
     o_sysf          <= r_sysf;
     o_illegal       <= r_illegal;
-    o_we_ram        <= r_we_ram;
-    o_re_ram        <= r_re_ram;
+    o_we_dmem        <= r_we_dmem;
+    o_re_dmem        <= r_re_dmem;
     o_ld            <= r_ld;
-    o_en_ram        <= r_en_ram;
+    o_en_dmem        <= r_en_dmem;
     o_opcode        <= r_opcode;
     o_funct3        <= r_funct3;
 

@@ -98,26 +98,26 @@ module props (input clk);
   wire is_store = opcode == STORE && (funct3 == 3'b010 || funct3 == 3'b001 || funct3 == 3'b000);
   wire unaligned = ((funct3 == 3'b010 && ea[1:0] != 0) || (funct3[1:0] == 2'b01 && ea[0]));
   wire [31:0] next_word = {ea[31:2] + 30'd1, 2'b00};
-`ifdef EXT_FLASH
-  // Memory map of the ext_flash variant: BOOT_MEMORY [0, 0x1000), instructions on the bus [0x20000000, 0x40000000),
+`ifdef EXT_INSTR
+  // Memory map of the ext_instr variant: BOOT_MEMORY [0, 0x1000), instructions on the bus [0x20000000, 0x40000000),
   // data [0x40000000, 0x60000000), everything else external; the main memory starts at 0x1000.
   wire hole_pair = ea >= 32'h1000 && ea < 32'h20000000 && next_word >= 32'h1000 && next_word < 32'h20000000;
-  wire flash_pair = ea >= 32'h20000000 && ea < 32'h40000000 && next_word >= 32'h20000000 && next_word < 32'h40000000;
-  wire ram_pair  = ea >= 32'h40000000 && ea < 32'h60000000 && next_word >= 32'h40000000 && next_word < 32'h60000000;
+  wire imem_pair = ea >= 32'h20000000 && ea < 32'h40000000 && next_word >= 32'h20000000 && next_word < 32'h40000000;
+  wire dmem_pair  = ea >= 32'h40000000 && ea < 32'h60000000 && next_word >= 32'h40000000 && next_word < 32'h60000000;
   wire top_pair  = ea >= 32'h60000000 && next_word >= 32'h60000000;
   wire in_word_ok = ea >= 32'h1000;
 `else
   // Default map: BOOT_MEMORY [0, 0x1000) and instructions [0x1000, 0x8000) on the direct port, data [0x8000,
   // 0x40000000), the rest external; the main memory starts at 0x8000.
   wire hole_pair = 1'b0;
-  wire flash_pair = 1'b0;
-  wire ram_pair  = ea >= 32'h8000 && ea < 32'h40000000 && next_word >= 32'h8000 && next_word < 32'h40000000;
+  wire imem_pair = 1'b0;
+  wire dmem_pair  = ea >= 32'h8000 && ea < 32'h40000000 && next_word >= 32'h8000 && next_word < 32'h40000000;
   wire top_pair  = ea >= 32'h40000000 && next_word >= 32'h40000000;
   wire in_word_ok = ea >= 32'h8000;
 `endif
   wire crosses  = (funct3 == 3'b010 && ea[1:0] != 0) || (funct3[1:0] == 2'b01 && ea[1:0] == 2'b11);
   wire in_word  = funct3[1:0] == 2'b01 && ea[1:0] == 2'b01 && in_word_ok;
-  wire runs     = in_word || (crosses && (hole_pair || flash_pair || ram_pair || top_pair));
+  wire runs     = in_word || (crosses && (hole_pair || imem_pair || dmem_pair || top_pair));
   always @(*) begin
     if (active && !cf_misal && !illegal && (is_load || is_store) && unaligned && runs) assert (!take);
     if (active && !cf_misal && !illegal && is_load  && unaligned && !runs) assert (take && cause == 4 && tval == ea);

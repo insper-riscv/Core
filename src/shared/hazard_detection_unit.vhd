@@ -8,7 +8,7 @@
 --
 -- 1. Load-Use Hazard (Patterson & Hennessy, Seção 4.8):
 --    Ocorre quando a instrução no estágio EX é uma leitura de memória
---    (i_idex_re_ram = '1') com registrador destino válido (i_idex_rd /= x0) e
+--    (i_idex_re_dmem = '1') com registrador destino válido (i_idex_rd /= x0) e
 --    a instrução válida em decodificação no estágio ID lê efetivamente rs1 ou
 --    rs2 coincidindo com i_idex_rd.
 --
