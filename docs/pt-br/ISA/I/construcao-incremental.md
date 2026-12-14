@@ -29,7 +29,7 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 3. **Grupo 3 (R-type completo):** `ADD`, `SUB`, `XOR`, `OR`, `AND`, `SLL`, `SRL`, `SRA`, `SLT` e `SLTU` introduzem a segunda porta de leitura (`rs2`) e a seleção `o_sel_rs2_imm` entre registrador e imediato.
 4. **Grupo 4 (Saltos incondicionais):** `JAL` e `JALR` introduzem a escrita de $\text{PC} + 4$ no registrador de retorno (pelo resultado de EX, com `o_sel_pc4_alu`) e o redirecionamento do PC, registrado em EX e aplicado no ciclo seguinte.
 5. **Grupo 5 (Desvios condicionais):** `BEQ`, `BNE`, `BLT`, `BGE`, `BLTU` e `BGEU` adicionam a extensão `EXT_IMM_B` e o comparador de desvio do estágio EX.
-6. **Grupo 6 (Loads e Stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH` e `SB` completam o acesso à memória de dados com alinhamento de escrita (`store_manager`) e extensão de leitura (`extender_ram`).
+6. **Grupo 6 (Loads e Stores):** `LW`, `LH`, `LHU`, `LB`, `LBU`, `SW`, `SH` e `SB` completam o acesso à memória de dados com alinhamento de escrita (`store_manager`) e extensão de leitura (`extender_dmem`).
 
 ## 3. Detalhamento dos Seis Grupos de Instruções
 
@@ -130,7 +130,7 @@ A construção do caminho de dados divide as instruções da base RV32I em seis 
 
 - **Cálculo de endereço efetivo:** `ALU_ADD` soma `rs1` ao imediato `EXT_IMM_I` (loads) ou `EXT_IMM_S` (stores).
 - **Escrita (`store_manager` no estágio EX):** posiciona `rs2` nas lanes de byte segundo `ea[1:0]` e produz `o_byte_mask`.
-- **Leitura (`extender_ram` no estágio WB):** seleciona o byte ou meia-palavra segundo `ea[1:0]` e estende conforme `o_ext_ram_op` (`EXT_RAM_LW`, `EXT_RAM_LH`, `EXT_RAM_LHU`, `EXT_RAM_LB`, `EXT_RAM_LBU`), gravando o resultado via `WB_SEL_DMEM`.
+- **Leitura (`extender_dmem` no estágio WB):** seleciona o byte ou meia-palavra segundo `ea[1:0]` e estende conforme `o_ext_dmem_op` (`EXT_DMEM_LW`, `EXT_DMEM_LH`, `EXT_DMEM_LHU`, `EXT_DMEM_LB`, `EXT_DMEM_LBU`), gravando o resultado via `WB_SEL_DMEM`.
 
 ---
 

@@ -12,7 +12,7 @@
 -- Observação sobre a leitura da memória de dados:
 --   A palavra lida da memória chega diretamente no ciclo WB (leitura síncrona
 --   com 1 ciclo de latência), sendo alinhada e estendida pelo ExtenderRAM com
---   base em o_ext_ram_op e nos bits menos significativos o_alu_out(1 downto 0)
+--   base em o_ext_dmem_op e nos bits menos significativos o_alu_out(1 downto 0)
 --   registrados aqui.
 -- =============================================================================
 
@@ -22,7 +22,7 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.byte_mask_consts.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 use work.mem_map_consts.all;
 
 entity reg_mem_wb is
@@ -44,7 +44,7 @@ entity reg_mem_wb is
         -- Habilita escrita no banco de registradores no estágio WB.
         i_we_reg     : in    std_logic;
         -- Modo de extensão de leitura da memória de dados para o ExtenderRAM.
-        i_ext_ram_op : in    ext_ram_op_st;
+        i_ext_dmem_op : in    ext_dmem_op_st;
         -- Seletor da fonte de escrita no estágio WB.
         i_wb_sel     : in    wb_sel_st;
         -- Validade da instrução registrada no estágio WB.
@@ -58,7 +58,7 @@ entity reg_mem_wb is
         -- A instrução é válida e escreve em registrador (registrada, para a seleção do adiantamento).
         o_we_ok      : out   std_logic;
         -- Modo de extensão de leitura da memória de dados registrado para o estágio WB.
-        o_ext_ram_op : out   ext_ram_op_st;
+        o_ext_dmem_op : out   ext_dmem_op_st;
         -- Seletor de write-back registrado para o estágio WB.
         o_wb_sel     : out   wb_sel_st;
         -- O endereço do load registrado pertence à memória de instruções (decodificado na entrada do registrador).
@@ -87,7 +87,7 @@ architecture rtl of reg_mem_wb is
     -- Validade e escrita em registrador armazenadas juntas.
     signal r_we_ok      : std_logic    := '0';
     -- Modo de extensão da memória de dados armazenado.
-    signal r_ext_ram_op : ext_ram_op_st := (others => '0');
+    signal r_ext_dmem_op : ext_dmem_op_st := (others => '0');
     -- Seletor de write-back armazenado.
     signal r_wb_sel     : wb_sel_st     := (others => '0');
     -- Endereço na memória de instruções armazenado.
@@ -116,8 +116,8 @@ begin
     -- A região sai da comparação do endereço com os limites constantes do mapa.
     in_is_imem  <= '1' when is_direct_imem_addr(unsigned(i_alu_out)) else '0';
     in_is_sdram <= '1' when is_external_addr(unsigned(i_alu_out)) else '0';
-    in_is_cross <= '1' when ((i_ext_ram_op = EXT_RAM_LW and i_alu_out(1 downto 0) /= BYTE_OFFSET_0) or
-                                ((i_ext_ram_op = EXT_RAM_LH or i_ext_ram_op = EXT_RAM_LHU) and
+    in_is_cross <= '1' when ((i_ext_dmem_op = EXT_DMEM_LW and i_alu_out(1 downto 0) /= BYTE_OFFSET_0) or
+                                ((i_ext_dmem_op = EXT_DMEM_LH or i_ext_dmem_op = EXT_DMEM_LHU) and
                                     i_alu_out(1 downto 0) = BYTE_OFFSET_3)) else
                    '0';
 
@@ -137,7 +137,7 @@ begin
                 r_rd         <= (others => '0');
                 r_we_reg     <= '0';
                 r_we_ok      <= '0';
-                r_ext_ram_op <= (others => '0');
+                r_ext_dmem_op <= (others => '0');
                 r_wb_sel     <= (others => '0');
                 r_is_imem    <= '0';
                 r_is_sdram   <= '0';
@@ -149,7 +149,7 @@ begin
                 r_rd         <= i_rd;
                 r_we_reg     <= i_we_reg;
                 r_we_ok      <= i_we_reg and i_valid;
-                r_ext_ram_op <= i_ext_ram_op;
+                r_ext_dmem_op <= i_ext_dmem_op;
                 r_wb_sel     <= i_wb_sel;
                 r_is_imem    <= in_is_imem;
                 r_is_sdram   <= in_is_sdram;
@@ -177,7 +177,7 @@ begin
     o_rd         <= r_rd;
     o_we_reg     <= r_we_reg;
     o_we_ok      <= r_we_ok;
-    o_ext_ram_op <= r_ext_ram_op;
+    o_ext_dmem_op <= r_ext_dmem_op;
     o_wb_sel     <= r_wb_sel;
     o_is_imem    <= r_is_imem;
     o_is_sdram   <= r_is_sdram;

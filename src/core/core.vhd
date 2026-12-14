@@ -276,7 +276,7 @@ architecture rtl of core is
     -- Habilitação de escrita no banco de registradores gerada no estágio ID.
     signal id_we_reg      : std_logic;
     -- Modo de extensão de leitura da memória de dados gerado no estágio ID.
-    signal id_ext_ram_op  : ext_ram_op_st;
+    signal id_ext_dmem_op  : ext_dmem_op_st;
     -- Seletor entre rs2 e imediato gerado no estágio ID.
     signal id_sel_rs2_imm : std_logic;
     -- Seletor entre PC e rs1 gerado no estágio ID.
@@ -330,7 +330,7 @@ architecture rtl of core is
     -- Habilitação de escrita em registrador registrada em ID/EX.
     signal ex_we_reg      : std_logic;
     -- Modo de extensão de leitura da memória registrado em ID/EX.
-    signal ex_ext_ram_op  : ext_ram_op_st;
+    signal ex_ext_dmem_op  : ext_dmem_op_st;
     -- Seletor rs2/imediato registrado em ID/EX.
     signal ex_sel_rs2_imm : std_logic;
     -- Seletor PC/rs1 registrado em ID/EX.
@@ -501,7 +501,7 @@ architecture rtl of core is
     -- Habilitação geral da memória registrada em EX/MEM.
     signal exmem_en_dmem    : std_logic;
     -- Modo de extensão de leitura da memória registrado em EX/MEM.
-    signal exmem_ext_ram_op : ext_ram_op_st;
+    signal exmem_ext_dmem_op : ext_dmem_op_st;
     -- Seletor de fonte de Write-Back registrado em EX/MEM.
     signal exmem_wb_sel     : wb_sel_st;
 
@@ -517,7 +517,7 @@ architecture rtl of core is
     -- Habilitação de escrita em registrador registrada em MEM/WB.
     signal memwb_we_reg     : std_logic;
     -- Modo de extensão de leitura da memória registrado em MEM/WB.
-    signal memwb_ext_ram_op : ext_ram_op_st;
+    signal memwb_ext_dmem_op : ext_dmem_op_st;
     -- Seletor de fonte de Write-Back registrado em MEM/WB.
     signal memwb_wb_sel     : wb_sel_st;
 
@@ -804,7 +804,7 @@ begin
             o_sel_pc4_alu  => id_sel_pc4_alu,
             o_wb_sel       => id_wb_sel,
             o_we_reg       => id_we_reg,
-            o_ext_ram_op   => id_ext_ram_op,
+            o_ext_dmem_op   => id_ext_dmem_op,
             o_sel_rs2_imm  => id_sel_rs2_imm,
             o_sel_pc_rs1   => id_sel_pc_rs1,
             o_alu_op       => id_alu_op,
@@ -838,7 +838,7 @@ begin
             i_sel_pc4_alu => id_sel_pc4_alu,
             i_wb_sel      => id_wb_sel,
             i_we_reg      => id_we_reg,
-            i_ext_ram_op  => id_ext_ram_op,
+            i_ext_dmem_op  => id_ext_dmem_op,
             i_sel_rs2_imm => id_sel_rs2_imm,
             i_sel_pc_rs1  => id_sel_pc_rs1,
             i_alu_op      => id_alu_op,
@@ -864,7 +864,7 @@ begin
             o_sel_pc4_alu => ex_sel_pc4_alu,
             o_wb_sel      => ex_wb_sel,
             o_we_reg      => ex_we_reg,
-            o_ext_ram_op  => ex_ext_ram_op,
+            o_ext_dmem_op  => ex_ext_dmem_op,
             o_sel_rs2_imm => ex_sel_rs2_imm,
             o_sel_pc_rs1  => ex_sel_pc_rs1,
             o_alu_op      => ex_alu_op,
@@ -976,7 +976,7 @@ begin
             i_we_dmem     => ex_we_dmem,
             i_re_dmem     => ex_re_dmem,
             i_en_dmem     => ex_en_dmem,
-            i_ext_ram_op  => ex_ext_ram_op,
+            i_ext_dmem_op  => ex_ext_dmem_op,
             i_wb_sel      => ex_wb_sel,
             o_valid       => exmem_valid,
             o_alu_out     => exmem_alu_out,
@@ -989,7 +989,7 @@ begin
             o_re_dmem     => exmem_re_dmem,
             o_ld          => exmem_ld,
             o_en_dmem     => exmem_en_dmem,
-            o_ext_ram_op  => exmem_ext_ram_op,
+            o_ext_dmem_op  => exmem_ext_dmem_op,
             o_wb_sel      => exmem_wb_sel,
             o_pc          => exmem_pc,
             o_funct3      => exmem_funct3,
@@ -1021,7 +1021,7 @@ begin
             i_en         => exmem_en_dmem,
             i_re         => exmem_re_dmem,
             i_we         => exmem_we_dmem,
-            i_ext_op     => exmem_ext_ram_op,
+            i_ext_op     => exmem_ext_dmem_op,
             i_byte_mask  => exmem_byteena,
             i_addr       => exmem_alu_out,
             i_store_data => exmem_store_data,
@@ -1099,14 +1099,14 @@ begin
             i_alu_out    => exmem_alu_out,
             i_rd         => exmem_rd_idx,
             i_we_reg     => exmem_we_reg,
-            i_ext_ram_op => exmem_ext_ram_op,
+            i_ext_dmem_op => exmem_ext_dmem_op,
             i_wb_sel     => exmem_wb_sel,
             o_valid      => memwb_valid,
             o_alu_out    => memwb_alu_out,
             o_rd         => memwb_rd_idx,
             o_we_reg     => memwb_we_reg,
             o_we_ok      => open,
-            o_ext_ram_op => memwb_ext_ram_op,
+            o_ext_dmem_op => memwb_ext_dmem_op,
             o_wb_sel     => memwb_wb_sel,
             o_is_imem    => memwb_is_imem,
             o_is_sdram   => memwb_is_sdram,
@@ -1124,7 +1124,7 @@ begin
             i_alu_out    => memwb_alu_out,
             i_rd_idx     => memwb_rd_idx,
             i_we_reg     => memwb_we_reg,
-            i_ext_ram_op => memwb_ext_ram_op,
+            i_ext_dmem_op => memwb_ext_dmem_op,
             i_wb_sel     => memwb_wb_sel,
             i_is_imem    => memwb_is_imem,
             i_is_sdram   => memwb_is_sdram,

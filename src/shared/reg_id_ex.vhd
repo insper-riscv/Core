@@ -66,7 +66,7 @@ entity reg_id_ex is
         -- Habilita escrita no banco de registradores (pós-bubble_mux).
         i_we_reg        : in    std_logic;
         -- Modo de extensão de leitura da memória de dados.
-        i_ext_ram_op    : in    ext_ram_op_st;
+        i_ext_dmem_op    : in    ext_dmem_op_st;
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato).
         i_sel_rs2_imm   : in    std_logic;
         -- Seleciona o operando A da ULA ('0' = PC, '1' = rs1).
@@ -118,7 +118,7 @@ entity reg_id_ex is
         -- Habilitação de escrita no banco de registradores registrada para o estágio EX.
         o_we_reg        : out   std_logic;
         -- Modo de extensão de leitura da memória de dados registrado para o estágio EX.
-        o_ext_ram_op    : out   ext_ram_op_st;
+        o_ext_dmem_op    : out   ext_dmem_op_st;
         -- Seletor do operando B da ULA registrado para o estágio EX.
         o_sel_rs2_imm   : out   std_logic;
         -- Seletor do operando A da ULA registrado para o estágio EX.
@@ -180,7 +180,7 @@ architecture rtl of reg_id_ex is
     -- Habilitação de escrita em registrador armazenada.
     signal r_we_reg        : std_logic    := '0';
     -- Modo de extensão da memória de dados armazenado.
-    signal r_ext_ram_op    : ext_ram_op_st := (others => '0');
+    signal r_ext_dmem_op    : ext_dmem_op_st := (others => '0');
     -- Seletor de operando B da ULA armazenado.
     signal r_sel_rs2_imm   : std_logic    := '0';
     -- Seletor de operando A da ULA armazenado.
@@ -233,7 +233,7 @@ begin
                 r_sel_pc4_alu   <= '0';
                 r_wb_sel        <= (others => '0');
                 r_we_reg        <= '0';
-                r_ext_ram_op    <= (others => '0');
+                r_ext_dmem_op    <= (others => '0');
                 r_sel_rs2_imm   <= '0';
                 r_sel_pc_rs1    <= '0';
                 r_alu_op        <= (others => '0');
@@ -254,7 +254,7 @@ begin
                 r_sel_pc4_alu   <= i_sel_pc4_alu;
                 r_wb_sel        <= i_wb_sel;
                 r_we_reg        <= i_we_reg;
-                r_ext_ram_op    <= i_ext_ram_op;
+                r_ext_dmem_op    <= i_ext_dmem_op;
                 r_sel_rs2_imm   <= i_sel_rs2_imm;
                 r_sel_pc_rs1    <= i_sel_pc_rs1;
                 r_alu_op        <= i_alu_op;
@@ -301,7 +301,7 @@ begin
     o_sel_pc4_alu   <= r_sel_pc4_alu;
     o_wb_sel        <= r_wb_sel;
     o_we_reg        <= r_we_reg;
-    o_ext_ram_op    <= r_ext_ram_op;
+    o_ext_dmem_op    <= r_ext_dmem_op;
     o_sel_rs2_imm   <= r_sel_rs2_imm;
     o_sel_pc_rs1    <= r_sel_pc_rs1;
     o_alu_op        <= r_alu_op;

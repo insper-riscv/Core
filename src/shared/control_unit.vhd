@@ -29,7 +29,7 @@ use work.funct3_consts.all;
 use work.funct7_consts.all;
 use work.alu_consts.all;
 use work.ext_imm_consts.all;
-use work.ext_ram_consts.all;
+use work.ext_dmem_consts.all;
 use work.wb_sel_consts.all;
 use work.decode_pkg.all;
 
@@ -44,7 +44,7 @@ entity control_unit is
         -- Seletor da fonte de escrita no estágio WB (ALU, PC+4, memória de dados ou CSR).
         o_wb_sel      : out   wb_sel_st;
         -- Seletor do modo de extensão de leitura da memória de dados (LW, LH, LHU, LB, LBU).
-        o_ext_ram_op  : out   ext_ram_op_st;
+        o_ext_dmem_op  : out   ext_dmem_op_st;
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato estendido).
         o_sel_rs2_imm : out   std_logic;
         -- Habilita a escrita na memória de dados no estágio MEM.
@@ -104,7 +104,7 @@ begin
         o_ext_imm_op  <= EXT_IMM_U;
         o_wb_sel      <= WB_SEL_ALU;
         we_reg        <= '0';
-        o_ext_ram_op  <= EXT_RAM_LW;
+        o_ext_dmem_op  <= EXT_DMEM_LW;
         o_sel_rs2_imm <= '0';
         sel_pc_rs1    <= '0';
         alu_op        <= ALU_ADD;
@@ -318,27 +318,27 @@ begin
 
                     when FUNCT3_LW =>
 
-                        o_ext_ram_op <= EXT_RAM_LW;
+                        o_ext_dmem_op <= EXT_DMEM_LW;
 
                     when FUNCT3_LH =>
 
-                        o_ext_ram_op <= EXT_RAM_LH;
+                        o_ext_dmem_op <= EXT_DMEM_LH;
 
                     when FUNCT3_LHU =>
 
-                        o_ext_ram_op <= EXT_RAM_LHU;
+                        o_ext_dmem_op <= EXT_DMEM_LHU;
 
                     when FUNCT3_LB =>
 
-                        o_ext_ram_op <= EXT_RAM_LB;
+                        o_ext_dmem_op <= EXT_DMEM_LB;
 
                     when FUNCT3_LBU =>
 
-                        o_ext_ram_op <= EXT_RAM_LBU;
+                        o_ext_dmem_op <= EXT_DMEM_LBU;
 
                     when others =>
 
-                        o_ext_ram_op <= EXT_RAM_LW;
+                        o_ext_dmem_op <= EXT_DMEM_LW;
 
                 end case;
 
