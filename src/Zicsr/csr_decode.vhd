@@ -1,12 +1,10 @@
 -- =============================================================================
 -- Decodificador de instruções da extensão Zicsr e classe SYSTEM
 --
--- Reivindica no estágio ID as instruções da classe SYSTEM (opcode = OPCODE_SYSTEM):
---   - Acessos a CSRs (funct3 diferente de FUNCT3_PRIV e FUNCT3_SYSTEM_RESERVED: CSRRW, CSRRS, CSRRC,
---     CSRRWI, CSRRSI, CSRRCI): ativam o_is_csr = '1', o_we_reg = '1' e o_use_imm_i = '1'.
---   - Instruções privilegiadas (ECALL, EBREAK, MRET, WFI, funct3 = FUNCT3_PRIV) ou
---     subfunção reservada (FUNCT3_SYSTEM_RESERVED): ativam apenas o_use_imm_i = '1' para encaminhar
---     o campo instr[31:20] até a trap_unit no estágio EX.
+-- Reivindica no estágio ID os acessos a CSRs: classe SYSTEM (opcode = OPCODE_SYSTEM) com funct3 diferente de
+-- FUNCT3_PRIV e FUNCT3_SYSTEM_RESERVED (CSRRW, CSRRS, CSRRC, CSRRWI, CSRRSI, CSRRCI). O record devolvido diz que a
+-- unidade é o banco de CSRs, que a instrução escreve rd e que ela lê rs1 quando funct3(2) vale '0'. As demais
+-- instruções SYSTEM são do RV32I (ECALL, EBREAK, MRET, WFI) ou de outra extensão.
 -- =============================================================================
 
 library ieee;
@@ -15,17 +13,14 @@ use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.opcode_consts.all;
 use work.funct3_consts.all;
+use work.decode_pkg.all;
 
 entity csr_decode is
     port (
         -- Instrução de 32 bits presente no estágio ID.
-        i_instr     : in    word_st;
-        -- Indica que a instrução realiza leitura/escrita em registrador CSR.
-        o_is_csr    : out   std_logic;
-        -- Habilita a escrita do valor antigo do CSR no registrador destino rd.
-        o_we_reg    : out   std_logic;
-        -- Força o extensor de imediato a extrair o campo I-type (instr[31:20]).
-        o_use_imm_i : out   std_logic
+        i_instr : in    word_st;
+        -- O que a instrução faz, se for um acesso a CSR.
+        o_dec   : out   decode_t
     );
 end entity csr_decode;
 
@@ -40,6 +35,8 @@ architecture rtl of csr_decode is
     signal is_system : std_logic;
     -- Indica que a instrução SYSTEM é uma operação válida de acesso a CSR.
     signal is_csr_op : std_logic;
+    -- O acesso a CSR usa o valor de rs1 (as formas com imediato usam o campo rs1 como zimm).
+    signal reads_rs1 : std_logic;
 
 begin
 
@@ -47,8 +44,23 @@ begin
 
     is_csr_op <= '1' when (is_system = '1' and funct3 /= FUNCT3_PRIV and funct3 /= FUNCT3_SYSTEM_RESERVED) else '0';
 
-    o_is_csr    <= is_csr_op;
-    o_we_reg    <= is_csr_op;
-    o_use_imm_i <= is_system;
+    reads_rs1 <= is_csr_op and (not funct3(2));
+
+    o_dec <=
+    (
+        claim      => is_csr_op,
+        unit       => (UNIT_CSR => is_csr_op, others => '0'),
+        uses_rd    => is_csr_op,
+        uses_rs1   => reads_rs1,
+        we_rd      => is_csr_op,
+        hint       => '0',
+        set_op     => '0',
+        op         => (others => '0'),
+        set_opcode => '0',
+        opcode     => (others => '0'),
+        uses_rs2   => '0',
+        sel_pc_rs1 => '0',
+        hold_rs1   => '0'
+    );
 
 end architecture rtl;

@@ -6,7 +6,7 @@ module props (input clk);
   (* anyseq *) wire [31:0] instr;
   wire is_zicond, we_reg, sel_pc_rs1; wire [4:0] alu_op;
 
-  zicond_decode dut (.i_instr(instr), .o_is_zicond(is_zicond), .o_alu_op(alu_op), .o_we_reg(we_reg),
+  zicond_decode_wrap dut (.i_instr(instr), .o_is_zicond(is_zicond), .o_alu_op(alu_op), .o_we_reg(we_reg),
     .o_sel_pc_rs1(sel_pc_rs1));
 
   wire [6:0] opcode = instr[6:0], funct7 = instr[31:25];

@@ -97,11 +97,15 @@ NETLIST_SOURCES = (
     SRC / "common/src/utils_pkg.vhd",
     DEFAULT_CONFIG,
     SRC / "shared/pipeline_types.vhd",
+    SRC / "shared/decode_pkg.vhd",
     SRC / "shared/byte_mask_consts.vhd",
     SRC / "shared/opcode_consts.vhd",
     SRC / "shared/funct3_consts.vhd",
     SRC / "shared/funct7_consts.vhd",
     SRC / "shared/alu_consts.vhd",
+    SRC / "shared/ext_imm_consts.vhd",
+    SRC / "shared/ext_ram_consts.vhd",
+    SRC / "shared/wb_sel_consts.vhd",
     SRC / "Zimop/zimop_consts.vhd",
     SRC / "Zihintntl/zihintntl_consts.vhd",
     SRC / "Zihintpause/zihintpause_consts.vhd",
@@ -122,6 +126,28 @@ NETLIST_SOURCES = (
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
 CORE_FILE = SRC / "core/core.vhd"
+# O decodificador mestre e os decodificadores que ele instancia, na ordem de análise.
+HUB_SOURCES = (
+    SRC / "shared/control_unit.vhd",
+    SRC / "M/m_decode.vhd",
+    SRC / "Zicond/zicond_decode.vhd",
+    SRC / "Zimop/zimop_decode.vhd",
+    SRC / "Zicsr/csr_decode.vhd",
+    SRC / "Zifencei/fencei_decode.vhd",
+    SRC / "Zihintntl/zihintntl_decode.vhd",
+    SRC / "Zihintpause/zihintpause_decode.vhd",
+)
+# Constantes das extensões que têm decodificador, todas ligadas na prova do decode_hub.
+HUB_EXTENSIONS = (
+    "-gisa_m=true",
+    "-gisa_zmmul=true",
+    "-gisa_zicsr=true",
+    "-gisa_zicond=true",
+    "-gisa_zimop=true",
+    "-gisa_zifencei=true",
+    "-gisa_zihintntl=true",
+    "-gisa_zihintpause=true",
+)
 STAGE_EX = SRC / "core/stage_ex.vhd"
 IRQ_PROBES = (
     "pr_en=dut.irq_en_reg",
@@ -331,6 +357,9 @@ def unit_files(unit: Unit, config: Path) -> list[Path]:
     if unit.replaces in files:
         files[files.index(unit.replaces)] = unit.vhdl
         return [*files, *unit.extra]
+    if unit.replaces in unit.extra:
+        extra = [unit.vhdl if f == unit.replaces else f for f in unit.extra]
+        return [*files, *extra]
     return [*files, *unit.extra, unit.vhdl]
 
 
@@ -925,6 +954,7 @@ def decoder_proofs(formal: Formal) -> None:
             Proof("fus.v", fus_props, "cover", 10, "-DCOVER", "fus_cover"),
         ),
     )
+    hub_proofs(formal)
     decode_proofs(
         formal,
         (
@@ -970,14 +1000,46 @@ def decoder_proofs(formal: Formal) -> None:
     )
 
 
+def hub_proofs(formal: Formal) -> None:
+    """Prova de que dois decodificadores nunca reivindicam a instrução."""
+    print("decode_hub")
+    props = FORMAL / "decode_hub_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "core/decode_hub.vhd",
+            "decode_hub",
+            "hub",
+            HUB_EXTENSIONS,
+            extra=HUB_SOURCES,
+        ),
+        (
+            "no instruction is claimed by two decoders, with every extension"
+            " that has one (induction)",
+            "PASS",
+            Proof("hub.v", props, "prove", 2, "", "hub_safety"),
+        ),
+        (
+            "cover: each decoder claims something, and some word is claimed"
+            " by none",
+            "PASS",
+            Proof("hub.v", props, "cover", 2, "-DCOVER", "hub_cover"),
+        ),
+    )
+
+
 def decode_proofs(
     formal: Formal, spec: tuple[str, Path, Path, str, tuple[str, str]]
 ) -> None:
-    """Prova de um decodificador: ``safety`` por indução e um cover."""
+    """Prova de um decodificador: ``safety`` por indução e um cover.
+
+    A netlist é a do envoltório ``formal/<entidade>_wrap.vhd``, que
+    expõe os campos do record como portas.
+    """
     entity, vhdl, props, short, labels = spec
     print(entity)
+    wrap = f"{entity}_wrap"
     formal.prove_unit(
-        Unit(vhdl, entity, short),
+        Unit(FORMAL / f"{wrap}.vhd", wrap, short, extra=(vhdl,)),
         (
             labels[0],
             "PASS",

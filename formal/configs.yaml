@@ -78,6 +78,8 @@ m_interrupts_zicsr_zifencei: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_ZIFENCEI=
 m_zicsr_zifencei: ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com zicsr, com zicntr, com M.
 m_zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
+# Toda extensão que tem decodificador no decode_hub.
+all_decoders: ISA_M=true ISA_ZMMUL=true ISA_ZICSR=true ISA_ZICOND=true ISA_ZIMOP=true ISA_ZIFENCEI=true ISA_ZIHINTNTL=true ISA_ZIHINTPAUSE=true
 
 # RV64 com endereço físico de 40 bits: o Core ainda não executa RV64, mas todas as fontes analisam com esta variante (make check-rv64).
 rv64: RV64=true ADDR_BITS=40

@@ -8,10 +8,10 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
-from tests.python.unittests.dut import Dut
+from tests.python.unittests.dut import Dut, signal
 
 OP_SYSTEM = 0b1110011
-OUTPUTS = ("o_is_csr", "o_we_reg", "o_use_imm_i")
+OUTPUTS = ("o_dec.claim", "o_dec.we_rd", "o_dec.uses_rs1")
 
 
 def _instr(
@@ -23,29 +23,28 @@ def _instr(
 async def _outputs(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
-    return tuple(int(getattr(dut, n).value) for n in OUTPUTS)
+    return tuple(int(signal(dut, n).value) for n in OUTPUTS)
 
 
 @cocotb.test()
 async def test_claims_every_csr_instruction(dut: Dut) -> None:
     """Verifica que toda instrução CSR é reivindicada.
 
-    CSRRW, CSRRS, CSRRC e as três formas imediatas sobem todas as
-    saídas.
+    CSRRW, CSRRS, CSRRC e as três formas imediatas escrevem rd; só as
+    três primeiras leem rs1.
     """
     for funct3 in (0b001, 0b010, 0b011, 0b101, 0b110, 0b111):
         got = await _outputs(dut, _instr(OP_SYSTEM, funct3))
-        check_equal(got, (1, 1, 1), f"funct3={funct3:03b}: {got}")
+        reads = int(funct3 < 0b100)
+        check_equal(got, (1, 1, reads), f"funct3={funct3:03b}: {got}")
 
 
 @cocotb.test()
-async def test_other_system_instructions_only_fetch_the_csr_field(
-    dut: Dut,
-) -> None:
-    """Verifica que outras instruções SYSTEM só buscam o campo CSR.
+async def test_other_system_instructions_are_not_claimed(dut: Dut) -> None:
+    """Verifica que as outras instruções SYSTEM não são do Zicsr.
 
-    ECALL, EBREAK, MRET, WFI (funct3 = 000) e o funct3 = 100 reservado
-    sobem apenas useImmI.
+    ECALL, EBREAK, MRET, WFI (funct3 = 000) são do RV32I, e o funct3 =
+    100 é de outra extensão.
     """
     cases = [
         _instr(OP_SYSTEM, 0b000, csr=0x000, rd=0, rs1=0),  # ecall
@@ -56,7 +55,7 @@ async def test_other_system_instructions_only_fetch_the_csr_field(
     ]
     for instr in cases:
         got = await _outputs(dut, instr)
-        check_equal(got, (0, 0, 1), f"{instr:#010x}: {got}")
+        check_equal(got, (0, 0, 0), f"{instr:#010x}: {got}")
 
 
 @cocotb.test()

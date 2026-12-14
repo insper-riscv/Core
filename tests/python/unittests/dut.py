@@ -6,6 +6,7 @@ são sinais lógicos, então este protocolo descreve o acesso por nome como
 ``LogicArrayObject`` e o clock ``i_clk`` como ``LogicObject``.
 """
 
+from functools import reduce
 from typing import Protocol
 
 from cocotb.handle import LogicArrayObject, LogicObject
@@ -36,3 +37,22 @@ class Dut(Protocol):
             Sinal da porta.
         """
         ...
+
+
+def signal(dut: Dut, name: str) -> LogicArrayObject:
+    """Devolve a porta ``name``, ou o campo de um record de porta.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    name : str
+        Nome da porta, ou ``porta.campo`` para um record.
+
+    Returns
+    -------
+    cocotb.handle.LogicArrayObject
+        Sinal da porta ou do campo.
+    """
+    handle: LogicArrayObject = reduce(getattr, name.split("."), dut)
+    return handle

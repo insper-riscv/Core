@@ -9,7 +9,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
-from tests.python.unittests.dut import Dut
+from tests.python.unittests.dut import Dut, signal
 
 OP = 0b0110011
 FIRST_RS2 = 2
@@ -45,7 +45,8 @@ def add_word(rd: int, rs1: int, rs2: int) -> int:
 async def _is_hint(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
-    return int(dut.o_is_hint.value)
+    check_equal(int(signal(dut, "o_dec.claim").value), 0, "dica nao reivindica")
+    return int(signal(dut, "o_dec.hint").value)
 
 
 @cocotb.test()

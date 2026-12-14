@@ -8,7 +8,7 @@ import cocotb
 from cocotb.triggers import Timer
 
 from tests.python.unittests.checks import check_equal
-from tests.python.unittests.dut import Dut
+from tests.python.unittests.dut import Dut, signal
 
 SYSTEM = 0b1110011
 OP_IMM = 0b0010011
@@ -82,8 +82,8 @@ async def _outputs(dut: Dut, instr: int):
     dut.i_instr.value = instr
     await Timer(1, unit="ns")
     return tuple(
-        int(getattr(dut, name).value)
-        for name in ("o_is_zimop", "o_we_reg", "o_alu_op", "o_opcode")
+        int(signal(dut, name).value)
+        for name in ("o_dec.claim", "o_dec.we_rd", "o_dec.op", "o_dec.opcode")
     )
 
 
