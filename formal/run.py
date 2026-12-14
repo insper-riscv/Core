@@ -57,6 +57,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/formal"
 SRC = ROOT / "src"
 FORMAL = ROOT / "formal"
+# Envoltórios VHDL das provas, na pasta de VHDL de teste.
+WRAPPERS = ROOT / "tests/vhdl"
 SBY_FAIL = 2
 SBY_ERROR = 16
 SBY_TIMEOUT = 124
@@ -1091,14 +1093,14 @@ def decode_proofs(
 ) -> None:
     """Prova de um decodificador: ``safety`` por indução e um cover.
 
-    A netlist é a do envoltório ``formal/<entidade>_wrap.vhd``, que
+    A netlist é a do envoltório ``tests/vhdl/<entidade>_wrap.vhd``, que
     expõe os campos do record como portas.
     """
     entity, vhdl, props, short, labels = spec
     print(entity)
     wrap = f"{entity}_wrap"
     formal.prove_unit(
-        Unit(FORMAL / f"{wrap}.vhd", wrap, short, extra=(vhdl,)),
+        Unit(WRAPPERS / f"{wrap}.vhd", wrap, short, extra=(vhdl,)),
         (
             labels[0],
             "PASS",

@@ -5355,5 +5355,156 @@
         "test_args": [
             "--std=08"
         ]
+    },
+    "FenceiDecode": {
+        "toplevel": "fencei_decode",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "src/common/src/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/opcode_consts.vhd",
+            "src/shared/funct3_consts.vhd",
+            "src/Zifencei/fencei_decode.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zifencei.fencei_decode",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "CsrMmodeBank": {
+        "toplevel": "csr_mmode_bank",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/m/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/word_consts.vhd",
+            "src/common/src/flip_flop.vhd",
+            "src/common/src/generic_register.vhd",
+            "src/Zicsr/csr_addr_consts.vhd",
+            "src/Zicsr/csr_event_consts.vhd",
+            "src/Zicsr/csr_value_consts.vhd",
+            "src/Zicsr/irq_consts.vhd",
+            "src/common/src/mux_tree.vhd",
+            "src/common/src/counter64.vhd",
+            "src/Zicntr/tick_divider.vhd",
+            "src/Zihpm/hpm_counter_bank.vhd",
+            "src/Zicsr/csr_mmode_bank.vhd",
+            "src/Zicsr/csr_inhibit_bank.vhd",
+            "src/Zicntr/csr_counter_bank.vhd",
+            "src/Zihpm/csr_hpm_bank.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zicsr.csr_mmode_bank",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "CsrInhibitBank": {
+        "toplevel": "csr_inhibit_bank",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/m_zicntr/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/word_consts.vhd",
+            "src/common/src/flip_flop.vhd",
+            "src/common/src/generic_register.vhd",
+            "src/Zicsr/csr_addr_consts.vhd",
+            "src/Zicsr/csr_event_consts.vhd",
+            "src/Zicsr/csr_value_consts.vhd",
+            "src/Zicsr/irq_consts.vhd",
+            "src/common/src/mux_tree.vhd",
+            "src/common/src/counter64.vhd",
+            "src/Zicntr/tick_divider.vhd",
+            "src/Zihpm/hpm_counter_bank.vhd",
+            "src/Zicsr/csr_mmode_bank.vhd",
+            "src/Zicsr/csr_inhibit_bank.vhd",
+            "src/Zicntr/csr_counter_bank.vhd",
+            "src/Zihpm/csr_hpm_bank.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zicsr.csr_inhibit_bank",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "CsrCounterBank": {
+        "toplevel": "csr_counter_bank",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/m_zicntr/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/word_consts.vhd",
+            "src/common/src/flip_flop.vhd",
+            "src/common/src/generic_register.vhd",
+            "src/Zicsr/csr_addr_consts.vhd",
+            "src/Zicsr/csr_event_consts.vhd",
+            "src/Zicsr/csr_value_consts.vhd",
+            "src/Zicsr/irq_consts.vhd",
+            "src/common/src/mux_tree.vhd",
+            "src/common/src/counter64.vhd",
+            "src/Zicntr/tick_divider.vhd",
+            "src/Zihpm/hpm_counter_bank.vhd",
+            "src/Zicsr/csr_mmode_bank.vhd",
+            "src/Zicsr/csr_inhibit_bank.vhd",
+            "src/Zicntr/csr_counter_bank.vhd",
+            "src/Zihpm/csr_hpm_bank.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zicntr.csr_counter_bank",
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
+    },
+    "CsrHpmBank": {
+        "toplevel": "csr_hpm_bank",
+        "sources": [
+            "src/common/src/utils_pkg.vhd",
+            "build/configs/m_zicntr_zihpm/config_pkg.vhd",
+            "src/shared/pipeline_types.vhd",
+            "src/shared/decode_pkg.vhd",
+            "src/shared/byte_mask_consts.vhd",
+            "src/shared/word_consts.vhd",
+            "src/common/src/flip_flop.vhd",
+            "src/common/src/generic_register.vhd",
+            "src/Zicsr/csr_addr_consts.vhd",
+            "src/Zicsr/csr_event_consts.vhd",
+            "src/Zicsr/csr_value_consts.vhd",
+            "src/Zicsr/irq_consts.vhd",
+            "src/common/src/mux_tree.vhd",
+            "src/common/src/counter64.vhd",
+            "src/Zicntr/tick_divider.vhd",
+            "src/Zihpm/hpm_counter_bank.vhd",
+            "src/Zicsr/csr_mmode_bank.vhd",
+            "src/Zicsr/csr_inhibit_bank.vhd",
+            "src/Zicntr/csr_counter_bank.vhd",
+            "src/Zihpm/csr_hpm_bank.vhd"
+        ],
+        "test_module": "tests.python.unittests.Zihpm.csr_hpm_bank",
+        "parameters": {
+            "hpm_counters": 4
+        },
+        "build_args": [
+            "--std=08"
+        ],
+        "test_args": [
+            "--std=08"
+        ]
     }
 }

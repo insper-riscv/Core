@@ -32,7 +32,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 
 Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e esse resultado esperado é `fail`. Uma prova de indução ou de BMC espera `pass`, e um cover espera `pass` quando o objetivo é alcançável. Os mutantes estão em `formal/mutants.json`, um por entrada, com a expressão `sed` que aplica o defeito a uma cópia do arquivo.
 
-As provas dos decodificadores de extensão usam os envoltórios `formal/*_decode_wrap.vhd`, que expõem os campos do record como portas, porque a netlist Verilog do GHDL não os nomeia.
+As provas dos decodificadores de extensão usam os envoltórios `tests/vhdl/*_decode_wrap.vhd`, que expõem os campos do record como portas, porque a netlist Verilog do GHDL não os nomeia.
 
 ## 2. Engines
 
