@@ -123,6 +123,10 @@ NETLIST_SOURCES = (
     SRC / "common/src/counter64.vhd",
     SRC / "Zicntr/tick_divider.vhd",
     BANK,
+    SRC / "Zihpm/csr_hpm_bank.vhd",
+    SRC / "Zicntr/csr_counter_bank.vhd",
+    SRC / "Zicsr/csr_inhibit_bank.vhd",
+    SRC / "Zicsr/csr_mmode_bank.vhd",
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
 CORE_FILE = SRC / "core/core.vhd"
@@ -150,12 +154,14 @@ HUB_EXTENSIONS = (
 )
 STAGE_EX = SRC / "core/stage_ex.vhd"
 IRQ_PROBES = (
-    "pr_en=dut.irq_en_reg",
-    "pr_mie=dut.mstatus_mie",
-    "pr_mpie=dut.mstatus_mpie",
-    "pr_mode=dut.mtvec_mode",
-    "pr_mtvec=dut.mtvec_reg",
+    "pr_en=dut.inst_mmode_bank.irq_en_reg",
+    "pr_mie=dut.inst_mmode_bank.mstatus_mie",
+    "pr_mpie=dut.inst_mmode_bank.mstatus_mpie",
+    "pr_mode=dut.inst_mmode_bank.mtvec_mode",
+    "pr_mtvec=dut.inst_mmode_bank.mtvec_reg",
 )
+# Sonda do vetor que diz qual banco de CSRs reconhece o endereço.
+BANK_PROBES = ("pr_claims=dut.bank_claims",)
 
 
 class FormalError(Exception):
@@ -169,7 +175,8 @@ class Unit:
     ``replaces`` nomeia o arquivo da lista de fontes que ``vhdl`` (um
     mutante) substitui; ``bank`` troca o banco de contadores de eventos;
     ``config`` troca o config_pkg; ``extra`` acrescenta fontes antes de
-    ``vhdl``.
+    ``vhdl``; ``top`` é o topo analisado depois quando o mutante
+    substitui uma fonte que o topo instancia.
     """
 
     vhdl: Path
@@ -180,6 +187,7 @@ class Unit:
     extra: tuple[Path, ...] = ()
     replaces: Path | None = None
     bank: Path | None = None
+    top: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -356,7 +364,7 @@ def unit_files(unit: Unit, config: Path) -> list[Path]:
     files = [trade.get(source, source) for source in NETLIST_SOURCES]
     if unit.replaces in files:
         files[files.index(unit.replaces)] = unit.vhdl
-        return [*files, *unit.extra]
+        return [*files, *unit.extra, *([unit.top] if unit.top else [])]
     if unit.replaces in unit.extra:
         extra = [unit.vhdl if f == unit.replaces else f for f in unit.extra]
         return [*files, *extra]
@@ -692,7 +700,10 @@ class Formal:
             print(f"mutant {spec.name}: the edit did not change the file")
             raise FormalError("a mutant edit changed nothing")
         self._mutant_netlist(spec, copy, tag)
-        probes = IRQ_PROBES if spec.probes else ()
+        probes: tuple[str, ...] = ()
+        if spec.probes:
+            bank_proof = spec.props.name == "csr_bank_props.sv"
+            probes = BANK_PROBES if bank_proof else IRQ_PROBES
         proof = Proof(
             f"{tag}.v",
             spec.props,
@@ -724,6 +735,9 @@ class Formal:
                 spec.generics,
                 extra=spec.extra,
                 replaces=spec.source,
+                top=csr
+                if spec.entity == "csr_file" and spec.source != csr
+                else None,
             )
             self.netlist(unit)
 
@@ -761,6 +775,51 @@ def csr_file_proofs(formal: Formal) -> None:
             "cover: an mtvec write and a trap together with a commit",
             "PASS",
             Proof("csr.v", props, "cover", 12, "-DCOVER", "csr_cover"),
+        ),
+    )
+
+
+def csr_bank_proofs(formal: Formal) -> None:
+    """Prova de que nenhum endereço de CSR responde em dois bancos.
+
+    Todos os bancos presentes (Zicntr, Zihpm e Sscofpmf), por sonda no
+    vetor de reconhecimento do csr_file.
+    """
+    print("csr_file banks")
+    props = FORMAL / "csr_bank_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "Zicsr/csr_file.vhd",
+            "csr_file",
+            "csrb",
+            (
+                "-gisa_zicntr=true",
+                "-gisa_zihpm=true",
+                "-gisa_sscofpmf=true",
+                "-gpriv_m_interrupts=true",
+            ),
+        ),
+        (
+            "no CSR address answers in two banks, over all 4096 addresses"
+            " (induction)",
+            "PASS",
+            Proof(
+                "csrb.v", props, "prove", 2, "", "csrb_safety", BANK_PROBES
+            ),
+        ),
+        (
+            "cover: each bank answers some address, and some address answers"
+            " in none",
+            "PASS",
+            Proof(
+                "csrb.v",
+                props,
+                "cover",
+                2,
+                "-DCOVER",
+                "csrb_cover",
+                BANK_PROBES,
+            ),
         ),
     )
 
@@ -1490,6 +1549,7 @@ def read_engine() -> str:
 def run(formal: Formal) -> None:
     """Roda todas as provas e os mutantes."""
     csr_file_proofs(formal)
+    csr_bank_proofs(formal)
     trap_unit_proofs(formal)
     stage_mem_proofs(formal)
     decoder_proofs(formal)

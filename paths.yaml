@@ -107,14 +107,18 @@ provides:
     requires: [constants, Common-Components/registers, Common-Components/counter64]
     sources:
       - src/Zicntr/tick_divider.vhd
+      - src/Zicntr/csr_counter_bank.vhd
   Zihpm:
     requires: [constants, Zicntr, Common-Components/registers, Common-Components/mux, Common-Components/counter64]
     sources:
       - src/Zihpm/hpm_counter_bank.vhd
+      - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
     requires: [constants, Zicntr, Zihpm, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
+      - src/Zicsr/csr_mmode_bank.vhd
+      - src/Zicsr/csr_inhibit_bank.vhd
       - src/Zicsr/csr_file.vhd
       - src/Zicsr/trap_unit.vhd
   Zicond:
