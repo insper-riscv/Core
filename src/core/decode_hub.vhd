@@ -39,7 +39,7 @@ entity decode_hub is
         -- Seletor da fonte de escrita no estágio WB.
         o_wb_sel      : out   wb_sel_st;
         -- Modo de extensão de leitura da memória de dados.
-        o_ext_ram_op  : out   ext_ram_op_st;
+        o_ext_dmem_op  : out   ext_dmem_op_st;
         -- Seleciona o operando B da ULA ('0' = rs2, '1' = imediato).
         o_sel_rs2_imm : out   std_logic;
         -- Habilita a escrita na memória de dados.
@@ -88,7 +88,7 @@ begin
             o_sel_pc4_alu => o_sel_pc4_alu,
             o_ext_imm_op  => o_ext_imm_op,
             o_wb_sel      => o_wb_sel,
-            o_ext_ram_op  => o_ext_ram_op,
+            o_ext_dmem_op  => o_ext_dmem_op,
             o_sel_rs2_imm => o_sel_rs2_imm,
             o_we_dmem     => o_we_dmem,
             o_re_dmem     => o_re_dmem,

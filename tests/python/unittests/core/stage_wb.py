@@ -34,7 +34,7 @@ def sign(value: int, bits: int) -> int:
 
 
 def extend(op: int, data: int, offset: int) -> int:
-    """Modelo do extensor de loads (extender_ram).
+    """Modelo do extensor de loads (extender_dmem).
 
     Parameters
     ----------
@@ -84,7 +84,7 @@ def expected_data(fields: dict[str, int]) -> int:
     if fields["is_cross"]:
         pair = (raw << 32) | fields["first_word"]
         raw, offset = (pair >> (8 * offset)) & MASK32, 0
-    loaded = extend(fields["ext_ram_op"], raw, offset)
+    loaded = extend(fields["ext_dmem_op"], raw, offset)
     return loaded if fields["wb_sel"] else fields["alu_out"]
 
 
@@ -112,7 +112,7 @@ def random_fields(prng: Prng) -> dict[str, int]:
         )
     }
     fields["rd_idx"] = prng.getrandbits(5)
-    fields["ext_ram_op"] = prng.randint(0, 7)
+    fields["ext_dmem_op"] = prng.randint(0, 7)
     for name in ("valid", "we_reg", "wb_sel", "is_imem", "is_sdram"):
         fields[name] = prng.getrandbits(1)
     fields["is_cross"] = prng.getrandbits(1)
@@ -152,7 +152,7 @@ async def test_write_back(dut: Dut) -> None:
         for name, value in (fields | decoded(fields)).items():
             getattr(dut, f"i_{name}").value = value
         await Timer(1, unit="ns")
-        label = (index, fields["ext_ram_op"])
+        label = (index, fields["ext_dmem_op"])
         check_equal(int(dut.o_wb_data.value), expected_data(fields), label)
         check_equal(
             int(dut.o_wb_we.value), fields["we_reg"] & fields["valid"], label

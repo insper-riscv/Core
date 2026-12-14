@@ -24,7 +24,7 @@ FIELDS = {
     "we_dmem": 1,
     "re_dmem": 1,
     "en_dmem": 1,
-    "ext_ram_op": 3,
+    "ext_dmem_op": 3,
     "wb_sel": 1,
 }
 
@@ -158,7 +158,7 @@ async def test_crossing_is_decided_in_ex_and_registered(
                 for offset in range(4):
                     dut.i_re_dmem.value = re
                     dut.i_we_dmem.value = we
-                    dut.i_ext_ram_op.value = ext_op
+                    dut.i_ext_dmem_op.value = ext_op
                     dut.i_byte_mask.value = mask
                     await classify(dut, 0x100 + offset)
                     check_equal(

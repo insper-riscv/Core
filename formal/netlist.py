@@ -20,7 +20,7 @@ NETLIST_SOURCES = (
     SRC / "shared/funct7_consts.vhd",
     SRC / "shared/alu_consts.vhd",
     SRC / "shared/ext_imm_consts.vhd",
-    SRC / "shared/ext_ram_consts.vhd",
+    SRC / "shared/ext_dmem_consts.vhd",
     SRC / "shared/wb_sel_consts.vhd",
     SRC / "Zimop/zimop_consts.vhd",
     SRC / "Zihintntl/zihintntl_consts.vhd",

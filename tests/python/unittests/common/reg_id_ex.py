@@ -20,7 +20,7 @@ FIELDS = {
     "sel_pc4_alu": 1,
     "wb_sel": 1,
     "we_reg": 1,
-    "ext_ram_op": 3,
+    "ext_dmem_op": 3,
     "sel_rs2_imm": 1,
     "sel_pc_rs1": 1,
     "alu_op": 5,

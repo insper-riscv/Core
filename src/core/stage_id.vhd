@@ -85,7 +85,7 @@ entity stage_id is
         -- Habilitação de escrita no banco de registradores (filtrada pelo bubble_mux).
         o_we_reg        : out   std_logic;
         -- Modo de extensão de leitura da memória de dados.
-        o_ext_ram_op    : out   ext_ram_op_st;
+        o_ext_dmem_op    : out   ext_dmem_op_st;
         -- Seletor entre rs2 ('0') e imediato ('1') para o segundo operando da ULA.
         o_sel_rs2_imm   : out   std_logic;
         -- Seletor entre PC ('0') e rs1 ('1') para o primeiro operando da ULA.
@@ -199,7 +199,7 @@ begin
             o_ext_imm_op  => id_ext_imm_op,
             o_sel_pc4_alu => o_sel_pc4_alu,
             o_wb_sel      => o_wb_sel,
-            o_ext_ram_op  => o_ext_ram_op,
+            o_ext_dmem_op  => o_ext_dmem_op,
             o_sel_rs2_imm => o_sel_rs2_imm,
             o_we_dmem     => cu_we_dmem,
             o_re_dmem     => cu_re_dmem,

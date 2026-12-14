@@ -14,14 +14,14 @@ FIELDS = {
     "alu_out": 32,
     "rd": 5,
     "we_reg": 1,
-    "ext_ram_op": 3,
+    "ext_dmem_op": 3,
     "wb_sel": 1,
 }
 
 # Limites do mapa de endereços (generics padrão), em bytes.
 INSTR_END = 32 * 1024
 EXT_BASE = 1048576 * 1024
-EXT_RAM_LW, EXT_RAM_LH, EXT_RAM_LHU = 0, 1, 2
+EXT_DMEM_LW, EXT_DMEM_LH, EXT_DMEM_LHU = 0, 1, 2
 LAST_BYTE = 3
 
 # O resultado da ULA é dado: flush e reset não o limpam.
@@ -44,8 +44,8 @@ def is_cross(op: int, address: int) -> bool:
         Verdadeiro se o load cruza a palavra.
     """
     offset = address & 3
-    return (op == EXT_RAM_LW and offset != 0) or (
-        op in (EXT_RAM_LH, EXT_RAM_LHU) and offset == LAST_BYTE
+    return (op == EXT_DMEM_LW and offset != 0) or (
+        op in (EXT_DMEM_LH, EXT_DMEM_LHU) and offset == LAST_BYTE
     )
 
 
@@ -63,7 +63,7 @@ def derived(values: dict[str, int]) -> dict[str, int]:
         As saídas derivadas esperadas.
     """
     address = values["alu_out"]
-    cross = is_cross(values["ext_ram_op"], address)
+    cross = is_cross(values["ext_dmem_op"], address)
     return {
         "we_ok": values["we_reg"] & values["valid"],
         "is_imem": int(address < INSTR_END),
@@ -90,6 +90,6 @@ async def test_regions(dut: Dut) -> None:
             for offset in range(4):
                 values = reg.random_inputs()
                 values["alu_out"] = base + offset
-                values["ext_ram_op"] = op
+                values["ext_dmem_op"] = op
                 await reg.step(values, (1, 0, 0))
                 reg.expect(values, f"{base + offset:#x} op {op}")

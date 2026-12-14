@@ -122,7 +122,7 @@ OUTPUT_CHECKS = (
     ("opExImm", "opExImm[2:0]", 3, "o_ext_imm_op", "03b"),
     ("selMuxALUDMEM", "selMuxALUDMEM", 1, "o_wb_sel", "b"),
     ("weReg", "weReg", 1, "o_dec.we_rd", ""),
-    ("opExDMEM", "opExDMEM[2:0]", 3, "o_ext_ram_op", "03b"),
+    ("opExDMEM", "opExDMEM[2:0]", 3, "o_ext_dmem_op", "03b"),
     ("selMuxRS2Imm", "selMuxRS2Imm", 1, "o_sel_rs2_imm", ""),
     ("selPCRS1", "selMUXPcRS1", 1, "o_dec.sel_pc_rs1", ""),
     ("opALU", "opALU[4:0]", 5, "o_dec.op", "05b"),

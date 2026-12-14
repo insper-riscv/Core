@@ -44,7 +44,7 @@ The IF stage (`src/core/stage_if.vhd`) presents the current PC address on `o_if_
 
 ## 3. Data Memory Interfaces (MEM and WB Stages)
 
-In the MEM stage (`src/core/stage_mem.vhd`), the effective address computed in the EX stage is routed to one of the three data interfaces. In the WB stage (`src/core/stage_wb.vhd`), the corresponding data read is selected and aligned by the `src/I-E/extender_ram.vhd` module.
+In the MEM stage (`src/core/stage_mem.vhd`), the effective address computed in the EX stage is routed to one of the three data interfaces. In the WB stage (`src/core/stage_wb.vhd`), the corresponding data read is selected and aligned by the `src/I-E/extender_dmem.vhd` module.
 
 ### 3.1. Instruction Memory Data Port (Boot memory and direct instruction memory)
 
@@ -104,7 +104,7 @@ Contract K1 is this external port. In it, the prefix of the ports is `ext` (`o_e
 
 The data bus always operates on 32-bit words accompanied by `byteena`:
 
-- **Naturally aligned accesses (`LB`/`LBU`/`SB` at any address, `LH`/`LHU`/`SH` at even addresses, `LW`/`SW` at multiples of 4):** on a store, `src/I-E/store_manager.vhd` replicates the byte or halfword across the byte lanes selected by `ea[1:0]` and asserts the corresponding bits of `o_byte_mask`; on a load, `src/I-E/extender_ram.vhd` extracts the slice selected by `ea[1:0]` and applies sign or zero extension in the WB stage.
+- **Naturally aligned accesses (`LB`/`LBU`/`SB` at any address, `LH`/`LHU`/`SH` at even addresses, `LW`/`SW` at multiples of 4):** on a store, `src/I-E/store_manager.vhd` replicates the byte or halfword across the byte lanes selected by `ea[1:0]` and asserts the corresponding bits of `o_byte_mask`; on a load, `src/I-E/extender_dmem.vhd` extracts the slice selected by `ea[1:0]` and applies sign or zero extension in the WB stage.
 - **Misaligned accesses (`LW`/`SW` with `ea[1:0] /= "00"` or `LH`/`LHU`/`SH` with `ea[0] = '1'`):** with `ISA_ZICCLSM = true` (the Zicclsm extension), the hardware runs the access when it falls in the main memory, which is everything that is neither the Boot memory nor the direct instruction memory. An access that fits in one word (`LH`, `LHU` and `SH` with `ea[1:0] = "01"`) completes in one cycle, and an access that spans two words (`LW` and `SW` at offsets 1 to 3, `LH`, `LHU` and `SH` at offset 3) runs in two steps in the `misaligned_unit`. In step 1 the pipeline waits and the unit presents the word of the first byte, in step 2 it presents the next word, and the WB stage joins the two words of a load. An access that crosses the word is not atomic, because the first half may have been written when the second fails. The two words must lie in the same region, and an access outside the main memory or between regions is an access that the hardware does not run. With `ISA_ZICSR = true`, the instance of `src/Zicsr/trap_unit.vhd` in the MEM stage detects that access from the bits registered in EX/MEM, no memory access is issued, the instruction and the one in EX are discarded (`mem_trap_take`), and it raises a synchronous exception with `mcause = 4` (Load Address Misaligned) or `mcause = 6` (Store Address Misaligned), writing the effective address to `mtval`. With `ISA_ZICCLSM = false` every misaligned access is an access that the hardware does not run, and that combination requires `ISA_ZICSR = true`, otherwise elaboration fails.
 
 ## 5. Exceptions Without Zicsr
