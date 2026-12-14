@@ -4,7 +4,10 @@ This guide details the inputs, outputs, internal components, and control encodin
 
 ## 1. Structural Top Level and Pipeline Stages
 
-![Pipeline overview](../../figuras/pipeline.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="Pipeline overview">
+</picture>
 
 The processor is divided into five stage entities located in `core/` and four barrier registers in `shared/`, interconnected by the top level `src/core/core.vhd`:
 
@@ -24,7 +27,10 @@ The processor is divided into five stage entities located in `core/` and four ba
 
 ### 2.1. Stage 1: Instruction Fetch (`stage_if` and `pc_fetch`)
 
-![IF stage](../../figuras/if.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/if-dark.svg">
+  <img src="../../figuras/if-light.svg" alt="IF stage">
+</picture>
 
 The IF stage selects the next instruction address through the `pc_src` code (`pc_src_st`) defined in `src/shared/pc_src_consts.vhd`:
 
@@ -47,7 +53,10 @@ Instruction fetch address (`if_pc`) decoding uses the bounds from `src/shared/me
 
 ### 2.2. Stage 2: Instruction Decode and Register Read (`stage_id`)
 
-![ID stage](../../figuras/id.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/id-dark.svg">
+  <img src="../../figuras/id-light.svg" alt="ID stage">
+</picture>
 
 The ID stage comprises the sub-blocks below:
 
@@ -71,9 +80,15 @@ The ID stage comprises the sub-blocks below:
 
 ### 2.3. Stage 3: Execute (`stage_ex`)
 
-![EX stage](../../figuras/ex.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/ex-dark.svg">
+  <img src="../../figuras/ex-light.svg" alt="EX stage">
+</picture>
 
-![multdiv unit](../../figuras/multdiv.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/multdiv-dark.svg">
+  <img src="../../figuras/multdiv-light.svg" alt="multdiv unit">
+</picture>
 
 In the EX stage:
 
@@ -109,7 +124,10 @@ The encoding of the operation code and the shared adder-subtractor are described
 
 ### 2.4. Stage 4: Data Memory Access (`stage_mem`)
 
-![MEM stage](../../figuras/mem.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/mem-dark.svg">
+  <img src="../../figuras/mem-light.svg" alt="MEM stage">
+</picture>
 
 The MEM stage decodes the effective address `i_alu_out` using the bounds in `src/shared/mem_map_consts.vhd`:
 
@@ -121,7 +139,10 @@ The MEM stage decodes the effective address `i_alu_out` using the bounds in `src
 
 ### 2.5. Stage 5: Write-Back (`stage_wb`)
 
-![WB stage](../../figuras/wb.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/wb-dark.svg">
+  <img src="../../figuras/wb-light.svg" alt="WB stage">
+</picture>
 
 In the WB stage, the word read in the previous cycle is selected from `i_flash_data2`, `i_ext_rdata`, or `i_ram_rdata` by the region bits `i_is_flash` and `i_is_sdram` registered in MEM/WB (a load that crosses the word is joined with `i_first_word`). The `extender_ram` module extracts the byte or halfword indicated by `i_ext_off`, the position that MEM/WB registers decoded and applies the extension mode defined in `src/shared/ext_ram_consts.vhd`:
 

@@ -2,24 +2,14 @@
 
 This document describes the microarchitectural organization of the processor, the structural decomposition into five stages, the handling of data and control hazards, and the integration of the `M`, `Zicsr`, and `Zifencei` extensions.
 
-![Pipeline Diagram](../../img/multi-stage-rv32m_pipeline_final-Pipeline.jpg)
-
 ## 1. Overview and Structural Decomposition
 
 The processor executes the 32-bit RISC-V instruction set in an in-order 5-stage pipeline synchronized on the rising edge of a single clock (`i_clk`). The structural top level connects exclusively the five stage entities and the four inter-stage barrier registers:
 
-```text
-┌──────────┐  reg_if_id  ┌──────────┐  reg_id_ex  ┌──────────┐  reg_ex_mem  ┌───────────┐  reg_mem_wb  ┌──────────┐
-│ stage_if │ ──────────► │ stage_id │ ──────────► │ stage_ex │ ───────────► │ stage_mem │ ───────────► │ stage_wb │
-└──────────┘             └──────────┘             └──────────┘              └───────────┘              └──────────┘
-     ▲                        │                       ▲  ▲                                                  │
-     │                        ▼                       │  │                                                  │
-     │                  ┌──────────┐       ┌──────────────────────┐                                         │
-     │                  │   HDU    │       │   Forwarding Unit    │                                         │
-     │                  │ (stall)  │       │  EX/MEM and MEM/WB   │                                         │
-     │                  └──────────┘       └──────────────────────┘                                         │
-     └───────────────────────────────────────── wb_data / PC redirection ◄──────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="5-stage pipeline of the Core">
+</picture>
 
 | Layer | Architectural role |
 | :--- | :--- |

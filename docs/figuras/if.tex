@@ -1,34 +1,55 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
-\begin{tikzpicture}[node distance=9mm and 14mm]
-  \node[mux] (pcmux) {PC\\mux\\4x1};
-  \node[bloco, right=10mm of pcmux] (pcreg) {Registrador PC\\(\texttt{generic\_register})};
-  \node[bloco, above right=4mm and 14mm of pcreg] (add) {PC + 4\\(\texttt{adder})};
-  \node[bloco, below right=4mm and 14mm of pcreg] (dec) {Decodificação de\\endereço (\texttt{mem\_map\_consts})};
-  \node[externo, right=16mm of dec, yshift=10mm] (boot) {BOOT\_ROM};
-  \node[externo, below=3mm of boot] (flash) {FLASH};
-  \node[externo, below=3mm of flash] (ic) {Cache de instruções\\(SDRAM)};
-  \node[bloco, right=14mm of flash] (isel) {Seleção da\\instrução};
+\begin{tikzpicture}
+  \node[titulo] at (7.5,4.6) {Estágio IF (Instruction Fetch)};
 
-  \draw[dado] (pcmux) -- (pcreg);
-  \draw[dado] (pcreg.east) -- ++(6mm,0) |- (add.west);
-  \draw[dado] (pcreg.east) -- ++(6mm,0) |- (dec.west);
-  \draw[dado] (add.north) -- ++(0,6mm) -| node[rotulo,pos=.25] {\texttt{PC\_SRC\_PC4}} ([yshift=3mm]pcmux.north west);
-  \draw[dado] (dec) -- (boot);
-  \draw[dado] (dec) -- (flash);
-  \draw[dado] (dec) -- (ic);
-  \draw[dado] (boot) -- (isel);
-  \draw[dado] (flash) -- (isel);
-  \draw[dado] (ic) -- (isel);
+  % Escolha do próximo PC
+  \node[mux] (seq) at (0,2) {replay};
+  \node[mux] (src) at (2.8,1.2) {\texttt{pc\_src}};
+  \node[mux] (late) at (5.6,0.4) {desvio};
+  \node[bloco] (pc) at (9,0.4) {registrador PC};
+  \node[bloco, minimum width=22mm] (add) at (9,2.8) {PC + 4\\(\texttt{adder})};
+  \node[porta, anchor=east] (ifidpc) at (-1.6,1.6) {\texttt{i\_ifid\_pc}};
+  \node[porta, anchor=east] (rdr) at (-1.6,0.8) {\texttt{i\_redirect\_pc}\\trap, \texttt{MRET}, \texttt{FENCE.I}};
+  \node[porta, anchor=east] (brt) at (-1.6,0) {\texttt{i\_branch\_target}\\alvo registrado no \texttt{core}};
 
-  \node[left=18mm of pcmux, align=right, font=\scriptsize] (srcs)
-    {\texttt{i\_branch\_target} (EX)\\\texttt{i\_jalr\_target} (EX)\\\texttt{i\_redirect\_pc} (trap, MRET, FENCE.I)};
-  \draw[dado] (srcs) -- (pcmux);
+  \draw[dado] (ifidpc.east) -- ([yshift=-4mm]seq.west);
+  \draw[dado] (seq.east) -- ++(0.5,0) |- ([yshift=4mm]src.west);
+  \draw[dado] (rdr.east) -- ([yshift=-4mm]src.west);
+  \draw[dado] (src.east) -- ++(0.5,0) |- ([yshift=4mm]late.west);
+  \draw[dado] (brt.east) -- ([yshift=-4mm]late.west);
+  \draw[dado] (late) -- (pc);
+  \draw[dado] (pc.north) -- (add.south);
+  \draw[dado] (add.west) -- node[rotulo] {PC + 4} (-1.1,2.8) |- ([yshift=4mm]seq.west);
 
-  \node[font=\scriptsize, below=22mm of dec, align=center] (sai)
-    {Saídas para IF/ID: \texttt{o\_pc}, \texttt{o\_pc4}, \texttt{o\_instr}, \texttt{o\_instr\_valid}\\
-     Entradas de controle: \texttt{i\_hdu\_pc\_we}, \texttt{i\_pipe\_run}, \texttt{i\_ic\_ready}; saída \texttt{o\_ic\_inval}};
-\node[titulo, above=14mm of add] {Estágio IF (Instruction Fetch)};
+  % Região da busca e origem da instrução
+  \node[ctrl] (reg) at (13,0.4) {região do PC\\(\texttt{mem\_map\_consts})};
+  \node[externo, minimum width=46mm] (boot) at (7.4,-2.2) {\texttt{BOOT\_MEMORY}\\\texttt{i\_boot\_memory\_data}};
+  \node[externo, minimum width=46mm] (flash) at (7.4,-3.6) {memória de instruções, porta 1\\\texttt{i\_flash\_data}};
+  \node[externo, minimum width=46mm] (ic) at (7.4,-5.0) {cache de instruções (barramento)\\\texttt{i\_ic\_data}, \texttt{i\_ic\_ready}};
+  \node[seletor, minimum height=36mm] (isel) at (13,-3.6) {\rotatebox{90}{\texttt{o\_instr}}};
+
+  \draw[dado] (pc) -- (reg);
+  \draw[sinal] (reg) -- (isel);
+  \draw[dado] (boot.east) -- ++(0.9,0) |- ([yshift=12mm]isel.west);
+  \draw[dado] (flash.east) -- (isel.west);
+  \draw[dado] (ic.east) -- ++(0.9,0) |- ([yshift=-12mm]isel.west);
+
+  \node[porta, anchor=west] (opc) at (15.9,0.4) {\texttt{o\_ic\_sel}};
+  \node[porta, anchor=west] (oi) at (15.9,-3.6) {\texttt{o\_instr}\\\texttt{o\_instr\_valid}\\(para IF/ID)};
+  \draw[dado] (reg) -- (opc);
+  \draw[dado] (isel) -- (oi);
+
+  \node[nota, anchor=north west] at (-4.3,-2.4) {
+    \texttt{o\_pc}, \texttt{o\_pc4} seguem para IF/ID\\
+    \texttt{o\_if\_addr} é o PC\\
+    \texttt{o\_if\_addr\_nx} é o PC seguinte\\
+    (generic \texttt{early\_addr})\\[3pt]
+    Sem resposta da cache, IF/ID\\
+    é limpo e o PC repete a busca\\
+    (\texttt{o\_replay})\\[3pt]
+    \texttt{i\_hdu\_pc\_we} congela o PC\\
+    \texttt{i\_ic\_inval} vira \texttt{o\_ic\_inval}};
 \end{tikzpicture}
 \end{document}
