@@ -1,29 +1,49 @@
-\documentclass[tikz,border=4pt]{standalone}
+\documentclass[tikz,border=8pt]{standalone}
 \input{estilo}
 \begin{document}
 \begin{tikzpicture}
-  \node[titulo] at (8,6.4) {Módulo \texttt{multdiv} (RV32M)};
-  \node[bloco] (in) at (0,2.2) {\texttt{i\_rs1}, \texttt{i\_rs2}\\\texttt{i\_funct3}};
-  \node[ctrl] (start) at (0,4.4) {Pulso de início\\\texttt{i\_valid} e \texttt{i\_is\_muldiv}};
-  \node[bloco] (booth) at (4.8,3.6) {\texttt{booth\_multiplier\_rv32}\\33 ciclos};
-  \node[opcional] (div) at (4.8,0.8) {\texttt{non\_restoring\_divider\_rv32}\\34 ciclos (\texttt{has\_div})};
-  \node[bloco] (corr) at (9.6,3.6) {\texttt{adder} de correção\\MULH, MULHSU};
-  \node[mux] (mm) at (12.2,3.6) {mux\\mul};
-  \node[mux] (dm) at (12.2,0.8) {mux\\div};
-  \node[mux] (fm) at (14.4,2.2) {mux\\final};
-  \node[bloco] (res) at (16.9,2.2) {\texttt{result\_reg}\\\texttt{o\_result}};
-  \node[ctrl] (stall) at (8,-1.4) {\texttt{o\_stall} = pulso de início OU\\flip-flop de ocupado};
+  \node[titulo] at (8.6,6.4) {Módulo \texttt{multdiv} (M e Zmmul)};
 
-  \draw[dado] (in) -- ++(1.4,0) |- (booth.west);
-  \draw[dado] (in) -- ++(1.4,0) |- (div.west);
-  \draw[sinal] (start) -- (booth.north west |- start.east) -| ([xshift=-6mm]booth.north);
-  \draw[dado] (booth.east) -- (corr.west);
-  \draw[dado] (corr.east) -- (mm.west);
-  \draw[dado] (div.east) -- (dm.west);
-  \draw[dado] (mm.east) -- ++(0.4,0) |- ([yshift=2mm]fm.west);
-  \draw[dado] (dm.east) -- ++(0.4,0) |- ([yshift=-2mm]fm.west);
+  \node[porta] (in) at (-0.4,2) {\texttt{i\_a}, \texttt{i\_b}\\\texttt{i\_funct3}};
+  \node[ctrl, minimum width=36mm] (start) at (4,5.2) {\texttt{start\_pulse}\\\texttt{i\_valid} e \texttt{i\_is\_muldiv}};
+  \node[bloco, minimum width=46mm] (mul) at (4,3.4) {\texttt{dsp\_multiplier\_rv32}\\3 ciclos (padrão)\\Booth: 33 ciclos};
+  \node[opcional, minimum width=46mm] (div) at (4,0.6) {\texttt{non\_restoring\_divider\_rv32}\\35 ciclos (ISA com M)};
+  \node[bloco, minimum width=46mm] (fus) at (4,-2.2) {\texttt{muldiv\_fusion}\\última operação: operandos,\\\texttt{funct3} e resultado};
+
+  \node[mux] (sm) at (8.2,3.4) {\texttt{fuse\_q}};
+  \node[mux] (sd) at (8.2,0.6) {\texttt{fuse\_q}};
+  \node[bloco, minimum width=28mm] (corr) at (11.2,5.2) {correção da\\parte alta};
+  \node[mux] (mm) at (13.9,3.4) {alta\\ou baixa};
+  \node[mux] (md) at (13.9,0.6) {quoc.\\ou resto};
+  \node[mux] (fm) at (16.2,2) {M ou D};
+  \node[bloco, minimum width=24mm] (res) at (18.9,2) {\texttt{result\_reg}\\\texttt{o\_result}};
+
+  \coordinate (bar) at (1.2,2);
+  \draw[-, thick] (in) -- (bar);
+  \draw[dado] (bar) |- (mul.west);
+  \draw[dado] (bar) |- (div.west);
+  \draw[dado] (bar) |- (fus.west);
+  \draw[sinal] (start) -- (mul);
+  \draw[sinal] (start.west) -| ($(div.west)+(-1.0,0.3)$) -- ([yshift=3mm]div.west);
+
+  \draw[dado] (mul) -- (sm);
+  \draw[dado] (div) -- (sd);
+  \draw[dado] (fus.east) -| (sd.south);
+  \draw[dado] (8.2,-2.2) node[ponto] {} -- (9.6,-2.2) |- (8.2,1.9) -- (sm.south);
+  \node[rotulo] at (8.6,-2.6) {resultado guardado};
+  \draw[dado] ([yshift=2.5mm]sm.east) -- ++(0.3,0) |- (corr.west);
+  \draw[dado] (sm.east) -- node[rotulo, pos=.55] {baixa} (mm.west);
+  \draw[dado] (corr.east) -| (mm.north);
+  \draw[dado] (sd) -- (md);
+  \draw[dado] (mm.east) -- ++(0.3,0) |- ([yshift=3mm]fm.west);
+  \draw[dado] (md.east) -- ++(0.3,0) |- ([yshift=-3mm]fm.west);
   \draw[dado] (fm) -- (res);
-  \draw[sinal] (start.south) |- (stall.west);
-  \draw[sinal] (stall.east) -- ++(1.6,0) node[font=\scriptsize, right] {para o pipeline};
+
+  \node[ctrl, minimum width=58mm] (stall) at (13.9,-2.2) {\texttt{o\_stall} = \texttt{start\_pulse} ou\\\texttt{active\_q} ou \texttt{fuse\_q}};
+  \draw[dado] (stall.east) -- ++(0.8,0) node[porta, right] {parada do\\pipeline};
+
+  \node[nota, anchor=north west] at (-1.2,-3.6) {
+    Parada total: 4 ciclos na multiplicação (35 com Booth), 37 na divisão, 4 nos casos especiais e 3 na operação fundida.\\
+    A correção soma os operandos capturados no início quando \texttt{MULHSU} ou \texttt{MULHU} os leem sem sinal.};
 \end{tikzpicture}
 \end{document}

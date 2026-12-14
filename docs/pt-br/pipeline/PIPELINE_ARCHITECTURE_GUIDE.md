@@ -4,7 +4,10 @@ Este guia detalha as entradas, saídas, componentes internos e códigos de contr
 
 ## 1. Topo Estrutural e Estágios do Pipeline
 
-![Visão geral do pipeline](../../figuras/pipeline.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
+  <img src="../../figuras/pipeline-light.svg" alt="Visão geral do pipeline">
+</picture>
 
 O processador é dividido em cinco entidades de estágio localizadas em `core/` e quatro registradores de barreira em `shared/`, interconectados pelo topo `src/core/core.vhd`:
 
@@ -24,7 +27,10 @@ O processador é dividido em cinco entidades de estágio localizadas em `core/` 
 
 ### 2.1. Estágio 1: Busca de Instrução (`stage_if` e `pc_fetch`)
 
-![Estágio IF](../../figuras/if.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/if-dark.svg">
+  <img src="../../figuras/if-light.svg" alt="Estágio IF">
+</picture>
 
 O estágio IF seleciona o próximo endereço de instrução por meio do código `pc_src` (`pc_src_st`) definido em `src/shared/pc_src_consts.vhd`:
 
@@ -47,7 +53,10 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 
 ### 2.2. Estágio 2: Decodificação e Leitura de Registradores (`stage_id`)
 
-![Estágio ID](../../figuras/id.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/id-dark.svg">
+  <img src="../../figuras/id-light.svg" alt="Estágio ID">
+</picture>
 
 O estágio ID reúne os subblocos abaixo:
 
@@ -71,9 +80,15 @@ O estágio ID reúne os subblocos abaixo:
 
 ### 2.3. Estágio 3: Execução (`stage_ex`)
 
-![Estágio EX](../../figuras/ex.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/ex-dark.svg">
+  <img src="../../figuras/ex-light.svg" alt="Estágio EX">
+</picture>
 
-![Unidade multdiv](../../figuras/multdiv.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/multdiv-dark.svg">
+  <img src="../../figuras/multdiv-light.svg" alt="Unidade multdiv">
+</picture>
 
 No estágio EX:
 
@@ -109,7 +124,10 @@ A codificação do código de operação e o somador-subtrator compartilhado est
 
 ### 2.4. Estágio 4: Acesso à Memória de Dados (`stage_mem`)
 
-![Estágio MEM](../../figuras/mem.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/mem-dark.svg">
+  <img src="../../figuras/mem-light.svg" alt="Estágio MEM">
+</picture>
 
 O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de `src/shared/mem_map_consts.vhd`:
 
@@ -121,7 +139,10 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
 
 ### 2.5. Estágio 5: Write-Back (`stage_wb`)
 
-![Estágio WB](../../figuras/wb.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../figuras/wb-dark.svg">
+  <img src="../../figuras/wb-light.svg" alt="Estágio WB">
+</picture>
 
 No estágio WB, a palavra lida no ciclo anterior é selecionada entre `i_flash_data2`, `i_ext_rdata` e `i_ram_rdata` pelos bits de região `i_is_flash` e `i_is_sdram` registrados em MEM/WB (um load que cruza a palavra é juntado com `i_first_word`). O módulo `extender_ram` extrai o byte ou meia-palavra segundo `i_ext_off`, a posição que o MEM/WB registra decodificada e aplica o modo de extensão definido em `src/shared/ext_ram_consts.vhd`:
 
