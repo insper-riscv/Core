@@ -39,6 +39,10 @@ NETLIST_SOURCES = (
     SRC / "common/src/counter64.vhd",
     SRC / "Zicntr/tick_divider.vhd",
     BANK,
+    SRC / "Zihpm/csr_hpm_bank.vhd",
+    SRC / "Zicntr/csr_counter_bank.vhd",
+    SRC / "Zicsr/csr_inhibit_bank.vhd",
+    SRC / "Zicsr/csr_mmode_bank.vhd",
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
 CORE_FILE = SRC / "core/core.vhd"
@@ -68,12 +72,14 @@ HUB_EXTENSIONS = (
 )
 STAGE_EX = SRC / "core/stage_ex.vhd"
 IRQ_PROBES = (
-    "pr_en=dut.irq_en_reg",
-    "pr_mie=dut.mstatus_mie",
-    "pr_mpie=dut.mstatus_mpie",
-    "pr_mode=dut.mtvec_mode",
-    "pr_mtvec=dut.mtvec_reg",
+    "pr_en=dut.inst_mmode_bank.irq_en_reg",
+    "pr_mie=dut.inst_mmode_bank.mstatus_mie",
+    "pr_mpie=dut.inst_mmode_bank.mstatus_mpie",
+    "pr_mode=dut.inst_mmode_bank.mtvec_mode",
+    "pr_mtvec=dut.inst_mmode_bank.mtvec_reg",
 )
+# Sonda do vetor que diz qual banco de CSRs reconhece o endereço.
+BANK_PROBES = ("pr_claims=dut.bank_claims",)
 
 
 @dataclass(frozen=True)
@@ -83,7 +89,8 @@ class Unit:
     ``replaces`` nomeia o arquivo da lista de fontes que ``vhdl`` (um
     mutante) substitui; ``bank`` troca o banco de contadores de eventos;
     ``config`` troca o config_pkg; ``extra`` acrescenta fontes antes de
-    ``vhdl``.
+    ``vhdl``; ``top`` é o topo analisado depois quando o mutante
+    substitui uma fonte que o topo instancia.
     """
 
     vhdl: Path
@@ -94,6 +101,7 @@ class Unit:
     extra: tuple[Path, ...] = ()
     replaces: Path | None = None
     bank: Path | None = None
+    top: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -114,13 +122,28 @@ class Proof:
     probes: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Outcome:
+    """Resultado de uma prova, como o ``expect`` o registra.
+
+    ``status`` é PASS, FAIL, SKIP ou ERROR; ``verdict`` é o texto da
+    coluna do TSV.
+    """
+
+    status: str
+    verdict: str
+    rc: str = "0"
+    ms: int = 0
+    note: str = ""
+
+
 def unit_files(unit: Unit, config: Path) -> list[Path]:
     """Lista de fontes da unidade, na ordem de análise do GHDL."""
     trade = {DEFAULT_CONFIG: config, BANK: unit.bank or BANK}
     files = [trade.get(source, source) for source in NETLIST_SOURCES]
     if unit.replaces in files:
         files[files.index(unit.replaces)] = unit.vhdl
-        return [*files, *unit.extra]
+        return [*files, *unit.extra, *([unit.top] if unit.top else [])]
     if unit.replaces in unit.extra:
         extra = [unit.vhdl if f == unit.replaces else f for f in unit.extra]
         return [*files, *extra]
