@@ -31,7 +31,7 @@ A geração também atualiza `docs/img/multi-stage-rv32m_pipeline_final-Pipeline
 
 ## 3. Conferir os diagramas
 
-O comando abaixo falha quando um SVG falta ou quando a fonte mudou depois da última geração, e não precisa do TeX.
+O comando abaixo falha quando um SVG falta ou quando a fonte mudou depois da última geração, e não precisa do TeX. O CI o roda em cada Pull Request.
 
 ```bash
 bash docs/figuras/build.sh --check

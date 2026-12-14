@@ -31,7 +31,7 @@ The generation also updates `docs/img/multi-stage-rv32m_pipeline_final-Pipeline.
 
 ## 3. Check the diagrams
 
-The command below fails when an SVG is missing or when the source changed after the last generation, and it does not need TeX.
+The command below fails when an SVG is missing or when the source changed after the last generation, and it does not need TeX. The CI runs it on every Pull Request.
 
 ```bash
 bash docs/figuras/build.sh --check
