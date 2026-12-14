@@ -11,6 +11,8 @@ from tests.python.unittests.checks import check_equal
 from tests.python.unittests.dut import Dut, signal
 
 OP_SYSTEM = 0b1110011
+# Primeiro funct3 das formas imediatas, que não leem rs1
+FIRST_IMMEDIATE = 0b100
 OUTPUTS = ("o_dec.claim", "o_dec.we_rd", "o_dec.uses_rs1")
 
 
@@ -35,7 +37,7 @@ async def test_claims_every_csr_instruction(dut: Dut) -> None:
     """
     for funct3 in (0b001, 0b010, 0b011, 0b101, 0b110, 0b111):
         got = await _outputs(dut, _instr(OP_SYSTEM, funct3))
-        reads = int(funct3 < 0b100)
+        reads = int(funct3 < FIRST_IMMEDIATE)
         check_equal(got, (1, 1, reads), f"funct3={funct3:03b}: {got}")
 
 
