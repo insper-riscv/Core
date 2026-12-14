@@ -46,7 +46,7 @@ package csr_value_consts is
     constant MISA_BIT_V : natural := 21;
 
     -- Monta o misa bit a bit: a base é E ou I, e cada extensão presente liga a sua letra
-    function misa_word (has_e : boolean; has_m : boolean) return word_st;
+    function misa_word (has_e : boolean) return word_st;
 
     -- Operação de um acesso a CSR, bits [1:0] do funct3 (2 bits).
     subtype csr_op_st is std_logic_vector(1 downto 0);
@@ -63,7 +63,7 @@ end package csr_value_consts;
 
 package body csr_value_consts is
 
-    function misa_word (has_e : boolean; has_m : boolean) return word_st is
+    function misa_word (has_e : boolean) return word_st is
 
         -- misa com MXL e os bits das letras presentes
         variable misa : word_st := MISA_MXL;
@@ -72,7 +72,9 @@ package body csr_value_consts is
 
         misa(MISA_BIT_E) := to_sl(has_e);
         misa(MISA_BIT_I) := to_sl(not has_e);
-        misa(MISA_BIT_M) := to_sl(has_m);
+        -- extensions:begin misa
+        misa(MISA_BIT_M) := to_sl(ISA_M);
+        -- extensions:end misa
         return misa;
 
     end function misa_word;

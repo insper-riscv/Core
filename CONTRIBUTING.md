@@ -169,6 +169,8 @@ Ao adicionar, renomear ou remover qualquer arquivo versionado, atualize imediata
 - `paths.yaml`
 - `docs/pt-br/` e `docs/en/`
 
+As listas que citam extensões (componentes e fontes do `paths.yaml`, `profiles/`, a matriz, os decodificadores das provas, os `#include` de boot e o `misa`) saem da tabela de extensões do `riscv-tools`. Uma extensão nova entra com a pasta `src/<nome>/` e uma linha na tabela, no repositório `Tools`. Depois de mudar arquivos de uma pasta, rode `riscv-tools --root . extensions --write`; o `make profiles` falha quando algum deles está desatualizado.
+
 O CI roda essas verificações a cada push. Num pull request de alguém de fora do projeto, ele só começa depois que um membro que pode fazer o merge aprova a execução na página do pull request.
 
 ---

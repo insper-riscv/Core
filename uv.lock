@@ -178,7 +178,7 @@ wheels = [
 
 [[package]]
 name = "riscv-core"
-version = "0.13.23"
+version = "0.13.24"
 source = { virtual = "." }
 dependencies = [
     { name = "cocotb" },

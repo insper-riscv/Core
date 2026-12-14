@@ -173,7 +173,7 @@ architecture rtl of csr_mmode_bank is
 begin
 
     -- misa: cada bit sai da constante da sua extensão.
-    misa_value <= misa_word(RVE, ISA_M);
+    misa_value <= misa_word(RVE);
 
     -- Montagem da palavra mstatus: MPP (bits [12:11]) fixo em "11" (Machine Mode).
     mstatus_value <= (12 => '1', 11 => '1', 7 => mstatus_mpie, 3 => mstatus_mie, others => '0');

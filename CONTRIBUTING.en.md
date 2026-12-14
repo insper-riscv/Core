@@ -169,6 +169,8 @@ When adding, renaming, or removing any versioned file, immediately update:
 - `paths.yaml`
 - `docs/pt-br/` and `docs/en/`
 
+The lists that name extensions (components and sources of `paths.yaml`, `profiles/`, the matrix, the decoders of the proofs, the boot `#include`s and `misa`) come from the table of extensions of `riscv-tools`. A new extension enters with the `src/<name>/` folder and one row in the table, in the `Tools` repository. After changing files of a folder, run `riscv-tools --root . extensions --write`; `make profiles` fails when any of them is out of date.
+
 The CI runs these checks on every push. On a pull request from someone outside the project, it starts only after a member who can merge approves the run in the pull request page.
 
 ---

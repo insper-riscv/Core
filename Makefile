@@ -36,6 +36,8 @@ profiles: profile-matrix check-rv64
 	  gens=$$(sed -n 's/^generics: {\(.*\)}/\1/p' profiles/$$p.yaml | tr ',' '\n' | sed 's/ *\([a-zA-Z_]*\): *\(.*\)/-g\1=\2/' | tr '\n' ' '); \
 	  bash formal/build_profile.sh $$p $(WDIR)/$$p "$$sets" "$$gens" $$srcs || exit 1; \
 	done
+	# Fontes, perfis e listas iguais à tabela de extensões do riscv-tools.
+	riscv-tools --root . extensions
 
 # Profiles of profiles/matrix.yaml (riscv-tools profiles) build with their constants: each one analyzes the sources of
 # `check` (their order) with its own config_pkg, which GHDL cannot share between profiles because every unit depends on
