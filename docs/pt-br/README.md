@@ -1,0 +1,90 @@
+# Documentação do Core
+
+🌐 [Português](../pt-br/README.md) · [English](../en/README.md)
+
+Índice de todos os documentos do Core. Para uma visão geral, comece pelo [README](../../README.md).
+
+## 1. Pipeline
+
+| Assunto | Documento |
+| :--- | :--- |
+| Arquitetura dos cinco estágios | [ARCHITECTURE.md](pipeline/ARCHITECTURE.md) |
+| Sinais entre os estágios | [PIPELINE_ARCHITECTURE_GUIDE.md](pipeline/PIPELINE_ARCHITECTURE_GUIDE.md) |
+| Memória de outra largura | [MEMORY_WIDTH.md](pipeline/MEMORY_WIDTH.md) |
+| Registro de instruções (RVFI) | [TRACE.md](pipeline/TRACE.md) |
+
+## 2. Contratos
+
+| Assunto | Documento |
+| :--- | :--- |
+| Criar uma extensão | [01-contrato-de-extensao.md](contracts/01-contrato-de-extensao.md) |
+| Barramento e memória | [02-barramento-e-memoria.md](contracts/02-barramento-e-memoria.md) |
+| Relógios e reset | [03-relogios-e-reset.md](contracts/03-relogios-e-reset.md) |
+| Inicialização | [04-contrato-de-boot.md](contracts/04-contrato-de-boot.md) |
+
+## 3. Extensões
+
+| Extensão | Requisitos | Implementação | Complementos |
+| :--- | :--- | :--- | :--- |
+| I | [requisitos](ISA/I/instructions.md) | [implementação](ISA/I/description.md) | [ULA](ISA/I/ULA.md), [decodificador](ISA/I/DECODER.md), [passo a passo](ISA/I/construcao-incremental.md) |
+| E | [requisitos](ISA/E/instructions.md) | [implementação](ISA/E/description.md) |  |
+| M | [requisitos](ISA/M/instructions.md) | [implementação](ISA/M/description.md) |  |
+| Zmmul | [requisitos](ISA/Zmmul/instructions.md) | [implementação](ISA/Zmmul/description.md) |  |
+| Zicsr | [requisitos](ISA/Zicsr/instructions.md) | [implementação](ISA/Zicsr/description.md) | [boot](ISA/Zicsr/boot.md) |
+| Zicntr | [requisitos](ISA/Zicntr/instructions.md) | [implementação](ISA/Zicntr/description.md) | [boot](ISA/Zicntr/boot.md) |
+| Zihpm | [requisitos](ISA/Zihpm/instructions.md) | [implementação](ISA/Zihpm/description.md) | [boot](ISA/Zihpm/boot.md), [conformidade](ISA/Zihpm/conformance.md) |
+| Sscofpmf |  | [implementação](ISA/Sscofpmf/description.md) | [boot](ISA/Sscofpmf/boot.md), [conformidade](ISA/Sscofpmf/conformance.md) |
+| Zicclsm | [requisitos](ISA/Zicclsm/instructions.md) | [implementação](ISA/Zicclsm/description.md) |  |
+| Zifencei | [requisitos](ISA/Zifencei/instructions.md) | [implementação](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
+| Zicond | [requisitos](ISA/Zicond/instructions.md) | [implementação](ISA/Zicond/description.md) |  |
+| Zimop | [requisitos](ISA/Zimop/instructions.md) | [implementação](ISA/Zimop/description.md) |  |
+| Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
+| Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
+
+## 4. Verificação e perfis
+
+| Assunto | Documento |
+| :--- | :--- |
+| Perfis de extensões | [description.md](profile/description.md) |
+| Provas formais | [FORMAL.md](formal/FORMAL.md) |
+| Testes por entidade | [README.md](../../tests/python/README.md) |
+
+## 5. Frequência e caminhos críticos
+
+| Assunto | Documento |
+| :--- | :--- |
+| Exceção de acesso decidida em MEM | [P1](timing/P1_EXCECAO_DE_ACESSO_EM_MEM.md) |
+| Dado de load registrado | [P2](timing/P2_DADO_DE_LOAD_REGISTRADO.md) |
+| Deslocador e seletor da ULA | [P3](timing/P3_ULA_DESLOCADOR_E_MULTIPLEXADOR.md) |
+| Classificação do endereço registrada | [P4](timing/P4_CLASSIFICACAO_DO_ENDERECO_REGISTRADA.md) |
+| Busca e cache de instruções | [P5](timing/P5_BUSCA_E_CACHE_DE_INSTRUCOES.md) |
+| Leitura registrada do Zihpm | [P6](timing/P6_LEITURA_REGISTRADA_DO_ZIHPM.md) |
+| Parada registrada do multiplicador e divisor | [STALL](timing/STALL_REGISTRADO_DO_MULTDIV.md) |
+| Descarte só nos bits de controle | [P7](timing/P7_FLUSH_SO_NOS_BITS_DE_CONTROLE.md) |
+| Adiantamento resolvido em ID | [P8](timing/P8_ADIANTAMENTO_RESOLVIDO_EM_ID.md) |
+| Segundo patamar do perfil completo | [P9](timing/P9_SEGUNDO_PATAMAR_DO_PERFIL_COMPLETO.md) |
+| Exceção de endereço e palavra seguinte registradas | [P10](timing/P10_EXCECAO_DE_ENDERECO_E_PALAVRA_SEGUINTE_REGISTRADAS.md) |
+| Escrita tardia dos contadores | [P10](timing/P10_ESCRITA_TARDIA_DOS_CONTADORES.md) |
+| Classificação do barramento e endereço do somador | [P11](timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md) |
+| Decisão tardia do PC | [P12](timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md) |
+| Desvio e leitura de CSR registrados | [P13](timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md) |
+
+## 6. Defeitos diagnosticados
+
+| Assunto | Documento |
+| :--- | :--- |
+| Divisor sem sinal acima de 2^31 | [DIVISOR_SEM_SINAL_ACIMA_DE_2_31.md](bugs/DIVISOR_SEM_SINAL_ACIMA_DE_2_31.md) |
+| Desvio com o pipeline parado | [FLUSH_COM_PIPELINE_PARADO.md](bugs/FLUSH_COM_PIPELINE_PARADO.md) |
+| Load sobrescrito durante uma parada | [LOAD_EM_WB_DURANTE_STALL.md](bugs/LOAD_EM_WB_DURANTE_STALL.md) |
+
+## 7. Projeto
+
+| Assunto | Documento |
+| :--- | :--- |
+| Como contribuir | [CONTRIBUTING.md](../../CONTRIBUTING.md) |
+| Autores | [AUTHORS.md](../../AUTHORS.md) |
+| Como citar | [CITATION.cff](../../CITATION.cff) |
+
+---
+
+Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../LICENSE).
