@@ -758,7 +758,7 @@ def trap_unit_proofs(formal: Formal) -> None:
             "trap_zicclsm_off",
         ),
     )
-    ext = formal.config_variant("ext_instr")
+    ext = formal.config_variant("instr_on_bus")
     formal.netlist(Unit(trap, "trap_unit", "trap_ext", config=ext))
     formal.check(
         "sdram map: misaligned in the instruction memory and the SDRAM"
@@ -1106,7 +1106,7 @@ def hpm_width_proofs(formal: Formal, csr: Path, props: Path) -> None:
             props,
             "bmc",
             6,
-            "-DNHPM=2 -DWIDTH=40 -DHAS_CNTR",
+            "-DNHPM=2 -DWIDTH=40 -DISA_ZICNTR",
             "csrh2_safety",
         ),
     )

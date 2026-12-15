@@ -35,7 +35,7 @@ entity core is
         hpm_width     : natural range 0 to 64        := 64;
         -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo de
         -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
-        early_addr    : boolean                      := false;
+        early_fetch_addr : boolean                   := false;
         -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
         -- núcleo é o mesmo de antes.
         dbg_trace     : boolean                      := false
@@ -48,7 +48,7 @@ entity core is
 
         -- Endereço de busca de instrução (PC atual no estágio IF).
         o_if_addr          : out   addr_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte, com early_addr).
+        -- Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte, com early_fetch_addr).
         o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura da memória de instruções no estágio IF.
         o_if_rden          : out   std_logic;
@@ -722,7 +722,7 @@ begin
     -- =========================================================================
     inst_stage_if : entity work.stage_if
         generic map (
-            early_addr => early_addr
+            early_fetch_addr => early_fetch_addr
         )
         port map (
             i_clk              => i_clk,

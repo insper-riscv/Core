@@ -6,9 +6,9 @@
 # lugar de src/common/src/config_pkg.vhd na lista de fontes (CONFIG_FILE no formal/run.py).
 
 # Mapas: a memória de instruções no barramento a 0x20000000 (256 MiB), logo abaixo da de dados direta de 0x40000000 a 0x60000000.
-ext_instr: INSTR_ON_BUS=true INSTR_BASE=0x20000000 INSTR_END=0x40000000 DATA_BASE=0x40000000 DATA_END=0x60000000
+instr_on_bus: INSTR_ON_BUS=true INSTR_BASE=0x20000000 INSTR_END=0x40000000 DATA_BASE=0x40000000 DATA_END=0x60000000
 # Memória de instruções no barramento de 256 KiB logo depois da BOOT_MEMORY e de dados direta de 64 MiB logo acima de 1 GiB.
-ext_instr_low: INSTR_ON_BUS=true INSTR_END=0x00040000 DATA_BASE=0x40000000 DATA_END=0x44000000
+instr_on_bus_low: INSTR_ON_BUS=true INSTR_END=0x00040000 DATA_BASE=0x40000000 DATA_END=0x44000000
 # Memória de instruções de 28 KiB no barramento logo depois da BOOT_MEMORY e de dados direta logo depois dela.
 instr_after_boot: INSTR_ON_BUS=true
 # Mapa pequeno das falhas de acesso: memória de instruções de 2 KiB, um buraco de 2 KiB e a de dados de 8 a 16 KiB.
@@ -20,14 +20,14 @@ addr_ok: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000 ISA_ZICSR
 # Zicsr, Zicclsm e falhas de acesso com a memória de instruções no barramento logo depois da BOOT_MEMORY, para a exceção de endereço registrada no EX/MEM.
 addr_ok_instr_bus: INSTR_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Cache de dados, com a memória de dados no barramento de 0x8000 a 0x40000000.
-dcache: MEM_L1D=true DATA_ON_BUS=true
+l1d: MEM_L1D=true DATA_ON_BUS=true
 
 # Variantes dos testes por entidade: as extensões que diferem do config_pkg padrão, uma por combinação. As que levam
 # o prefixo m_ têm a extensão M.
 # Com M.
 m: ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com M.
-m_interrupts: PRIV_M_INTERRUPTS=true ISA_M=true ISA_ZMMUL=true
+m_irq: PRIV_M_INTERRUPTS=true ISA_M=true ISA_ZMMUL=true
 # Com zicntr, com M.
 m_zicntr: ISA_ZICNTR=true ISA_M=true ISA_ZMMUL=true
 # Com zicntr, com zihpm, com M.
@@ -38,8 +38,8 @@ access_faults: PRIV_ACCESS_FAULTS=true
 no_zicclsm: ISA_ZICCLSM=false
 # Com zifencei.
 zifencei: ISA_ZIFENCEI=true
-# Com dcache, com zifencei, com a memória de dados no barramento.
-dcache_zifencei: MEM_L1D=true DATA_ON_BUS=true ISA_ZIFENCEI=true
+# Com l1d, com zifencei, com a memória de dados no barramento.
+l1d_zifencei: MEM_L1D=true DATA_ON_BUS=true ISA_ZIFENCEI=true
 # Com zicntr, com zicsr, com zihpm.
 zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true
 # Com a base E.
@@ -67,13 +67,13 @@ m_e_zicsr: RVE=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com M.
 m_zihpm: ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com sscofpmf, com zihpm, com M.
-m_interrupts_sscofpmf_zihpm: PRIV_M_INTERRUPTS=true ISA_SSCOFPMF=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
+m_irq_sscofpmf_zihpm: PRIV_M_INTERRUPTS=true ISA_SSCOFPMF=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zihpm, com M.
-m_interrupts_zihpm: PRIV_M_INTERRUPTS=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
+m_irq_zihpm: PRIV_M_INTERRUPTS=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zicsr, com M.
-m_interrupts_zicsr: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
+m_irq_zicsr: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true
 # Com interrupts, com zicsr, com zifencei, com M.
-m_interrupts_zicsr_zifencei: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
+m_irq_zicsr_zifencei: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zicsr, com zifencei, com M.
 m_zicsr_zifencei: ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com zicsr, com zicntr, com M.

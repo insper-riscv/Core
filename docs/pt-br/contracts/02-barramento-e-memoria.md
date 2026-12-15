@@ -36,7 +36,7 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 | Porta no topo `core` | Direção | Região de endereço | Descrição |
 | :--- | :--- | :--- | :--- |
 | `o_if_addr` | `out` (`addr_st`) | Todas | Endereço de byte do Program Counter atual |
-| `o_if_addr_nx` | `out` (`addr_st`) | Todas | Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte com o generic `early_addr`, senão o PC atual) |
+| `o_if_addr_nx` | `out` (`addr_st`) | Todas | Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte com o generic `early_fetch_addr`, senão o PC atual) |
 | `o_if_rden` | `out` | Todas | Habilitação de leitura de instrução (fixa em `'1'`) |
 | `i_boot_memory_data` | `in` | Memória de boot | Palavra de instrução de 32 bits retornada pela Memória de boot |
 | `i_imem_data` | `in` | Memória de instruções com `INSTR_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória de instruções |

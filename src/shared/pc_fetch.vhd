@@ -24,7 +24,7 @@ entity pc_fetch is
         -- a decisão tardia de EX (desvio, salto, exceção, MRET, FENCE.I), e a busca da instrução do alvo toma um ciclo
         -- a mais (o PC fica parado no alvo um ciclo, enquanto as memórias leem o endereço novo). Com false, o_addr_nx é o
         -- próprio PC e nada muda.
-        early_addr      : boolean := false
+        early_fetch_addr      : boolean := false
     );
     port (
         -- Sinal de clock.
@@ -55,11 +55,11 @@ entity pc_fetch is
         o_pc            : out   word_st;
         -- Valor de PC + 4 enviado ao registrador de estágio IF/ID.
         o_pc4           : out   word_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_addr), ou o
+        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_fetch_addr), ou o
         -- PC atual (sem ele).
         o_addr_nx       : out   word_st;
         -- O PC foi carregado com um alvo de EX na borda anterior: as memórias leram o endereço sequencial, a instrução
-        -- deste ciclo não vale e o PC fica parado (com early_addr; sempre '0' sem ele).
+        -- deste ciclo não vale e o PC fica parado (com early_fetch_addr; sempre '0' sem ele).
         o_late_q        : out   std_logic
     );
 end entity pc_fetch;
@@ -130,7 +130,7 @@ begin
     pc_we_eff <= i_pc_we and (not late_q);
     pc_en     <= pc_we_eff or redirect_sel or i_late_take;
 
-    gen_late : if early_addr generate
+    gen_late : if early_fetch_addr generate
     begin
 
         proc_late : process (i_clk) is
@@ -149,7 +149,7 @@ begin
 
     end generate gen_late;
 
-    gen_no_late : if not early_addr generate
+    gen_no_late : if not early_fetch_addr generate
     begin
 
         late_q <= '0';
@@ -158,7 +158,7 @@ begin
 
     -- O que o PC vira sem a decisão de EX: parado, a repetição ou PC + 4.
     addr_seq  <= seq_next when pc_we_eff = '1' else pc_reg;
-    o_addr_nx <= addr_seq when early_addr else pc_reg;
+    o_addr_nx <= addr_seq when early_fetch_addr else pc_reg;
     o_late_q  <= late_q;
 
     -- Registrador estrutural de 32 bits do Program Counter.

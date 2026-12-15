@@ -656,7 +656,7 @@
         "toplevel": "csr_file",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts/config_pkg.vhd",
+            "build/configs/m_irq/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -928,7 +928,7 @@
         "toplevel": "trap_unit",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/ext_instr/config_pkg.vhd",
+            "build/configs/instr_on_bus/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/byte_mask_consts.vhd",
             "src/shared/opcode_consts.vhd",
@@ -949,7 +949,7 @@
         "toplevel": "trap_unit",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/ext_instr_low/config_pkg.vhd",
+            "build/configs/instr_on_bus_low/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/byte_mask_consts.vhd",
             "src/shared/opcode_consts.vhd",
@@ -1154,7 +1154,7 @@
             "--std=08"
         ],
         "parameters": {
-            "early_addr": true
+            "early_fetch_addr": true
         }
     },
     "CoreFenceI": {
@@ -1255,7 +1255,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/dcache_zifencei/config_pkg.vhd",
+            "build/configs/l1d_zifencei/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -3431,7 +3431,7 @@
         "toplevel": "csr_file",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_sscofpmf_zihpm/config_pkg.vhd",
+            "build/configs/m_irq_sscofpmf_zihpm/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -3468,7 +3468,7 @@
         "toplevel": "csr_file",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_sscofpmf_zihpm/config_pkg.vhd",
+            "build/configs/m_irq_sscofpmf_zihpm/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -3505,7 +3505,7 @@
         "toplevel": "csr_file",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zihpm/config_pkg.vhd",
+            "build/configs/m_irq_zihpm/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -3960,7 +3960,7 @@
         "toplevel": "fencei_unit",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/dcache/config_pkg.vhd",
+            "build/configs/l1d/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/opcode_consts.vhd",
             "src/shared/funct3_consts.vhd",
@@ -4086,7 +4086,7 @@
             "--std=08"
         ],
         "parameters": {
-            "early_addr": true
+            "early_fetch_addr": true
         }
     },
     "StageId": {
@@ -4304,7 +4304,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zicsr/config_pkg.vhd",
+            "build/configs/m_irq_zicsr/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -4398,7 +4398,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zicsr_zifencei/config_pkg.vhd",
+            "build/configs/m_irq_zicsr_zifencei/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -4492,7 +4492,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zicsr/config_pkg.vhd",
+            "build/configs/m_irq_zicsr/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -4586,7 +4586,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zicsr/config_pkg.vhd",
+            "build/configs/m_irq_zicsr/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",
@@ -5080,7 +5080,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/m_interrupts_zicsr/config_pkg.vhd",
+            "build/configs/m_irq_zicsr/config_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
             "src/shared/byte_mask_consts.vhd",

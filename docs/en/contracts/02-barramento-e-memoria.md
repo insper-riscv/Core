@@ -36,7 +36,7 @@ The IF stage (`src/core/stage_if.vhd`) presents the current PC address on `o_if_
 | `core` top-level port | Direction | Address region | Description |
 | :--- | :--- | :--- | :--- |
 | `o_if_addr` | `out` (`addr_st`) | All | Byte address of the current Program Counter |
-| `o_if_addr_nx` | `out` (`addr_st`) | All | Address the instruction memories read on this cycle's edge (the next cycle's PC with the `early_addr` generic, otherwise the current PC) |
+| `o_if_addr_nx` | `out` (`addr_st`) | All | Address the instruction memories read on this cycle's edge (the next cycle's PC with the `early_fetch_addr` generic, otherwise the current PC) |
 | `o_if_rden` | `out` | All | Instruction read enable (fixed at `'1'`) |
 | `i_boot_memory_data` | `in` | Boot memory | 32-bit instruction word returned by the Boot memory |
 | `i_imem_data` | `in` | Instruction memory with `INSTR_ON_BUS` false | 32-bit instruction word returned by port 1 of the instruction memory |
