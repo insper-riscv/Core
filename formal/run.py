@@ -416,7 +416,7 @@ class Formal:
         # --no-formal deixa na netlist só a lógica: o GHDL traduz um
         # assert de tempo de execução em $fatal, que o Yosys não lê, e
         # as propriedades provadas são as dos arquivos .sv. Os assert
-        # de elaboração, de faixa de generic e do check_config, continuam
+        # de elaboração, de faixa de generic e do check_config seguem
         # valendo.
         synth = [ghdl, "--synth", "--std=08", f"--workdir={work}"]
         synth += ["--no-formal"]
