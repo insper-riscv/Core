@@ -108,7 +108,7 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `tick_cycles` | `50` | Ciclos de relógio por incremento do contador interno de tempo |
 | `hpm_counters` | `29` | Quantidade de contadores de eventos implementados |
 | `hpm_width` | `64` | Largura em bits de cada contador de eventos |
-| `early_addr` | `false` | Envia o endereço de busca um ciclo adiantado às memórias de instruções |
+| `early_fetch_addr` | `false` | Envia o endereço de busca um ciclo adiantado às memórias de instruções |
 | `dbg_trace` | `false` | Publica cada instrução concluída em `o_trace`, no formato RVFI (RISC-V Formal Interface) |
 
 ## 4. Usar num projeto

@@ -22,13 +22,13 @@ An access that crosses the word occupies the last bytes of a 32-bit word and the
 
 ## 2. When the Hardware Executes the Access
 
-For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct instruction memory, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` and `DATA_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
+For the purpose of the extension, the Core treats as main memory everything that is neither the Boot memory nor the direct instruction memory, which are read-only and do not split an access into two reads. The limits come from the memory map constants of the `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `MEM_INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` and `MEM_DATA_ON_BUS`), described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). The intervals below are half-open and hold for any value of the constants.
 
 | Region | Range as a function of the constants | Misaligned access in hardware |
 | :--- | :--- | :--- |
 | Boot memory | `[0, BOOT_MEMORY_END)` | No, raises an exception |
-| Instructions with `INSTR_ON_BUS` false | `[INSTR_BASE, INSTR_END)` | No, raises an exception |
-| Instructions with `INSTR_ON_BUS` true | `[INSTR_BASE, INSTR_END)` | Yes |
+| Instructions with `MEM_INSTR_ON_BUS` false | `[INSTR_BASE, INSTR_END)` | No, raises an exception |
+| Instructions with `MEM_INSTR_ON_BUS` true | `[INSTR_BASE, INSTR_END)` | Yes |
 | Data, direct or on the bus | `[DATA_BASE, DATA_END)` | Yes |
 | Outside the three regions (bus) | The rest of `[0, 2**ADDR_BITS)` | Yes |
 

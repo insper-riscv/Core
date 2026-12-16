@@ -5,7 +5,7 @@
 -- (BOOT_MEMORY_END, INSTR_BASE, INSTR_END, DATA_BASE e DATA_END), e este pacote
 -- reúne as decisões de que os pontos de decodificação precisam. A BOOT_MEMORY é
 -- sempre alcançada pela porta direta; as memórias de instruções e de dados, pela porta direta ou pelo
--- barramento, conforme INSTR_ON_BUS e DATA_ON_BUS; todo endereço fora das três
+-- barramento, conforme MEM_INSTR_ON_BUS e MEM_DATA_ON_BUS; todo endereço fora das três
 -- regiões sai pela porta externa, que responde com erro quando nada o atende.
 -- A busca de instrução, o load e o store seguem a mesma regra de região.
 -- As funções recebem o endereço inteiro, de XLEN bits, e o que passa de ADDR_BITS não pertence a região nenhuma
@@ -53,7 +53,7 @@ package mem_map_consts is
     function is_external_addr (addr : unsigned) return boolean;
 
     -- O endereço cai numa memória alcançada pelo barramento com ready próprio: a de instruções ou a de dados, quando
-    -- estão no barramento (INSTR_ON_BUS e DATA_ON_BUS).
+    -- estão no barramento (MEM_INSTR_ON_BUS e MEM_DATA_ON_BUS).
 
     function is_bus_mem_addr (addr : unsigned) return boolean;
 
@@ -113,14 +113,14 @@ package body mem_map_consts is
     function is_direct_imem_addr (addr : unsigned) return boolean is
     begin
 
-        return is_boot_addr(addr) or ((not INSTR_ON_BUS) and is_imem_addr(addr));
+        return is_boot_addr(addr) or ((not MEM_INSTR_ON_BUS) and is_imem_addr(addr));
 
     end function is_direct_imem_addr;
 
     function is_direct_dmem_addr (addr : unsigned) return boolean is
     begin
 
-        return (not DATA_ON_BUS) and is_dmem_addr(addr);
+        return (not MEM_DATA_ON_BUS) and is_dmem_addr(addr);
 
     end function is_direct_dmem_addr;
 
@@ -134,7 +134,7 @@ package body mem_map_consts is
     function is_bus_mem_addr (addr : unsigned) return boolean is
     begin
 
-        return (INSTR_ON_BUS and is_imem_addr(addr)) or (DATA_ON_BUS and is_dmem_addr(addr));
+        return (MEM_INSTR_ON_BUS and is_imem_addr(addr)) or (MEM_DATA_ON_BUS and is_dmem_addr(addr));
 
     end function is_bus_mem_addr;
 
@@ -170,7 +170,7 @@ package body mem_map_consts is
     function addr_executable (addr : unsigned) return boolean is
     begin
 
-        return is_boot_addr(addr) or is_imem_addr(addr) or (DATA_ON_BUS and is_dmem_addr(addr));
+        return is_boot_addr(addr) or is_imem_addr(addr) or (MEM_DATA_ON_BUS and is_dmem_addr(addr));
 
     end function addr_executable;
 

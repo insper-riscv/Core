@@ -209,7 +209,7 @@ A retirada de uma instrução em EX soma em `minstret` um ciclo depois, e uma ex
 
 ### 6.7. Falhas de Acesso
 
-A constante `PRIV_ACCESS_FAULTS` (padrão `false`, exige `ISA_ZICSR`) liga as causas 1, 5 e 7. O núcleo conhece só a Memória de boot e as memórias de instruções e de dados (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `DATA_BASE`, `DATA_END` e `INSTR_ON_BUS`, `DATA_ON_BUS` do `config_pkg`), e não conhece periféricos. Todo endereço fora das três regiões sai pela porta externa, e a falha de load ou de store desses acessos vem da resposta de erro da porta (`i_ext_error`, levantada junto de `i_ext_ready`). A extensão liga-se pelo `extras: [AccessFaults]` do `platform.yaml`.
+A constante `PRIV_ACCESS_FAULTS` (padrão `false`, exige `ISA_ZICSR`) liga as causas 1, 5 e 7. O núcleo conhece só a Memória de boot e as memórias de instruções e de dados (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `DATA_BASE`, `DATA_END` e `MEM_INSTR_ON_BUS`, `MEM_DATA_ON_BUS` do `config_pkg`), e não conhece periféricos. Todo endereço fora das três regiões sai pela porta externa, e a falha de load ou de store desses acessos vem da resposta de erro da porta (`i_ext_error`, levantada junto de `i_ext_ready`). A extensão liga-se pelo `extras: [AccessFaults]` do `platform.yaml`.
 
 | Causa | Origem da falha | Quem decide |
 | :---: | :--- | :--- |

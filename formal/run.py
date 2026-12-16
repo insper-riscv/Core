@@ -416,7 +416,7 @@ class Formal:
         # --no-formal deixa na netlist só a lógica: o GHDL traduz um
         # assert de tempo de execução em $fatal, que o Yosys não lê, e
         # as propriedades provadas são as dos arquivos .sv. Os assert
-        # de elaboração, de faixa de generic e do check_isa, continuam
+        # de elaboração, de faixa de generic e do check_config seguem
         # valendo.
         synth = [ghdl, "--synth", "--std=08", f"--workdir={work}"]
         synth += ["--no-formal"]
@@ -758,7 +758,7 @@ def trap_unit_proofs(formal: Formal) -> None:
             "trap_zicclsm_off",
         ),
     )
-    ext = formal.config_variant("ext_instr")
+    ext = formal.config_variant("instr_on_bus")
     formal.netlist(Unit(trap, "trap_unit", "trap_ext", config=ext))
     formal.check(
         "sdram map: misaligned in the instruction memory and the SDRAM"
@@ -1106,7 +1106,7 @@ def hpm_width_proofs(formal: Formal, csr: Path, props: Path) -> None:
             props,
             "bmc",
             6,
-            "-DNHPM=2 -DWIDTH=40 -DHAS_CNTR",
+            "-DNHPM=2 -DWIDTH=40 -DISA_ZICNTR",
             "csrh2_safety",
         ),
     )

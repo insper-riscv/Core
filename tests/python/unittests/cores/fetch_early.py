@@ -1,6 +1,6 @@
 """Testes do módulo fetch_early.
 
-Busca com o endereço adiantado em relação às memórias (early_addr): a
+Busca com o endereço adiantado perante as memórias (early_fetch_addr): a
 memória de instruções e a cache leem, na borda do clock do núcleo, o
 endereço que o PC terá no próximo ciclo (o_if_addr_nx). O modelo abaixo
 faz o que a block RAM da placa faz: amostra esse endereço antes da

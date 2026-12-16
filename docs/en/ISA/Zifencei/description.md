@@ -23,17 +23,17 @@ Typical cases are a loader that copies a program into memory, code generation at
 
 ## 3. Where the Instruction Has Effect
 
-Only code fetched through the instruction cache is affected. The BOOT_MEMORY is read directly, and the direct instruction memory and direct data memory do not go through the cache either. A fetch goes through the instruction cache when the address outside the BOOT_MEMORY leaves through the bus: it belongs to the instruction memory flagged `INSTR_ON_BUS`, to the data memory flagged `DATA_ON_BUS`, or to a range outside the three regions of the core. The limits come from the constants described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md).
+Only code fetched through the instruction cache is affected. The BOOT_MEMORY is read directly, and the direct instruction memory and direct data memory do not go through the cache either. A fetch goes through the instruction cache when the address outside the BOOT_MEMORY leaves through the bus: it belongs to the instruction memory flagged `MEM_INSTR_ON_BUS`, to the data memory flagged `MEM_DATA_ON_BUS`, or to a range outside the three regions of the core. The limits come from the constants described in [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md).
 
 | Fetch region | Goes through the instruction cache |
 | :--- | :--- |
 | BOOT_MEMORY | No |
-| Instructions with `INSTR_ON_BUS` false | No |
-| Instructions with `INSTR_ON_BUS` true | Yes |
-| Data with `DATA_ON_BUS` true | Yes |
+| Instructions with `MEM_INSTR_ON_BUS` false | No |
+| Instructions with `MEM_INSTR_ON_BUS` true | Yes |
+| Data with `MEM_DATA_ON_BUS` true | Yes |
 | Outside the three regions | Yes |
 
-In the default map (`INSTR_ON_BUS` and `DATA_ON_BUS` false) the instruction memory is direct and read without a cache, so only code written outside the three regions (from `0x40000000`) changes its result with `FENCE.I`. With the instruction memory or the data memory on the bus, `FENCE.I` also applies to code written to them.
+In the default map (`MEM_INSTR_ON_BUS` and `MEM_DATA_ON_BUS` false) the instruction memory is direct and read without a cache, so only code written outside the three regions (from `0x40000000`) changes its result with `FENCE.I`. With the instruction memory or the data memory on the bus, `FENCE.I` also applies to code written to them.
 
 ## 4. Configuration
 

@@ -20,7 +20,7 @@ The two data paths of the Core have different timing contracts, and that decides
 | Direct data memory | `0x00008000` to `0x3FFFFFFF` by default | None. The answer always arrives one cycle after the address |
 | External port | The instruction and data memories on the bus and what lies outside the three regions, from `0x40000000` by default | By the ready signal, of variable length |
 
-With the instruction memory on the bus, chosen by the `INSTR_ON_BUS` constant, the instruction memory also answers through the external port.
+With the instruction memory on the bus, chosen by the `MEM_INSTR_ON_BUS` constant, the instruction memory also answers through the external port.
 
 ## 2. Relation Between the Widths
 

@@ -1,6 +1,6 @@
 // Properties of csr_file with Zihpm, checked on the Verilog netlist that GHDL synthesizes from the VHDL.
 // NHPM is the number of real event counters (hpm_counters), WIDTH their width in bits (hpm_width) and
-// HAS_CNTR says whether mcycle and minstret exist (they own bits 0 and 2 of mcountinhibit).
+// ISA_ZICNTR says whether mcycle and minstret exist (they own bits 0 and 2 of mcountinhibit).
 //
 // The 29 counters share one structure, so a symbolic index k (any index from 3 to 31, fixed for the whole
 // run) stands for all of them: a model keeps the counter k, its event code and its inhibit bit. A counter
@@ -45,7 +45,7 @@ module props (input clk);
   localparam [31:0] HI_MASK = W <= 32 ? 32'h0 : (32'hFFFFFFFF >> (64 - W));
   // A counter with width 0 is not real.
   localparam REAL = W == 0 ? 0 : N;
-`ifdef HAS_CNTR
+`ifdef ISA_ZICNTR
   localparam [31:0] CNTR_BITS = 32'h5;
 `else
   localparam [31:0] CNTR_BITS = 32'h0;
@@ -68,7 +68,7 @@ module props (input clk);
   // and, with Zicntr, the six counters and their halves.
   wire defined_other = addr == 12'h300 || addr == 12'h301 || addr == 12'h304 || addr == 12'h305 || addr == 12'h310 ||
                        (addr >= 12'h340 && addr <= 12'h344) || (addr >= 12'hF11 && addr <= 12'hF15) || addr == 12'h320
-`ifdef HAS_CNTR
+`ifdef ISA_ZICNTR
                        || addr == 12'hB00 || addr == 12'hB02 || addr == 12'hB80 || addr == 12'hB82 ||
                        addr == 12'hC00 || addr == 12'hC01 || addr == 12'hC02 ||
                        addr == 12'hC80 || addr == 12'hC81 || addr == 12'hC82

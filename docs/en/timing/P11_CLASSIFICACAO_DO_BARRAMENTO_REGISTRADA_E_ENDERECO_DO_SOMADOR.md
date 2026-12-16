@@ -11,7 +11,7 @@
 
 ## 2. Registered bus classification
 
-The core knows only the BOOT_MEMORY, the instruction and data memories, and already registered the region of the access in EX. With $F$ and $R$ the instruction memory and data memory windows, and $f_b$ and $r_b$ the generics `INSTR_ON_BUS` and `DATA_ON_BUS`, the new bit is
+The core knows only the BOOT_MEMORY, the instruction and data memories, and already registered the region of the access in EX. With $F$ and $R$ the instruction memory and data memory windows, and $f_b$ and $r_b$ the generics `MEM_INSTR_ON_BUS` and `MEM_DATA_ON_BUS`, the new bit is
 
 $$ b = f_b\,[\,a \in F\,] + r_b\,[\,a \in R\,] $$
 

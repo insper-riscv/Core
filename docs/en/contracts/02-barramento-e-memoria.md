@@ -8,18 +8,18 @@ The limits of the instruction address space (IF stage) and of the data address s
 | :--- | :--- | :--- |
 | `BOOT_MEMORY_BASE`, `BOOT_MEMORY_END` | `0`, `0x00001000` | The Boot memory occupies `[0, 2**BOOT_MEMORY_BITS)`, that is `0x00000000 .. 0x00000FFF` by default, and is always reached through the direct port |
 | `INSTR_BASE`, `INSTR_END` | `0x00001000`, `0x00008000` | Range of the instruction memory in bytes, with the exclusive end (`0x00001000 .. 0x00007FFF` by default); it must have a positive size and start after the Boot memory |
-| `INSTR_ON_BUS` | `false` | False, the instruction memory is reached through the direct port of the core, of fixed latency and with no handshake; true, through the bus (`o_ext_*` and the instruction port), on or off the chip |
+| `MEM_INSTR_ON_BUS` | `false` | False, the instruction memory is reached through the direct port of the core, of fixed latency and with no handshake; true, through the bus (`o_ext_*` and the instruction port), on or off the chip |
 | `DATA_BASE`, `DATA_END` | `0x00008000`, `0x40000000` | Range of the data memory in bytes, with the exclusive end (`0x00008000 .. 0x3FFFFFFF` by default); it starts after the instruction memory |
-| `DATA_ON_BUS` | `false` | False, the data memory is reached through the direct port (`o_ram_*`); true, through the bus (`o_ext_*`) |
-| `MEM_L1I`, `MEM_L1D` | `false` | The instruction cache requires `INSTR_ON_BUS` and the data cache requires `DATA_ON_BUS`; `check_isa` refuses the other combinations |
+| `MEM_DATA_ON_BUS` | `false` | False, the data memory is reached through the direct port (`o_ram_*`); true, through the bus (`o_ext_*`) |
+| `MEM_L1I`, `MEM_L1D` | `false` | The instruction cache requires `MEM_INSTR_ON_BUS` and the data cache requires `MEM_DATA_ON_BUS`; `check_config` refuses the other combinations |
 
 The path of an access follows the region, not the role of the access:
 
 | Region | Fetch, load or store |
 | :--- | :--- |
 | Boot memory | Direct port |
-| Instructions | Direct port with `INSTR_ON_BUS` false, bus with it true |
-| Data | Direct port with `DATA_ON_BUS` false, bus with it true |
+| Instructions | Direct port with `MEM_INSTR_ON_BUS` false, bus with it true |
+| Data | Direct port with `MEM_DATA_ON_BUS` false, bus with it true |
 | Outside the three regions, up to `ADDR_BITS` | Bus (external port); with no slave that takes the address, the external port answers an error |
 | Above `ADDR_BITS` | No path: the access is not issued |
 
@@ -27,7 +27,7 @@ Addresses, the PC and the address arithmetic stay at `XLEN` bits, and the physic
 
 The role of the access only chooses the cache, and only when the region is on the bus: the fetch goes through the instruction cache and the load and store through the data cache. Each region comes from comparing the address with constant limits, and the bases that are powers of 2 become bit tests in synthesis. The core has no peripheral window or external window: the interconnect, outside the core, decodes the peripherals.
 
-The Boot memory and the instruction memory are read-only, so a store to them raises the store access fault (cause 7, with `PRIV_ACCESS_FAULTS`). An instruction fetch is valid only in the Boot memory, in the instruction memory and, with `DATA_ON_BUS`, in the data memory (through the instruction cache); elsewhere, `PRIV_ACCESS_FAULTS` raises the instruction access fault (cause 1). The hardware misaligned access serves the main memory, which is everything that is neither the Boot memory nor the direct instruction memory, and does not cross the end of a region with a path of its own.
+The Boot memory and the instruction memory are read-only, so a store to them raises the store access fault (cause 7, with `PRIV_ACCESS_FAULTS`). An instruction fetch is valid only in the Boot memory, in the instruction memory and, with `MEM_DATA_ON_BUS`, in the data memory (through the instruction cache); elsewhere, `PRIV_ACCESS_FAULTS` raises the instruction access fault (cause 1). The hardware misaligned access serves the main memory, which is everything that is neither the Boot memory nor the direct instruction memory, and does not cross the end of a region with a path of its own.
 
 ## 2. Instruction Fetch Interfaces (IF Stage)
 
@@ -36,11 +36,11 @@ The IF stage (`src/core/stage_if.vhd`) presents the current PC address on `o_if_
 | `core` top-level port | Direction | Address region | Description |
 | :--- | :--- | :--- | :--- |
 | `o_if_addr` | `out` (`addr_st`) | All | Byte address of the current Program Counter |
-| `o_if_addr_nx` | `out` (`addr_st`) | All | Address the instruction memories read on this cycle's edge (the next cycle's PC with the `early_addr` generic, otherwise the current PC) |
+| `o_if_addr_nx` | `out` (`addr_st`) | All | Address the instruction memories read on this cycle's edge (the next cycle's PC with the `early_fetch_addr` generic, otherwise the current PC) |
 | `o_if_rden` | `out` | All | Instruction read enable (fixed at `'1'`) |
 | `i_boot_memory_data` | `in` | Boot memory | 32-bit instruction word returned by the Boot memory |
-| `i_imem_data` | `in` | Instruction memory with `INSTR_ON_BUS` false | 32-bit instruction word returned by port 1 of the instruction memory |
-| `o_ic_sel` | `out` | Bus | Indicates that the current PC points to the region served by the external instruction cache (the instruction memory with `INSTR_ON_BUS`, the data memory with `DATA_ON_BUS` and whatever lies outside the three regions) |
+| `i_imem_data` | `in` | Instruction memory with `MEM_INSTR_ON_BUS` false | 32-bit instruction word returned by port 1 of the instruction memory |
+| `o_ic_sel` | `out` | Bus | Indicates that the current PC points to the region served by the external instruction cache (the instruction memory with `MEM_INSTR_ON_BUS`, the data memory with `MEM_DATA_ON_BUS` and whatever lies outside the three regions) |
 | `i_ic_data` | `in` | Bus | 32-bit instruction word supplied by the external instruction cache |
 | `i_ic_ready` | `in` | Bus | Signals that `i_ic_data` holds the valid instruction for `o_if_addr`; while it is `'0'` with `o_ic_sel = '1'`, the PC goes back to fetching the same address and `reg_if_id` receives a bubble (`i_valid = '0'`) |
 | `o_ic_inval` | `out` | Cache control | 1-cycle pulse generated on the completion of a `FENCE.I` instruction to invalidate the external instruction cache |
@@ -51,7 +51,7 @@ In the MEM stage (`src/core/stage_mem.vhd`), the effective address computed in t
 
 ### 3.1. Instruction Memory Data Port (Boot memory and direct instruction memory)
 
-Used to read constants (`.rodata`) and to copy the `.data` section at start-up, with a fixed synchronous latency of 1 cycle. It serves the Boot memory and, with `INSTR_ON_BUS` false, the instruction memory:
+Used to read constants (`.rodata`) and to copy the `.data` section at start-up, with a fixed synchronous latency of 1 cycle. It serves the Boot memory and, with `MEM_INSTR_ON_BUS` false, the instruction memory:
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
@@ -59,7 +59,7 @@ Used to read constants (`.rodata`) and to copy the `.data` section at start-up, 
 | `o_imem_rden2` | `out` | MEM | Read enable (`exmem_re_dmem and exmem_valid and is_imem_data`) |
 | `i_imem_data2` | `in` | WB | 32-bit word returned in the next cycle |
 
-### 3.2. Direct Data Memory (`[DATA_BASE, DATA_END)` with `DATA_ON_BUS` false)
+### 3.2. Direct Data Memory (`[DATA_BASE, DATA_END)` with `MEM_DATA_ON_BUS` false)
 
 Synchronous data memory with 1-cycle latency and writes controlled by a byte mask:
 
@@ -75,7 +75,7 @@ Synchronous data memory with 1-cycle latency and writes controlled by a byte mas
 
 ### 3.3. Variable-Latency External Port (Bus)
 
-Every read or write that the two direct ports do not serve uses the external master port of the processor, which takes the instruction memory with `INSTR_ON_BUS`, the data memory with `DATA_ON_BUS` and every address outside the Boot memory and the instruction and data memories:
+Every read or write that the two direct ports do not serve uses the external master port of the processor, which takes the instruction memory with `MEM_INSTR_ON_BUS`, the data memory with `MEM_DATA_ON_BUS` and every address outside the Boot memory and the instruction and data memories:
 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |

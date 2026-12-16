@@ -209,7 +209,7 @@ The retirement of an instruction in EX adds to `minstret` one cycle later, and a
 
 ### 6.7. Access Faults
 
-The `PRIV_ACCESS_FAULTS` constant (default `false`, needs `ISA_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory and the instruction and data memories (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `DATA_BASE`, `DATA_END` and `INSTR_ON_BUS`, `DATA_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
+The `PRIV_ACCESS_FAULTS` constant (default `false`, needs `ISA_ZICSR`) turns on causes 1, 5 and 7. The core knows only the Boot memory and the instruction and data memories (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `DATA_BASE`, `DATA_END` and `MEM_INSTR_ON_BUS`, `MEM_DATA_ON_BUS` of the `config_pkg`), and knows no peripherals. Every address outside the three regions leaves through the external port, and the load or store fault of those accesses comes from the error answer of the port (`i_ext_error`, raised together with `i_ext_ready`). The extension is turned on by `extras: [AccessFaults]` in the `platform.yaml`.
 
 | Cause | Origin of the fault | Who decides |
 | :---: | :--- | :--- |

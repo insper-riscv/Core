@@ -26,7 +26,7 @@ entity stage_if is
     generic (
         -- Endereço adiantado às memórias de instrução (ver pc_fetch): o_if_addr_nx traz o PC do ciclo seguinte, e a
         -- instrução do alvo de um desvio, salto ou exceção chega um ciclo depois.
-        early_addr : boolean := false
+        early_fetch_addr : boolean := false
     );
     port (
         -- Sinal de clock principal do processador.
@@ -79,7 +79,7 @@ entity stage_if is
         o_instr_valid      : out   std_logic;
         -- Endereço de busca enviado às memórias de instrução externas.
         o_if_addr          : out   addr_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_addr).
+        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_fetch_addr).
         o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura das memórias de instrução externas.
         o_if_rden          : out   std_logic;
@@ -114,7 +114,7 @@ architecture rtl of stage_if is
     signal miss_q            : std_logic := '0';
     -- Repetição da busca neste ciclo.
     signal replay            : std_logic;
-    -- O PC acaba de ser carregado com um alvo de EX e as memórias leram o endereço sequencial (com early_addr).
+    -- O PC acaba de ser carregado com um alvo de EX e as memórias leram o endereço sequencial (com early_fetch_addr).
     signal late_q            : std_logic;
     -- O endereço adiantado completo do PC.
     signal addr_nx           : word_st;
@@ -153,7 +153,7 @@ begin
 
     inst_pc_fetch : entity work.pc_fetch
         generic map (
-            early_addr => early_addr
+            early_fetch_addr => early_fetch_addr
         )
         port map (
             i_clk           => i_clk,

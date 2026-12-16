@@ -48,8 +48,8 @@ Instruction fetch address (`if_pc`) decoding uses the bounds from `src/shared/me
 | Address range (`if_pc`) | Selected region | Word delivered on `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Boot memory | `i_boot_memory_data` |
-| `[INSTR_BASE, INSTR_END)` with `INSTR_ON_BUS` false | Instruction memory (port 1) | `i_imem_data` |
-| On the bus (instruction memory with `INSTR_ON_BUS`, data memory with `DATA_ON_BUS`) or outside the three regions | Bus instruction cache (`o_ic_sel = '1'`) | `i_ic_data` (with `i_ic_ready = '0'`, clears `o_instr_valid` and the PC repeats the fetch) |
+| `[INSTR_BASE, INSTR_END)` with `MEM_INSTR_ON_BUS` false | Instruction memory (port 1) | `i_imem_data` |
+| On the bus (instruction memory with `MEM_INSTR_ON_BUS`, data memory with `MEM_DATA_ON_BUS`) or outside the three regions | Bus instruction cache (`o_ic_sel = '1'`) | `i_ic_data` (with `i_ic_ready = '0'`, clears `o_instr_valid` and the PC repeats the fetch) |
 
 ### 2.2. Stage 2: Instruction Decode and Register Read (`stage_id`)
 
@@ -133,8 +133,8 @@ The MEM stage decodes the effective address `i_alu_out` using the bounds in `src
 
 | Address range (`i_alu_out`) | Triggered memory subsystem | Active signals |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` and `[INSTR_BASE, INSTR_END)` with `INSTR_ON_BUS` false | Instruction memory (port 2, read-only) | `o_imem_addr2`, `o_imem_rden2 = i_re_dmem and access_valid and is_imem_data` |
-| `[DATA_BASE, DATA_END)` with `DATA_ON_BUS` false | Direct data memory (1-cycle latency) | `o_dmem_addr`, `o_dmem_wdata`, `o_dmem_byteena`, `o_dmem_en`, `o_dmem_wren`, `o_dmem_rden` |
+| `< BOOT_MEMORY_END` and `[INSTR_BASE, INSTR_END)` with `MEM_INSTR_ON_BUS` false | Instruction memory (port 2, read-only) | `o_imem_addr2`, `o_imem_rden2 = i_re_dmem and access_valid and is_imem_data` |
+| `[DATA_BASE, DATA_END)` with `MEM_DATA_ON_BUS` false | Direct data memory (1-cycle latency) | `o_dmem_addr`, `o_dmem_wdata`, `o_dmem_byteena`, `o_dmem_en`, `o_dmem_wren`, `o_dmem_rden` |
 | The rest: the instruction and data memories on the bus and everything outside the three regions | External port | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
 ### 2.5. Stage 5: Write-Back (`stage_wb`)

@@ -23,17 +23,17 @@ Casos típicos são um carregador que copia um programa para a memória, a gera�
 
 ## 3. Onde a Instrução Tem Efeito
 
-Só o código buscado pela cache de instruções é afetado. A BOOT_MEMORY é lida diretamente, e as memórias de instruções e de dados diretas também não passam pela cache. Uma busca passa pela cache de instruções quando o endereço fora da BOOT_MEMORY sai pelo barramento: pertence à memória de instruções marcada com `INSTR_ON_BUS`, à memória de dados marcada com `DATA_ON_BUS` ou a uma faixa fora das três regiões do núcleo. Os limites vêm das constantes descritas em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md).
+Só o código buscado pela cache de instruções é afetado. A BOOT_MEMORY é lida diretamente, e as memórias de instruções e de dados diretas também não passam pela cache. Uma busca passa pela cache de instruções quando o endereço fora da BOOT_MEMORY sai pelo barramento: pertence à memória de instruções marcada com `MEM_INSTR_ON_BUS`, à memória de dados marcada com `MEM_DATA_ON_BUS` ou a uma faixa fora das três regiões do núcleo. Os limites vêm das constantes descritas em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md).
 
 | Região de busca | Passa pela cache de instruções |
 | :--- | :--- |
 | BOOT_MEMORY | Não |
-| Instruções com `INSTR_ON_BUS` falso | Não |
-| Instruções com `INSTR_ON_BUS` verdadeiro | Sim |
-| Dados com `DATA_ON_BUS` verdadeiro | Sim |
+| Instruções com `MEM_INSTR_ON_BUS` falso | Não |
+| Instruções com `MEM_INSTR_ON_BUS` verdadeiro | Sim |
+| Dados com `MEM_DATA_ON_BUS` verdadeiro | Sim |
 | Fora das três regiões | Sim |
 
-No mapa padrão (`INSTR_ON_BUS` e `DATA_ON_BUS` falsos) a memória de instruções é direta e lida sem cache, de modo que só o código gravado fora das três regiões (a partir de `0x40000000`) muda de resultado com o `FENCE.I`. Com a memória de instruções ou a de dados no barramento, o `FENCE.I` vale também para o código gravado nelas.
+No mapa padrão (`MEM_INSTR_ON_BUS` e `MEM_DATA_ON_BUS` falsos) a memória de instruções é direta e lida sem cache, de modo que só o código gravado fora das três regiões (a partir de `0x40000000`) muda de resultado com o `FENCE.I`. Com a memória de instruções ou a de dados no barramento, o `FENCE.I` vale também para o código gravado nelas.
 
 ## 4. Configuração
 

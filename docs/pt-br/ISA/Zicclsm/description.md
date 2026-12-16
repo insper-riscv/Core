@@ -22,13 +22,13 @@ Um acesso que cruza a palavra ocupa os bytes finais de uma palavra de 32 bits e 
 
 ## 2. Quando o Hardware Executa o Acesso
 
-Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a memória de instruções direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` e `DATA_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
+Para efeito da extensão, o Core trata como memória principal tudo o que não é a Memória de boot nem a memória de instruções direta, que são só de leitura e não repartem um acesso em duas leituras. Os limites vêm das constantes do mapa de memória do `config_pkg` (`BOOT_MEMORY_END`, `INSTR_BASE`, `INSTR_END`, `MEM_INSTR_ON_BUS`, `DATA_BASE`, `DATA_END` e `MEM_DATA_ON_BUS`), descritos em [02-barramento-e-memoria.md](../../contracts/02-barramento-e-memoria.md). Os intervalos abaixo são semiabertos e valem para qualquer valor das constantes.
 
 | Região | Faixa em função das constantes | Acesso desalinhado em hardware |
 | :--- | :--- | :--- |
 | Memória de boot | `[0, BOOT_MEMORY_END)` | Não, gera exceção |
-| Instruções com `INSTR_ON_BUS` falso | `[INSTR_BASE, INSTR_END)` | Não, gera exceção |
-| Instruções com `INSTR_ON_BUS` verdadeiro | `[INSTR_BASE, INSTR_END)` | Sim |
+| Instruções com `MEM_INSTR_ON_BUS` falso | `[INSTR_BASE, INSTR_END)` | Não, gera exceção |
+| Instruções com `MEM_INSTR_ON_BUS` verdadeiro | `[INSTR_BASE, INSTR_END)` | Sim |
 | Dados, direta ou no barramento | `[DATA_BASE, DATA_END)` | Sim |
 | Fora das três regiões (barramento) | O restante de `[0, 2**ADDR_BITS)` | Sim |
 
