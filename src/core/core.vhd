@@ -692,11 +692,11 @@ begin
     end process proc_redirect_proc;
 
     -- ---------------------------------------------------------------------------
-    -- Checagem da configuração: o check_isa do config_pkg falha na elaboração, antes de gerar hardware,
+    -- Checagem da configuração: o check_config do config_pkg falha na elaboração, antes de gerar hardware,
     -- quando as dependências entre as extensões ou o mapa de memória são inválidos, e a nota informa a ISA.
     -- ---------------------------------------------------------------------------
 
-    gen_report : if check_isa generate
+    gen_report : if check_config generate
     begin
         assert false
             report "ISA configurada: " & isa_string

@@ -8,18 +8,18 @@ Os limites do espaço de endereçamento de instruções (estágio IF) e de dados
 | :--- | :--- | :--- |
 | `BOOT_MEMORY_BASE`, `BOOT_MEMORY_END` | `0`, `0x00001000` | A Memória de boot ocupa `[0, 2**BOOT_MEMORY_BITS)`, ou seja `0x00000000 .. 0x00000FFF` por padrão, e sempre é alcançada pela porta direta |
 | `INSTR_BASE`, `INSTR_END` | `0x00001000`, `0x00008000` | Faixa da memória de instruções em bytes, com o fim exclusivo (`0x00001000 .. 0x00007FFF` por padrão); precisa ter tamanho positivo e começar depois da Memória de boot |
-| `INSTR_ON_BUS` | `false` | Falso, a memória de instruções é alcançada pela porta direta do núcleo, de latência fixa e sem handshake; verdadeiro, pelo barramento (`o_ext_*` e a porta de instruções), dentro ou fora do chip |
+| `MEM_INSTR_ON_BUS` | `false` | Falso, a memória de instruções é alcançada pela porta direta do núcleo, de latência fixa e sem handshake; verdadeiro, pelo barramento (`o_ext_*` e a porta de instruções), dentro ou fora do chip |
 | `DATA_BASE`, `DATA_END` | `0x00008000`, `0x40000000` | Faixa da memória de dados em bytes, com o fim exclusivo (`0x00008000 .. 0x3FFFFFFF` por padrão); começa depois da memória de instruções |
-| `DATA_ON_BUS` | `false` | Falso, a memória de dados é alcançada pela porta direta (`o_ram_*`); verdadeiro, pelo barramento (`o_ext_*`) |
-| `MEM_L1I`, `MEM_L1D` | `false` | A cache de instruções exige `INSTR_ON_BUS` e a cache de dados exige `DATA_ON_BUS`; o `check_isa` recusa as outras combinações |
+| `MEM_DATA_ON_BUS` | `false` | Falso, a memória de dados é alcançada pela porta direta (`o_ram_*`); verdadeiro, pelo barramento (`o_ext_*`) |
+| `MEM_L1I`, `MEM_L1D` | `false` | A cache de instruções exige `MEM_INSTR_ON_BUS` e a cache de dados exige `MEM_DATA_ON_BUS`; o `check_config` recusa as outras combinações |
 
 O caminho de um acesso segue a região, e não o papel dele:
 
 | Região | Busca, load ou store |
 | :--- | :--- |
 | Memória de boot | Porta direta |
-| Instruções | Porta direta com `INSTR_ON_BUS` falso, barramento com ele verdadeiro |
-| Dados | Porta direta com `DATA_ON_BUS` falso, barramento com ele verdadeiro |
+| Instruções | Porta direta com `MEM_INSTR_ON_BUS` falso, barramento com ele verdadeiro |
+| Dados | Porta direta com `MEM_DATA_ON_BUS` falso, barramento com ele verdadeiro |
 | Fora das três regiões, até `ADDR_BITS` | Barramento (porta externa); sem escravo que atenda o endereço, a porta externa responde erro |
 | Acima de `ADDR_BITS` | Nenhum caminho: o acesso não é emitido |
 
@@ -27,7 +27,7 @@ Os endereços, o PC e as contas seguem em `XLEN` bits, e o barramento físico po
 
 O papel do acesso só escolhe a cache, e só quando a região está no barramento: a busca passa pela cache de instruções e o load e o store pela cache de dados. Cada região sai da comparação do endereço com limites constantes, e as bases que são potências de 2 viram testes de bits na síntese. O núcleo não tem janela de periféricos nem janela externa: quem decodifica os periféricos é o interconector, fora do núcleo.
 
-A Memória de boot e a memória de instruções são só de leitura, então um store a elas gera a falha de acesso de store (causa 7, com `PRIV_ACCESS_FAULTS`). A busca de instrução só é válida na Memória de boot, na memória de instruções e, com `DATA_ON_BUS`, na memória de dados (pela cache de instruções); fora daí, `PRIV_ACCESS_FAULTS` gera a falha de acesso de instrução (causa 1). O acesso desalinhado em hardware atende a memória principal, que é tudo o que não é a Memória de boot nem a memória de instruções direta, e não atravessa o fim de uma região de caminho próprio.
+A Memória de boot e a memória de instruções são só de leitura, então um store a elas gera a falha de acesso de store (causa 7, com `PRIV_ACCESS_FAULTS`). A busca de instrução só é válida na Memória de boot, na memória de instruções e, com `MEM_DATA_ON_BUS`, na memória de dados (pela cache de instruções); fora daí, `PRIV_ACCESS_FAULTS` gera a falha de acesso de instrução (causa 1). O acesso desalinhado em hardware atende a memória principal, que é tudo o que não é a Memória de boot nem a memória de instruções direta, e não atravessa o fim de uma região de caminho próprio.
 
 ## 2. Interfaces de Busca de Instruções (Estágio IF)
 
@@ -39,8 +39,8 @@ O estágio IF (`src/core/stage_if.vhd`) apresenta o endereço atual do PC em `o_
 | `o_if_addr_nx` | `out` (`addr_st`) | Todas | Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte com o generic `early_fetch_addr`, senão o PC atual) |
 | `o_if_rden` | `out` | Todas | Habilitação de leitura de instrução (fixa em `'1'`) |
 | `i_boot_memory_data` | `in` | Memória de boot | Palavra de instrução de 32 bits retornada pela Memória de boot |
-| `i_imem_data` | `in` | Memória de instruções com `INSTR_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória de instruções |
-| `o_ic_sel` | `out` | Barramento | Indica que o PC atual aponta para a região atendida pela cache de instruções externa (a memória de instruções com `INSTR_ON_BUS`, a memória de dados com `DATA_ON_BUS` e o que está fora das três regiões) |
+| `i_imem_data` | `in` | Memória de instruções com `MEM_INSTR_ON_BUS` falso | Palavra de instrução de 32 bits retornada pela porta 1 da memória de instruções |
+| `o_ic_sel` | `out` | Barramento | Indica que o PC atual aponta para a região atendida pela cache de instruções externa (a memória de instruções com `MEM_INSTR_ON_BUS`, a memória de dados com `MEM_DATA_ON_BUS` e o que está fora das três regiões) |
 | `i_ic_data` | `in` | Barramento | Palavra de instrução de 32 bits fornecida pela cache de instruções externa |
 | `i_ic_ready` | `in` | Barramento | Sinaliza que `i_ic_data` contém a instrução válida para `o_if_addr`; enquanto vale `'0'` com `o_ic_sel = '1'`, o PC volta a buscar o mesmo endereço e `reg_if_id` recebe bolha (`i_valid = '0'`) |
 | `o_ic_inval` | `out` | Controle de cache | Pulso de 1 ciclo gerado na conclusão de uma instrução `FENCE.I` para invalidar a cache de instruções externa |
@@ -51,7 +51,7 @@ No estágio MEM (`src/core/stage_mem.vhd`), o endereço efetivo calculado no est
 
 ### 3.1. Porta de Dados da Memória de Instruções (Memória de boot e memória de instruções direta)
 
-Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na inicialização, com latência síncrona fixa de 1 ciclo. Atende a Memória de boot e, com `INSTR_ON_BUS` falso, a memória de instruções:
+Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na inicialização, com latência síncrona fixa de 1 ciclo. Atende a Memória de boot e, com `MEM_INSTR_ON_BUS` falso, a memória de instruções:
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
@@ -59,7 +59,7 @@ Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na 
 | `o_imem_rden2` | `out` | MEM | Habilitação de leitura (`exmem_re_dmem and exmem_valid and is_imem_data`) |
 | `i_imem_data2` | `in` | WB | Palavra de 32 bits retornada no ciclo seguinte |
 
-### 3.2. Memória de Dados Direta (`[DATA_BASE, DATA_END)` com `DATA_ON_BUS` falso)
+### 3.2. Memória de Dados Direta (`[DATA_BASE, DATA_END)` com `MEM_DATA_ON_BUS` falso)
 
 Memória de dados síncrona de 1 ciclo de latência com escrita controlada por máscara de bytes:
 
@@ -75,7 +75,7 @@ Memória de dados síncrona de 1 ciclo de latência com escrita controlada por m
 
 ### 3.3. Porta Externa de Latência Variável (barramento)
 
-Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador, que atende a memória de instruções com `INSTR_ON_BUS`, a memória de dados com `DATA_ON_BUS` e todo endereço fora da Memória de boot e das memórias de instruções e de dados:
+Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliza a porta mestre externa do processador, que atende a memória de instruções com `MEM_INSTR_ON_BUS`, a memória de dados com `MEM_DATA_ON_BUS` e todo endereço fora da Memória de boot e das memórias de instruções e de dados:
 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |

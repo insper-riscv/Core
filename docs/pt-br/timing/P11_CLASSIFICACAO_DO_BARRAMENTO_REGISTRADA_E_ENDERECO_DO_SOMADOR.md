@@ -11,7 +11,7 @@
 
 ## 2. Classificação do barramento registrada
 
-O núcleo conhece só a BOOT_MEMORY e as memórias de instruções e de dados, e já registrava em EX a região do acesso. Com $F$ e $R$ as janelas das memórias de instruções e de dados, e $f_b$ e $r_b$ os generics `INSTR_ON_BUS` e `DATA_ON_BUS`, o bit novo vale
+O núcleo conhece só a BOOT_MEMORY e as memórias de instruções e de dados, e já registrava em EX a região do acesso. Com $F$ e $R$ as janelas das memórias de instruções e de dados, e $f_b$ e $r_b$ os generics `MEM_INSTR_ON_BUS` e `MEM_DATA_ON_BUS`, o bit novo vale
 
 $$ b = f_b\,[\,a \in F\,] + r_b\,[\,a \in R\,] $$
 

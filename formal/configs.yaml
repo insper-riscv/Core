@@ -6,11 +6,11 @@
 # lugar de src/common/src/config_pkg.vhd na lista de fontes (CONFIG_FILE no formal/run.py).
 
 # Mapas: a memória de instruções no barramento a 0x20000000 (256 MiB), logo abaixo da de dados direta de 0x40000000 a 0x60000000.
-instr_on_bus: INSTR_ON_BUS=true INSTR_BASE=0x20000000 INSTR_END=0x40000000 DATA_BASE=0x40000000 DATA_END=0x60000000
+instr_on_bus: MEM_INSTR_ON_BUS=true INSTR_BASE=0x20000000 INSTR_END=0x40000000 DATA_BASE=0x40000000 DATA_END=0x60000000
 # Memória de instruções no barramento de 256 KiB logo depois da BOOT_MEMORY e de dados direta de 64 MiB logo acima de 1 GiB.
-instr_on_bus_low: INSTR_ON_BUS=true INSTR_END=0x00040000 DATA_BASE=0x40000000 DATA_END=0x44000000
+instr_on_bus_low: MEM_INSTR_ON_BUS=true INSTR_END=0x00040000 DATA_BASE=0x40000000 DATA_END=0x44000000
 # Memória de instruções de 28 KiB no barramento logo depois da BOOT_MEMORY e de dados direta logo depois dela.
-instr_after_boot: INSTR_ON_BUS=true
+instr_after_boot: MEM_INSTR_ON_BUS=true
 # Mapa pequeno das falhas de acesso: memória de instruções de 2 KiB, um buraco de 2 KiB e a de dados de 8 a 16 KiB.
 faults_map: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000
 # Mapa pequeno das falhas de acesso com as falhas ligadas.
@@ -18,9 +18,9 @@ faults_map_access_faults: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x0
 # Mapa pequeno das falhas de acesso com Zicsr e as falhas ligadas, para a exceção de endereço registrada no EX/MEM.
 addr_ok: INSTR_END=0x00001800 DATA_BASE=0x00002000 DATA_END=0x00004000 ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Zicsr, Zicclsm e falhas de acesso com a memória de instruções no barramento logo depois da BOOT_MEMORY, para a exceção de endereço registrada no EX/MEM.
-addr_ok_instr_bus: INSTR_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
+addr_ok_instr_bus: MEM_INSTR_ON_BUS=true ISA_ZICSR=true PRIV_ACCESS_FAULTS=true
 # Cache de dados, com a memória de dados no barramento de 0x8000 a 0x40000000.
-l1d: MEM_L1D=true DATA_ON_BUS=true
+l1d: MEM_L1D=true MEM_DATA_ON_BUS=true
 
 # Variantes dos testes por entidade: as extensões que diferem do config_pkg padrão, uma por combinação. As que levam
 # o prefixo m_ têm a extensão M.
@@ -39,7 +39,7 @@ no_zicclsm: ISA_ZICCLSM=false
 # Com zifencei.
 zifencei: ISA_ZIFENCEI=true
 # Com l1d, com zifencei, com a memória de dados no barramento.
-l1d_zifencei: MEM_L1D=true DATA_ON_BUS=true ISA_ZIFENCEI=true
+l1d_zifencei: MEM_L1D=true MEM_DATA_ON_BUS=true ISA_ZIFENCEI=true
 # Com zicntr, com zicsr, com zihpm.
 zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true
 # Com a base E.

@@ -20,7 +20,7 @@ Os dois caminhos de dados do Core têm contratos de tempo diferentes, e isso dec
 | Memória de dados direta | `0x00008000` a `0x3FFFFFFF` por padrão | Nenhuma. A resposta chega sempre um ciclo depois do endereço |
 | Porta externa | As memórias de instruções e de dados no barramento e o que está fora das três regiões, a partir de `0x40000000` por padrão | Pelo sinal de pronto, de duração variável |
 
-Com a memória de instruções no barramento, escolhida pela constante `INSTR_ON_BUS`, a memória de instruções também responde pela porta externa.
+Com a memória de instruções no barramento, escolhida pela constante `MEM_INSTR_ON_BUS`, a memória de instruções também responde pela porta externa.
 
 ## 2. Relação Entre as Larguras
 

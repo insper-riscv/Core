@@ -48,8 +48,8 @@ A decodificação do endereço de busca (`if_pc`) utiliza os limites de `src/sha
 | Faixa de endereço (`if_pc`) | Região selecionada | Palavra entregue em `o_instr` |
 | :--- | :--- | :--- |
 | `< BOOT_MEMORY_END` (`0x00001000`) | Memória de boot | `i_boot_memory_data` |
-| `[INSTR_BASE, INSTR_END)` com `INSTR_ON_BUS` falso | Memória de instruções (porta 1) | `i_imem_data` |
-| No barramento (memória de instruções com `INSTR_ON_BUS`, de dados com `DATA_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
+| `[INSTR_BASE, INSTR_END)` com `MEM_INSTR_ON_BUS` falso | Memória de instruções (porta 1) | `i_imem_data` |
+| No barramento (memória de instruções com `MEM_INSTR_ON_BUS`, de dados com `MEM_DATA_ON_BUS`) ou fora das três regiões | Cache de instruções do barramento (`o_ic_sel = '1'`) | `i_ic_data` (com `i_ic_ready = '0'`, anula `o_instr_valid` e o PC repete a busca) |
 
 ### 2.2. Estágio 2: Decodificação e Leitura de Registradores (`stage_id`)
 
@@ -133,8 +133,8 @@ O estágio MEM decodifica o endereço efetivo `i_alu_out` conforme os limites de
 
 | Faixa de endereço (`i_alu_out`) | Subsistema de memória acionado | Sinais ativos |
 | :--- | :--- | :--- |
-| `< BOOT_MEMORY_END` e `[INSTR_BASE, INSTR_END)` com `INSTR_ON_BUS` falso | Memória de instruções (porta 2, somente leitura) | `o_imem_addr2`, `o_imem_rden2 = i_re_dmem and access_valid and is_imem_data` |
-| `[DATA_BASE, DATA_END)` com `DATA_ON_BUS` falso | Memória de dados direta (1 ciclo de latência) | `o_dmem_addr`, `o_dmem_wdata`, `o_dmem_byteena`, `o_dmem_en`, `o_dmem_wren`, `o_dmem_rden` |
+| `< BOOT_MEMORY_END` e `[INSTR_BASE, INSTR_END)` com `MEM_INSTR_ON_BUS` falso | Memória de instruções (porta 2, somente leitura) | `o_imem_addr2`, `o_imem_rden2 = i_re_dmem and access_valid and is_imem_data` |
+| `[DATA_BASE, DATA_END)` com `MEM_DATA_ON_BUS` falso | Memória de dados direta (1 ciclo de latência) | `o_dmem_addr`, `o_dmem_wdata`, `o_dmem_byteena`, `o_dmem_en`, `o_dmem_wren`, `o_dmem_rden` |
 | O restante: as memórias de instruções e de dados no barramento e tudo fora das três regiões | Porta externa | `o_ext_addr`, `o_ext_wdata`, `o_ext_byteena`, `o_ext_rden`, `o_ext_wren`, `o_ext_wait = sdram_access and (not i_ext_ready)` |
 
 ### 2.5. Estágio 5: Write-Back (`stage_wb`)
