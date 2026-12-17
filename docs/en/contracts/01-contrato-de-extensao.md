@@ -76,7 +76,7 @@ A new extension comes with its decoder and one instance in `decode_hub`, without
 
 The record of the decoder follows the pipeline: hazard detection uses the register read fields, and the `reg_id_ex` register carries the `unit` field to the EX stage. `stage_ex` tells the top level, per execution unit, what it asks of the pipeline, and `src/core/core.vhd` joins the bits without naming any extension:
 
-1. **Stall of the whole pipeline (`o_unit_hold`):** the multiplication or division in progress, the CSR instruction that waits for the registered read and the branch that waits for the registered condition (ALU bit). The `mis_stall` of Zicclsm, which belongs to the MEM stage, adds to the stall.
+1. **Stall of the whole pipeline (`o_unit_hold`):** the multiplication or division in progress, the CSR instruction that waits for the registered read, the slow bit operation (`clz`, `ctz`, `cpop` and those of Zbc, one more cycle, in the bit of its unit) and the branch that waits for the registered condition (ALU bit). The `mis_stall` of Zicclsm, which belongs to the MEM stage, adds to the stall.
 2. **Hold of the instruction in EX (`o_unit_drain`):** the earlier stages stop and MEM drains, as in the `FENCE.I` that waits for the data cache flush.
 3. **Discard of the instructions behind (`o_unit_flush`):** flushes `reg_if_id` and `reg_id_ex` and redirects the PC to `o_redirect_pc`, as in a completed `FENCE.I`.
 

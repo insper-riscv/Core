@@ -12,7 +12,7 @@ O decodificador `zbb_decode` reivindica a instrução e marca o bit da unidade d
 
 ## 3. Execução
 
-A unidade é combinacional, recebe os operandos depois do adiantamento e leva um ciclo no estágio EX, sem parar o pipeline. As contagens são árvores de cinco níveis, o `ctz` usa a árvore do `clz` sobre os bits invertidos, e `min` e `max` dividem um comparador. As sete primeiras instruções são executadas pela unidade da Zbkb.
+A unidade é combinacional, recebe os operandos depois do adiantamento e leva um ciclo no estágio EX, sem parar o pipeline, exceto `clz`, `ctz` e `cpop`, que esperam um ciclo a mais: o resultado vai a um registrador no primeiro, o pipeline fica retido e o registrador entrega o resultado no segundo (`bitmanip_ex`). A latência é fixa, qualquer que seja o dado. As contagens são árvores de cinco níveis, o `ctz` usa a árvore do `clz` sobre os bits invertidos, e `min` e `max` dividem um comparador. As sete primeiras instruções são executadas pela unidade da Zbkb.
 
 ## 4. Verificação
 

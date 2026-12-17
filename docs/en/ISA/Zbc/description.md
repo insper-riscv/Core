@@ -12,7 +12,7 @@ The `zbc_decode` decoder claims the instruction and sets the bit of its unit in 
 
 ## 3. Execution
 
-The unit is combinational, receives the operands after forwarding and takes one cycle in the EX stage, without stalling the pipeline. An XOR array computes the 64-bit product and the instruction picks the slice. Zbkc has `clmul` and `clmulh` and uses the same unit, with `ISA_ZBKC`; `ISA_ZBC` requires `ISA_ZBKC`, which it contains, and adds `clmulr`.
+The unit is combinational, receives the operands after forwarding and takes two cycles in the EX stage: the result goes to a register in the first, the pipeline is held and the register delivers the result in the second (`bitmanip_ex`). The latency is fixed, whatever the data. An XOR array computes the 64-bit product and the instruction picks the slice. Zbkc has `clmul` and `clmulh` and uses the same unit, with `ISA_ZBKC`; `ISA_ZBC` requires `ISA_ZBKC`, which it contains, and adds `clmulr`.
 
 ## 4. Verification
 

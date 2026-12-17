@@ -74,6 +74,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Bus classification and adder address | [P11](timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md) |
 | Late PC decision | [P12](timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md) |
 | Registered branch and CSR read | [P13](timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md) |
+| Slow bit operations with one more cycle | [P14](timing/P14_BITS_OPERACAO_LENTA_COM_UM_CICLO_A_MAIS.md) |
 
 ## 6. Diagnosed defects
 

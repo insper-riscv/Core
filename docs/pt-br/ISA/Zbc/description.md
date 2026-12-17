@@ -12,7 +12,7 @@ O decodificador `zbc_decode` reivindica a instrução e marca o bit da unidade d
 
 ## 3. Execução
 
-A unidade é combinacional, recebe os operandos depois do adiantamento e leva um ciclo no estágio EX, sem parar o pipeline. Uma matriz de OU exclusivo calcula o produto de 64 bits e a instrução escolhe a fatia. A Zbkc tem `clmul` e `clmulh` e usa a mesma unidade, com `ISA_ZBKC`; `ISA_ZBC` exige `ISA_ZBKC`, que ela contém, e acrescenta `clmulr`.
+A unidade é combinacional, recebe os operandos depois do adiantamento e leva dois ciclos no estágio EX: o resultado vai a um registrador no primeiro, o pipeline fica retido e o registrador entrega o resultado no segundo (`bitmanip_ex`). A latência é fixa, qualquer que seja o dado. Uma matriz de OU exclusivo calcula o produto de 64 bits e a instrução escolhe a fatia. A Zbkc tem `clmul` e `clmulh` e usa a mesma unidade, com `ISA_ZBKC`; `ISA_ZBC` exige `ISA_ZBKC`, que ela contém, e acrescenta `clmulr`.
 
 ## 4. Verificação
 

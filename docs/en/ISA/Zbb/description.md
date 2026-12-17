@@ -12,7 +12,7 @@ The `zbb_decode` decoder claims the instruction and sets the bit of its unit in 
 
 ## 3. Execution
 
-The unit is combinational, receives the operands after forwarding and takes one cycle in the EX stage, without stalling the pipeline. The counts are five-level trees, `ctz` uses the `clz` tree on the reversed bits, and `min` and `max` share a comparator. The first seven instructions are executed by the Zbkb unit.
+The unit is combinational, receives the operands after forwarding and takes one cycle in the EX stage, without stalling the pipeline, except `clz`, `ctz` and `cpop`, which wait one more cycle: the result goes to a register in the first, the pipeline is held and the register delivers the result in the second (`bitmanip_ex`). The latency is fixed, whatever the data. The counts are five-level trees, `ctz` uses the `clz` tree on the reversed bits, and `min` and `max` share a comparator. The first seven instructions are executed by the Zbkb unit.
 
 ## 4. Verification
 

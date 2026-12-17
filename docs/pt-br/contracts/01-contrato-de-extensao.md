@@ -76,7 +76,7 @@ Uma extensão nova entra com o seu decodificador e uma instância no `decode_hub
 
 O record do decodificador segue pelo pipeline: a detecção de hazard usa os campos de leitura de registradores, e o registrador `reg_id_ex` leva o campo `unit` até o estágio EX. O `stage_ex` diz ao topo, por unidade de execução, o que ela pede ao pipeline, e `src/core/core.vhd` junta os bits sem citar extensão:
 
-1. **Parada do pipeline inteiro (`o_unit_hold`):** a multiplicação e divisão em andamento, a instrução CSR que espera a leitura registrada e o desvio que espera a condição registrada (bit da ULA). O `mis_stall` do Zicclsm, que é do estágio MEM, soma-se à parada.
+1. **Parada do pipeline inteiro (`o_unit_hold`):** a multiplicação e divisão em andamento, a instrução CSR que espera a leitura registrada, a operação lenta de bits (`clz`, `ctz`, `cpop` e as da Zbc, um ciclo a mais, no bit da unidade dela) e o desvio que espera a condição registrada (bit da ULA). O `mis_stall` do Zicclsm, que é do estágio MEM, soma-se à parada.
 2. **Retenção da instrução em EX (`o_unit_drain`):** os estágios anteriores param e MEM esvazia, como no `FENCE.I` que aguarda o flush da cache de dados.
 3. **Descarte das instruções de trás (`o_unit_flush`):** esvazia `reg_if_id` e `reg_id_ex` e redireciona o PC para `o_redirect_pc`, como no `FENCE.I` concluído.
 
