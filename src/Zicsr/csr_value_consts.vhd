@@ -76,7 +76,7 @@ package body csr_value_consts is
         -- também as formas comprimidas de ponto flutuante (Zcf e Zcd).
         -- extensions:begin misa
         misa(MISA_BIT_M) := to_sl(ISA_M);
-        misa(MISA_BIT_U) := to_sl(PRIV_U_MODE);
+        misa(MISA_BIT_U) := to_sl(ISA_U);
         misa(MISA_BIT_B) := to_sl(CAP_B);
         misa(MISA_BIT_C) := to_sl(ISA_ZCA);
         -- extensions:end misa
