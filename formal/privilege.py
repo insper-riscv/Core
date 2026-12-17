@@ -1,16 +1,20 @@
 """Provas do modo U, da PMP e da Smrnmi, chamadas pelo run.py."""
 
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from netlist import ROOT, SRC, Proof, Unit
-
-if TYPE_CHECKING:
-    from run import Formal
 
 FORMAL = ROOT / "formal"
 
 
-def privilege_proofs(formal: Formal) -> None:
+class Prover(Protocol):
+    """O que as provas pedem ao executor do run.py."""
+
+    def prove_unit(self, unit: Unit, *rows: tuple[str, str, Proof]) -> None:
+        """Sintetiza a netlist da unidade e roda as provas sobre ela."""
+
+
+def privilege_proofs(formal: Prover) -> None:
     """Provas do modo U, da PMP e da Smrnmi."""
     print("user mode, PMP and Smrnmi")
     units = (

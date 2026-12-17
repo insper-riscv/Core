@@ -16,6 +16,11 @@ def _napot(paddr: int) -> int:
     return (paddr ^ (paddr + 1)) & 0xFFFFFFFF
 
 
+def _drive(port: object, items: list[int]) -> None:
+    """Põe um item por posição de uma porta que é vetor de vetores."""
+    setattr(port, "value", list(reversed(items)))  # noqa: B010
+
+
 def _hit(word: int, cfg: int, paddr: int, floor: int) -> bool:
     """Diz se a entrada casa com a palavra."""
     mode = (cfg >> 3) & 3
@@ -72,9 +77,9 @@ async def test_random_entries_match_the_model(dut: Dut) -> None:
         priv_m = random.randrange(2)
         access = (R, W, X)[random.randrange(3)]
         dut.i_addr.value = word * 4 + random.randrange(4)
-        dut.i_cfg.value = [c for c, _ in reversed(entries)]
-        dut.i_paddr.value = [a for _, a in reversed(entries)]
-        dut.i_napot.value = [_napot(a) for _, a in reversed(entries)]
+        _drive(dut.i_cfg, [c for c, _ in entries])
+        _drive(dut.i_paddr, [a for _, a in entries])
+        _drive(dut.i_napot, [_napot(a) for _, a in entries])
         dut.i_priv_m.value = priv_m
         dut.i_read.value = int(access == R)
         dut.i_write.value = int(access == W)

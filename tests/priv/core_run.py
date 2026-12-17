@@ -103,6 +103,19 @@ async def test_signature_matches_spike(dut: Dut) -> None:
         text = "".join(f"{w:08x}\n" for w in partial)
         Path(os.environ["PRIV_OUTPUT"]).write_text(text, "utf-8")
         raise
+    _compare(memory, driver.fetched)
+
+
+def _compare(memory: dict[int, int], fetched: set[int]) -> None:
+    """Confere a assinatura e os endereços de busca depois da NMI.
+
+    Parameters
+    ----------
+    memory : dict of {int: int}
+        Memória de dados ao final.
+    fetched : set of int
+        Endereços de busca vistos com a NMI pedida.
+    """
     lines = Path(os.environ["PRIV_SIGNATURE"]).read_text("utf-8").split()
     expected = [int(line, 16) for line in lines]
     got = [memory.get(SIGNATURE_BASE + 4 * i, 0) for i in range(len(expected))]
@@ -118,5 +131,5 @@ async def test_signature_matches_spike(dut: Dut) -> None:
     check_true(not wrong, report)
     # Os endereços que a busca precisa ter visitado depois da NMI.
     wanted = [int(a, 0) for a in os.environ.get("PRIV_FETCH", "").split()]
-    missing = [hex(a) for a in wanted if a not in driver.fetched]
+    missing = [hex(a) for a in wanted if a not in fetched]
     check_true(not missing, f"no fetch of {missing} after the NMI")

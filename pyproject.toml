@@ -144,7 +144,7 @@ max-module-lines = 1500
 disable = ["duplicate-code"]
 
 [tool.deptry]
-known_first_party = ["netlist"]
+known_first_party = ["netlist", "privilege"]
 # The default exclude list also skips tests/, which is the only Python of
 # this repository.
 exclude = [
