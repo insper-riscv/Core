@@ -95,6 +95,38 @@ class LineCache:
         signal(dut, "i_ic_ready").value = int(line in self.lines)
 
 
+async def run_behind_cache(dut: Dut, words: list[int]) -> dict[int, int]:
+    """Rode um programa atrás da cache de instruções, com falhas.
+
+    O programa fica na região externa, e a BOOT_MEMORY só salta a ela.
+
+    Parameters
+    ----------
+    dut : Dut
+        Núcleo.
+    words : list[int]
+        Palavras do programa.
+
+    Returns
+    -------
+    dict[int, int]
+        Memória de dados ao final.
+    """
+    imem = dict(JUMP_TO_EXTERNAL)
+    imem.update({EXTERNAL + 4 * i: word for i, word in enumerate(words)})
+    cache = LineCache()
+    dmem = await run_program(
+        dut,
+        [],
+        imem=imem,
+        monitor=cache.drive,
+        boot_fetch=True,
+        max_cycles=8000,
+    )
+    check_true(cache.misses > MAX_WAIT, cache.misses)
+    return dmem
+
+
 def _words() -> list[int]:
     """Devolva as palavras do programa.
 
@@ -143,16 +175,4 @@ async def test_compressed_behind_the_cache(dut: Dut) -> None:
     dut : Dut
         Núcleo.
     """
-    imem = dict(JUMP_TO_EXTERNAL)
-    imem.update({EXTERNAL + 4 * i: word for i, word in enumerate(_words())})
-    cache = LineCache()
-    dmem = await run_program(
-        dut,
-        [],
-        imem=imem,
-        monitor=cache.drive,
-        boot_fetch=True,
-        max_cycles=8000,
-    )
-    check_true(cache.misses > MAX_WAIT, cache.misses)
-    _check(dmem, EXTERNAL)
+    _check(await run_behind_cache(dut, _words()), EXTERNAL)

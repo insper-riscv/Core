@@ -151,6 +151,49 @@ def _check(dut: Dut, halves: list[int], pc: int) -> int:
     return size
 
 
+async def _move(
+    dut: Dut,
+    rng: random.Random,
+    pc: int,
+    size: int,
+    flags: tuple[bool, bool, bool],
+) -> int:
+    """Devolva o PC do ciclo seguinte e aplique o descarte que ele pede.
+
+    Parameters
+    ----------
+    dut : Dut
+        Topo ``fetch_aligner``.
+    rng : random.Random
+        Gerador dos saltos.
+    pc : int
+        PC do ciclo que acabou.
+    size : int
+        Tamanho da instrução entregue, zero se nenhuma foi.
+    flags : tuple[bool, bool, bool]
+        O PC podia avançar, houve redirecionamento e a memória não
+        respondeu.
+
+    Returns
+    -------
+    int
+        Novo PC.
+    """
+    advance, kill, wait = flags
+    if kill or (advance and size and pc + size >= LIMIT):
+        pc = rng.randrange(0, LIMIT, 2)
+        signal(dut, "i_kill").value = 1
+    elif advance and wait:
+        # o PC segue especulativo e a repetição volta à instrução,
+        # descartando o registrador
+        signal(dut, "i_kill").value = 1
+    else:
+        return pc + size if advance else pc
+    await RisingEdge(dut.i_clk)
+    await Timer(1, unit="ns")
+    return pc
+
+
 @cocotb.test()
 async def follows_a_random_stream(dut: Dut) -> None:
     """Compare cada instrução entregue com a memória.
@@ -177,19 +220,7 @@ async def follows_a_random_stream(dut: Dut) -> None:
         bubbles += partial
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
-        if kill or (advance and size and pc + size >= LIMIT):
-            pc = rng.randrange(0, LIMIT, 2)
-            signal(dut, "i_kill").value = 1
-            await RisingEdge(dut.i_clk)
-            await Timer(1, unit="ns")
-        elif advance and wait:
-            # o PC segue especulativo e a repetição volta à instrução,
-            # descartando o registrador
-            signal(dut, "i_kill").value = 1
-            await RisingEdge(dut.i_clk)
-            await Timer(1, unit="ns")
-        elif advance:
-            pc += size
+        pc = await _move(dut, rng, pc, size, (advance, kill, wait))
     check_true(delivered > CYCLES // 4, delivered)
     check_true(bubbles > 0, bubbles)
 

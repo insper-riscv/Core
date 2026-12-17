@@ -41,7 +41,7 @@ O descompressor converte a instrução de 16 bits na de 32 antes do decodificado
 | Ligação de `jal` e `jalr` | `pc + 2` numa instrução de 16 bits |
 | Falha de acesso de busca numa instrução partida | Causa 1, com `mtval` no endereço da metade que falhou |
 
-## 4.1. Zcmp
+## 5. Zcmp
 
 Com `ISA_ZCMP`, o estágio ID troca cada instrução do Zcmp por uma sequência de instruções de 32 bits (stores ou loads, `addi sp`, `addi a0` e `jalr`), uma por ciclo em que o ID/EX aceita uma instrução. O IF/ID e o PC ficam parados até a última micro-operação, e um flush do IF/ID recomeça a sequência.
 
@@ -52,11 +52,11 @@ Com `ISA_ZCMP`, o estágio ID troca cada instrução do Zcmp por uma sequência 
 | Interrupção | Não é tomada entre as micro-operações |
 | Contador `minstret` e trace | Uma retirada por instrução, na última micro-operação |
 
-## 5. Trace
+## 6. Trace
 
 O campo `insn` do registro RVFI traz a instrução como foi buscada, a de 16 bits estendida com zeros. A classe da instrução usada para preencher os campos de registradores e memória sai da instrução equivalente.
 
-## 6. Verificação
+## 7. Verificação
 
 | Nível | Cobertura |
 | :--- | :--- |

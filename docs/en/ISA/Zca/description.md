@@ -41,7 +41,7 @@ The decompressor turns the 16-bit instruction into the 32-bit one before the mas
 | Link of `jal` and `jalr` | `pc + 2` for a 16-bit instruction |
 | Instruction access fault on a split instruction | Cause 1, with `mtval` at the address of the half that failed |
 
-## 4.1. Zcmp
+## 5. Zcmp
 
 With `ISA_ZCMP`, the ID stage replaces each Zcmp instruction by a sequence of 32-bit instructions (stores or loads, `addi sp`, `addi a0` and `jalr`), one per cycle in which ID/EX accepts an instruction. IF/ID and the PC stay stopped until the last micro-operation, and a flush of IF/ID restarts the sequence.
 
@@ -52,11 +52,11 @@ With `ISA_ZCMP`, the ID stage replaces each Zcmp instruction by a sequence of 32
 | Interrupt | Not taken between micro-operations |
 | `minstret` and trace | One retirement per instruction, at the last micro-operation |
 
-## 5. Trace
+## 6. Trace
 
 The `insn` field of the RVFI record holds the instruction as fetched, the 16-bit one zero extended. The instruction class used to fill the register and memory fields comes from the equivalent instruction.
 
-## 6. Verification
+## 7. Verification
 
 | Level | Coverage |
 | :--- | :--- |

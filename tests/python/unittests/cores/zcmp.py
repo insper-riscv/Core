@@ -14,12 +14,10 @@ são os que o Spike grava.
 
 import cocotb
 
-from tests.python.unittests.checks import check_equal, check_true
+from tests.python.unittests.checks import check_equal
 from tests.python.unittests.cores.compressed import (
     EXTERNAL,
-    JUMP_TO_EXTERNAL,
-    MAX_WAIT,
-    LineCache,
+    run_behind_cache,
 )
 from tests.python.unittests.cores.harness import run_program
 from tests.python.unittests.dut import Dut
@@ -99,16 +97,4 @@ async def test_zcmp_behind_the_cache(dut: Dut) -> None:
     dut : Dut
         Núcleo.
     """
-    imem = dict(JUMP_TO_EXTERNAL)
-    imem.update({EXTERNAL + 4 * i: word for i, word in enumerate(_words())})
-    cache = LineCache()
-    dmem = await run_program(
-        dut,
-        [],
-        imem=imem,
-        monitor=cache.drive,
-        boot_fetch=True,
-        max_cycles=8000,
-    )
-    check_true(cache.misses > MAX_WAIT, cache.misses)
-    _check(dmem, EXTERNAL)
+    _check(await run_behind_cache(dut, _words()), EXTERNAL)
