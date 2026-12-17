@@ -37,29 +37,51 @@ def _unit(instr: Instruction) -> int:
     return 0
 
 
+def _drive(
+    dut: Dut, instr: Instruction, operands: tuple[int, int, int]
+) -> int:
+    """Aplica a instrução e os operandos nas portas.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    instr : Instruction
+        Instrução.
+    operands : tuple[int, int, int]
+        rs1, rs2 e um valor de enchimento para o campo que a instrução
+        não usa.
+
+    Returns
+    -------
+    int
+        O segundo operando que a instrução vê.
+    """
+    rs1, rs2, noise = operands
+    immediate = instr.immediate
+    dut.i_unit.value = _unit(instr)
+    dut.i_op.value = instr.op
+    dut.i_opcode.value = instr.opcode
+    dut.i_rs1.value = rs1
+    dut.i_rs2.value = noise if immediate else rs2
+    dut.i_imm.value = (rs2 & 31 if immediate else noise & 31) << 20
+    return rs2 & 31 if immediate else rs2
+
+
 @cocotb.test()
 async def test_selects_the_unit(dut: Dut) -> None:
     """Compara o resultado de cada instrução com o modelo."""
     values = pseudo_random(23, 3 * PAIRS, 32)
     for instr in INSTRUCTIONS:
         for i in range(PAIRS):
-            rs1, rs2, noise = (
-                values[3 * i],
-                values[3 * i + 1],
-                values[3 * i + 2],
-            )
-            second = rs2 & 31 if instr.immediate else rs2
-            dut.i_unit.value = _unit(instr)
-            dut.i_op.value = instr.op
-            dut.i_opcode.value = instr.opcode
-            dut.i_rs1.value = rs1
-            dut.i_rs2.value = noise if instr.immediate else rs2
-            field = rs2 & 31 if instr.immediate else noise & 31
-            dut.i_imm.value = field << 20
+            operands = (values[3 * i], values[3 * i + 1], values[3 * i + 2])
+            second = _drive(dut, instr, operands)
             await Timer(1, unit="ns")
             got = int(dut.o_result.value)
-            want = instr.spec(rs1, second)
-            check_equal(got, want, f"{instr.name} {rs1:#x} {second:#x}")
+            want = instr.spec(operands[0], second)
+            check_equal(
+                got, want, f"{instr.name} {operands[0]:#x} {second:#x}"
+            )
 
 
 @cocotb.test()

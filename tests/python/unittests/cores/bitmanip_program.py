@@ -127,6 +127,50 @@ def _chain(enabled: frozenset[str]) -> tuple[list[int], list[int]]:
     return code, words
 
 
+def _prologue() -> list[int]:
+    """Devolve o tratador de trap e a preparação dos registradores.
+
+    Returns
+    -------
+    list[int]
+        Palavras do início do programa.
+    """
+    # jal x0, +24 salta o tratador, que fica nas cinco palavras abaixo
+    return [
+        0x0180006F,
+        addi(COUNT, COUNT, 1),
+        csrrs(SCRATCH, MEPC, 0),
+        addi(SCRATCH, SCRATCH, 4),
+        csrrw(0, MEPC, SCRATCH),
+        MRET,
+        addi(13, 0, 4),
+        csrrw(0, MTVEC, 13),
+        addi(COUNT, 0, 0),
+        *load_value(BASE, DATA_BASE),
+    ]
+
+
+def _is_legal(instr: Instruction, enabled: frozenset[str]) -> bool:
+    """Diz se o núcleo executa a instrução sem trap.
+
+    Parameters
+    ----------
+    instr : Instruction
+        Instrução.
+    enabled : frozenset[str]
+        Extensões ligadas no núcleo.
+
+    Returns
+    -------
+    bool
+        Verdadeiro quando uma extensão ligada a tem. O zext.h é o pack
+        com rs2 = x0, então com a Zbkb ligada a palavra também é legal.
+    """
+    if instr.extensions & enabled:
+        return True
+    return instr.name == "zext.h" and "Zbkb" in enabled
+
+
 def build(enabled: frozenset[str]) -> tuple[list[int], dict[int, int]]:
     """Monta o programa e o que a memória de dados deve conter.
 
@@ -140,28 +184,14 @@ def build(enabled: frozenset[str]) -> tuple[list[int], dict[int, int]]:
     tuple[list[int], dict[int, int]]
         Programa e {palavra: valor esperado}.
     """
-    # jal x0, +24 salta o tratador, que fica nas cinco palavras abaixo
-    program = [
-        0x0180006F,
-        addi(COUNT, COUNT, 1),
-        csrrs(SCRATCH, MEPC, 0),
-        addi(SCRATCH, SCRATCH, 4),
-        csrrw(0, MEPC, SCRATCH),
-        MRET,
-        addi(13, 0, 4),
-        csrrw(0, MTVEC, 13),
-        addi(COUNT, 0, 0),
-        *load_value(BASE, DATA_BASE),
-    ]
+    program = _prologue()
     expected: dict[int, int] = {}
     traps = 0
     slot = 0
     for instr in INSTRUCTIONS:
-        on = bool(instr.extensions & enabled)
         for rs1, rs2 in _operand_pairs():
             code, want = _case(instr, rs1, rs2)
-            # zext.h é pack com rs2 = x0: com a Zbkb a palavra é legal
-            legal = on or (instr.name == "zext.h" and "Zbkb" in enabled)
+            legal = _is_legal(instr, enabled)
             program += [*code, sw(RD, BASE, 4 * slot)]
             expected[slot] = want if legal else DIRTY
             traps += 0 if legal else 1
