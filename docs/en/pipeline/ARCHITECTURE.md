@@ -92,20 +92,20 @@ In the EX stage, the `multdiv` unit internally generates a single start pulse (`
 
 | Internal operator | Instructions served | Latency | Corner-case handling |
 | :--- | :--- | :--- | :--- |
-| DSP-block multiplier (`dsp_multiplier_rv32`, default) or radix-2 Booth (`booth_multiplier_rv32`, with `FAST_MULTIPLIER` false) | `MUL`, `MULH`, `MULHSU`, `MULHU` | 3 cycles (DSP) / 33 cycles (Booth) | The upper signed 32-bit product receives post-multiplication correction via 32-bit adders for unsigned operands (`MULHSU` and `MULHU`) |
-| 34-bit non-restoring divider (`non_restoring_divider_rv32`) | `DIV`, `DIVU`, `REM`, `REMU` | 35 cycles (normal case) / 2 cycles (special cases) | Division by zero returns quotient `0xFFFFFFFF` and remainder equal to the dividend; signed overflow ($-2^{31} / -1$) returns quotient `0x80000000` and remainder `0` |
+| Multiplier chosen by `MUL_IMPL` (`dsp_multiplier_rv32`, `booth_multiplier_rv32` or `tree_multiplier`) | `MUL`, `MULH`, `MULHSU`, `MULHU` | 3 cycles (`FPGA_DSP`, the default), 35 or 19 (`ASIC_ITER`), `MUL_STAGES` + 1 (`ASIC_TREE` and `ASIC_SYNTH`) | Each operand gains a sign bit according to `funct3`, and the signed 33-bit product gives the high half with no correction |
+| Restoring divider of radix `DIV_RADIX` (`iterative_divider`) | `DIV`, `DIVU`, `REM`, `REMU` | 4 cycles plus one per group of significant dividend bits (up to 36 in radix 2 and 20 in radix 4) / 3 cycles (special cases) | Division by zero returns quotient `0xFFFFFFFF` and remainder equal to the dividend; signed overflow ($-2^{31} / -1$) returns quotient `0x80000000` and remainder `0` |
 
 The `o_stall` signal stays active while the operator is busy (`busy = '1'`) and during the completion pulse cycle (`done = '1'`), ensuring that the internal output register captures the final result before releasing the pipeline.
 
 #### 3.1.1. Pair fusion
 
-The M chapter recommends running `MULH[[S]U]` followed by `MUL`, and `DIV[U]` followed by `REM[U]`, once when they have the same operands. `multdiv` follows it through the `muldiv_fusion` entity, which keeps the last operation that ended in full: both operands, the `funct3` and the complete result (the 64-bit signed product, without the correction of the unsigned modes, or the quotient and remainder pair).
+The M chapter recommends running `MULH[[S]U]` followed by `MUL`, and `DIV[U]` followed by `REM[U]`, once when they have the same operands. `multdiv` follows it through the `muldiv_fusion` entity, which keeps the last operation that ended in full: both operands, the `funct3` and the complete result (the 64-bit product or the quotient and remainder pair).
 
 | Aspect | Behavior |
 | :--- | :--- |
-| Hit rule | The same values in both operands, an operation of the same family (any multiplication, `DIV`/`REM` or `DIVU`/`REMU`) and an operation other than the recorded one. The comparison is by value, not by register name, so a hit is correct whatever the source and destination registers are |
+| Hit rule | The same values in both operands, an operation of the same family (any multiplication, `DIV`/`REM` or `DIVU`/`REMU`), an operation other than the recorded one and, for a high half, the same value read by both (a negative operand with the same sign mode). The comparison is by value, not by register name, so a hit is correct whatever the source and destination registers are |
 | When it compares | In the cycle after the start, with the operands already held in the EX stage |
-| Sequence of a hit | Start (cycle 0), comparison (cycle 1), end (cycle 2): the running unit is aborted and the result comes from the record, with the high-half correction applied for the mode of the second instruction. The stall lasts 3 cycles, against 4 for a DSP multiplication (35 with Booth) and 37 for a division in full |
+| Sequence of a hit | Start (cycle 0), comparison (cycle 1), end (cycle 2): the running unit is aborted and the result comes from the record. The stall lasts 3 cycles, against 4 for an `FPGA_DSP` multiplication and $5 + n$ for a radix-2 division of $n$ significant bits |
 | What does not fuse | The repeat of the same operation, other values, another family, a signed division followed by an unsigned one, and a different operation in between (the record holds the last one only) |
 | Record | Valid from the first operation that ended in full; only reset invalidates it. A fused operation does not change it |
 | Event | Zihpm counts every fused operation in event 9 |

@@ -78,7 +78,7 @@ No estágio EX (`src/core/stage_ex.vhd`), o campo `unit` escolhe o resultado: o 
 
 ### 3.1. Extensão M (`src/M/multdiv.vhd`)
 
-A unidade `multdiv` encapsula o multiplicador (`dsp_multiplier_rv32`, em bloco DSP, com o generic `FAST_MULTIPLIER` verdadeiro, que é o padrão, ou o de Booth radix-2 `booth_multiplier_rv32` com ele falso), o divisor não-restaurador de 34 bits (`non_restoring_divider_rv32`) e a lógica de controle de partida e retenção:
+A unidade `multdiv` encapsula o multiplicador escolhido pelo generic `mul_impl` (`dsp_multiplier_rv32`, `booth_multiplier_rv32` ou `tree_multiplier`), o `iterative_divider` e a lógica de controle de partida e retenção. Os generics `mul_impl`, `mul_radix`, `mul_stages` e `div_radix` recebem no `stage_ex` as constantes `MUL_IMPL`, `MUL_RADIX`, `MUL_STAGES` e `DIV_RADIX`, e uma combinação inválida interrompe a elaboração. Os multiplicadores têm as mesmas portas, operandos com sinal de `data_width` + 1 bits, o produto em duas metades e os pulsos de início, abortar e término:
 
 | Porta de `multdiv` | Direção | Comportamento |
 | :--- | :--- | :--- |

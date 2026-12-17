@@ -15,6 +15,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `trap_unit` com falhas de acesso | `trap_af_props.sv` | indução, cover, com os mutantes da ordem e do `mtval` |
 | `stage_mem` com erro da porta externa | `ext_error_props.sv` | indução, cover, com e sem `PRIV_ACCESS_FAULTS`, com os mutantes do erro ignorado, fora da porta externa, da causa e do `mtval` |
 | `csr_file` com `time_external` | `csr_time_props.sv` | BMC, cover |
+| `multdiv` | `muldiv_props.sv` | BMC, cover, em largura de 4 bits, para cada circuito de multiplicação e radix do divisor |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` com Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` com Zihpm | `csr_hpm_props.sv` | BMC, cover, com 29, 5, 4, 3 e 2 contadores reais e larguras de 0 a 64 bits |

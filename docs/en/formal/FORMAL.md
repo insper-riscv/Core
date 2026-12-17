@@ -15,6 +15,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `trap_unit` with access faults | `trap_af_props.sv` | induction, cover, with the order and `mtval` mutants |
 | `stage_mem` with an error of the external port | `ext_error_props.sv` | induction, cover, with and without `PRIV_ACCESS_FAULTS`, with the mutants of the ignored error, off the external port, of the cause and of `mtval` |
 | `csr_file` with `time_external` | `csr_time_props.sv` | BMC, cover |
+| `multdiv` | `muldiv_props.sv` | BMC, cover, in a 4-bit width, for each multiplication circuit and divider radix |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` with Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` with Zihpm | `csr_hpm_props.sv` | BMC, cover, with 29, 5, 4, 3 and 2 real counters and widths from 0 to 64 bits |
