@@ -26,6 +26,12 @@ sources:
   - src/shared/word_consts.vhd
   - src/shared/fwd_consts.vhd
   - src/Zicond/zicond_consts.vhd
+  - src/Zba/zba_consts.vhd
+  - src/Zbb/zbb_consts.vhd
+  - src/Zbs/zbs_consts.vhd
+  - src/Zbkb/zbkb_consts.vhd
+  - src/Zbc/zbc_consts.vhd
+  - src/Zbkx/zbkx_consts.vhd
   - src/M/muldiv_consts.vhd
   - src/Zicsr/trap_consts.vhd
   - src/Zicsr/csr_addr_consts.vhd
@@ -61,6 +67,18 @@ sources:
   - src/M/multdiv.vhd
   - src/Zicond/zicond_decode.vhd
   - src/Zicond/zicond_unit.vhd
+  - src/Zba/zba_decode.vhd
+  - src/Zba/zba_unit.vhd
+  - src/Zbb/zbb_decode.vhd
+  - src/Zbb/zbb_unit.vhd
+  - src/Zbs/zbs_decode.vhd
+  - src/Zbs/zbs_unit.vhd
+  - src/Zbkb/zbkb_decode.vhd
+  - src/Zbkb/zbkb_unit.vhd
+  - src/Zbc/zbc_decode.vhd
+  - src/Zbc/zbc_unit.vhd
+  - src/Zbkx/zbkx_decode.vhd
+  - src/Zbkx/zbkx_unit.vhd
   - src/Zicsr/csr_decode.vhd
   - src/Zimop/zimop_decode.vhd
   - src/Zihintntl/zihintntl_decode.vhd
@@ -87,6 +105,7 @@ sources:
   - src/Zifencei/fencei_decode.vhd
   - src/core/decode_hub.vhd
   - src/core/stage_id.vhd
+  - src/core/bitmanip_ex.vhd
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd
   - src/core/stage_wb.vhd

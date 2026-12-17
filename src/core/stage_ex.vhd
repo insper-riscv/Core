@@ -11,7 +11,8 @@
 --   4. Banco de CSRs e detector de exceções (csr_file e trap_unit, quando ISA_ZICSR = true).
 --   5. Unidade de sincronização FENCE.I (fencei_unit, quando ISA_ZIFENCEI = true).
 --   6. Unidade de condicionais zero (zicond_unit, quando ISA_ZICOND = true).
---   7. Gerenciador de alinhamento de escrita em memória (store_manager).
+--   7. Unidades de manipulação de bits (bitmanip_ex: Zba, Zbb, Zbs, Zbkb, Zbc, Zbkc e Zbkx).
+--   8. Gerenciador de alinhamento de escrita em memória (store_manager).
 -- =============================================================================
 
 library ieee;
@@ -298,6 +299,8 @@ architecture rtl of stage_ex is
 
     -- Resultado da instrução da extensão Zicond em EX.
     signal ex_zicond_result  : word_st;
+    -- Resultado da unidade de manipulação de bits, zero fora dela.
+    signal ex_bitm_result : word_st;
     -- A ULA fornece o resultado final.
     signal final_alu_en : std_logic;
     -- Resultado das demais fontes, zero quando é a ULA.
@@ -433,6 +436,21 @@ begin
     else generate
         ex_zicond_result <= (others => '0');
     end generate gen_zicond;
+
+    -- =========================================================================
+    -- Manipulação de Bits: Zba, Zbb, Zbs, Zbkb, Zbc, Zbkc e Zbkx
+    -- =========================================================================
+
+    inst_bitmanip : entity work.bitmanip_ex
+        port map (
+            i_unit   => i_unit,
+            i_op     => i_alu_op,
+            i_opcode => i_opcode,
+            i_rs1    => ex_fwd_rs1_val,
+            i_rs2    => ex_fwd_rs2_val,
+            i_imm    => i_imm,
+            o_result => ex_bitm_result
+        );
 
     -- =========================================================================
     -- Extensão Zifencei: Sincronização de Memória de Instruções (FENCE.I)
@@ -702,7 +720,8 @@ begin
     final_other  <= i_pc4 when i_sel_pc4_alu = '1' else
                     (ex_muldiv_result and (word_st'range => i_unit(UNIT_MULDIV))) or
                     (csr_rdata and (word_st'range => i_unit(UNIT_CSR))) or
-                    (ex_zicond_result and (word_st'range => i_unit(UNIT_ZICOND)));
+                    (ex_zicond_result and (word_st'range => i_unit(UNIT_ZICOND))) or
+                    ex_bitm_result;
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
     o_unit_hold  <= (UNIT_ALU => cf_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0');

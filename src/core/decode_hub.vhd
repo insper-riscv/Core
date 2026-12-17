@@ -30,8 +30,9 @@ entity decode_hub is
         o_dec         : out   decode_t;
         -- Operação da ULA que comanda a seleção do resultado, sem as operações de outras unidades.
         o_alu_sel_op  : out   alu_op_st;
-        -- Claim de cada decodificador: bit 0 RV32I, 1 M, 2 Zicond, 3 Zimop, 4 Zicsr e 5 Zifencei.
-        o_claims      : out   std_logic_vector(5 downto 0);
+        -- Claim de cada decodificador: bit 0 RV32I, 1 M, 2 Zicond, 3 Zimop, 4 Zicsr, 5 Zifencei, 6 Zba, 7 Zbb, 8 Zbs,
+        -- 9 Zbkb (com o que a Zbb divide com ela), 10 Zbc ou Zbkc e 11 Zbkx.
+        o_claims      : out   std_logic_vector(11 downto 0);
         -- Seletor do formato de imediato.
         o_ext_imm_op  : out   ext_imm_op_st;
         -- Seletor entre o resultado da execução e PC + 4.
@@ -71,6 +72,20 @@ architecture rtl of decode_hub is
     signal dec_ntl    : decode_t;
     -- Record do decodificador da dica Zihintpause.
     signal dec_pause  : decode_t;
+    -- Record do decodificador da extensão Zba.
+    signal dec_zba    : decode_t;
+    -- Record do decodificador da extensão Zbb.
+    signal dec_zbb    : decode_t;
+    -- Record do decodificador da extensão Zbs.
+    signal dec_zbs    : decode_t;
+    -- Record do decodificador da extensão Zbkb e do que a Zbb divide com ela.
+    signal dec_zbkb   : decode_t;
+    -- Record do decodificador da extensão Zbc ou Zbkc.
+    signal dec_zbc    : decode_t;
+    -- Record do decodificador da extensão Zbkx.
+    signal dec_zbkx   : decode_t;
+    -- União dos records das extensões de manipulação de bits.
+    signal dec_bitm   : decode_t;
     -- União dos records das extensões.
     signal dec_ext    : decode_t;
     -- União dos records das extensões com o do RV32I.
@@ -181,9 +196,96 @@ begin
         dec_pause <= DECODE_NONE;
     end generate gen_zihintpause_decode;
 
+    gen_zba_decode : if ISA_ZBA generate
+
+        inst_zba_decode : entity work.zba_decode
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zba
+            );
+
+    else generate
+        dec_zba <= DECODE_NONE;
+    end generate gen_zba_decode;
+
+    gen_zbb_decode : if ISA_ZBB generate
+
+        inst_zbb_decode : entity work.zbb_decode
+            generic map (
+                has_zexth => not ISA_ZBKB
+            )
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zbb
+            );
+
+    else generate
+        dec_zbb <= DECODE_NONE;
+    end generate gen_zbb_decode;
+
+    gen_zbs_decode : if ISA_ZBS generate
+
+        inst_zbs_decode : entity work.zbs_decode
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zbs
+            );
+
+    else generate
+        dec_zbs <= DECODE_NONE;
+    end generate gen_zbs_decode;
+
+    gen_zbkb_decode : if ISA_ZBKB or ISA_ZBB generate
+
+        inst_zbkb_decode : entity work.zbkb_decode
+            generic map (
+                has_zbkb => ISA_ZBKB
+            )
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zbkb
+            );
+
+    else generate
+        dec_zbkb <= DECODE_NONE;
+    end generate gen_zbkb_decode;
+
+    gen_zbc_decode : if ISA_ZBC or ISA_ZBKC generate
+
+        inst_zbc_decode : entity work.zbc_decode
+            generic map (
+                has_clmulr => ISA_ZBC
+            )
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zbc
+            );
+
+    else generate
+        dec_zbc <= DECODE_NONE;
+    end generate gen_zbc_decode;
+
+    gen_zbkx_decode : if ISA_ZBKX generate
+
+        inst_zbkx_decode : entity work.zbkx_decode
+            port map (
+                i_instr => i_instr,
+                o_dec   => dec_zbkx
+            );
+
+    else generate
+        dec_zbkx <= DECODE_NONE;
+    end generate gen_zbkx_decode;
+
+    dec_bitm <= decode_join(
+                    decode_join(dec_zba, decode_join(dec_zbb, dec_zbs)),
+                    decode_join(dec_zbkb, decode_join(dec_zbc, dec_zbkx)));
+
     dec_ext <= decode_join(
-                   decode_join(decode_join(dec_m, dec_zicond), decode_join(dec_zimop, dec_csr)),
-                   decode_join(dec_fencei, decode_join(dec_ntl, dec_pause)));
+                   dec_bitm,
+                   decode_join(
+                       decode_join(decode_join(dec_m, dec_zicond), decode_join(dec_zimop, dec_csr)),
+                       decode_join(dec_fencei, decode_join(dec_ntl, dec_pause))));
 
     dec_all <= decode_join(dec_base, dec_ext);
 
@@ -209,6 +311,7 @@ begin
 
     o_alu_sel_op <= dec_ext.op when (dec_ext.set_op = '1' and dec_ext.unit(UNIT_ALU) = '1') else dec_base.op;
 
-    o_claims <= dec_fencei.claim & dec_csr.claim & dec_zimop.claim & dec_zicond.claim & dec_m.claim & dec_base.claim;
+    o_claims <= dec_zbkx.claim & dec_zbc.claim & dec_zbkb.claim & dec_zbs.claim & dec_zbb.claim & dec_zba.claim &
+                dec_fencei.claim & dec_csr.claim & dec_zimop.claim & dec_zicond.claim & dec_m.claim & dec_base.claim;
 
 end architecture rtl;
