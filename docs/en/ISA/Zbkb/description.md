@@ -1,0 +1,28 @@
+# Zbkb: Implementation in the Core
+
+This document describes how the Core executes the `Zbkb` instructions. What the manual requires is in [instructions.md](instructions.md).
+
+## 1. Configuration
+
+The `config_pkg` constant `ISA_ZBKB` (default `false`) instantiates the decoder in the ID stage, through `decode_hub`, and the unit in the EX stage, through `bitmanip_ex`. When off, the encodings that belong only to it are illegal instructions.
+
+## 2. Decoding and operands
+
+The `zbkb_decode` decoder claims the instruction and sets the bit of its unit in the `unit` field, with its own operation code. In the immediate forms, the second operand is the `rs2` field of the instruction, which `bitmanip_ex` reads from the U-format immediate that the `control_unit` leaves in those cases.
+
+## 3. Execution
+
+The unit is combinational, receives the operands after forwarding and takes one cycle in the EX stage, without stalling the pipeline. Rotations through a barrel shifter and fixed wire permutations. The same unit serves the instructions shared with Zbb; without `ISA_ZBKB`, it generates only those.
+
+## 4. Verification
+
+| Check | What it covers |
+| :--- | :--- |
+| Entity tests of the decoder and of the unit | The claimed encodings, the neighboring ones that are not claimed, and the result against the reference model |
+| Core tests | Every instruction, forwarding and the operand coming from a load, and the illegal-instruction exception with the extension off |
+| Formal proof `bitmanip_props.sv` | For every instruction word and every operand pair, what is claimed and the result |
+| `tests/bitmanip/spike.py` | The reference model against Spike |
+
+---
+
+Copyright 2026 Insper. Licensed under the [Apache License, Version 2.0](../../../../LICENSE).

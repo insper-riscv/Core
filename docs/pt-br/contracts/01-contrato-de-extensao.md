@@ -25,6 +25,12 @@ stage_id
     fencei_decode         Zifencei
     zihintntl_decode      Zihintntl
     zihintpause_decode    Zihintpause
+    zba_decode            Zba
+    zbb_decode            Zbb
+    zbs_decode            Zbs
+    zbkb_decode           Zbkb
+    zbc_decode            Zbc
+    zbkx_decode           Zbkx
 ```
 
 Todo decodificador devolve o mesmo record, `decode_t`, do pacote `decode_pkg`:
@@ -50,6 +56,12 @@ Todo decodificador devolve o mesmo record, `decode_t`, do pacote `decode_pkg`:
 | `Zifencei` | `src/Zifencei/fencei_decode.vhd` | `opcode = OPCODE_MISC_MEM` e `funct3 = FUNCT3_FENCE_I` | Unidade de sincronização de instruções |
 | `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `add x0, x0, x2` a `x5` (ver [Zihintntl](../ISA/Zihintntl/instructions.md)) | Só `hint` |
 | `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | A palavra `0x0100000F` (ver [Zihintpause](../ISA/Zihintpause/instructions.md)) | Só `hint` |
+| `Zba` | `src/Zba/zba_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0010000` | Unidade própria da extensão, com um código em `op` |
+| `Zbb` | `src/Zbb/zbb_decode.vhd` | `clz`, `ctz`, `cpop`, `sext.b`, `sext.h`, `zext.h`, `orc.b`, `min`, `max` | Unidade própria da extensão, com um código em `op` |
+| `Zbs` | `src/Zbs/zbs_decode.vhd` | `bclr`, `bext`, `binv`, `bset` | Unidade própria da extensão, com um código em `op` |
+| `Zbkb` | `src/Zbkb/zbkb_decode.vhd` | `andn`, `orn`, `xnor`, `rol`, `ror`, `rori`, `rev8`, `brev8`, `pack`, `packh`, `zip`, `unzip` | Unidade própria da extensão, com um código em `op` |
+| `Zbc` | `src/Zbc/zbc_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0000101`, `funct3 = 001` a `011` | Unidade própria da extensão, com um código em `op` |
+| `Zbkx` | `src/Zbkx/zbkx_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0010100` | Unidade própria da extensão, com um código em `op` |
 
 Regras da junção:
 
@@ -72,7 +84,7 @@ O retorno de exceção (`o_mret_take`) e a tomada de exceção ou interrupção 
 
 ### 2.3. Caminho de Resultado e Forwarding
 
-No estágio EX (`src/core/stage_ex.vhd`), o campo `unit` escolhe o resultado: o da ULA ou o da unidade de multiplicação e divisão, do banco de CSRs ou dos condicionais zero, que se juntam em `o_final_result`. `JAL` e `JALR` entregam `PC + 4`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
+No estágio EX (`src/core/stage_ex.vhd`), o campo `unit` escolhe o resultado: o da ULA ou o da unidade de multiplicação e divisão, do banco de CSRs ou dos condicionais zero ou o das unidades de manipulação de bits (juntas em `src/core/bitmanip_ex.vhd`), que se juntam em `o_final_result`. `JAL` e `JALR` entregam `PC + 4`. Dessa forma, o resultado atravessa `reg_ex_mem` e `reg_mem_wb` e é atendido pela malha de adiantamento (`forwarding_unit`) sem caminhos especiais no banco de registradores.
 
 ## 3. Especificação por Extensão
 

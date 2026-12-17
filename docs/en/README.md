@@ -37,6 +37,12 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zicclsm | [requirements](ISA/Zicclsm/instructions.md) | [implementation](ISA/Zicclsm/description.md) |  |
 | Zifencei | [requirements](ISA/Zifencei/instructions.md) | [implementation](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requirements](ISA/Zicond/instructions.md) | [implementation](ISA/Zicond/description.md) |  |
+| Zba | [requirements](ISA/Zba/instructions.md) | [implementation](ISA/Zba/description.md) |  |
+| Zbb | [requirements](ISA/Zbb/instructions.md) | [implementation](ISA/Zbb/description.md) |  |
+| Zbs | [requirements](ISA/Zbs/instructions.md) | [implementation](ISA/Zbs/description.md) |  |
+| Zbkb | [requirements](ISA/Zbkb/instructions.md) | [implementation](ISA/Zbkb/description.md) |  |
+| Zbc | [requirements](ISA/Zbc/instructions.md) | [implementation](ISA/Zbc/description.md) |  |
+| Zbkx | [requirements](ISA/Zbkx/instructions.md) | [implementation](ISA/Zbkx/description.md) |  |
 | Zimop | [requirements](ISA/Zimop/instructions.md) | [implementation](ISA/Zimop/description.md) |  |
 | Zihintntl | [requirements](ISA/Zihintntl/instructions.md) | [implementation](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |

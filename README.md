@@ -24,6 +24,7 @@ Uma **extensão** acrescenta instruções ou recursos à base da ISA. Um **CSR**
 | Contadores | Zicntr (ciclos, tempo e instruções), Zihpm (eventos) e Sscofpmf (estouro de contador) |
 | Memória | Zicclsm (acesso desalinhado) e Zifencei (`FENCE.I`) |
 | Condicionais e reservadas | Zicond e Zimop |
+| Manipulação de bits | Zba, Zbb e Zbs (a extensão B), Zbc, Zbkb, Zbkc e Zbkx |
 | Dicas | Zihintntl e Zihintpause |
 | Recursos privilegiados | Interrupções de software, de timer e externa, e falha de acesso a endereço fora do mapa |
 

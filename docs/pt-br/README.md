@@ -37,6 +37,12 @@
 | Zicclsm | [requisitos](ISA/Zicclsm/instructions.md) | [implementação](ISA/Zicclsm/description.md) |  |
 | Zifencei | [requisitos](ISA/Zifencei/instructions.md) | [implementação](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requisitos](ISA/Zicond/instructions.md) | [implementação](ISA/Zicond/description.md) |  |
+| Zba | [requisitos](ISA/Zba/instructions.md) | [implementação](ISA/Zba/description.md) |  |
+| Zbb | [requisitos](ISA/Zbb/instructions.md) | [implementação](ISA/Zbb/description.md) |  |
+| Zbs | [requisitos](ISA/Zbs/instructions.md) | [implementação](ISA/Zbs/description.md) |  |
+| Zbkb | [requisitos](ISA/Zbkb/instructions.md) | [implementação](ISA/Zbkb/description.md) |  |
+| Zbc | [requisitos](ISA/Zbc/instructions.md) | [implementação](ISA/Zbc/description.md) |  |
+| Zbkx | [requisitos](ISA/Zbkx/instructions.md) | [implementação](ISA/Zbkx/description.md) |  |
 | Zimop | [requisitos](ISA/Zimop/instructions.md) | [implementação](ISA/Zimop/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
