@@ -87,6 +87,10 @@ package zca_consts is
 
     -- Índice de x1 (ra), o registrador de ligação de c.jal e c.jalr.
     constant C_REG_RA : reg_field_st := "00001";
+    -- Índice de x10 (a0), o primeiro registrador de argumento.
+    constant C_REG_A0 : reg_field_st := "01010";
+    -- Índice de x11 (a1), o segundo registrador de argumento.
+    constant C_REG_A1 : reg_field_st := "01011";
     -- Índice de x2 (sp), a base das formas relativas à pilha.
     constant C_REG_SP : reg_field_st := "00010";
 

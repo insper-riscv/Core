@@ -196,6 +196,11 @@ begin
             end if;
         end if;
 
+        -- Uma instrução do Zcmp retira uma vez, na última micro-operação.
+        if i_wb.skip = '1' and i_trap = '0' then
+            rec := TRACE_NONE;
+        end if;
+
         o_trace <= rec;
 
     end process proc_record;

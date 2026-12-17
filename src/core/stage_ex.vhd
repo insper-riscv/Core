@@ -87,6 +87,8 @@ entity stage_ex is
         i_alu_sel         : in    alu_sel_st;
         -- Unidade que executa a instrução em EX, um bit por unidade (decodificado no ID).
         i_unit            : in    unit_st;
+        -- A instrução em EX é uma micro-operação do Zcmp: nenhuma interrupção é tomada nela.
+        i_seq_atomic      : in    std_logic                     := '0';
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf            : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
@@ -268,6 +270,8 @@ architecture rtl of stage_ex is
     signal csr_mepc         : word_st;
     -- Há interrupção a tomar (pendente, habilitada e com mstatus.MIE em '1'), vinda do banco de CSRs.
     signal irq_take_pending : std_logic;
+    -- A interrupção a tomar, sem as micro-operações de uma instrução do Zcmp, que não são interrompidas no meio.
+    signal irq_take_gated   : std_logic;
     -- Código de mcause da interrupção a tomar.
     signal irq_cause        : word_st;
     -- A tomada de trap deste estágio é a de uma interrupção.
@@ -490,6 +494,7 @@ begin
         csr_trap_tval  <= i_mem_trap_tval when i_mem_trap_take = '1' else trap_tval;
 
         csr_commit   <= i_unit(UNIT_CSR) and i_valid and i_pipe_run;
+        irq_take_gated <= irq_take_pending and (not i_seq_atomic);
         csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
@@ -630,7 +635,7 @@ begin
                 i_cf_target   => ex_cf_target,
                 i_csr_illegal => csr_illegal,
                 i_illegal     => i_illegal,
-                i_irq_take    => irq_take_pending,
+                i_irq_take    => irq_take_gated,
                 i_irq_cause   => irq_cause,
                 o_take        => trap_take_int,
                 o_take_nocf   => trap_take_nocf,

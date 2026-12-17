@@ -46,6 +46,19 @@ A palavra de 16 bits toda em zero é ilegal. O endereço de ligação de `c.jal`
 
 `c.mop.n`, com `n` ímpar de 1 a 15, ocupa a codificação reservada de `c.lui` com imediato zero e `rd = xn`. Sem outra extensão que a redefina, não escreve registrador nem memória.
 
+## 5. Zcmp
+
+| Instrução | O que faz |
+| :--- | :--- |
+| `cm.push {rlist}, -adj` | Guarda `ra` e os registradores `s` da lista na pilha e baixa `sp` de `adj` |
+| `cm.pop {rlist}, adj` | Restaura os registradores e sobe `sp` de `adj` |
+| `cm.popret {rlist}, adj` | Como `cm.pop`, depois `ret` |
+| `cm.popretz {rlist}, adj` | Como `cm.pop`, depois `a0 = 0` e `ret` |
+| `cm.mva01s r1s, r2s` | `a0 = s_r1s` e `a1 = s_r2s` |
+| `cm.mvsa01 r1s, r2s` | `s_r1s = a0` e `s_r2s = a1`; `r1s` e `r2s` diferentes |
+
+A lista (`rlist` de 4 a 15) tem `ra` e `s0` a `s_n` (`rlist` 15 inclui `s0` a `s11`). O ajuste `adj` é 16, 32, 48 ou 64 conforme o tamanho da lista, mais 0, 16, 32 ou 48 (`spimm`). Na pilha, `ra` fica no menor endereço e o `s` de maior número no topo, junto ao `sp` antigo. As codificações ficam no espaço de `c.fsdsp`, que o `Zcd` ocupa, então o `Zcmp` não convive com o `D`.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../../LICENSE).

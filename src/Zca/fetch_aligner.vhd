@@ -12,8 +12,9 @@
 --     registrador; se a instrução tem 32 bits, a busca lê a palavra seguinte,
 --     de onde sai a metade alta;
 --   - i_pc(1) = '1' sem o registrador (depois de um desvio): a busca lê a
---     palavra de i_pc; uma instrução de 32 bits partida entre duas palavras
---     gasta um ciclo (bolha), em que a primeira metade é guardada.
+--     palavra de i_pc e só guarda a metade alta (um ciclo de bolha, curta ou
+--     longa a instrução), para que a decisão de parar o PC não dependa da
+--     palavra lida, que chega tarde no ciclo.
 --
 -- O registrador é descartado em todo redirecionamento do PC (i_kill), o que
 -- inclui o FENCE.I e a repetição de uma falha da cache de instruções.
@@ -137,7 +138,9 @@ begin
     end process proc_align_proc;
 
     half    <= '0' when instr(1 downto 0) = OPCODE_LOW_BITS else '1';
-    partial <= i_pc(1) and (not buf_valid_q) and (not half);
+    -- Depois de um redirecionamento para um endereço que não é múltiplo de 4, a primeira busca só enche o registrador,
+    -- seja a instrução curta ou longa: a decisão sai de registradores e não da palavra lida, que chega tarde.
+    partial <= i_pc(1) and (not buf_valid_q);
 
     proc_buf_proc : process (i_clk) is
     begin
@@ -146,8 +149,9 @@ begin
             if i_rst = '1' or i_kill = '1' then
                 buf_valid_q <= '0';
             elsif i_advance = '1' and i_wait = '0' then
-                -- sobra meia palavra quando a instrução alinhada é curta ou a desalinhada é longa
-                buf_valid_q <= i_pc(1) xor half;
+                -- sobra meia palavra quando a instrução alinhada é curta ou a desalinhada é longa, e a busca que só
+                -- enche o registrador o deixa válido
+                buf_valid_q <= partial or (i_pc(1) xor half);
                 -- a instrução tirada toda do registrador não lê a palavra, e o registrador fica inválido
                 buf_q       <= i_word(31 downto 16);
             end if;

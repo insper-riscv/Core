@@ -60,6 +60,10 @@ entity stage_id is
         i_ex_ld         : in    std_logic;
         -- Indica stall global vindo dos estágios posteriores (multdiv, SDRAM ou FENCE.I).
         i_pipe_stall    : in    std_logic;
+        -- O IF/ID é descartado neste ciclo (a sequência do Zcmp recomeça do início).
+        i_flush         : in    std_logic := '0';
+        -- Micro-operação do Zcmp (bit 1) e há outras depois dela (bit 0).
+        o_seq           : out   std_logic_vector(1 downto 0);
         -- Habilitação de escrita do PC gerada pela HDU para o estágio IF.
         o_pc_we         : out   std_logic;
         -- Habilitação de escrita do registrador IF/ID gerada pela HDU.
@@ -185,6 +189,17 @@ architecture rtl of stage_id is
     signal id_bad_reg    : std_logic;
     -- A detecção de hazard espera o load em rs1.
     signal id_wait_rs1   : std_logic;
+    -- Instrução de 32 bits da instrução de IF/ID, antes do sequenciador do Zcmp.
+    signal dec_instr     : word_st;
+    -- Habilitação de escrita do PC e do IF/ID da HDU, antes da parada do sequenciador.
+    signal hdu_pc_we     : std_logic;
+    signal hdu_ifid_we   : std_logic;
+    -- A instrução de IF/ID é do Zcmp e a micro-operação vem do sequenciador.
+    signal seq_active    : std_logic;
+    -- Micro-operação de 32 bits do sequenciador.
+    signal seq_instr     : word_st;
+    -- Há mais micro-operações depois da deste ciclo.
+    signal seq_more      : std_logic;
 
 begin
 
@@ -193,13 +208,41 @@ begin
         inst_zc_decompressor : entity work.zc_decompressor
             port map (
                 i_instr      => i_instr,
-                o_instr      => instr,
+                o_instr      => dec_instr,
                 o_compressed => open
             );
 
     else generate
-        instr <= i_instr;
+        dec_instr <= i_instr;
     end generate gen_c;
+
+    -- As instruções do Zcmp viram uma sequência de micro-operações: o IF/ID e o PC ficam parados até a última, e cada
+    -- micro-operação entra no ID/EX quando a HDU deixa (sem parada).
+    gen_cmp : if ISA_ZCMP generate
+
+        inst_zcmp_sequencer : entity work.zcmp_sequencer
+            port map (
+                i_clk    => i_clk,
+                i_rst    => i_rst,
+                i_instr  => i_instr,
+                i_valid  => i_ifid_valid,
+                i_accept => hdu_ifid_we,
+                i_flush  => i_flush,
+                o_active => seq_active,
+                o_instr  => seq_instr,
+                o_more   => seq_more
+            );
+
+    else generate
+        seq_active <= '0';
+        seq_instr  <= (others => '0');
+        seq_more   <= '0';
+    end generate gen_cmp;
+
+    instr    <= seq_instr when seq_active = '1' else dec_instr;
+    o_pc_we  <= hdu_pc_we and (not seq_more);
+    o_ifid_we <= hdu_ifid_we and (not seq_more);
+    o_seq    <= seq_active & seq_more;
 
     o_rs1_idx <= id_rs1_idx;
     o_rs2_idx <= id_rs2_idx;
@@ -332,8 +375,8 @@ begin
             i_exmem_rd      => i_mem_rd,
             i_exmem_ld      => i_mem_ld,
             i_stall         => i_pipe_stall,
-            o_pc_we         => o_pc_we,
-            o_ifid_we       => o_ifid_we,
+            o_pc_we         => hdu_pc_we,
+            o_ifid_we       => hdu_ifid_we,
             o_bubble_sel    => id_bubble_sel
         );
 

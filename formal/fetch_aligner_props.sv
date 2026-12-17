@@ -79,8 +79,8 @@ module props (input clk);
         assert (instr[15:0] == low);
         if (!is_half) assert (instr[31:16] == high);
       end
-      // 3. Only a 32 bit instruction at a half word address is ever partial.
-      if (answered && partial) assert (pc[1] && !is_half);
+      // 3. Only a half word address without the half word register is a fill cycle, whatever the instruction.
+      if (answered && partial) assert (pc[1]);
     end
   end
 
@@ -90,7 +90,8 @@ module props (input clk);
   always @(posedge clk) begin
     nx_q <= fetch_addr_nx;
     nx_valid <= !rst && !kill && answered;
-    if (nx_valid && !kill) assert (fetch_addr == nx_q);
+    // (a cycle that needs no word, the instruction being all in the half word register, reads nothing)
+    if (nx_valid && !kill && needs_word) assert (fetch_addr == nx_q);
   end
 
 `ifdef COVER

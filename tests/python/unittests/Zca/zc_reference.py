@@ -93,7 +93,7 @@ def _signed(value: int, width: int) -> int:
     return value - (1 << width) if value >> (width - 1) else value
 
 
-def _r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def enc_r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     funct7: int, rs2: int, rs1: int, funct3: int, rd: int, opcode: int = OP
 ) -> int:
     """Codifique o formato R.
@@ -128,7 +128,9 @@ def _r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     )
 
 
-def _i(imm: int, rs1: int, funct3: int, rd: int, opcode: int = OP_IMM) -> int:
+def enc_i(
+    imm: int, rs1: int, funct3: int, rd: int, opcode: int = OP_IMM
+) -> int:
     """Codifique o formato I.
 
     Parameters
@@ -158,7 +160,7 @@ def _i(imm: int, rs1: int, funct3: int, rd: int, opcode: int = OP_IMM) -> int:
     )
 
 
-def _s(imm: int, rs2: int, rs1: int, funct3: int) -> int:
+def enc_s(imm: int, rs2: int, rs1: int, funct3: int) -> int:
     """Codifique um store.
 
     Parameters
@@ -177,7 +179,7 @@ def _s(imm: int, rs2: int, rs1: int, funct3: int) -> int:
     int
         Instrução de 32 bits.
     """
-    return _r(_bits(imm, 11, 5), rs2, rs1, funct3, imm & 31, STORE)
+    return enc_r(_bits(imm, 11, 5), rs2, rs1, funct3, imm & 31, STORE)
 
 
 def _jal(imm: int, rd: int) -> int:
@@ -275,13 +277,13 @@ def _zcb_memory(c: int) -> int:
     byte = _scatter(c, {6: 0, 5: 1})
     half = _scatter(c, {5: 1})
     if group == 0:
-        return _i(byte, rs1, 4, reg, LOAD)
+        return enc_i(byte, rs1, 4, reg, LOAD)
     if group == 1:
-        return _i(half, rs1, 1 if _bits(c, 6, 6) else 5, reg, LOAD)
+        return enc_i(half, rs1, 1 if _bits(c, 6, 6) else 5, reg, LOAD)
     if group == 2:
-        return _s(byte, reg, rs1, 0)
+        return enc_s(byte, reg, rs1, 0)
     if group == 3 and not _bits(c, 6, 6):
-        return _s(half, reg, rs1, 1)
+        return enc_s(half, reg, rs1, 1)
     return ILLEGAL
 
 
@@ -304,11 +306,11 @@ def _quadrant0(c: int, ext: Extensions) -> int:
     word = _scatter(c, {12: 5, 11: 4, 10: 3, 6: 2, 5: 6})
     if funct3 == 0:
         imm = _scatter(c, {12: 5, 11: 4, 10: 9, 9: 8, 8: 7, 7: 6, 6: 2, 5: 3})
-        return _i(imm, SP, 0, reg) if imm else ILLEGAL
+        return enc_i(imm, SP, 0, reg) if imm else ILLEGAL
     if funct3 == 2:
-        return _i(word, rs1, 2, reg, LOAD)
+        return enc_i(word, rs1, 2, reg, LOAD)
     if funct3 == 6:
-        return _s(word, reg, rs1, 2)
+        return enc_s(word, reg, rs1, 2)
     if funct3 == 4 and ext.zcb:
         return _zcb_memory(c)
     return ILLEGAL
@@ -333,15 +335,15 @@ def _unary(c: int, rd: int, ext: Extensions) -> int:
     """
     group = _bits(c, 4, 2)
     if group == 0:
-        return _i(0xFF, rd, 7, rd)
+        return enc_i(0xFF, rd, 7, rd)
     if group == 5:
-        return _i(-1, rd, 4, rd)
+        return enc_i(-1, rd, 4, rd)
     if ext.zbb and group == 1:
-        return _r(0x30, 4, rd, 1, rd, OP_IMM)
+        return enc_r(0x30, 4, rd, 1, rd, OP_IMM)
     if ext.zbb and group == 3:
-        return _r(0x30, 5, rd, 1, rd, OP_IMM)
+        return enc_r(0x30, 5, rd, 1, rd, OP_IMM)
     if ext.zbb and group == 2:
-        return _r(4, 0, rd, 4, rd)
+        return enc_r(4, 0, rd, 4, rd)
     return ILLEGAL
 
 
@@ -363,15 +365,15 @@ def _alu(c: int, ext: Extensions) -> int:
     group, high = _bits(c, 11, 10), _bits(c, 12, 12)
     rd, rs2, low = 8 + _bits(c, 9, 7), 8 + _bits(c, 4, 2), _bits(c, 6, 2)
     if group == 2:
-        return _i(_signed(high << 5 | low, 6), rd, 7, rd)
+        return enc_i(_signed(high << 5 | low, 6), rd, 7, rd)
     if group < 2:
-        return ILLEGAL if high else _r(0x20 * group, low, rd, 5, rd, OP_IMM)
+        return ILLEGAL if high else enc_r(0x20 * group, low, rd, 5, rd, OP_IMM)
     kind = _bits(c, 6, 5)
     if not high:
         funct7, funct3 = [(0x20, 0), (0, 4), (0, 6), (0, 7)][kind]
-        return _r(funct7, rs2, rd, funct3, rd)
+        return enc_r(funct7, rs2, rd, funct3, rd)
     if kind == 2 and ext.zcb and ext.mul:
-        return _r(1, rs2, rd, 0, rd)
+        return enc_r(1, rs2, rd, 0, rd)
     if kind == 3 and ext.zcb:
         return _unary(c, rd, ext)
     return ILLEGAL
@@ -398,7 +400,7 @@ def _lui_group(c: int, rd: int, imm6: int, ext: Extensions) -> int:
     """
     if rd == SP:
         imm = _signed(_scatter(c, {12: 9, 6: 4, 5: 6, 4: 8, 3: 7, 2: 5}), 10)
-        return _i(imm, SP, 0, SP) if imm else ILLEGAL
+        return enc_i(imm, SP, 0, SP) if imm else ILLEGAL
     if imm6 == 0:
         return NOP if ext.zcmop and rd % 2 == 1 and rd < 16 else ILLEGAL
     return ((imm6 & 0xFFFFF) << 12) | (rd << 7) | LUI
@@ -422,7 +424,7 @@ def _quadrant1(c: int, ext: Extensions) -> int:
     funct3, rd = c >> 13, _bits(c, 11, 7)
     imm6 = _signed(_bits(c, 12, 12) << 5 | _bits(c, 6, 2), 6)
     if funct3 in (0, 2):
-        return _i(imm6, rd if funct3 == 0 else 0, 0, rd)
+        return enc_i(imm6, rd if funct3 == 0 else 0, 0, rd)
     if funct3 in (1, 5):
         return _jal(_jump_offset(c), RA if funct3 == 1 else 0)
     if funct3 == 3:
@@ -450,9 +452,9 @@ def _jump_register(c: int) -> int:
     """
     high, rd, rs2 = _bits(c, 12, 12), _bits(c, 11, 7), _bits(c, 6, 2)
     if rs2:
-        return _r(0, rs2, rd if high else 0, 0, rd)
+        return enc_r(0, rs2, rd if high else 0, 0, rd)
     if rd:
-        return _i(0, rd, 0, RA if high else 0, JALR)
+        return enc_i(0, rd, 0, RA if high else 0, JALR)
     return EBREAK if high else ILLEGAL
 
 
@@ -474,16 +476,16 @@ def _quadrant2(c: int) -> int:
         return (
             ILLEGAL
             if _bits(c, 12, 12)
-            else _r(0, _bits(c, 6, 2), rd, 1, rd, OP_IMM)
+            else enc_r(0, _bits(c, 6, 2), rd, 1, rd, OP_IMM)
         )
     if funct3 == 2:
         imm = _scatter(c, {12: 5, 6: 4, 5: 3, 4: 2, 3: 7, 2: 6})
-        return _i(imm, SP, 2, rd, LOAD) if rd else ILLEGAL
+        return enc_i(imm, SP, 2, rd, LOAD) if rd else ILLEGAL
     if funct3 == 4:
         return _jump_register(c)
     if funct3 == 6:
         imm = _scatter(c, {12: 5, 11: 4, 10: 3, 9: 2, 8: 7, 7: 6})
-        return _s(imm, _bits(c, 6, 2), SP, 2)
+        return enc_s(imm, _bits(c, 6, 2), SP, 2)
     return ILLEGAL
 
 

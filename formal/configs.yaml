@@ -81,8 +81,8 @@ m_zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true ISA_M=true I
 # Toda extensão que tem decodificador no decode_hub.
 all_decoders: ISA_M=true ISA_ZMMUL=true ISA_ZICSR=true ISA_ZICOND=true ISA_ZIMOP=true ISA_ZIFENCEI=true ISA_ZIHINTNTL=true ISA_ZIHINTPAUSE=true
 
-# Com Zca e Zcb, com zicsr e M.
-m_zicsr_zca_zcb: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true
+# Com Zca, Zcb e Zcmp, com zicsr e M.
+m_zicsr_zca_zcb_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true
 
 # Endereço físico de 14 bits com mapa compacto: BOOT_MEMORY de 1 KiB, memória de instruções de 1 KiB a 4 KiB e de
 # dados de 4 KiB até o topo do espaço, para os testes do acesso acima de ADDR_BITS.

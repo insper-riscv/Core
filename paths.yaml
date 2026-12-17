@@ -20,7 +20,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA, Zca, Zcb, Zcmop]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA, Zca, Zcb, Zcmop, Zcmp]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -150,6 +150,11 @@ provides:
     sources:
       - src/Zca/fetch_aligner.vhd
       - src/Zca/zc_decompressor.vhd
+      - src/Zca/zca_encode.vhd
+  Zcmp:
+    requires: [constants, Zca]
+    sources:
+      - src/Zcmp/zcmp_sequencer.vhd
   trace:
     requires: [constants, Common-Components/config]
     sources:
@@ -157,7 +162,7 @@ provides:
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
   core:
-    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zca]
+    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
     sources:
       - src/core/stage_if.vhd
       - src/core/decode_hub.vhd

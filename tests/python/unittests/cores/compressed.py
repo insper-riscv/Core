@@ -53,7 +53,7 @@ FLUSH_EVERY = 40
 MAX_WAIT = 5
 
 
-class _LineCache:
+class LineCache:
     """Cache de instruções que guarda linhas de 16 bytes.
 
     A falha de uma linha a traz em alguns ciclos, mesmo que o núcleo
@@ -145,7 +145,7 @@ async def test_compressed_behind_the_cache(dut: Dut) -> None:
     """
     imem = dict(JUMP_TO_EXTERNAL)
     imem.update({EXTERNAL + 4 * i: word for i, word in enumerate(_words())})
-    cache = _LineCache()
+    cache = LineCache()
     dmem = await run_program(
         dut,
         [],

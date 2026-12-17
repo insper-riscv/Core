@@ -84,12 +84,14 @@ sources:
   - src/trace/trace_pkg.vhd
   - src/trace/trace_pipe.vhd
   - src/Zca/zca_consts.vhd
+  - src/Zca/zca_encode.vhd
   - src/Zca/zc_decompressor.vhd
   - src/trace/trace_retire.vhd
   - src/Zca/fetch_aligner.vhd
   - src/core/stage_if.vhd
   - src/Zifencei/fencei_decode.vhd
   - src/core/decode_hub.vhd
+  - src/Zcmp/zcmp_sequencer.vhd
   - src/core/stage_id.vhd
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd

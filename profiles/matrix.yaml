@@ -24,10 +24,12 @@ extensions:
   - {name: M,        config_key: ISA_M,  base_letter: m, implies: [ISA_ZMMUL]}
   - {name: Zca,      config_key: ISA_ZCA}
   - {name: Zcb,      config_key: ISA_ZCB,    implies: [ISA_ZCA]}
+  - {name: Zcmp,     config_key: ISA_ZCMP,   implies: [ISA_ZCA]}
   - {name: Zcmop,    config_key: ISA_ZCMOP,  implies: [ISA_ZCA]}
 mutually_exclusive:
   - [Zicsr, Zicntr]
   - [Zicsr, Zihpm]
   - [Zmmul, M]
   - [Zca, Zcb]
+  - [Zca, Zcmp]
   - [Zca, Zcmop]
