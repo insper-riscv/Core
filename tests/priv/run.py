@@ -43,6 +43,10 @@ class Config:
         Programa de tests/priv.
     spike : bool
         A referência é o Spike; sem ele, a seção .expected do programa.
+    irq : bool
+        Liga as interrupções de máquina.
+    fetch : str
+        Endereços de busca que o testbench confere depois da NMI.
     """
 
     name: str
@@ -50,6 +54,8 @@ class Config:
     smrnmi: bool
     source: str = "priv.S"
     spike: bool = True
+    irq: bool = False
+    fetch: str = ""
 
 
 CONFIGS = (
@@ -57,7 +63,8 @@ CONFIGS = (
     Config("pmp64", 64, False),
     Config("pmp16", 16, False),
     Config("umode", 0, False),
-    Config("nmi", 16, True, "nmi.S", spike=False),
+    Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
+    Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
 )
 
 
@@ -106,6 +113,7 @@ def build_reference(config: Config, out: Path) -> None:
             str(PRIV / "link.ld"),
             "-Wl,--no-relax",
             *macros,
+            f"-I{ROOT / 'src'}",
             str(PRIV / config.source),
             "-o",
             str(elf),
@@ -171,7 +179,7 @@ def run_core(config: Config, out: Path) -> bool:
     sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
     if config.smrnmi:
         sets += " ISA_SMRNMI=true"
-    if config.source == "nmi.S":
+    if config.irq or config.fetch:
         sets += " PRIV_M_INTERRUPTS=true"
     package = out / "config_pkg.vhd"
     run(["bash", "formal/config_variant.sh", "--set", sets, str(package)])
@@ -198,6 +206,7 @@ def run_core(config: Config, out: Path) -> bool:
             "PRIV_IMAGE": str(out / "priv.elf.bin"),
             "PRIV_SIGNATURE": str(out / "reference.sig"),
             "PRIV_OUTPUT": str(out / "core.sig"),
+            "PRIV_FETCH": config.fetch,
         },
     )
     return get_results(results)[1] == 0

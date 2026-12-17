@@ -37,6 +37,8 @@ class Lines:
         # Palavras escritas na memória de dados, a assinatura de um
         # programa que não termina.
         self.written: dict[int, int] = {}
+        # Endereços de busca vistos com a NMI pedida.
+        self.fetched: set[int] = set()
 
     def __call__(self, dut: Dut) -> None:
         """Aplica a escrita deste ciclo e dirige as linhas.
@@ -57,6 +59,8 @@ class Lines:
                 line = (NMI_REQUEST, TIMER_REQUEST)[self.random.randrange(2)]
                 self.level[line] = 1
                 self.wait = 20 + self.random.randrange(120)
+        if self.level[NMI_REQUEST]:
+            self.fetched.add(int(dut.o_if_addr.value))
         dut.i_nmi.value = self.level[NMI_REQUEST]
         dut.i_irq_timer.value = self.level[TIMER_REQUEST]
 
@@ -90,6 +94,7 @@ async def test_signature_matches_spike(dut: Dut) -> None:
             imem_data=image,
             boot_fetch=True,
             monitor=driver,
+            drain=40,
         )
     except AssertionError:
         partial = [
@@ -111,3 +116,7 @@ async def test_signature_matches_spike(dut: Dut) -> None:
     ]
     report = f"{len(wrong)} differences; " + "; ".join(wrong[:8])
     check_true(not wrong, report)
+    # Os endereços que a busca precisa ter visitado depois da NMI.
+    wanted = [int(a, 0) for a in os.environ.get("PRIV_FETCH", "").split()]
+    missing = [hex(a) for a in wanted if a not in driver.fetched]
+    check_true(not missing, f"no fetch of {missing} after the NMI")
