@@ -42,6 +42,8 @@ end entity trace_retire;
 
 architecture rtl of trace_retire is
 
+    -- Instrução de 32 bits equivalente à do registro.
+    signal full : word_st;
     -- Campo opcode da instrução.
     signal opcode : opcode_st;
     -- Campo funct3 da instrução.
@@ -75,8 +77,23 @@ architecture rtl of trace_retire is
 
 begin
 
-    opcode <= i_wb.insn(6 downto 0);
-    funct3 <= i_wb.insn(14 downto 12);
+    -- A classe da instrução (load, store, registradores lidos) sai da instrução de 32 bits equivalente; o campo insn do
+    -- registro continua sendo a instrução como foi buscada.
+    gen_c : if ISA_ZCA generate
+
+        inst_zc_decompressor : entity work.zc_decompressor
+            port map (
+                i_instr      => i_wb.insn,
+                o_instr      => full,
+                o_compressed => open
+            );
+
+    else generate
+        full <= i_wb.insn;
+    end generate gen_c;
+
+    opcode <= full(6 downto 0);
+    funct3 <= full(14 downto 12);
 
     is_load    <= '1' when opcode = OPCODE_LOAD else '0';
     is_store   <= '1' when opcode = OPCODE_STORE else '0';

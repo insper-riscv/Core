@@ -159,6 +159,10 @@ architecture rtl of csr_mmode_bank is
     signal trap_tval_q    : word_st;
     -- Habilitação de escrita em mepc (por trap ou instrução CSR).
     signal mepc_we        : std_logic;
+    -- Endereço a gravar em mepc, antes do alinhamento.
+    signal mepc_src       : word_st;
+    -- Bit 1 gravado em mepc.
+    signal mepc_bit1      : std_logic;
     -- Próximo valor alinhado para escrita em mepc.
     signal mepc_nxt       : word_st;
     -- Habilitação de escrita em mcause (por trap ou instrução CSR).
@@ -230,8 +234,10 @@ begin
     mepc_we  <= '1' when (trap_q = '1' or
                              (csr_write_valid = '1' and i_addr = ADDR_MEPC and i_mret_take = '0')) else
                 '0';
-    mepc_nxt <= trap_pc_q((XLEN - 1) downto 2) & BYTE_OFFSET_0 when trap_q = '1' else
-                new_value((XLEN - 1) downto 2) & BYTE_OFFSET_0;
+    mepc_src <= trap_pc_q when trap_q = '1' else new_value;
+    -- Com instruções de 16 bits (IALIGN 16) o bit 1 do mepc é gravável; o bit 0 é sempre zero.
+    mepc_bit1 <= mepc_src(1) when ISA_ZCA else '0';
+    mepc_nxt <= mepc_src((XLEN - 1) downto 2) & mepc_bit1 & '0';
 
     mcause_we  <= '1' when (trap_q = '1' or
                                (csr_write_valid = '1' and i_addr = ADDR_MCAUSE and i_mret_take = '0')) else

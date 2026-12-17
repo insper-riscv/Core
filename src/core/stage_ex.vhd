@@ -63,7 +63,7 @@ entity stage_ex is
         i_retire          : in    std_logic                     := '0';
         -- Endereço PC da instrução no estágio EX.
         i_pc              : in    word_st;
-        -- Valor PC + 4 da instrução no estágio EX.
+        -- Endereço da instrução seguinte à do estágio EX: PC + 4, ou PC + 2 numa instrução de 16 bits.
         i_pc4             : in    word_st;
         -- Índice do registrador fonte rs1 no estágio EX.
         i_rs1_idx         : in    reg_field_st;
@@ -220,6 +220,12 @@ architecture rtl of stage_ex is
     signal csr_trap_pc      : word_st;
     -- A busca da instrução em EX veio de região executável.
     signal fetch_ok         : std_logic;
+    -- A instrução em EX tem 32 bits e está partida entre duas palavras.
+    signal fetch_split      : std_logic;
+    -- Endereço da palavra da metade alta de uma instrução partida.
+    signal fetch_hi         : word_st;
+    -- Endereço da parte da busca que falhou (mtval).
+    signal fetch_fault_addr : word_st;
     -- Valor de mtval da exceção entregue ao banco de CSRs.
     signal csr_trap_tval    : word_st;
     -- Indica que o campo rs1/zimm da instrução CSR é igual a zero.
@@ -487,7 +493,9 @@ begin
         csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
-        br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
+        -- Com ISA_ZCA todo alvo é múltiplo de 2 e não há alvo desalinhado.
+        br_misal <= '1' when (not ISA_ZCA and i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else
+                    '0';
         cf_wait  <= br_misal and (not cf_wait_q);
 
         proc_cf_wait_proc : process (i_clk) is
@@ -591,7 +599,15 @@ begin
 
         -- A busca vale se o PC da instrução cai na BOOT_MEMORY, na memória de instruções ou na de dados no barramento;
         -- sai de um registrador, fora do caminho da ULA.
-        fetch_ok <= '1' when (not PRIV_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
+        -- Uma instrução de 32 bits em endereço múltiplo de 2 e não de 4 (Zca) tem a metade alta na palavra de i_pc4: a
+        -- busca vale se as duas palavras são executáveis, e mtval recebe o endereço da parte que falhou.
+        fetch_split <= '1' when (ISA_ZCA and i_pc(1) = '1' and i_pc4(1) = '1') else '0';
+        fetch_hi    <= i_pc4((XLEN - 1) downto 2) & "00";
+        fetch_ok    <= '1' when (not PRIV_ACCESS_FAULTS) or
+                                (addr_executable(unsigned(i_pc)) and
+                                    (fetch_split = '0' or addr_executable(unsigned(fetch_hi)))) else
+                       '0';
+        fetch_fault_addr <= fetch_hi when (fetch_split = '1' and addr_executable(unsigned(i_pc))) else i_pc;
 
         inst_trap_unit : entity work.trap_unit
             generic map (
@@ -600,7 +616,7 @@ begin
             )
             port map (
                 i_fetch_ok    => fetch_ok,
-                i_pc          => i_pc,
+                i_pc          => fetch_fault_addr,
                 i_ex_valid    => i_valid,
                 i_run         => i_pipe_run,
                 i_opcode      => i_opcode,

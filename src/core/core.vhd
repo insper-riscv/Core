@@ -245,7 +245,7 @@ architecture rtl of core is
     signal ifid_pc    : word_st;
     -- Endereço PC + 4 registrado em IF/ID.
     signal ifid_pc4   : word_st;
-    -- Instrução de 32 bits registrada em IF/ID.
+    -- Instrução registrada em IF/ID, como a memória a entregou (a de 16 bits nos bits [15:0]).
     signal ifid_instr : word_st;
 
     -- =========================================================================
@@ -620,7 +620,13 @@ begin
 
     -- Registro de trace: só existe com dbg_trace em true.
     gen_trace : if dbg_trace generate
+        -- Palavra de instrução levada ao registro de trace.
+        signal id_trace_insn : word_st;
     begin
+
+        -- O registro traz a instrução como a memória a entregou; a de 16 bits, estendida com zeros.
+        id_trace_insn <= x"0000" & ifid_instr(15 downto 0) when (ISA_ZCA and ifid_instr(1 downto 0) /= "11") else
+                         ifid_instr;
 
         inst_trace_pipe : entity work.trace_pipe
             port map (
@@ -628,7 +634,7 @@ begin
                 i_rst         => i_rst,
                 i_idex_en     => pipe_run,
                 i_exmem_en    => base_run,
-                i_id_insn     => ifid_instr,
+                i_id_insn     => id_trace_insn,
                 i_id_pc       => ifid_pc,
                 i_id_rs1_addr => id_rs1_idx,
                 i_id_rs2_addr => id_rs2_idx,

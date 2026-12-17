@@ -259,7 +259,10 @@ begin
     -- Um salto ou desvio de codificação reservada é ilegal (causa 2), e a Tabela 17 do manual privilegiado põe a
     -- instrução ilegal acima do endereço de instrução desalinhado (causa 0): só o salto legal gera a causa 0. Só a
     -- ilegalidade da decodificação importa aqui, porque as instruções SYSTEM nunca tomam desvio.
-    cf_misal <= '1' when (i_cf_taken = '1' and i_cf_target(1 downto 0) /= BYTE_OFFSET_0 and i_illegal = '0') else '0';
+    -- Com ISA_ZCA as instruções são alinhadas a 2 bytes e a causa 0 não existe.
+    cf_misal <= '1' when (not ISA_ZCA and i_cf_taken = '1' and i_cf_target(1 downto 0) /= BYTE_OFFSET_0 and
+                             i_illegal = '0') else
+                '0';
 
     has_exc <= fetch_fault or cf_misal or any_illegal or is_ebreak or
                ld_misal or st_misal or st_fault or is_ecall;

@@ -81,7 +81,10 @@ sources:
   - src/shared/reg_mem_wb.vhd
   - src/trace/trace_pkg.vhd
   - src/trace/trace_pipe.vhd
+  - src/Zca/zca_consts.vhd
+  - src/Zca/zc_decompressor.vhd
   - src/trace/trace_retire.vhd
+  - src/Zca/fetch_aligner.vhd
   - src/core/stage_if.vhd
   - src/Zifencei/fencei_decode.vhd
   - src/core/decode_hub.vhd
