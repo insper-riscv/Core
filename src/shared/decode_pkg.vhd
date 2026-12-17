@@ -51,11 +51,15 @@ package decode_pkg is
     -- Nenhuma unidade
     constant UNIT_NONE : unit_st := (others => '0');
 
-    -- Unidades que entregam o resultado do estágio EX no lugar da ULA
-    constant UNIT_WITH_RESULT : unit_st := (
-        UNIT_MULDIV | UNIT_CSR | UNIT_ZICOND | UNIT_ZBA | UNIT_ZBB | UNIT_ZBS | UNIT_ZBKB | UNIT_ZBC | UNIT_ZBKX => '1',
-        others                                                                                                     => '0'
+    -- Unidades de manipulação de bits (Zba, Zbb, Zbs, Zbkb, Zbc e Zbkx)
+    constant UNIT_BITMANIP : unit_st := (
+        UNIT_ZBA | UNIT_ZBB | UNIT_ZBS | UNIT_ZBKB | UNIT_ZBC | UNIT_ZBKX => '1',
+        others                                                            => '0'
     );
+
+    -- Unidades que entregam o resultado do estágio EX no lugar da ULA
+    constant UNIT_WITH_RESULT : unit_st :=
+        unit_st'(UNIT_MULDIV | UNIT_CSR | UNIT_ZICOND => '1', others => '0') or UNIT_BITMANIP;
 
     -- O que um decodificador diz sobre a instrução
     type decode_t is record

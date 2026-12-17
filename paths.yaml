@@ -23,7 +23,8 @@ tree:
       zbc_unit: [formal/bitmanip_props.sv]
       zbkx_decode: [formal/bitmanip_props.sv]
       zbkx_unit: [formal/bitmanip_props.sv]
-      bitmanip_ex: [formal/bitmanip_props.sv]
+      bitmanip_units: [formal/bitmanip_props.sv]
+      bitmanip_ex: []
       decode_hub: [formal/decode_hub_props.sv]
       zicond_unit: [formal/zicond_props.sv]
       zimop_decode: [formal/zimop_props.sv]
@@ -204,6 +205,7 @@ provides:
       - src/core/stage_if.vhd
       - src/core/decode_hub.vhd
       - src/core/stage_id.vhd
+      - src/core/bitmanip_units.vhd
       - src/core/bitmanip_ex.vhd
       - src/core/stage_ex.vhd
       - src/core/stage_mem.vhd

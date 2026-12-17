@@ -102,7 +102,7 @@ BITMANIP_SOURCES = (
     SRC / "Zbkb/zbkb_unit.vhd",
     SRC / "Zbc/zbc_unit.vhd",
     SRC / "Zbkx/zbkx_unit.vhd",
-    SRC / "core/bitmanip_ex.vhd",
+    SRC / "core/bitmanip_units.vhd",
 )
 STAGE_EX = SRC / "core/stage_ex.vhd"
 IRQ_PROBES = (

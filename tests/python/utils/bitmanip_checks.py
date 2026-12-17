@@ -97,6 +97,25 @@ def operands(seed: int, count: int = 300) -> list[tuple[int, int]]:
     return pairs
 
 
+def _result(dut: Dut) -> int:
+    """Lê o resultado de uma unidade, com uma ou duas saídas.
+
+    Parameters
+    ----------
+    dut : Dut
+        Unidade sob teste: ``o_result``, ou ``o_fast`` e ``o_slow``, das
+        quais uma é zero.
+
+    Returns
+    -------
+    int
+        O resultado.
+    """
+    if hasattr(dut, "o_result"):
+        return int(dut.o_result.value)
+    return int(dut.o_fast.value) | int(dut.o_slow.value)
+
+
 async def check_unit(dut: Dut, wanted: Sequence[Instruction]) -> None:
     """Confere o resultado da unidade contra o modelo.
 
@@ -114,6 +133,60 @@ async def check_unit(dut: Dut, wanted: Sequence[Instruction]) -> None:
             dut.i_a.value = rs1
             dut.i_b.value = rs2
             await Timer(1, unit="ns")
-            got = int(dut.o_result.value)
+            got = _result(dut)
             want = instr.spec(rs1, rs2)
             check_equal(got, want, f"{instr.name} {rs1:#x} {rs2:#x}")
+
+
+# Posição, no vetor de unidades, da unidade de cada extensão
+UNIT_BITS = {"Zba": 5, "Zbb": 6, "Zbs": 7, "Zbkb": 8, "Zbc": 9, "Zbkx": 10}
+# Instruções com um ciclo a mais no estágio EX
+SLOW = frozenset({"clz", "ctz", "cpop", "clmul", "clmulr", "clmulh"})
+
+
+def unit_vector(instr: Instruction) -> int:
+    """Devolve o vetor de unidades da instrução.
+
+    Parameters
+    ----------
+    instr : Instruction
+        Instrução.
+
+    Returns
+    -------
+    int
+        Um bit ligado; o que a Zbb divide com a Zbkb é da unidade Zbkb.
+    """
+    for name in ("Zbkb", "Zbc", "Zba", "Zbb", "Zbs", "Zbkx"):
+        if name in instr.extensions:
+            return 1 << UNIT_BITS[name]
+    return 0
+
+
+def drive(dut: Dut, instr: Instruction, values: tuple[int, int, int]) -> int:
+    """Aplica a instrução e os operandos nas portas do estágio.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+    instr : Instruction
+        Instrução.
+    values : tuple[int, int, int]
+        rs1, rs2 e um valor de enchimento para o campo que a instrução
+        não usa.
+
+    Returns
+    -------
+    int
+        O segundo operando que a instrução vê.
+    """
+    rs1, rs2, noise = values
+    immediate = instr.immediate
+    dut.i_unit.value = unit_vector(instr)
+    dut.i_op.value = instr.op
+    dut.i_opcode.value = instr.opcode
+    dut.i_rs1.value = rs1
+    dut.i_rs2.value = noise if immediate else rs2
+    dut.i_imm.value = (rs2 & 31 if immediate else noise & 31) << 20
+    return rs2 & 31 if immediate else rs2

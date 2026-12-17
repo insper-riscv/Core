@@ -1,4 +1,4 @@
-// Properties of the bit manipulation path (decode_hub, extender_imm and bitmanip_ex, combinational), checked on
+// Properties of the bit manipulation path (decode_hub, extender_imm and bitmanip_units, combinational), checked on
 // the Verilog netlist GHDL synthesizes. The model is the bit manipulation chapter of the unprivileged manual for
 // RV32: for any 32-bit word and any operands, the path claims exactly the encodings of the enabled extensions and
 // gives the result of the instruction. The defines say which extensions the netlist has: HAS_ZBA, HAS_ZBB,
