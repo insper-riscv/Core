@@ -173,4 +173,5 @@ provides:
       - src/Zicntr/boot.inc
       - src/Zihpm/boot.inc
       - src/Sscofpmf/boot.inc
+      - src/Smrnmi/boot.inc
       - src/Zifencei/boot.inc

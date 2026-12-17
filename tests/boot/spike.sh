@@ -74,6 +74,8 @@ main() {
     RV_ISA_ZICSR=1 RV_PRIV_M_INTERRUPTS=1
   run_case zicsr_af "$base_march" ilp32 rv32i_zicsr \
     RV_ISA_ZICSR=1 RV_PRIV_ACCESS_FAULTS=1
+  run_case smrnmi "$base_march" ilp32 rv32i_zicsr_smrnmi \
+    RV_ISA_ZICSR=1 RV_ISA_SMRNMI=1
   run_case zicntr_fencei "$base_march" ilp32 rv32i_zicsr_zicntr_zifencei \
     RV_ISA_ZICSR=1 RV_ISA_ZICNTR=1 RV_ISA_ZIFENCEI=1
   run_case zihpm "$base_march" ilp32 rv32i_zicsr_zihpm \
