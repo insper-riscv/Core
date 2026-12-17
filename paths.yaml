@@ -69,6 +69,7 @@ provides:
       - src/Zicsr/irq_consts.vhd
       - src/Zihintntl/zihintntl_consts.vhd
       - src/Zihintpause/zihintpause_consts.vhd
+      - src/M/dadda_pkg.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -96,9 +97,14 @@ provides:
       - src/M/m_decode.vhd
       - src/M/booth_multiplier_rv32.vhd
       - src/M/dsp_multiplier_rv32.vhd
-      - src/M/non_restoring_divider_rv32.vhd
       - src/M/muldiv_fusion.vhd
       - src/M/multdiv.vhd
+      - src/M/dadda_level.vhd
+      - src/M/dots_cut.vhd
+      - src/M/iterative_divider.vhd
+      - src/M/mul_pipe_ctrl.vhd
+      - src/M/partial_products.vhd
+      - src/M/tree_multiplier.vhd
   Zicclsm:
     requires: [constants, Common-Components/registers]
     sources:

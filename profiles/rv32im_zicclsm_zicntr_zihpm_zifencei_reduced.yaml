@@ -56,9 +56,15 @@ sources:
   - src/shared/hazard_detection_unit.vhd
   - src/M/m_decode.vhd
   - src/M/booth_multiplier_rv32.vhd
+  - src/M/mul_pipe_ctrl.vhd
   - src/M/dsp_multiplier_rv32.vhd
-  - src/M/non_restoring_divider_rv32.vhd
   - src/M/muldiv_fusion.vhd
+  - src/M/iterative_divider.vhd
+  - src/M/dadda_pkg.vhd
+  - src/M/dadda_level.vhd
+  - src/M/dots_cut.vhd
+  - src/M/partial_products.vhd
+  - src/M/tree_multiplier.vhd
   - src/M/multdiv.vhd
   - src/Zicond/zicond_decode.vhd
   - src/Zicond/zicond_unit.vhd

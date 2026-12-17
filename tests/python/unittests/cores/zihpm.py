@@ -26,7 +26,8 @@ from tests.python.unittests.cores.sdram_stall import (
 )
 from tests.python.unittests.dut import Dut
 
-MIN_DIV_STALL = 32
+# 1000 tem 10 bits significativos: 5 ciclos fixos e um por bit.
+DIV_STALL = 15
 
 MHPMEVENT3, MHPMEVENT4 = 0x323, 0x324
 MHPMCOUNTER3, MHPMCOUNTER4 = 0xB03, 0xB04
@@ -256,10 +257,10 @@ async def test_divider_stall_is_counted(dut: Dut) -> None:
     prog = program(1, 1, [muldiv(DIV, 12, 10, 11)])
     prog[4:4] = [addi(10, 0, 1000), addi(11, 0, 7)]
     dmem = await run_program(dut, prog, max_cycles=3000)
-    check_true(
-        dmem[DATA_BASE] >= MIN_DIV_STALL,
-        f"a division stalls for more than {MIN_DIV_STALL} cycles, "
-        f"counted {dmem[DATA_BASE]}",
+    check_equal(
+        dmem[DATA_BASE],
+        DIV_STALL,
+        f"1000 / 7 stalls for {DIV_STALL} cycles, counted {dmem[DATA_BASE]}",
     )
 
 
