@@ -4,12 +4,17 @@ O ``run.py`` chama ``bitmanip_proofs``; o módulo é à parte para o
 ``run.py`` não passar do limite de linhas do pylint.
 """
 
-from typing import TYPE_CHECKING
+from typing import Protocol
 
 from netlist import BITMANIP_SOURCES, ROOT, Proof, Unit
 
-if TYPE_CHECKING:
-    from run import Formal
+
+class Prover(Protocol):
+    """O que as provas pedem do ``Formal`` do ``run.py``."""
+
+    def prove_unit(self, unit: Unit, *rows: tuple[str, str, Proof]) -> None:
+        """Sintetiza a unidade e confere cada linha de prova."""
+
 
 FORMAL = ROOT / "formal"
 WRAPPERS = ROOT / "tests/vhdl"
@@ -23,7 +28,7 @@ VARIANTS = (
 )
 
 
-def bitmanip_proofs(formal: Formal) -> None:
+def bitmanip_proofs(formal: Prover) -> None:
     """Prova o decode_hub, o imediato e as unidades de bits.
 
     Para toda palavra de 32 bits e todo par de operandos, só as
