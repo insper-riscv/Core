@@ -38,6 +38,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zifencei | [requirements](ISA/Zifencei/instructions.md) | [implementation](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requirements](ISA/Zicond/instructions.md) | [implementation](ISA/Zicond/description.md) |  |
 | Zimop | [requirements](ISA/Zimop/instructions.md) | [implementation](ISA/Zimop/description.md) |  |
+| Zca, Zcb and Zcmop | [requirements](ISA/Zca/instructions.md) | [implementation](ISA/Zca/description.md) |  |
 | Zihintntl | [requirements](ISA/Zihintntl/instructions.md) | [implementation](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |
 
