@@ -56,6 +56,7 @@ from typing import cast
 from netlist import (
     BANK,
     BANK_PROBES,
+    BITMANIP_SOURCES,
     CORE_FILE,
     CORE_PROFILE,
     DEFAULT_CONFIG,
@@ -1328,6 +1329,57 @@ def zicond_proofs(formal: Formal) -> None:
     )
 
 
+def bitmanip_proofs(formal: Formal) -> None:
+    """Provas do caminho da manipulação de bits contra o manual.
+
+    Uma variante com todas as extensões e uma para cada recorte que muda
+    o hardware: Zbb sem Zbkb, Zbkb sem Zbb e Zbkc sem Zbc.
+    """
+    print("bitmanip")
+    wrap = WRAPPERS / "bitmanip_wrap.vhd"
+    props = FORMAL / "bitmanip_props.sv"
+    variants = (
+        ("bm", ("zba", "zbb", "zbs", "zbc", "zbkb", "zbkc", "zbkx")),
+        ("bmzbb", ("zbb",)),
+        ("bmzbkb", ("zbkb",)),
+        ("bmzbkc", ("zbkc",)),
+    )
+    for short, names in variants:
+        generics = tuple(f"-gisa_{name}=true" for name in names)
+        defines = " ".join(f"-DHAS_{name.upper()}" for name in names)
+        label = ", ".join(name.capitalize() for name in names)
+        formal.prove_unit(
+            Unit(
+                wrap,
+                "bitmanip_wrap",
+                short,
+                generics,
+                extra=BITMANIP_SOURCES,
+            ),
+            (
+                f"with {label}, exactly the encodings of the manual are"
+                " claimed, with their results (induction)",
+                "PASS",
+                Proof(
+                    f"{short}.v", props, "prove", 2, defines, f"{short}_safety"
+                ),
+            ),
+            (
+                f"cover: with {label}, claimed and unclaimed words are"
+                " reachable",
+                "PASS",
+                Proof(
+                    f"{short}.v",
+                    props,
+                    "cover",
+                    2,
+                    f"{defines} -DCOVER",
+                    f"{short}_cover",
+                ),
+            ),
+        )
+
+
 def trace_proofs(formal: Formal) -> None:
     """Provas do registro de retirada: a montagem e o caminho até WB."""
     pkg = (SRC / "trace/trace_pkg.vhd",)
@@ -1435,6 +1487,7 @@ def run(formal: Formal) -> None:
     csr_time_ofp_proofs(formal)
     stage_ex_proofs(formal)
     zicond_proofs(formal)
+    bitmanip_proofs(formal)
     core_alu_proofs(formal)
     trace_proofs(formal)
     for spec in load_mutants():
