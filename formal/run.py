@@ -69,6 +69,7 @@ from netlist import (
     Unit,
     unit_files,
 )
+from privilege import privilege_proofs
 
 OUT = ROOT / "build/formal"
 FORMAL = ROOT / "formal"
@@ -585,6 +586,8 @@ class Formal:
         if spec.probes:
             bank_proof = spec.props.name == "csr_bank_props.sv"
             probes = BANK_PROBES if bank_proof else IRQ_PROBES
+            if spec.props.name == "priv_props.sv":
+                probes = ("pr_counteren=dut.counteren_q",)
         proof = Proof(
             f"{tag}.v",
             spec.props,
@@ -678,6 +681,9 @@ def csr_bank_proofs(formal: Formal) -> None:
                 "-gisa_zihpm=true",
                 "-gisa_sscofpmf=true",
                 "-gpriv_m_interrupts=true",
+                "-gisa_u=true",
+                "-gpriv_pmp_entries=16",
+                "-gisa_smrnmi=true",
             ),
         ),
         (
@@ -1428,6 +1434,7 @@ def run(formal: Formal) -> None:
     csr_file_proofs(formal)
     csr_bank_proofs(formal)
     trap_unit_proofs(formal)
+    privilege_proofs(formal)
     stage_mem_proofs(formal)
     decoder_proofs(formal)
     counter_proofs(formal)

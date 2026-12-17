@@ -1,0 +1,107 @@
+"""Provas do modo U, da PMP e da Smrnmi, chamadas pelo run.py."""
+
+from typing import TYPE_CHECKING
+
+from netlist import ROOT, SRC, Proof, Unit
+
+if TYPE_CHECKING:
+    from run import Formal
+
+FORMAL = ROOT / "formal"
+
+
+def privilege_proofs(formal: Formal) -> None:
+    """Provas do modo U, da PMP e da Smrnmi."""
+    print("user mode, PMP and Smrnmi")
+    units = (
+        (
+            "pmp_check",
+            "pmpc",
+            ("-gpriv_pmp_entries=16",),
+            "pmp_check",
+            "the lowest matching PMP entry decides, as the reference model",
+        ),
+        (
+            "csr_pmp_bank",
+            "pmpb",
+            ("-gpriv_pmp_entries=16",),
+            "pmp_bank",
+            "pmpcfg is WARL, locked entries keep their value, the NAPOT mask"
+            " follows pmpaddr",
+        ),
+        (
+            "csr_umode_bank",
+            "umode",
+            ("-gisa_u=true", "-gisa_zicntr=true"),
+            "priv",
+            "privilege mode, MPP, MPRV and the CSRs denied to U mode",
+        ),
+        (
+            "csr_rnmi_bank",
+            "rnmi",
+            ("-gisa_smrnmi=true", "-gisa_u=true"),
+            "rnmi",
+            "NMIE is set-only and an NMI saves the state",
+        ),
+    )
+    for entity, name, generics, props, label in units:
+        source = SRC / f"Zicsr/{entity}.vhd"
+        path = FORMAL / f"{props}_props.sv"
+        depth = 3 if entity == "pmp_check" else 4
+        probes: tuple[str, ...] = ()
+        if entity == "csr_umode_bank":
+            probes = ("pr_counteren=dut.counteren_q",)
+        formal.prove_unit(
+            Unit(source, entity, name, generics, replaces=source),
+            (
+                f"{label} (induction)",
+                "PASS",
+                Proof(
+                    f"{name}.v",
+                    path,
+                    "prove",
+                    depth,
+                    "",
+                    f"{name}_safety",
+                    probes,
+                ),
+            ),
+            (
+                f"cover: {entity}",
+                "PASS",
+                Proof(
+                    f"{name}.v",
+                    path,
+                    "cover",
+                    8,
+                    "-DCOVER",
+                    f"{name}_cover",
+                    probes,
+                ),
+            ),
+        )
+    trap = SRC / "Zicsr/trap_unit.vhd"
+    props = FORMAL / "trap_priv_props.sv"
+    formal.prove_unit(
+        Unit(
+            trap,
+            "trap_unit",
+            "trapp",
+            (
+                "-gisa_u=true",
+                "-gisa_smrnmi=true",
+                "-gpriv_access_faults=true",
+            ),
+        ),
+        (
+            "ECALL cause by mode, MRET/MNRET/WFI illegal in U, NMI first"
+            " (induction)",
+            "PASS",
+            Proof("trapp.v", props, "prove", 2, "", "trapp_safety"),
+        ),
+        (
+            "cover: trap_unit privilege",
+            "PASS",
+            Proof("trapp.v", props, "cover", 2, "-DCOVER", "trapp_cover"),
+        ),
+    )
