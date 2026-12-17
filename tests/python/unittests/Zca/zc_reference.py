@@ -1,7 +1,8 @@
 """Modelo de referência da expansão das instruções de 16 bits em RV32.
 
-Escrito a partir das tabelas do manual (capítulos C e Zc*), sem olhar o VHDL,
-para o teste do ``zc_decompressor`` comparar as 49152 palavras de 16 bits.
+Escrito a partir das tabelas do manual (capítulos C e Zc*), sem olhar o
+VHDL, para o teste do ``zc_decompressor`` comparar as 49152 palavras de
+16 bits.
 """
 
 from dataclasses import dataclass
@@ -69,7 +70,9 @@ def _scatter(value: int, fields: dict[int, int]) -> int:
     int
         Imediato montado, sem sinal.
     """
-    return sum(((value >> source) & 1) << target for source, target in fields.items())
+    return sum(
+        ((value >> source) & 1) << target for source, target in fields.items()
+    )
 
 
 def _signed(value: int, width: int) -> int:
@@ -90,7 +93,9 @@ def _signed(value: int, width: int) -> int:
     return value - (1 << width) if value >> (width - 1) else value
 
 
-def _r(funct7: int, rs2: int, rs1: int, funct3: int, rd: int, opcode: int = OP) -> int:
+def _r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    funct7: int, rs2: int, rs1: int, funct3: int, rd: int, opcode: int = OP
+) -> int:
     """Codifique o formato R.
 
     Parameters
@@ -113,7 +118,14 @@ def _r(funct7: int, rs2: int, rs1: int, funct3: int, rd: int, opcode: int = OP) 
     int
         Instrução de 32 bits.
     """
-    return (funct7 << 25) | (rs2 << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | opcode
+    return (
+        (funct7 << 25)
+        | (rs2 << 20)
+        | (rs1 << 15)
+        | (funct3 << 12)
+        | (rd << 7)
+        | opcode
+    )
 
 
 def _i(imm: int, rs1: int, funct3: int, rd: int, opcode: int = OP_IMM) -> int:
@@ -137,7 +149,13 @@ def _i(imm: int, rs1: int, funct3: int, rd: int, opcode: int = OP_IMM) -> int:
     int
         Instrução de 32 bits.
     """
-    return ((imm & 0xFFF) << 20) | (rs1 << 15) | (funct3 << 12) | (rd << 7) | opcode
+    return (
+        ((imm & 0xFFF) << 20)
+        | (rs1 << 15)
+        | (funct3 << 12)
+        | (rd << 7)
+        | opcode
+    )
 
 
 def _s(imm: int, rs2: int, rs1: int, funct3: int) -> int:
@@ -177,7 +195,11 @@ def _jal(imm: int, rd: int) -> int:
     int
         Instrução de 32 bits.
     """
-    word = ((imm >> 20) & 1) << 31 | _bits(imm, 10, 1) << 21 | ((imm >> 11) & 1) << 20
+    word = (
+        ((imm >> 20) & 1) << 31
+        | _bits(imm, 10, 1) << 21
+        | ((imm >> 11) & 1) << 20
+    )
     return word | _bits(imm, 19, 12) << 12 | (rd << 7) | JAL
 
 
@@ -198,7 +220,12 @@ def _branch(imm: int, rs1: int, funct3: int) -> int:
     int
         Instrução de 32 bits.
     """
-    word = ((imm >> 12) & 1) << 31 | _bits(imm, 10, 5) << 25 | (rs1 << 15) | (funct3 << 12)
+    word = (
+        ((imm >> 12) & 1) << 31
+        | _bits(imm, 10, 5) << 25
+        | (rs1 << 15)
+        | (funct3 << 12)
+    )
     return word | _bits(imm, 4, 1) << 8 | ((imm >> 11) & 1) << 7 | BRANCH
 
 
@@ -215,7 +242,19 @@ def _jump_offset(c: int) -> int:
     int
         Deslocamento com sinal.
     """
-    fields = {12: 11, 11: 4, 10: 9, 9: 8, 8: 10, 7: 6, 6: 7, 5: 3, 4: 2, 3: 1, 2: 5}
+    fields = {
+        12: 11,
+        11: 4,
+        10: 9,
+        9: 8,
+        8: 10,
+        7: 6,
+        6: 7,
+        5: 3,
+        4: 2,
+        3: 1,
+        2: 5,
+    }
     return _signed(_scatter(c, fields), 12)
 
 
@@ -390,7 +429,9 @@ def _quadrant1(c: int, ext: Extensions) -> int:
         return _lui_group(c, rd, imm6, ext)
     if funct3 == 4:
         return _alu(c, ext)
-    offset = _signed(_scatter(c, {12: 8, 11: 4, 10: 3, 6: 7, 5: 6, 4: 2, 3: 1, 2: 5}), 9)
+    offset = _signed(
+        _scatter(c, {12: 8, 11: 4, 10: 3, 6: 7, 5: 6, 4: 2, 3: 1, 2: 5}), 9
+    )
     return _branch(offset, 8 + _bits(c, 9, 7), funct3 - 6)
 
 
@@ -430,7 +471,11 @@ def _quadrant2(c: int) -> int:
     """
     funct3, rd = c >> 13, _bits(c, 11, 7)
     if funct3 == 0:
-        return ILLEGAL if _bits(c, 12, 12) else _r(0, _bits(c, 6, 2), rd, 1, rd, OP_IMM)
+        return (
+            ILLEGAL
+            if _bits(c, 12, 12)
+            else _r(0, _bits(c, 6, 2), rd, 1, rd, OP_IMM)
+        )
     if funct3 == 2:
         imm = _scatter(c, {12: 5, 6: 4, 5: 3, 4: 2, 3: 7, 2: 6})
         return _i(imm, SP, 2, rd, LOAD) if rd else ILLEGAL
@@ -448,7 +493,7 @@ def expand(word: int, ext: Extensions) -> int:
     Parameters
     ----------
     word : int
-        Palavra da busca: 32 bits, ou a instrução de 16 bits nos bits baixos.
+        Palavra da busca: 32 bits, ou a de 16 bits nos bits baixos.
     ext : Extensions
         Extensões ligadas.
 

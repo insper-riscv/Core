@@ -1,8 +1,9 @@
 """Testes do fetch_aligner.
 
-Um fluxo de instruções de 16 e 32 bits, com saltos, falhas da memória e
-paradas, é buscado pelo alinhador de uma memória de palavras, com um modelo
-do PC. Cada instrução entregue é comparada com as meias palavras da memória.
+Um fluxo de instruções de 16 e 32 bits, com saltos, falhas da memória
+e paradas, é buscado pelo alinhador de uma memória de palavras, com um
+modelo do PC. Cada instrução entregue é comparada com as meias palavras
+da memória.
 """
 
 import random
@@ -73,13 +74,20 @@ async def _start(dut: Dut) -> list[int]:
     list[int]
         Meias palavras da memória.
     """
-    for name in ("i_word", "i_beyond", "i_wait", "i_advance", "i_kill", "i_pc"):
+    for name in (
+        "i_word",
+        "i_beyond",
+        "i_wait",
+        "i_advance",
+        "i_kill",
+        "i_pc",
+    ):
         signal(dut, name).value = 0
     signal(dut, "i_pc4").value = 4
     signal(dut, "i_rst").value = 1
-    cocotb.start_soon(Clock(signal(dut, "i_clk"), 10, unit="ns").start())
+    cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
     for _ in range(2):
-        await RisingEdge(signal(dut, "i_clk"))
+        await RisingEdge(dut.i_clk)
     await Timer(1, unit="ns")
     signal(dut, "i_rst").value = 0
     rng = random.Random(SEED)
@@ -137,7 +145,9 @@ def _check(dut: Dut, halves: list[int], pc: int) -> int:
     word, size = _instruction(halves, pc)
     got = int(signal(dut, "o_instr").value)
     check_equal(got & ((1 << (8 * size)) - 1), word, f"instrução em {pc:#x}")
-    check_equal(int(signal(dut, "o_half").value), int(size == 2), f"tamanho em {pc:#x}")
+    check_equal(
+        int(signal(dut, "o_half").value), int(size == 2), f"tamanho em {pc:#x}"
+    )
     return size
 
 
@@ -165,17 +175,18 @@ async def follows_a_random_stream(dut: Dut) -> None:
             size = _check(dut, halves, pc)
             delivered += 1
         bubbles += partial
-        await RisingEdge(signal(dut, "i_clk"))
+        await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         if kill or (advance and size and pc + size >= LIMIT):
             pc = rng.randrange(0, LIMIT, 2)
             signal(dut, "i_kill").value = 1
-            await RisingEdge(signal(dut, "i_clk"))
+            await RisingEdge(dut.i_clk)
             await Timer(1, unit="ns")
         elif advance and wait:
-            # o PC segue especulativo e a repetição volta à instrução, descartando o registrador
+            # o PC segue especulativo e a repetição volta à instrução,
+            # descartando o registrador
             signal(dut, "i_kill").value = 1
-            await RisingEdge(signal(dut, "i_clk"))
+            await RisingEdge(dut.i_clk)
             await Timer(1, unit="ns")
         elif advance:
             pc += size
@@ -185,7 +196,7 @@ async def follows_a_random_stream(dut: Dut) -> None:
 
 @cocotb.test()
 async def sequential_code_has_no_bubble(dut: Dut) -> None:
-    """Código sequencial, mesmo com instruções partidas, sai uma por ciclo.
+    """Código sequencial sai uma instrução por ciclo, mesmo partido.
 
     Parameters
     ----------
@@ -197,8 +208,10 @@ async def sequential_code_has_no_bubble(dut: Dut) -> None:
     signal(dut, "i_advance").value = 1
     while pc < LIMIT:
         await _fetch(dut, halves, pc, False)
-        check_equal(int(signal(dut, "o_partial").value), 0, f"bolha em {pc:#x}")
+        check_equal(
+            int(signal(dut, "o_partial").value), 0, f"bolha em {pc:#x}"
+        )
         size = _check(dut, halves, pc)
-        await RisingEdge(signal(dut, "i_clk"))
+        await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         pc += size

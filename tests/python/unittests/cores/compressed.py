@@ -1,14 +1,15 @@
 """Testes das instruções comprimidas (Zca e Zcb) no núcleo.
 
-Um programa com instruções de 16 e 32 bits intercaladas confere instruções de
-32 bits partidas entre duas palavras, chamadas e saltos com o endereço de
-ligação PC + 2, alvos de 2 bytes, as formas do Zcb e as exceções ecall,
-c.ebreak e instrução ilegal de 16 bits, cujo mepc não é múltiplo de 4. O mesmo
-programa roda na BOOT_MEMORY e numa região atendida pela cache de instruções,
-com espera.
+Um programa com instruções de 16 e 32 bits intercaladas confere
+instruções de 32 bits partidas entre duas palavras, chamadas e saltos
+com o endereço de ligação PC + 2, alvos de 2 bytes, as formas do Zcb e
+as exceções ecall, c.ebreak e instrução ilegal de 16 bits, cujo mepc
+não é múltiplo de 4. O mesmo programa roda na BOOT_MEMORY e numa região
+atendida pela cache de instruções, com espera.
 
-As palavras foram montadas com riscv32-unknown-elf-as -march=rv32imc_zcb a
-partir do endereço 0; o código só usa endereços relativos ao PC.
+As palavras foram montadas com riscv32-unknown-elf-as
+-march=rv32imc_zcb a partir do endereço 0; o código só usa endereços
+relativos ao PC.
 """
 
 import cocotb
@@ -17,11 +18,11 @@ from tests.python.unittests.checks import check_equal, check_true
 from tests.python.unittests.cores.harness import run_program
 from tests.python.unittests.dut import Dut, signal
 
-# li x8, 0x8100; li sp, 0x8600; mtvec = tratador; laço c.add/c.addi/c.bnez;
-# c.jal e c.jalr para a função; lui/addi partidos; c.lbu, c.lh, c.mul, c.not e
-# c.zext.b; c.jr para um alvo de 2 bytes; ecall, c.ebreak e ilegal; fim.
-# Tratador: conta as exceções em 32(x8), guarda o mepc em 64(x8) e avança o
-# mepc pelo tamanho da instrução.
+# li x8, 0x8100; li sp, 0x8600; mtvec = tratador; laço
+# c.add/c.addi/c.bnez; c.jal e c.jalr para a função; lui/addi partidos;
+# c.lbu, c.lh, c.mul, c.not e c.zext.b; c.jr para um alvo de 2 bytes;
+# ecall, c.ebreak e ilegal; fim. Tratador: conta as exceções em 32(x8),
+# guarda o mepc em 64(x8) e avança o mepc pelo tamanho da instrução.
 PROGRAM = """
 04136421 81371004 01130000 02976001 82930000 907308a2 44953052 95264501
 fcf514fd 20adc008 c04c85b2 00000697 06468693 c4109682 57370001 07131234
@@ -34,7 +35,7 @@ EXTERNAL = 0x40000000
 # lui t0, 0x40000; jalr x0, 0(t0)
 JUMP_TO_EXTERNAL = {0: 0x400002B7, 4: 0x00028067}
 DATA = 0x8100
-# Valores gravados a partir de DATA, fora os que dependem do endereço do código.
+# Valores gravados a partir de DATA, sem os que dependem do endereço.
 EXPECTED = {
     0: 15,
     12: 0x12345678,
@@ -47,7 +48,7 @@ EXPECTED = {
 LINK_JAL = 0x28
 LINK_JALR = 0x36
 ILLEGAL_AT = 0x7C
-# Ciclos entre os esvaziamentos da cache do teste e maior espera de uma linha.
+# Ciclos entre esvaziamentos da cache e maior espera de uma linha.
 FLUSH_EVERY = 40
 MAX_WAIT = 5
 
@@ -55,10 +56,10 @@ MAX_WAIT = 5
 class _LineCache:
     """Cache de instruções que guarda linhas de 16 bytes.
 
-    A falha de uma linha a traz em alguns ciclos, mesmo que o núcleo peça
-    outros endereços enquanto isso, e de tempos em tempos a cache é
-    esvaziada. O modelo do arnês (``ic_latency``) guarda um endereço só, e
-    uma instrução partida entre duas palavras precisa das duas.
+    A falha de uma linha a traz em alguns ciclos, mesmo que o núcleo
+    peça outros endereços enquanto isso, e de tempos em tempos a cache
+    é esvaziada. O modelo do arnês (``ic_latency``) guarda um endereço
+    só, e uma instrução partida entre duas palavras precisa das duas.
     """
 
     def __init__(self) -> None:

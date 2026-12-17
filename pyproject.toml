@@ -76,6 +76,9 @@ extend-select = [
 "formal/check_aggregate.py" = ["S603", "S607"]
 # O assemble.py chama o gcc, o objdump, o nm e o size do toolchain, achados no PATH, com argumentos montados aqui.
 "tests/boot/assemble.py" = ["S603"]
+# O modelo de referência das instruções comprimidas segue as tabelas do manual, com os números dos campos de bits, e
+# os testes sorteiam com semente fixa (não é criptografia).
+"tests/python/unittests/Zca/*.py" = ["PLR2004", "PLR0913", "PLR0917", "S311"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

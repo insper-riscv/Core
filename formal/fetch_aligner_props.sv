@@ -56,7 +56,8 @@ module props (input clk);
     else if (!replay && advance && answered && !partial) pc <= next_pc;
   end
 
-  // Probes of the half word register of the aligner.
+`ifdef PROBES
+  // Probes of the half word register of the aligner, for the induction proof.
   wire [15:0] pr_buf;
   wire pr_valid;
 
@@ -64,6 +65,10 @@ module props (input clk);
     // 0. Invariant: a valid half word register holds the low half of the instruction at the PC, except in the cycle
     // that repeats an unanswered fetch, where the PC moved ahead and the register is dropped.
     if (!rst && !replay && pr_valid) assert (pc[1] && pr_buf == low);
+  end
+`endif
+
+  always @(*) begin
     if (!rst && !replay) begin
       // 1. The fetch address is a word address: the word of the PC or the next one.
       assert (fetch_addr[1:0] == 2'b00);
