@@ -2,7 +2,8 @@
 // A model keeps the last operation that ended in full (operands, funct3, the two halves of the full
 // result). Whatever the units present, a hit happens only in the cycle after a start, with a record, the
 // same two operand values, an operation of the same family (multiplication, signed division or unsigned
-// division) and another operation than the recorded one; and in the cycle of a fused end the record shows
+// division), another operation than the recorded one and, for the high half of a product, operands that read
+// as the same values with the sign modes of both; and in the cycle of a fused end the record shows
 // exactly the full result that the earlier execution on those operands delivered. The operands and the
 // funct3 of an instruction stay put from its start to the cycle that follows, as in the stalled EX stage.
 module props (input clk);
@@ -49,7 +50,12 @@ module props (input clk);
   end
 
   wire same_family = funct3[2] == m_funct3[2] && (funct3[2] == 1'b0 || funct3[0] == m_funct3[0]);
-  wire want_hit = m_check && m_valid && a == m_a && b == m_b && same_family && funct3 != m_funct3;
+  // rs1 is signed except in MULHU, rs2 in MUL and MULH; MUL (the low half) does not care.
+  wire sign_a = funct3[1:0] != 2'b11, rec_sign_a = m_funct3[1:0] != 2'b11;
+  wire sign_b = funct3[1] == 1'b0, rec_sign_b = m_funct3[1] == 1'b0;
+  wire same_values = funct3[2] || funct3 == 3'b000 ||
+    (!(a[31] && sign_a != rec_sign_a) && !(b[31] && sign_b != rec_sign_b));
+  wire want_hit = m_check && m_valid && a == m_a && b == m_b && same_family && funct3 != m_funct3 && same_values;
 
   always @(posedge clk) if (f_past && !reset) begin
     // 1. The hit is exactly the rule: nothing else fuses, and every pair that the rule names does.
@@ -67,6 +73,7 @@ module props (input clk);
     cover (fuse && funct3[2] == 1'b0);
     cover (m_check && m_valid && a == m_a && b == m_b && !same_family);
     cover (m_check && m_valid && a == m_a && b == m_b && same_family && funct3 == m_funct3);
+    cover (m_check && m_valid && a == m_a && b == m_b && same_family && !same_values);
   end
 `endif
 endmodule
