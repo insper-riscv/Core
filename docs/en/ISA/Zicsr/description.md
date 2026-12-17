@@ -31,9 +31,9 @@ Each extension brings its CSR bank in its own folder, and `csr_file` instantiate
 | `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` or `ISA_ZIHPM` |
 | `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, the high halves, the mirrors and `mhpmeventKh` | `ISA_ZIHPM` |
 
-No address answers in two banks. `csr_file` checks it with an `assert` and the formal proof walks all 4096 addresses. `misa` is built bit by bit: `E` (bit 4) with `RVE`, `I` (bit 8) without it and `M` (bit 12) with `ISA_M`.
+No address answers in two banks. `csr_file` checks it with an `assert` and the formal proof walks all 4096 addresses. `misa` is built bit by bit: `E` (bit 4) with `RVE`, `I` (bit 8) without it, `M` (bit 12) with `ISA_M` and `U` (bit 20) with `ISA_U`.
 
-The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. The Core implements only machine mode, and `mstatus.MPP` always reads `11`.
+The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. Without the [user mode](../U/description.md) the Core implements only machine mode, and `mstatus.MPP` always reads `11`. The banks of user mode, of the [PMP](../Smpmp/description.md) and of [Smrnmi](../Smrnmi/description.md) live in this folder and `csr_file` instantiates them too.
 
 ## 3. Decoding in the ID Stage
 
@@ -94,7 +94,7 @@ All CSRs are zero after reset, except `misa` and the fixed part of `mstatus`, wh
 | Address | CSR | Access | Definition | Read | Write |
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | `0x300` | `mstatus` | R/W | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | `MPP` (bits 12 and 11) fixed at `11`, `MPIE` (bit 7), `MIE` (bit 3); other bits zero | Only `MIE` and `MPIE` are stored; other bits are ignored |
-| `0x301` | `misa` | R/W | [2.1.1.1](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#misa) | `0x40000100` (`MXL = 1`, extension `I`); with `ISA_M`, `0x40001100` (adds bit 12, extension `M`); with `RVE` true (RV32E), bit 4 (extension `E`) replaces bit 8, and the value is `0x40000010` or, with `ISA_M`, `0x40001010` | Ignored |
+| `0x301` | `misa` | R/W | [2.1.1.1](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#misa) | `0x40000100` (`MXL = 1`, extension `I`); with `ISA_M`, `0x40001100` (adds bit 12, extension `M`); with `ISA_U`, bit 20 (extension `U`) is also 1; with `RVE` true (RV32E), bit 4 (extension `E`) replaces bit 8, and the value is `0x40000010` or, with `ISA_M`, `0x40001010` | Ignored |
 | `0x304` | `mie` | R/W | [2.1.1.9](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-9-machine-interrupt-mip-and-mie-registers) | Zero; with `PRIV_M_INTERRUPTS`, the masks `MSIE`, `MTIE` and `MEIE` (bits 3, 7 and 11), plus `LCOFIE` (bit 13) with Sscofpmf | With `PRIV_M_INTERRUPTS`, writes bits 3, 7 and 11, plus bit 13 with Sscofpmf; the other bits are ignored |
 | `0x305` | `mtvec` | R/W | [2.1.1.7](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-7-machine-trap-vector-base-address-mtvec-register) | `BASE` in bits `[31:2]` and `MODE` in bit 0 (`0` direct, `1` vectored); bit 1 reads zero. Without `PRIV_M_INTERRUPTS`, `MODE` always reads zero | Stores `BASE` and, with `PRIV_M_INTERRUPTS`, `MODE`; in vectored mode bits `[5:2]` of `BASE` are stored as zero (64-byte alignment) |
 | `0x310` | `mstatush` | R/W | [2.1.1.6](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-6-machine-status-mstatus-and-mstatush-registers) | Zero | Ignored |
