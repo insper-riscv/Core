@@ -85,7 +85,9 @@ entity misaligned_unit is
         -- Máscara de bytes da etapa corrente (zero em loads).
         o_mask       : out   byte_mask_st;
         -- Palavra lida na etapa 1, retida para o estágio WB.
-        o_first_word : out   word_st
+        o_first_word : out   word_st;
+        -- A etapa 1 conclui neste ciclo, e o próximo acesso apresentado é o da segunda palavra.
+        o_step_done  : out   std_logic
     );
 end entity misaligned_unit;
 
@@ -173,6 +175,7 @@ begin
     next_word <= unsigned(i_addr((XLEN - 1) downto 2)) + 1;
 
     o_cross <= cross;
+    o_step_done <= first_done;
     o_stall <= cross and (not second);
     o_addr  <= i_addr when second = '0' else next_word_q & BYTE_OFFSET_0;
     o_data  <= data64(XLEN - 1 downto 0) when second = '0' else data64((2 * XLEN) - 1 downto XLEN);

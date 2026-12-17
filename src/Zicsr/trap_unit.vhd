@@ -11,6 +11,11 @@
 -- A única instrução que não é abortada é FENCE.I, que redireciona o pipeline
 -- para a instrução seguinte; a interrupção espera um ciclo por ela.
 --
+-- A interrupção não mascarável (i_nmi, já qualificada por mnstatus.NMIE) tem
+-- prioridade sobre tudo e é tomada como uma interrupção, com o_nmi junto de
+-- o_take e o_irq. No modo U (i_priv_m = '0') são ilegais MRET, MNRET e, com
+-- mstatus.TW (i_tw), WFI, e o ECALL tem a causa 8.
+--
 --   Código (o_cause) | Exceção                                 | Valor em o_tval
 --   -----------------+-----------------------------------------+------------------
 --          0         | Alvo de desvio ou salto desalinhado     | i_cf_target
@@ -22,8 +27,10 @@
 --          6         | Endereço de Store desalinhado que o     | i_ea
 --                    | hardware não executa                    |
 --         11         | Chamada de ambiente do modo M (ECALL)   | 0x00000000
+--          8         | Chamada de ambiente do modo U (ECALL)   | 0x00000000
 --          1         | Falha de acesso de instrução (busca fora   | i_pc
---                    | de região executável, com PRIV_ACCESS_FAULTS)|
+--                    | de região executável, com PRIV_ACCESS_FAULTS,|
+--                    | ou negada pela PMP)                        |
 --          5         | Falha de acesso de load (resposta de erro  | i_ea
 --                    | da porta externa, gerada no estágio MEM)   |
 --          7         | Falha de acesso de store (região só de     | i_ea
@@ -70,8 +77,9 @@ entity trap_unit is
         i_rs1_idx        : in    reg_field_st;
         -- Campo imediato de 12 bits (bits [31:20] da instrução) no estágio EX.
         i_imm12          : in    std_logic_vector(11 downto 0);
-        -- Classes SYSTEM já decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal); valem com predecoded.
-        i_sysf           : in    std_logic_vector(5 downto 0) := (others => '0');
+        -- Classes SYSTEM já decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal, FENCE.I e MNRET); valem com
+        -- predecoded.
+        i_sysf           : in    std_logic_vector(6 downto 0) := (others => '0');
         -- Endereço efetivo de memória calculado pela ULA no estágio EX.
         i_ea             : in    word_st;
         -- O endereço efetivo está na memória principal (com ea_flags_external).
@@ -96,6 +104,16 @@ entity trap_unit is
         i_irq_take       : in    std_logic := '0';
         -- Código de mcause da interrupção a tomar (bit 31 em '1').
         i_irq_cause      : in    word_st    := (others => '0');
+        -- O modo corrente é M.
+        i_priv_m         : in    std_logic    := '1';
+        -- mstatus.TW: WFI é ilegal no modo U.
+        i_tw             : in    std_logic    := '0';
+        -- Há interrupção não mascarável a tomar (pendente e com mnstatus.NMIE em '1').
+        i_nmi            : in    std_logic    := '0';
+        -- Pulso que comanda o retorno de uma interrupção não mascarável (MNRET).
+        o_mnret_take     : out   std_logic;
+        -- A tomada comandada por o_take é a de uma interrupção não mascarável.
+        o_nmi            : out   std_logic;
         -- Pulso que comanda a tomada de trap síncrono no ciclo atual.
         o_take           : out   std_logic;
         -- Igual a o_take sem a exceção de desvio ou salto desalinhado, que depende da decisão tardia do desvio.
@@ -127,6 +145,14 @@ architecture rtl of trap_unit is
     signal is_mret   : std_logic;
     -- Indica decodificação da instrução WFI.
     signal is_wfi    : std_logic;
+    -- Indica decodificação da instrução MNRET (só com ISA_SMRNMI).
+    signal is_mnret  : std_logic;
+    -- Instrução SYSTEM que o modo corrente não pode executar.
+    signal priv_illegal : std_logic;
+    -- A interrupção não mascarável é tomada neste ciclo.
+    signal nmi_go    : std_logic;
+    -- Uma interrupção, mascarável ou não, é tomada neste ciclo.
+    signal int_go    : std_logic;
 
     -- Indica instrução da classe SYSTEM com codificação não suportada/ilegal.
     signal sys_illegal   : std_logic;
@@ -184,6 +210,7 @@ begin
         is_ebreak <= '1' when (is_system = '1' and no_regs = '1' and i_imm12 = IMM12_EBREAK) else '0';
         is_mret   <= '1' when (is_system = '1' and no_regs = '1' and i_imm12 = IMM12_MRET) else '0';
         is_wfi    <= '1' when (is_system = '1' and no_regs = '1' and i_imm12 = IMM12_WFI) else '0';
+        is_mnret  <= '1' when (ISA_SMRNMI and is_system = '1' and no_regs = '1' and i_imm12 = IMM12_MNRET) else '0';
     end generate gen_sys_decode;
 
     -- predecoded: as classes vêm registradas do ID, e o EX não as decodifica
@@ -192,12 +219,13 @@ begin
         is_ebreak <= i_sysf(1);
         is_mret   <= i_sysf(2);
         is_wfi    <= i_sysf(3);
+        is_mnret  <= i_sysf(6);
     end generate gen_sys_predecoded;
 
     gen_sys_illegal_decode : if not predecoded generate
         sys_illegal <= '1' when (is_system = '1' and is_csr = '0' and
                                     is_ecall = '0' and is_ebreak = '0' and
-                                    is_mret = '0' and is_wfi = '0') else
+                                    is_mret = '0' and is_wfi = '0' and is_mnret = '0') else
                        '0';
     end generate gen_sys_illegal_decode;
 
@@ -252,9 +280,11 @@ begin
     st_fault    <= '1' when (PRIV_ACCESS_FAULTS and check_ea and i_opcode = OPCODE_STORE and i_ea_wr_ok = '0' and
                                 st_misal = '0') else
                    '0';
-    fetch_fault <= '1' when (PRIV_ACCESS_FAULTS and i_fetch_ok = '0') else '0';
+    fetch_fault <= '1' when ((PRIV_ACCESS_FAULTS or PRIV_PMP_ENTRIES > 0) and i_fetch_ok = '0') else '0';
 
-    any_illegal <= i_illegal or sys_illegal or (is_csr and i_csr_illegal);
+    priv_illegal <= (not i_priv_m) and (is_mret or is_mnret or (is_wfi and i_tw));
+
+    any_illegal <= i_illegal or sys_illegal or priv_illegal or (is_csr and i_csr_illegal);
 
     -- Um salto ou desvio de codificação reservada é ilegal (causa 2), e a Tabela 17 do manual privilegiado põe a
     -- instrução ilegal acima do endereço de instrução desalinhado (causa 0): só o salto legal gera a causa 0. Só a
@@ -274,13 +304,17 @@ begin
     end generate gen_fencei_predecoded;
 
     irq_go    <= i_irq_take and i_ex_valid and i_run and (not is_fencei);
+    nmi_go    <= i_nmi and i_ex_valid and i_run and (not is_fencei);
+    int_go    <= irq_go or nmi_go;
 
-    o_take      <= (has_exc and i_ex_valid and i_run) or irq_go;
-    o_take_nocf <= (has_exc_nocf and i_ex_valid and i_run) or irq_go;
-    o_mret_take <= is_mret and i_ex_valid and i_run and (not irq_go);
-    o_irq       <= irq_go;
+    o_take       <= (has_exc and i_ex_valid and i_run) or int_go;
+    o_take_nocf  <= (has_exc_nocf and i_ex_valid and i_run) or int_go;
+    o_mret_take  <= is_mret and i_priv_m and i_ex_valid and i_run and (not int_go);
+    o_mnret_take <= is_mnret and i_priv_m and i_ex_valid and i_run and (not int_go);
+    o_irq        <= int_go;
+    o_nmi        <= nmi_go;
 
-    o_cause <= i_irq_cause when irq_go = '1' else
+    o_cause <= i_irq_cause when int_go = '1' else
                CAUSE_FETCH_FAULT when fetch_fault = '1' else
                CAUSE_ILLEGAL_INSTR when any_illegal = '1' else
                CAUSE_MISALIGNED_PC when cf_misal = '1' else
@@ -288,9 +322,10 @@ begin
                CAUSE_MISALIGNED_LD when ld_misal = '1' else
                CAUSE_MISALIGNED_ST when st_misal = '1' else
                CAUSE_STORE_FAULT when st_fault = '1' else
+               CAUSE_USER_ECALL when i_priv_m = '0' else
                CAUSE_MACHINE_ECALL;
 
-    o_tval <= (others => '0') when irq_go = '1' else
+    o_tval <= (others => '0') when int_go = '1' else
               i_pc when fetch_fault = '1' else
               i_cf_target when cf_misal = '1' else
               i_ea when ((ld_misal = '1' or st_misal = '1' or st_fault = '1') and

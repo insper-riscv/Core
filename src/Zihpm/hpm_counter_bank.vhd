@@ -19,8 +19,9 @@
 -- de um contador acima de hpm_width leem zero.
 --
 -- Com ISA_SSCOFPMF = true (extensão Sscofpmf) cada contador ganha também a metade alta do seletor (mhpmeventNh) com
--- dois bits: OF (bit 31, estouro, que pega quando o contador estoura e só a escrita do programa limpa) e MINH (bit 30,
--- inibe a contagem no modo máquina, o único que o núcleo tem). Quando um contador estoura com OF em '0' o banco
+-- três bits: OF (bit 31, estouro, que pega quando o contador estoura e só a escrita do programa limpa), MINH (bit 30,
+-- inibe a contagem no modo máquina) e, com o modo U (ISA_U), UINH (bit 28, inibe a contagem no modo usuário;
+-- sem o modo U lê zero). Quando um contador estoura com OF em '0' o banco
 -- pulsa o_ovf_irq (o pedido de interrupção de estouro) e o OF passa a '1'; com OF em '1' o estouro não pede nada, de
 -- modo que o OF também desabilita a interrupção do contador. Uma escrita nunca estoura o contador. Sem a extensão a
 -- faixa de mhpmeventNh não existe e o_ovf_irq vale '0'.
@@ -74,6 +75,8 @@ entity hpm_counter_bank is
         i_we          : in    std_logic;
         -- Valor escrito no registrador selecionado.
         i_wdata       : in    word_st;
+        -- O modo corrente é M (escolhe entre MINH e UINH).
+        i_priv_m      : in    std_logic := '1';
         -- Valor lido do registrador selecionado (zero se não for do banco).
         o_rdata       : out   word_st;
         -- Pedido de interrupção de estouro: algum contador estourou com o bit OF em '0' (sempre '0' sem ISA_SSCOFPMF).
@@ -217,6 +220,10 @@ begin
             signal   of_q      : std_logic;
             -- Bit MINH do seletor: a contagem no modo máquina está inibida.
             signal   minh_q    : std_logic;
+            -- Bit UINH do seletor: a contagem no modo usuário está inibida.
+            signal   uinh_q    : std_logic;
+            -- A contagem está inibida no modo corrente.
+            signal   mode_inh  : std_logic;
             -- Escrita na metade alta do seletor de evento.
             signal   eventh_we : std_logic;
             -- Próximo valor do bit OF: o estouro põe '1' e a escrita do programa traz o bit 31.
@@ -247,7 +254,8 @@ begin
                 );
 
             -- O bit 0 do vetor válido é sempre zero, então o código 0 nunca conta.
-            inc <= events_valid(to_integer(unsigned(code))) and (not inhibit_q(n - HPM_FIRST_INDEX)) and (not minh_q);
+            inc <= events_valid(to_integer(unsigned(code))) and (not inhibit_q(n - HPM_FIRST_INDEX)) and (not mode_inh);
+            mode_inh <= (minh_q and i_priv_m) or (uinh_q and (not i_priv_m));
 
             inst_counter : entity work.counter64
                 generic map (
@@ -290,8 +298,25 @@ begin
                         i_rst    => i_rst
                     );
 
+                gen_uinh : if ISA_U generate
+
+                    inst_uinh : entity work.flip_flop
+                        port map (
+                            i_d      => i_wdata(28),
+                            o_d      => uinh_q,
+                            i_enable => eventh_we,
+                            i_clk    => i_clk,
+                            i_rst    => i_rst
+                        );
+
+                end generate gen_uinh;
+
+                gen_no_uinh : if not ISA_U generate
+                    uinh_q <= '0';
+                end generate gen_no_uinh;
+
                 ovf_req(n)     <= wrap and (not of_q);
-                eventh_rows(n) <= (31 => of_q, 30 => minh_q, others => '0');
+                eventh_rows(n) <= (31 => of_q, 30 => minh_q, 28 => uinh_q, others => '0');
             end generate gen_sscofpmf;
 
             gen_no_sscofpmf : if not ISA_SSCOFPMF generate
@@ -300,6 +325,7 @@ begin
                 of_en          <= '0';
                 of_q           <= '0';
                 minh_q         <= '0';
+                uinh_q         <= '0';
                 ovf_req(n)     <= '0';
                 eventh_rows(n) <= (others => '0');
             end generate gen_no_sscofpmf;

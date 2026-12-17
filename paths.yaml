@@ -19,7 +19,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, U, Smpmp, Smrnmi, ISA]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -69,6 +69,7 @@ provides:
       - src/Zicsr/irq_consts.vhd
       - src/Zihintntl/zihintntl_consts.vhd
       - src/Zihintpause/zihintpause_consts.vhd
+      - src/Zicsr/pmp_consts.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -121,6 +122,10 @@ provides:
       - src/Zicsr/csr_inhibit_bank.vhd
       - src/Zicsr/csr_file.vhd
       - src/Zicsr/trap_unit.vhd
+      - src/Zicsr/csr_pmp_bank.vhd
+      - src/Zicsr/csr_rnmi_bank.vhd
+      - src/Zicsr/csr_umode_bank.vhd
+      - src/Zicsr/pmp_check.vhd
   Zicond:
     requires: [constants]
     sources:

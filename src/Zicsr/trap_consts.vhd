@@ -25,6 +25,12 @@ package trap_consts is
     -- Campo funct12 da instrução MRET (0x302).
     constant IMM12_MRET   : std_logic_vector(11 downto 0) := x"302";
 
+    -- Campo funct12 da instrução MNRET (0x702), da extensão Smrnmi.
+    constant IMM12_MNRET  : std_logic_vector(11 downto 0) := x"702";
+
+    -- Código mcause para chamada de ambiente do modo U, ECALL (8).
+    constant CAUSE_USER_ECALL    : word_st := std_logic_vector(to_unsigned(8, XLEN));
+
     -- Código mcause para endereço de instrução desalinhado (0).
     constant CAUSE_MISALIGNED_PC : word_st := std_logic_vector(to_unsigned(0, XLEN));
     -- Código mcause para falha de acesso de instrução (1).

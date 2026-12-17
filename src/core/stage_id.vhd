@@ -60,6 +60,8 @@ entity stage_id is
         i_ex_ld         : in    std_logic;
         -- Indica stall global vindo dos estágios posteriores (multdiv, SDRAM ou FENCE.I).
         i_pipe_stall    : in    std_logic;
+        -- Segura a instrução em ID enquanto a instrução em EX muda o que vale para a busca dela (escrita na PMP).
+        i_serialize     : in    std_logic := '0';
         -- Habilitação de escrita do PC gerada pela HDU para o estágio IF.
         o_pc_we         : out   std_logic;
         -- Habilitação de escrita do registrador IF/ID gerada pela HDU.
@@ -101,8 +103,8 @@ entity stage_id is
         -- Unidade que executa a instrução, um bit por unidade (record de decodificação).
         o_unit          : out   unit_st;
         -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2 MRET,
-        -- 3 WFI e 4 instrução SYSTEM ilegal.
-        o_sysf          : out   std_logic_vector(5 downto 0);
+        -- 3 WFI, 4 instrução SYSTEM ilegal, 5 FENCE.I e 6 MNRET.
+        o_sysf          : out   std_logic_vector(6 downto 0);
         -- Habilitação de escrita na memória de dados (filtrada pelo bubble_mux).
         o_we_dmem        : out   std_logic;
         -- Habilitação de leitura na memória de dados (filtrada pelo bubble_mux).
@@ -141,6 +143,8 @@ architecture rtl of stage_id is
     signal sys_mret      : std_logic;
     -- Indicador de WFI.
     signal sys_wfi       : std_logic;
+    -- Indicador de MNRET (só com ISA_SMRNMI).
+    signal sys_mnret     : std_logic;
     -- Indicador de instrução SYSTEM ilegal.
     signal sys_illegal   : std_logic;
     -- Alias para o campo do registrador destino rd (bits [11:7]), de 5 bits.
@@ -183,6 +187,8 @@ architecture rtl of stage_id is
     signal id_bad_reg    : std_logic;
     -- A detecção de hazard espera o load em rs1.
     signal id_wait_rs1   : std_logic;
+    -- Parada global ou serialização, entregue à detecção de hazards.
+    signal stall_in      : std_logic;
 
 begin
 
@@ -222,6 +228,8 @@ begin
 
     o_unit <= id_dec.unit;
 
+    stall_in <= i_pipe_stall or i_serialize;
+
     -- No RV32E o bit mais alto de cada campo de registrador usado precisa ser zero.
     id_bad_reg  <= '1' when (RVE and
                                 ((id_dec.uses_rd = '1' and id_rd_idx(4) = '1') or
@@ -241,9 +249,11 @@ begin
     sys_mret      <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_MRET) else '0';
     sys_wfi       <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_WFI) else '0';
     sys_illegal   <= '1' when (sys_is_system = '1' and sys_is_csr = '0' and sys_ecall = '0' and sys_ebreak = '0' and
-                               sys_mret = '0' and sys_wfi = '0') else '0';
+                               sys_mret = '0' and sys_wfi = '0' and sys_mnret = '0') else '0';
+    sys_mnret     <= '1' when (ISA_SMRNMI and sys_is_system = '1' and sys_no_regs = '1' and
+                               i_instr(31 downto 20) = IMM12_MNRET) else '0';
     sys_fencei    <= '1' when (eff_opcode = OPCODE_MISC_MEM and i_instr(14 downto 12) = FUNCT3_FENCE_I) else '0';
-    o_sysf        <= sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
+    o_sysf        <= sys_mnret & sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
 
     -- A legalidade de SYSTEM é da trap_unit (o_sysf); o resto é ilegal quando ninguém reivindica.
     sys_opcode   <= '1' when id_opcode = OPCODE_SYSTEM else '0';
@@ -316,7 +326,7 @@ begin
             i_idex_ld       => i_ex_ld,
             i_exmem_rd      => i_mem_rd,
             i_exmem_ld      => i_mem_ld,
-            i_stall         => i_pipe_stall,
+            i_stall         => stall_in,
             o_pc_we         => o_pc_we,
             o_ifid_we       => o_ifid_we,
             o_bubble_sel    => id_bubble_sel

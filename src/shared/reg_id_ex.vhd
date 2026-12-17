@@ -82,7 +82,9 @@ entity reg_id_ex is
         -- Unidade que executa a instrução, um bit por unidade.
         i_unit          : in    unit_st := UNIT_NONE;
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
-        i_sysf          : in    std_logic_vector(5 downto 0) := (others => '0');
+        i_sysf          : in    std_logic_vector(6 downto 0) := (others => '0');
+        -- A PMP negou a busca da instrução em ID.
+        i_fetch_denied  : in    std_logic := '0';
         -- Indica instrução inexistente (gera exceção de instrução ilegal no estágio EX).
         i_illegal       : in    std_logic := '0';
         -- Habilita escrita na memória de dados (pós-bubble_mux).
@@ -134,7 +136,9 @@ entity reg_id_ex is
         -- Unidade registrada para o estágio EX.
         o_unit          : out   unit_st;
         -- Classes SYSTEM registradas.
-        o_sysf          : out   std_logic_vector(5 downto 0);
+        o_sysf          : out   std_logic_vector(6 downto 0);
+        -- A PMP negou a busca da instrução em EX.
+        o_fetch_denied  : out   std_logic;
         -- Indica instrução ilegal registrada em ID/EX.
         o_illegal       : out   std_logic;
         -- Habilitação de escrita na memória de dados registrada para o estágio EX.
@@ -210,7 +214,9 @@ architecture rtl of reg_id_ex is
     -- Campo opcode armazenado.
     signal r_opcode        : opcode_st     := (others => '0');
     -- Classes SYSTEM armazenadas (o_sysf de ID).
-    signal r_sysf          : std_logic_vector(5 downto 0) := (others => '0');
+    signal r_sysf          : std_logic_vector(6 downto 0) := (others => '0');
+    -- A PMP negou a busca da instrução armazenada.
+    signal r_fetch_denied  : std_logic    := '0';
     -- Campo funct3 armazenado.
     signal r_funct3        : funct3_st     := (others => '0');
 
@@ -240,6 +246,7 @@ begin
                 r_alu_sel       <= (others => '0');
                 r_unit          <= UNIT_NONE;
                 r_sysf          <= (others => '0');
+                r_fetch_denied  <= '0';
                 r_illegal       <= '0';
                 r_we_dmem        <= '0';
                 r_re_dmem        <= '0';
@@ -261,6 +268,7 @@ begin
                 r_alu_sel       <= i_alu_sel;
                 r_unit          <= i_unit;
                 r_sysf          <= i_sysf;
+                r_fetch_denied  <= i_fetch_denied;
                 r_illegal       <= i_illegal;
                 r_we_dmem        <= i_we_dmem;
                 r_re_dmem        <= i_re_dmem;
@@ -310,6 +318,7 @@ begin
     o_fwd_rs2       <= r_fwd_rs2;
     o_unit          <= r_unit;
     o_sysf          <= r_sysf;
+    o_fetch_denied  <= r_fetch_denied;
     o_illegal       <= r_illegal;
     o_we_dmem        <= r_we_dmem;
     o_re_dmem        <= r_re_dmem;

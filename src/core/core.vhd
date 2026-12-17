@@ -16,6 +16,7 @@ use work.decode_pkg.all;
 use work.fwd_consts.all;
 use work.mem_map_consts.all;
 use work.trace_pkg.all;
+use work.pmp_consts.all;
 
 entity core is
     generic (
@@ -38,7 +39,11 @@ entity core is
         early_fetch_addr : boolean                   := false;
         -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
         -- núcleo é o mesmo de antes.
-        dbg_trace     : boolean                      := false
+        dbg_trace     : boolean                      := false;
+        -- Endereço do tratador de uma interrupção não mascarável (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_vector     : word_st := std_logic_vector(to_unsigned(4, XLEN));
+        -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
+        nmi_exc_vector : word_st := std_logic_vector(to_unsigned(8, XLEN))
     );
     port (
         -- Sinal de clock principal do processador.
@@ -153,7 +158,9 @@ entity core is
         -- Interrupção de timer de máquina (MTIP), de nível, no domínio de clock do núcleo.
         i_irq_timer      : in    std_logic                     := '0';
         -- Interrupção externa de máquina (MEIP), de nível, no domínio de clock do núcleo.
-        i_irq_external   : in    std_logic                     := '0'
+        i_irq_external   : in    std_logic                     := '0';
+        -- Interrupção não mascarável (Smrnmi), de nível, no domínio de clock do núcleo; sem ISA_SMRNMI é ignorada.
+        i_nmi            : in    std_logic                     := '0'
     );
 end entity core;
 
@@ -360,9 +367,9 @@ architecture rtl of core is
     -- Alguma unidade descarta as instruções de trás.
     signal unit_flush     : std_logic;
     -- Classes SYSTEM decodificadas em ID, em ID e em EX.
-    signal id_sysf        : std_logic_vector(5 downto 0);
+    signal id_sysf        : std_logic_vector(6 downto 0);
     -- Classes SYSTEM registradas em ID/EX.
-    signal ex_sysf        : std_logic_vector(5 downto 0);
+    signal ex_sysf        : std_logic_vector(6 downto 0);
     -- Indicador de instrução inexistente registrado em ID/EX.
     signal ex_illegal     : std_logic;
     -- Habilitação de escrita na memória registrada em ID/EX.
@@ -508,6 +515,50 @@ architecture rtl of core is
     signal exmem_wb_sel     : wb_sel_st;
 
     -- =========================================================================
+    -- Modo de privilégio e proteção de memória física (PMP)
+    -- =========================================================================
+    -- O modo corrente é M.
+    signal priv_m          : std_logic;
+    -- O modo que loads e stores usam é M (MPRV).
+    signal data_priv_m     : std_logic;
+    -- Campos pmpcfg das entradas.
+    signal pmp_cfg         : pmp_cfg_array_t;
+    -- pmpaddr das entradas.
+    signal pmp_paddr       : pmp_word_array_t;
+    -- Máscaras NAPOT das entradas.
+    signal pmp_napot       : pmp_word_array_t;
+    -- Alguma entrada ligada está travada.
+    signal pmp_locked      : std_logic;
+    -- A PMP permite a busca da instrução em ID.
+    signal pmp_fetch_ok    : std_logic;
+    -- A PMP nega a busca da instrução em ID.
+    signal id_fetch_denied : std_logic;
+    -- A mesma negação registrada em ID/EX.
+    signal ex_fetch_denied : std_logic;
+    -- A instrução em EX escreve num CSR da PMP, e a de ID espera para ser conferida depois.
+    signal pmp_serialize   : std_logic;
+    -- A PMP permite o acesso à memória apresentado neste ciclo.
+    signal pmp_data_ok     : std_logic;
+    -- O acesso em MEM precisa ser conferido e ainda não foi.
+    signal pmp_wait        : std_logic;
+    -- O pipeline para neste ciclo pela conferência do acesso em MEM.
+    signal pmp_stall       : std_logic;
+    -- O acesso em MEM já foi conferido.
+    signal pmp_done_q      : std_logic := '0';
+    -- Resultado registrado da conferência do acesso em MEM.
+    signal pmp_ok_q        : std_logic := '0';
+    -- A PMP negou o acesso em MEM.
+    signal pmp_data_fault  : std_logic;
+    -- A etapa 1 de um acesso desalinhado conclui neste ciclo.
+    signal mis_step_done   : std_logic;
+    -- O acesso em MEM tem exceção de endereço, que não espera a PMP.
+    signal mem_ea_trap     : std_logic;
+    -- A memória avança e o acesso não espera a conferência da PMP (a etapa 1 de um acesso desalinhado só conclui assim).
+    signal mem_advance_ok  : std_logic;
+    -- O acesso a dados em MEM pode ser negado: o modo dele é abaixo de M ou há entrada travada, registrado.
+    signal pmp_active_q    : std_logic := '0';
+
+    -- =========================================================================
     -- Sinais do Registrador MEM/WB -> Estágio WB
     -- =========================================================================
     -- Bit de validade registrado em MEM/WB.
@@ -556,8 +607,9 @@ begin
     muldiv_stall  <= ex_unit_hold(UNIT_MULDIV);
     fencei_take   <= ex_unit_flush(UNIT_FENCEI);
     mem_run       <= not (unit_hold or sdram_wait);
-    base_run      <= mem_run and (not mis_stall);
-    pipe_stall    <= unit_hold or sdram_wait or unit_drain or mis_stall;
+    mem_advance_ok <= mem_run and (not pmp_wait);
+    base_run      <= mem_run and (not mis_stall) and (not pmp_stall);
+    pipe_stall    <= unit_hold or sdram_wait or unit_drain or mis_stall or pmp_stall;
     pipe_run      <= base_run and (not unit_drain);
     o_mem_advance <= mem_run;
     o_ext_is_mem  <= exmem_is_bus_mem;
@@ -794,6 +846,7 @@ begin
             i_ex_we_reg    => fwd_ex_ok,
             i_ex_ld        => ex_ld,
             i_pipe_stall   => pipe_stall,
+            i_serialize    => pmp_serialize,
             o_pc_we        => id_pc_we,
             o_ifid_we      => ifid_write_en,
             o_idex_valid   => id_valid_out,
@@ -849,6 +902,7 @@ begin
             i_fwd_rs2     => id_fwd_rs2,
             i_unit        => id_unit,
             i_sysf        => id_sysf,
+            i_fetch_denied => id_fetch_denied,
             i_illegal     => id_illegal,
             i_we_dmem     => id_we_dmem,
             i_re_dmem     => id_re_dmem,
@@ -875,6 +929,7 @@ begin
             o_fwd_rs2     => ex_fwd_rs2,
             o_unit        => ex_unit,
             o_sysf        => ex_sysf,
+            o_fetch_denied => ex_fetch_denied,
             o_illegal     => ex_illegal,
             o_we_dmem     => ex_we_dmem,
             o_re_dmem     => ex_re_dmem,
@@ -892,9 +947,19 @@ begin
             tick_cycles   => tick_cycles,
             hpm_counters  => hpm_counters,
             hpm_width     => hpm_width,
-            time_external => time_external
+            time_external => time_external,
+            nmi_vector     => nmi_vector,
+            nmi_exc_vector => nmi_exc_vector
         )
         port map (
+            i_nmi             => i_nmi,
+            i_fetch_denied    => ex_fetch_denied,
+            o_priv_m          => priv_m,
+            o_data_priv_m     => data_priv_m,
+            o_pmp_cfg         => pmp_cfg,
+            o_pmp_paddr       => pmp_paddr,
+            o_pmp_napot       => pmp_napot,
+            o_pmp_locked      => pmp_locked,
             i_hpm_events      => hpm_events,
             i_irq_software    => i_irq_software,
             i_mtime           => i_mtime,
@@ -1028,7 +1093,7 @@ begin
             i_addr       => exmem_alu_out,
             i_store_data => exmem_store_data,
             i_ready      => i_ext_ready,
-            i_advance    => mem_run,
+            i_advance    => mem_advance_ok,
             i_base_run   => base_run,
             i_dmem_rdata => i_dmem_rdata,
             i_ext_rdata  => i_ext_rdata,
@@ -1037,7 +1102,8 @@ begin
             o_addr       => mis_addr,
             o_data       => mis_data,
             o_mask       => mis_mask,
-            o_first_word => mis_first_word
+            o_first_word => mis_first_word,
+            o_step_done  => mis_step_done
         );
 
     -- A unidade de acesso desalinhado apresenta o endereço do EX/MEM fora da etapa 2, então o endereço da memória
@@ -1053,6 +1119,10 @@ begin
             ea_ok_registered => true
         )
         port map (
+            i_pmp_wait     => pmp_wait,
+            i_pmp_fault    => pmp_data_fault,
+            i_pmp_tval     => mis_addr,
+            o_ea_trap      => mem_ea_trap,
             i_flag_ok_wr   => exmem_ok_wr,
             i_flag_xlast   => exmem_ea_xlast,
             i_flag_unal    => exmem_ea_unal,
@@ -1090,6 +1160,86 @@ begin
             o_trap_cause   => mem_trap_cause,
             o_trap_tval    => mem_trap_tval
         );
+
+    -- =========================================================================
+    -- Proteção de memória física (PMP)
+    -- =========================================================================
+    -- A busca é conferida em ID, sobre o PC registrado em IF/ID, e o resultado segue registrado para EX: o estágio IF
+    -- não muda. O acesso a dados é conferido em MEM, num ciclo a mais, e só quando pode ser negado (abaixo do modo M,
+    -- ou com alguma entrada travada).
+
+    gen_pmp : if PRIV_PMP_ENTRIES > 0 generate
+
+        inst_pmp_fetch : entity work.pmp_check
+            port map (
+                i_addr    => ifid_pc,
+                i_cfg     => pmp_cfg,
+                i_paddr   => pmp_paddr,
+                i_napot   => pmp_napot,
+                i_priv_m  => priv_m,
+                i_read    => '0',
+                i_write   => '0',
+                i_exec    => '1',
+                o_allowed => pmp_fetch_ok
+            );
+
+        inst_pmp_data : entity work.pmp_check
+            port map (
+                i_addr    => mis_addr,
+                i_cfg     => pmp_cfg,
+                i_paddr   => pmp_paddr,
+                i_napot   => pmp_napot,
+                i_priv_m  => data_priv_m,
+                i_read    => exmem_re_dmem,
+                i_write   => exmem_we_dmem and (not exmem_re_dmem),
+                i_exec    => '0',
+                o_allowed => pmp_data_ok
+            );
+
+        id_fetch_denied <= not pmp_fetch_ok;
+        -- pmpcfg e pmpaddr ocupam 0x3A0 a 0x3EF.
+        pmp_serialize   <= '1' when (ex_valid = '1' and ex_unit(UNIT_CSR) = '1' and
+                                        ex_imm(11 downto 7) = "00111") else
+                           '0';
+
+        -- O modo e as travas só mudam por um trap, um MRET ou uma escrita de CSR, que chegam a MEM depois de dois
+        -- ciclos, então o registrador de uma borda já vale quando a instrução seguinte entra em MEM.
+        pmp_wait       <= exmem_valid and (exmem_re_dmem or exmem_we_dmem) and pmp_active_q and (not pmp_done_q);
+        pmp_stall      <= pmp_wait and (not mem_ea_trap);
+        pmp_data_fault <= pmp_done_q and (not pmp_ok_q) and (exmem_re_dmem or exmem_we_dmem);
+
+        proc_pmp_wait : process (i_clk) is
+        begin
+
+            if rising_edge(i_clk) then
+                pmp_active_q <= (not data_priv_m) or pmp_locked;
+                -- A conferência vale até a instrução deixar MEM ou passar à segunda palavra.
+                if i_rst = '1' or base_run = '1' or mis_step_done = '1' then
+                    pmp_done_q <= '0';
+                elsif pmp_wait = '1' then
+                    pmp_done_q <= '1';
+                end if;
+                if pmp_wait = '1' then
+                    pmp_ok_q <= pmp_data_ok;
+                end if;
+            end if;
+
+        end process proc_pmp_wait;
+
+    end generate gen_pmp;
+
+    gen_no_pmp : if PRIV_PMP_ENTRIES = 0 generate
+        pmp_fetch_ok    <= '1';
+        pmp_data_ok     <= '1';
+        id_fetch_denied <= '0';
+        pmp_serialize   <= '0';
+        pmp_wait        <= '0';
+        pmp_active_q    <= '0';
+        pmp_stall       <= '0';
+        pmp_done_q      <= '0';
+        pmp_ok_q        <= '1';
+        pmp_data_fault  <= '0';
+    end generate gen_no_pmp;
 
     inst_reg_mem_wb : entity work.reg_mem_wb
         port map (

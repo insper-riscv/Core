@@ -31,6 +31,24 @@ package csr_addr_consts is
     constant ADDR_MIE           : std_logic_vector(11 downto 0) := x"304";
     -- Endereço do CSR mtvec (Machine Trap-Vector Base-Address Register).
     constant ADDR_MTVEC         : std_logic_vector(11 downto 0) := x"305";
+    -- Endereço do CSR mcounteren (libera os contadores ao modo usuário), só com o modo U.
+    constant ADDR_MCOUNTEREN    : std_logic_vector(11 downto 0) := x"306";
+    -- Endereço do CSR menvcfg (ambiente de execução dos modos abaixo de M), só com o modo U.
+    constant ADDR_MENVCFG       : std_logic_vector(11 downto 0) := x"30A";
+    -- Endereço do CSR menvcfgh (metade alta de menvcfg), só com o modo U.
+    constant ADDR_MENVCFGH      : std_logic_vector(11 downto 0) := x"31A";
+    -- Endereço do CSR mnscratch (Smrnmi).
+    constant ADDR_MNSCRATCH     : std_logic_vector(11 downto 0) := x"740";
+    -- Endereço do CSR mnepc (Smrnmi).
+    constant ADDR_MNEPC         : std_logic_vector(11 downto 0) := x"741";
+    -- Endereço do CSR mncause (Smrnmi).
+    constant ADDR_MNCAUSE       : std_logic_vector(11 downto 0) := x"742";
+    -- Endereço do CSR mnstatus (Smrnmi).
+    constant ADDR_MNSTATUS      : std_logic_vector(11 downto 0) := x"744";
+    -- Faixa (bits [11:4] do endereço) de pmpcfg0 a pmpcfg15 (0x3A0 a 0x3AF).
+    constant RANGE_PMPCFG       : std_logic_vector(7 downto 0)  := x"3A";
+    -- Primeiro endereço de pmpaddr0; os 64 vão até 0x3EF.
+    constant ADDR_PMPADDR0      : std_logic_vector(11 downto 0) := x"3B0";
     -- Endereço do CSR mstatush (Machine Status Register Upper 32 bits).
     constant ADDR_MSTATUSH      : std_logic_vector(11 downto 0) := x"310";
     -- Endereço do CSR mcountinhibit (inibe a soma de mcycle, minstret e dos contadores de eventos).
