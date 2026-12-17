@@ -16,6 +16,21 @@ def _napot(paddr: int) -> int:
     return (paddr ^ (paddr + 1)) & 0xFFFFFFFF
 
 
+def _hit(word: int, cfg: int, paddr: int, floor: int) -> bool:
+    """Diz se a entrada casa com a palavra."""
+    mode = (cfg >> 3) & 3
+    if mode == TOR:
+        return floor <= word < paddr
+    mask = _napot(paddr) if mode == NAPOT else 0
+    return mode != OFF and (word | mask) == (paddr | mask)
+
+
+def _grant(cfg: int, priv_m: int, access: int) -> int:
+    """Diz se a entrada que casou permite o acesso."""
+    unlocked_machine = priv_m and not cfg & L
+    return int(bool(unlocked_machine or cfg & access))
+
+
 def _model(
     word: int, entries: list[tuple[int, int]], priv_m: int, access: int
 ) -> int:
@@ -37,17 +52,10 @@ def _model(
     int
         1 se o acesso passa.
     """
-    floor = 0
-    for cfg, paddr in entries:
-        mode = (cfg >> 3) & 3
-        mask = _napot(paddr) if mode == NAPOT else 0
-        if mode == TOR:
-            hit = floor <= word < paddr
-        else:
-            hit = mode != OFF and (word | mask) == (paddr | mask)
-        floor = paddr
-        if hit:
-            return int(bool((priv_m and not cfg & L) or cfg & access))
+    floors = [0, *(paddr for _, paddr in entries)]
+    for (cfg, paddr), floor in zip(entries, floors, strict=False):
+        if _hit(word, cfg, paddr, floor):
+            return _grant(cfg, priv_m, access)
     return priv_m
 
 
