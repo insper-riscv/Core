@@ -24,7 +24,7 @@ tree:
       zbkx_decode: [formal/bitmanip_props.sv]
       zbkx_unit: [formal/bitmanip_props.sv]
       bitmanip_units: [formal/bitmanip_props.sv]
-      bitmanip_ex: []
+      bitmanip_ex: [formal/bitmanip_ex_props.sv]
       decode_hub: [formal/decode_hub_props.sv]
       zicond_unit: [formal/zicond_props.sv]
       zimop_decode: [formal/zimop_props.sv]

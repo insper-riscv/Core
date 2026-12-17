@@ -25,7 +25,7 @@ and with $w = 1$ the pipeline is held and the computed result goes to the regist
 
 | Guarantee | Check |
 | :--- | :--- |
-| The result of each instruction is the one of the manual, on the fast and the slow outputs | Formal proof `bitmanip_props` and entity tests of `bitmanip_units` |
+| The result of each instruction is the one of the manual, on the fast and the slow outputs | Formal proofs `bitmanip_props` and `bitmanip_ex_props` and entity tests of `bitmanip_units` |
 | Only the six slow operations wait, once, and the result only appears after the wait | Entity test of `bitmanip_ex` |
 | A MEM exception cancels the wait, and a wait already done survives a pipeline hold | Entity tests of `bitmanip_ex` |
 | The core executes every instruction, with the wait, also with forwarding and loads | Core tests `CoreBitmanip*` |

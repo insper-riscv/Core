@@ -24,6 +24,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `decode_hub` | `decode_hub_props.sv` | indução, cover, com toda extensão que tem decodificador: a mesma instrução nunca tem dois donos |
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
 | `bitmanip_wrap` (decodificação, imediato e unidades de bits) | `bitmanip_props.sv` | indução, cover |
+| `bitmanip_ex` (a espera das operações lentas) | `bitmanip_ex_props.sv` | limitada, cover |
 | `zimop_decode` | `zimop_props.sv` | indução, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | indução, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | indução, cover |

@@ -25,7 +25,7 @@ e com $w = 1$ o pipeline fica retido e o resultado calculado vai ao registrador 
 
 | Garantia | Verificação |
 | :--- | :--- |
-| O resultado de cada instrução é o do manual, nas saídas rápida e lenta | Prova formal `bitmanip_props` e testes de entidade do `bitmanip_units` |
+| O resultado de cada instrução é o do manual, nas saídas rápida e lenta | Provas formais `bitmanip_props` e `bitmanip_ex_props` e testes de entidade do `bitmanip_units` |
 | Só as seis operações lentas esperam, uma vez, e o resultado só aparece depois da espera | Teste de entidade do `bitmanip_ex` |
 | Uma exceção de MEM cancela a espera, e a espera feita sobrevive a uma retenção do pipeline | Testes de entidade do `bitmanip_ex` |
 | O núcleo executa todas as instruções, com a espera, também com adiantamento e load | Testes de núcleo `CoreBitmanip*` |

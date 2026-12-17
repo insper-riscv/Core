@@ -6,7 +6,7 @@ O ``run.py`` chama ``bitmanip_proofs``; o módulo é à parte para o
 
 from typing import Protocol
 
-from netlist import BITMANIP_SOURCES, ROOT, Proof, Unit
+from netlist import BITMANIP_SOURCES, ROOT, SRC, Proof, Unit
 
 
 class Prover(Protocol):
@@ -28,7 +28,7 @@ VARIANTS = (
 )
 
 
-def bitmanip_proofs(formal: Prover) -> None:
+def units_proofs(formal: Prover) -> None:
     """Prova o decode_hub, o imediato e as unidades de bits.
 
     Para toda palavra de 32 bits e todo par de operandos, só as
@@ -72,3 +72,45 @@ def bitmanip_proofs(formal: Prover) -> None:
                 ),
             ),
         )
+
+
+def bitmanip_ex_proofs(formal: Prover) -> None:
+    """Prova a espera das operações lentas contra o bitmanip_units.
+
+    Do reset, com a entrada parada enquanto o pipeline está retido, uma
+    instrução válida em EX só espera um ciclo e, fora dele, entrega o
+    resultado do bitmanip_units.
+    """
+    print("bitmanip_ex")
+    props = FORMAL / "bitmanip_ex_props.sv"
+    names = ("zba", "zbb", "zbs", "zbc", "zbkb", "zbkc", "zbkx")
+    generics = tuple(f"-gisa_{name}=true" for name in names)
+    unit = Unit(
+        WRAPPERS / "bitmanip_ex_wrap.vhd",
+        "bitmanip_ex_wrap",
+        "bmx",
+        generics,
+        extra=(*BITMANIP_SOURCES, SRC / "core/bitmanip_ex.vhd"),
+    )
+    formal.prove_unit(
+        unit,
+        (
+            "a valid instruction waits at most one cycle, with a zero"
+            " result, and every other cycle gives the result of the units"
+            " (bounded, 8 cycles)",
+            "PASS",
+            Proof("bmx.v", props, "bmc", 8, "", "bmx_safety"),
+        ),
+        (
+            "cover: a wait, a result after the wait and a one-cycle result"
+            " are reachable",
+            "PASS",
+            Proof("bmx.v", props, "cover", 8, "-DCOVER", "bmx_cover"),
+        ),
+    )
+
+
+def bitmanip_proofs(formal: Prover) -> None:
+    """Roda as provas de bits: as das unidades e a da espera."""
+    units_proofs(formal)
+    bitmanip_ex_proofs(formal)

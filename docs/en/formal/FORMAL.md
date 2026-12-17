@@ -24,6 +24,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `decode_hub` | `decode_hub_props.sv` | induction, cover, with every extension that has a decoder: the same instruction never has two owners |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
 | `bitmanip_wrap` (bit decoding, immediate and units) | `bitmanip_props.sv` | induction, cover |
+| `bitmanip_ex` (the wait of the slow operations) | `bitmanip_ex_props.sv` | bounded, cover |
 | `zimop_decode` | `zimop_props.sv` | induction, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | induction, cover |
