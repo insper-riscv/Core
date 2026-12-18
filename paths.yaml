@@ -36,7 +36,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Sdext, Zcmt, Zce]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -95,6 +95,7 @@ provides:
       - src/M/dadda_pkg.vhd
       - src/Zca/zca_consts.vhd
       - src/Zicsr/pmp_consts.vhd
+      - src/Sdext/sdext_pkg.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -145,7 +146,7 @@ provides:
       - src/Zihpm/hpm_counter_bank.vhd
       - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
-    requires: [constants, Zicntr, Zihpm, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
+    requires: [constants, Zicntr, Zihpm, Sdext, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
       - src/Zicsr/csr_mmode_bank.vhd
@@ -219,6 +220,12 @@ provides:
     sources:
       - src/Zbkx/zbkx_decode.vhd
       - src/Zbkx/zbkx_unit.vhd
+  Sdext:
+    requires: [constants]
+    sources:
+      - src/Sdext/csr_debug_bank.vhd
+      - src/Sdext/debug_ctrl.vhd
+      - src/Sdext/debug_instr_filter.vhd
   trace:
     requires: [constants, Common-Components/config]
     sources:
