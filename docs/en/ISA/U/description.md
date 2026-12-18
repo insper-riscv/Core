@@ -4,7 +4,11 @@ This document describes the user mode of the Core, without supervisor mode. The 
 
 ## 1. Reference
 
-RISC-V manual, volume II (privileged), sections 3.1.6.1 (privilege in `mstatus`), 3.1.6.4 (`MPRV`), 3.1.6.6 (`TW`), 3.1.11 (`mcounteren`), 3.1.18 (`menvcfg`) and 3.3 (privileged instructions).
+| Item | Value |
+| :--- | :--- |
+| Volume and section | II, sections 3.1.6, 3.1.11, 3.1.18 and 3.3 |
+| Source | RISC-V manual, privileged architecture, version 20260120 |
+| Manual requirements | [instructions.md](instructions.md) |
 
 ## 2. Mode and transitions
 

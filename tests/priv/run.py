@@ -47,6 +47,8 @@ class Config:
         Liga as interrupções de máquina.
     fetch : str
         Endereços de busca que o testbench confere depois da NMI.
+    compressed : bool
+        Liga a Zca no núcleo, no montador e no Spike.
     """
 
     name: str
@@ -56,6 +58,7 @@ class Config:
     spike: bool = True
     irq: bool = False
     fetch: str = ""
+    compressed: bool = False
 
 
 CONFIGS = (
@@ -63,6 +66,7 @@ CONFIGS = (
     Config("pmp64", 64, False),
     Config("pmp16", 16, False),
     Config("umode", 0, False),
+    Config("split", 16, False, "split.S", compressed=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
 )
@@ -105,7 +109,7 @@ def build_reference(config: Config, out: Path) -> None:
     run(
         [
             GCC,
-            "-march=rv32i_zicsr_zifencei",
+            f"-march=rv32i{'c' if config.compressed else ''}_zicsr_zifencei",
             "-mabi=ilp32",
             "-nostdlib",
             "-nostartfiles",
@@ -139,7 +143,7 @@ def build_reference(config: Config, out: Path) -> None:
             "utf-8",
         )
         return
-    isa = "rv32i_zicsr_zicntr_zicclsm"
+    isa = f"rv32i{'c' if config.compressed else ''}_zicsr_zicntr_zicclsm"
     if config.smrnmi:
         isa += "_smrnmi"
     spike = shutil.which("spike")
@@ -179,6 +183,8 @@ def run_core(config: Config, out: Path) -> bool:
     sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
     if config.smrnmi:
         sets += " ISA_SMRNMI=true"
+    if config.compressed:
+        sets += " ISA_ZCA=true"
     if config.irq or config.fetch:
         sets += " PRIV_M_INTERRUPTS=true"
     package = out / "config_pkg.vhd"

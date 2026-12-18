@@ -1,20 +1,45 @@
-# Zbkb: Implementação no Core
+# Extensão Zbkb: Implementação no Core
 
-Este documento descreve como o Core executa as instruções da `Zbkb`. O que o manual exige está em [instructions.md](instructions.md).
+Este documento descreve como o Core executa as instruções da `Zbkb`. O que o manual exige (codificação e semântica) está em [instructions.md](instructions.md).
 
-## 1. Configuração
+## 1. Referência
 
-A constante `ISA_ZBKB` do `config_pkg` (padrão `false`) instancia o decodificador no estágio ID, pelo `decode_hub`, e a unidade no estágio EX, pelo `bitmanip_ex`. Desligada, as codificações que são só dela são instruções ilegais.
+| Item | Valor |
+| :--- | :--- |
+| Capítulo | 29, Bit Manipulation Extensions, seção 29.6 (Zbkb), versão 1.0.0 |
+| Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), numeração sem a Introdução |
+| Requisitos do manual | [instructions.md](instructions.md) |
 
-## 2. Decodificação e operandos
+## 2. Configuração
 
-O decodificador `zbkb_decode` reivindica a instrução e marca o bit da unidade dela no campo `unit`, com um código de operação próprio. Nas formas com imediato, o segundo operando é o campo `rs2` da instrução, que o `bitmanip_ex` lê do imediato de formato U que a `control_unit` deixa nesses casos.
+| Constante do `config_pkg` | Padrão | Efeito |
+| :--- | :--- | :--- |
+| `ISA_ZBKB` | `false` | Instancia o decodificador no estágio ID e a unidade no estágio EX |
 
-## 3. Execução
+Desligada, as codificações que são só da extensão são instruções ilegais e a unidade não existe na elaboração.
 
-A unidade é combinacional, recebe os operandos depois do adiantamento e leva um ciclo no estágio EX, sem parar o pipeline. Rotações por deslocador em barril e permutações fixas de fios. A mesma unidade atende as instruções divididas com a Zbb; sem `ISA_ZBKB`, ela só gera essas.
+## 3. Estrutura
 
-## 4. Verificação
+| Etapa | Entidade | Função |
+| :--- | :--- | :--- |
+| ID | `zbkb_decode` | Reconhece a instrução e escolhe o código de operação |
+| EX | `zbkb_unit` | Calcula o resultado (combinacional) |
+| EX | `bitmanip_units` | Junta as unidades de bits ligadas e escolhe o resultado |
+| EX | `bitmanip_ex` | Registra o resultado e retém o pipeline nas operações lentas |
+
+## 4. Decodificação no Estágio ID
+
+O `zbkb_decode` reivindica a palavra pelo `opcode`, `funct7`, `funct3` e, nas operações unárias, pelo campo `rs2`, e o `decode_hub` marca o bit da unidade no campo `unit`, com um código de operação próprio. Nas formas com imediato, o segundo operando é o campo `rs2` da instrução, que o `bitmanip_ex` lê do imediato de formato U que a `control_unit` deixa nesses casos.
+
+## 5. Execução no Estágio EX
+
+A unidade recebe os operandos depois do adiantamento, e o resultado segue o caminho normal até `rd`. Rotações por deslocador em barril e permutações fixas de fios. A mesma unidade atende as instruções divididas com a Zbb; sem `ISA_ZBKB`, ela só gera essas.
+
+## 6. Parada do Pipeline
+
+A instrução leva um ciclo no estágio EX e não para o pipeline. A latência é a mesma para qualquer valor dos operandos.
+
+## 7. Verificação
 
 | Verificação | O que cobre |
 | :--- | :--- |

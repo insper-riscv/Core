@@ -1,20 +1,46 @@
-# Zbc: Implementation in the Core
+# Zbc Extension: Implementation in the Core
 
-This document describes how the Core executes the `Zbc` instructions. What the manual requires is in [instructions.md](instructions.md).
+This document describes how the Core executes the `Zbc` instructions. What the manual requires (encoding and semantics) is in [instructions.md](instructions.md).
 
-## 1. Configuration
+## 1. Reference
 
-The `config_pkg` constant `ISA_ZBC` (default `false`) instantiates the decoder in the ID stage, through `decode_hub`, and the unit in the EX stage, through `bitmanip_ex`. When off, the encodings that belong only to it are illegal instructions.
+| Item | Value |
+| :--- | :--- |
+| Chapter | 29, Bit Manipulation Extensions, section 29.4 (Zbc), version 1.0.0 |
+| Source | Volume I of the RISC-V manual (unprivileged ISA, version 20260120), numbered without the Introduction |
+| Manual requirements | [instructions.md](instructions.md) |
 
-## 2. Decoding and operands
+## 2. Configuration
 
-The `zbc_decode` decoder claims the instruction and sets the bit of its unit in the `unit` field, with its own operation code. In the immediate forms, the second operand is the `rs2` field of the instruction, which `bitmanip_ex` reads from the U-format immediate that the `control_unit` leaves in those cases.
+| `config_pkg` constant | Default | Effect |
+| :--- | :--- | :--- |
+| `ISA_ZBC` | `false` | Instantiates the decoder in the ID stage and the unit in the EX stage |
+| `ISA_ZBKC` | `false` | Must be on, as Zbc contains it |
 
-## 3. Execution
+When off, the encodings that belong only to the extension are illegal instructions and the unit does not exist in the elaboration.
 
-The unit is combinational, receives the operands after forwarding and takes two cycles in the EX stage: the result goes to a register in the first, the pipeline is held and the register delivers the result in the second (`bitmanip_ex`). The latency is fixed, whatever the data. An XOR array computes the 64-bit product and the instruction picks the slice. Zbkc has `clmul` and `clmulh` and uses the same unit, with `ISA_ZBKC`; `ISA_ZBC` requires `ISA_ZBKC`, which it contains, and adds `clmulr`.
+## 3. Structure
 
-## 4. Verification
+| Stage | Entity | Function |
+| :--- | :--- | :--- |
+| ID | `zbc_decode` | Recognizes the instruction and picks the operation code |
+| EX | `zbc_unit` | Computes the result (combinational) |
+| EX | `bitmanip_units` | Joins the enabled bit units and selects the result |
+| EX | `bitmanip_ex` | Registers the result and holds the pipeline for the slow operations |
+
+## 4. Decoding in the ID Stage
+
+`zbc_decode` claims the word by `opcode`, `funct7`, `funct3` and, in the unary operations, the `rs2` field, and `decode_hub` sets the bit of the unit in the `unit` field, with its own operation code. In the immediate forms, the second operand is the `rs2` field of the instruction, which `bitmanip_ex` reads from the U-format immediate that the `control_unit` leaves in those cases.
+
+## 5. Execution in the EX Stage
+
+The unit receives the operands after forwarding, and the result follows the normal path to `rd`. An XOR matrix computes the 64-bit product and the instruction picks the slice. Zbkc has `clmul` and `clmulh` and uses the same unit; `ISA_ZBC` requires `ISA_ZBKC`, which it contains, and adds `clmulr`.
+
+## 6. Pipeline Stall
+
+The instruction takes two cycles in the EX stage: the result goes to a register in the first one, the pipeline is held and the register delivers it in the second (`bitmanip_ex`). The latency is fixed, whatever the data. A wait already done stays valid while something else holds the pipeline, and an exception of the MEM stage cancels it.
+
+## 7. Verification
 
 | Check | What it covers |
 | :--- | :--- |

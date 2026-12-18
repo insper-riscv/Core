@@ -4,7 +4,11 @@ This document describes the physical memory protection of the Core. The number o
 
 ## 1. Reference
 
-RISC-V manual, volume II (privileged), section 3.7, Physical Memory Protection.
+| Item | Value |
+| :--- | :--- |
+| Volume and section | II, section 3.7, Physical Memory Protection |
+| Source | RISC-V manual, privileged architecture, version 20260120 |
+| Manual requirements | [instructions.md](instructions.md) |
 
 ## 2. CSRs
 
@@ -21,7 +25,7 @@ The lowest numbered matching entry decides. Machine mode passes an entry without
 
 | Access | Cause | `mtval` |
 | :--- | :--- | :--- |
-| Instruction fetch | 1 | PC of the instruction |
+| Instruction fetch | 1 | PC of the instruction, or the address of the second word when only it is refused |
 | Load | 5 | address of the refused word |
 | Store | 7 | address of the refused word |
 
@@ -39,11 +43,11 @@ The extra data cycle only exists when the access can be refused, that is, in use
 ## 5. Limits
 
 1. The fetch is checked after it is read from memory, so a jump into a refused region still reads the address.
-2. The fetch check covers the word of the PC. With 16-bit instructions, a 32-bit instruction that spans two words needs both checked.
+2. A 32-bit instruction at an address that is a multiple of 2 and not of 4 takes two words, and `pmp_fetch` checks both with a second checker, which costs area when `ISA_ZCA` is on.
 
 ## 6. Verification
 
-The `make test-priv` target compares with Spike the matching, priority, lock, `MPRV` and word-crossing rules. The proofs `formal/pmp_check_props.sv` and `formal/pmp_bank_props.sv` cover the access decision and the locks.
+The `make test-priv` target compares with Spike the matching, priority, lock, `MPRV` and word-crossing rules. The proofs `formal/pmp_check_props.sv`, `formal/pmp_bank_props.sv` and `formal/fetch_guard_props.sv` cover the access decision, the locks and the two word fetch.
 
 ---
 

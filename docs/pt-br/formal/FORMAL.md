@@ -30,6 +30,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `zihintntl_decode` | `zihintntl_props.sv` | indução, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | indução, cover |
 | `core` com Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
+| `pmp_fetch` e `fetch_access` (busca de uma instrução de duas palavras) | `fetch_guard_props.sv` | indução, cover |
 | `trace_retire` | `trace_retire_props.sv` | indução, cover, com os campos zerados, o destino `x0` e o acesso que cruza a palavra |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, com as habilitações do pipeline, a marca `intr` e o pulso de exceção de um ciclo |
 

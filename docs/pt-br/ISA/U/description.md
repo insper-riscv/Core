@@ -4,7 +4,11 @@ Este documento descreve o modo usuário do Core, sem modo supervisor. A extensã
 
 ## 1. Referência
 
-Volume II do manual do RISC-V (privilegiado), seções 3.1.6.1 (privilégio em `mstatus`), 3.1.6.4 (`MPRV`), 3.1.6.6 (`TW`), 3.1.11 (`mcounteren`), 3.1.18 (`menvcfg`) e 3.3 (instruções privilegiadas).
+| Item | Valor |
+| :--- | :--- |
+| Volume e seção | II, seções 3.1.6, 3.1.11, 3.1.18 e 3.3 |
+| Fonte | Manual do RISC-V, arquitetura privilegiada, versão 20260120 |
+| Requisitos do manual | [instructions.md](instructions.md) |
 
 ## 2. Modo e transições
 

@@ -1,20 +1,45 @@
-# Zbb: Implementação no Core
+# Extensão Zbb: Implementação no Core
 
-Este documento descreve como o Core executa as instruções da `Zbb`. O que o manual exige está em [instructions.md](instructions.md).
+Este documento descreve como o Core executa as instruções da `Zbb`. O que o manual exige (codificação e semântica) está em [instructions.md](instructions.md).
 
-## 1. Configuração
+## 1. Referência
 
-A constante `ISA_ZBB` do `config_pkg` (padrão `false`) instancia o decodificador no estágio ID, pelo `decode_hub`, e a unidade no estágio EX, pelo `bitmanip_ex`. Desligada, as codificações que são só dela são instruções ilegais. Com `ISA_ZBA`, `ISA_ZBB` e `ISA_ZBS` ligadas, a constante derivada `CAP_B` vale `true`, o bit B do `misa` (bit 1) lê 1 e o nome do perfil e o `-march` trazem a letra `B`.
+| Item | Valor |
+| :--- | :--- |
+| Capítulo | 29, Bit Manipulation Extensions, seção 29.3 (Zbb), versão 1.0.0 |
+| Fonte | Volume I do manual do RISC-V (ISA não privilegiada, versão 20260120), numeração sem a Introdução |
+| Requisitos do manual | [instructions.md](instructions.md) |
 
-## 2. Decodificação e operandos
+## 2. Configuração
 
-O decodificador `zbb_decode` reivindica a instrução e marca o bit da unidade dela no campo `unit`, com um código de operação próprio. Nas formas com imediato, o segundo operando é o campo `rs2` da instrução, que o `bitmanip_ex` lê do imediato de formato U que a `control_unit` deixa nesses casos.
+| Constante do `config_pkg` | Padrão | Efeito |
+| :--- | :--- | :--- |
+| `ISA_ZBB` | `false` | Instancia o decodificador no estágio ID e a unidade no estágio EX |
 
-## 3. Execução
+Desligada, as codificações que são só da extensão são instruções ilegais e a unidade não existe na elaboração. As três extensões juntas formam a [B](../B/description.md).
 
-A unidade é combinacional, recebe os operandos depois do adiantamento e leva um ciclo no estágio EX, sem parar o pipeline, exceto `clz`, `ctz` e `cpop`, que esperam um ciclo a mais: o resultado vai a um registrador no primeiro, o pipeline fica retido e o registrador entrega o resultado no segundo (`bitmanip_ex`). A latência é fixa, qualquer que seja o dado. As contagens são árvores de cinco níveis, o `ctz` usa a árvore do `clz` sobre os bits invertidos, e `min` e `max` dividem um comparador. As sete primeiras instruções são executadas pela unidade da Zbkb.
+## 3. Estrutura
 
-## 4. Verificação
+| Etapa | Entidade | Função |
+| :--- | :--- | :--- |
+| ID | `zbb_decode` | Reconhece a instrução e escolhe o código de operação |
+| EX | `zbb_unit` | Calcula o resultado (combinacional) |
+| EX | `bitmanip_units` | Junta as unidades de bits ligadas e escolhe o resultado |
+| EX | `bitmanip_ex` | Registra o resultado e retém o pipeline nas operações lentas |
+
+## 4. Decodificação no Estágio ID
+
+O `zbb_decode` reivindica a palavra pelo `opcode`, `funct7`, `funct3` e, nas operações unárias, pelo campo `rs2`, e o `decode_hub` marca o bit da unidade no campo `unit`, com um código de operação próprio. Nas formas com imediato, o segundo operando é o campo `rs2` da instrução, que o `bitmanip_ex` lê do imediato de formato U que a `control_unit` deixa nesses casos.
+
+## 5. Execução no Estágio EX
+
+A unidade recebe os operandos depois do adiantamento, e o resultado segue o caminho normal até `rd`. As contagens são árvores de cinco níveis, o `ctz` usa a árvore do `clz` sobre os bits invertidos, e `min` e `max` dividem um comparador. As sete instruções divididas com a Zbkb (`andn`, `orn`, `xnor`, `rol`, `ror`, `rori` e `rev8`) são executadas pela unidade da Zbkb.
+
+## 6. Parada do Pipeline
+
+`clz`, `ctz` e `cpop` levam dois ciclos no estágio EX, com o resultado registrado no primeiro e o pipeline retido (`bitmanip_ex`); as demais levam um ciclo e não param o pipeline. A latência de cada instrução é fixa, qualquer que seja o dado.
+
+## 7. Verificação
 
 | Verificação | O que cobre |
 | :--- | :--- |

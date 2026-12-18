@@ -42,6 +42,9 @@ module props (input clk);
     if (init) assume (rst);
     assume ((unit & (unit - 11'd1)) == 11'd0);
     assume (unit[4:0] == 5'd0);
+    // The wait does not depend on the operands, and the arithmetic is proven by bitmanip_props. A narrow second
+    // operand of the carry-less product (bit 9, Zbc) keeps yices from redoing that proof between the two copies.
+    if (unit[9]) assume (rs2[31:4] == 28'd0);
     if (waiting) assume (!run);
     // A held pipeline holds the instruction.
     if (!init && held) assume (stable);

@@ -4,7 +4,11 @@ Este documento descreve a interrupção não mascarável retomável do Core. A e
 
 ## 1. Referência
 
-Volume II do manual do RISC-V (privilegiado), capítulo 8, "Smrnmi" Extension for Resumable Non-Maskable Interrupts, versão 1.0.
+| Item | Valor |
+| :--- | :--- |
+| Volume e seção | II, capítulo 8, "Smrnmi" Extension for Resumable Non-Maskable Interrupts, versão 1.0 |
+| Fonte | Manual do RISC-V, arquitetura privilegiada, versão 20260120 |
+| Requisitos do manual | [instructions.md](instructions.md) |
 
 ## 2. Entrada e vetores
 
@@ -21,7 +25,7 @@ O código no reset precisa, portanto, ter um salto em cada vetor, ou os generics
 | CSR | Endereço | Comportamento |
 | :--- | :--- | :--- |
 | `mnscratch` | `0x740` | Livre para o tratador |
-| `mnepc` | `0x741` | PC da instrução abortada, com os dois bits baixos em zero |
+| `mnepc` | `0x741` | PC da instrução abortada, com o bit 0 em zero e o bit 1 gravável só com `ISA_ZCA` |
 | `mncause` | `0x742` | Leitura e escrita; a NMI grava só o bit de interrupção (`0x80000000`) |
 | `mnstatus` | `0x744` | `NMIE` (bit 3) e `MNPP` (bits 12 e 11) |
 

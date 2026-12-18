@@ -4,7 +4,11 @@ This document describes the resumable non-maskable interrupt of the Core. The ex
 
 ## 1. Reference
 
-RISC-V manual, volume II (privileged), chapter 8, "Smrnmi" Extension for Resumable Non-Maskable Interrupts, version 1.0.
+| Item | Value |
+| :--- | :--- |
+| Volume and section | II, chapter 8, "Smrnmi" Extension for Resumable Non-Maskable Interrupts, version 1.0 |
+| Source | RISC-V manual, privileged architecture, version 20260120 |
+| Manual requirements | [instructions.md](instructions.md) |
 
 ## 2. Input and vectors
 
@@ -21,7 +25,7 @@ The code at reset therefore needs a jump at each vector, or the generics need to
 | CSR | Address | Behaviour |
 | :--- | :--- | :--- |
 | `mnscratch` | `0x740` | Free for the handler |
-| `mnepc` | `0x741` | PC of the aborted instruction, with the two low bits zero |
+| `mnepc` | `0x741` | PC of the aborted instruction, with bit 0 zero and bit 1 writable only with `ISA_ZCA` |
 | `mncause` | `0x742` | Read and write; the NMI stores only the interrupt bit (`0x80000000`) |
 | `mnstatus` | `0x744` | `NMIE` (bit 3) and `MNPP` (bits 12 and 11) |
 

@@ -37,16 +37,24 @@
 | Zicclsm | [requisitos](ISA/Zicclsm/instructions.md) | [implementação](ISA/Zicclsm/description.md) |  |
 | Zifencei | [requisitos](ISA/Zifencei/instructions.md) | [implementação](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requisitos](ISA/Zicond/instructions.md) | [implementação](ISA/Zicond/description.md) |  |
+| B | [requisitos](ISA/B/instructions.md) | [implementação](ISA/B/description.md) |  |
 | Zba | [requisitos](ISA/Zba/instructions.md) | [implementação](ISA/Zba/description.md) |  |
 | Zbb | [requisitos](ISA/Zbb/instructions.md) | [implementação](ISA/Zbb/description.md) |  |
 | Zbs | [requisitos](ISA/Zbs/instructions.md) | [implementação](ISA/Zbs/description.md) |  |
-| Zbkb | [requisitos](ISA/Zbkb/instructions.md) | [implementação](ISA/Zbkb/description.md) |  |
 | Zbc | [requisitos](ISA/Zbc/instructions.md) | [implementação](ISA/Zbc/description.md) |  |
+| Zbkb | [requisitos](ISA/Zbkb/instructions.md) | [implementação](ISA/Zbkb/description.md) |  |
+| Zbkc | [requisitos](ISA/Zbkc/instructions.md) | [implementação](ISA/Zbkc/description.md) |  |
 | Zbkx | [requisitos](ISA/Zbkx/instructions.md) | [implementação](ISA/Zbkx/description.md) |  |
 | Zimop | [requisitos](ISA/Zimop/instructions.md) | [implementação](ISA/Zimop/description.md) |  |
-| Zca, Zcb e Zcmop | [requisitos](ISA/Zca/instructions.md) | [implementação](ISA/Zca/description.md) |  |
+| Zca | [requisitos](ISA/Zca/instructions.md) | [implementação](ISA/Zca/description.md) |  |
+| Zcb | [requisitos](ISA/Zcb/instructions.md) | [implementação](ISA/Zcb/description.md) |  |
+| Zcmop | [requisitos](ISA/Zcmop/instructions.md) | [implementação](ISA/Zcmop/description.md) |  |
+| Zcmp | [requisitos](ISA/Zcmp/instructions.md) | [implementação](ISA/Zcmp/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
+| U | [requisitos](ISA/U/instructions.md) | [implementação](ISA/U/description.md) |  |
+| Smpmp | [requisitos](ISA/Smpmp/instructions.md) | [implementação](ISA/Smpmp/description.md) |  |
+| Smrnmi | [requisitos](ISA/Smrnmi/instructions.md) | [implementação](ISA/Smrnmi/description.md) |  |
 
 ## 4. Verificação e perfis
 

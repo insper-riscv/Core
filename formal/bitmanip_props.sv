@@ -118,7 +118,9 @@ module props (input clk);
       if (rs1[i]) lead = 31 - i;
       if (rs1[31 - i]) trail = 31 - i;
       ones = ones + {5'd0, rs1[i]};
-      if (rs2[i]) product = product ^ ({32'd0, rs1} << i);
+      // One partial product per step over the same bits the unit accumulates: a model written another way
+      // (a shift of the whole 64-bit word) leaves yices a parity equivalence it does not finish.
+      product[i +: 32] = product[i +: 32] ^ (rs1 & {32{rs2[i]}});
     end
     for (i = 0; i < 4; i = i + 1) begin
       orc[8 * i +: 8] = rs1[8 * i +: 8] == 8'h00 ? 8'h00 : 8'hFF;

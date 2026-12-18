@@ -4,7 +4,11 @@ Este documento descreve a proteção de memória física do Core. A quantidade d
 
 ## 1. Referência
 
-Volume II do manual do RISC-V (privilegiado), seção 3.7, Physical Memory Protection.
+| Item | Valor |
+| :--- | :--- |
+| Volume e seção | II, seção 3.7, Physical Memory Protection |
+| Fonte | Manual do RISC-V, arquitetura privilegiada, versão 20260120 |
+| Requisitos do manual | [instructions.md](instructions.md) |
 
 ## 2. CSRs
 
@@ -21,7 +25,7 @@ A entrada de menor número que casa decide. O modo máquina passa por uma entrad
 
 | Acesso | Causa | `mtval` |
 | :--- | :--- | :--- |
-| Busca de instrução | 1 | PC da instrução |
+| Busca de instrução | 1 | PC da instrução, ou o endereço da segunda palavra quando só ela é negada |
 | Load | 5 | endereço da palavra negada |
 | Store | 7 | endereço da palavra negada |
 
@@ -39,11 +43,11 @@ O ciclo a mais dos dados só existe quando o acesso pode ser negado, ou seja, no
 ## 5. Limites
 
 1. A busca é conferida depois de lida da memória, então um salto para uma região negada ainda lê o endereço.
-2. A conferência da busca vale para a palavra do PC. Com instruções de 16 bits, uma instrução de 32 bits que ocupa duas palavras precisa conferir as duas.
+2. Uma instrução de 32 bits em endereço múltiplo de 2 e não de 4 ocupa duas palavras, e o `pmp_fetch` confere as duas com um segundo verificador, o que custa área quando há `ISA_ZCA`.
 
 ## 6. Verificação
 
-O alvo `make test-priv` compara com o Spike as regras de casamento, prioridade, travas, `MPRV` e acessos que cruzam palavras. As provas `formal/pmp_check_props.sv` e `formal/pmp_bank_props.sv` cobrem a decisão do acesso e as travas.
+O alvo `make test-priv` compara com o Spike as regras de casamento, prioridade, travas, `MPRV` e acessos que cruzam palavras. As provas `formal/pmp_check_props.sv`, `formal/pmp_bank_props.sv` e `formal/fetch_guard_props.sv` cobrem a decisão do acesso, as travas e a busca das duas palavras.
 
 ---
 

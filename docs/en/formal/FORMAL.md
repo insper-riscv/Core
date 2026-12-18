@@ -30,6 +30,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | induction, cover |
 | `core` with Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
+| `pmp_fetch` and `fetch_access` (fetch of a two word instruction) | `fetch_guard_props.sv` | induction, cover |
 | `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
 
