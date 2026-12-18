@@ -39,6 +39,8 @@
 | Zicond | [requisitos](ISA/Zicond/instructions.md) | [implementação](ISA/Zicond/description.md) |  |
 | Zimop | [requisitos](ISA/Zimop/instructions.md) | [implementação](ISA/Zimop/description.md) |  |
 | Zca, Zcb e Zcmop | [requisitos](ISA/Zca/instructions.md) | [implementação](ISA/Zca/description.md) |  |
+| Zcmt | [requisitos](ISA/Zcmt/instructions.md) | [implementação](ISA/Zcmt/description.md) | [boot](ISA/Zcmt/boot.md) |
+| Zce | [requisitos](ISA/Zce/instructions.md) | [implementação](ISA/Zce/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
 

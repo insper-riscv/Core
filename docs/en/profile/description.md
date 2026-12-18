@@ -29,6 +29,8 @@ The matrix is the single source of the valid profiles. The command `riscv-tools 
 | Zicond | `ISA_ZICOND` | `czero.eqz` and `czero.nez` |
 | Zmmul | `ISA_ZMMUL` | Multiplication without division |
 | M | `ISA_M` | Multiplication and division; implies Zmmul |
+| Zcmt | `ISA_ZCMT` | Table jump; implies Zca and Zicsr |
+| Zce | `ISA_ZCE` | Group of Zca, Zcb, Zcmp and Zcmt; implies the four and Zicsr |
 
 ### 2.2. Rules between extensions
 
