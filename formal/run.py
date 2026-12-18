@@ -54,6 +54,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
+from bitmanip_proofs import bitmanip_proofs
+from compressed import compressed_proofs
+from muldiv import muldiv_proofs
 from netlist import (
     BANK,
     BANK_PROBES,
@@ -70,6 +73,8 @@ from netlist import (
     Unit,
     unit_files,
 )
+from privilege import privilege_proofs
+from retire_trace import trace_proofs
 
 OUT = ROOT / "build/formal"
 FORMAL = ROOT / "formal"
@@ -445,8 +450,9 @@ class Formal:
         name: str,
         generics: tuple[str, ...],
         mutant: tuple[Path, Path] | None = None,
+        entity: str = "stage_ex",
     ) -> None:
-        """Netlist do stage_ex, que precisa da árvore de fontes inteira.
+        """Netlist do stage_ex ou do multdiv, da árvore de fontes.
 
         Cada fonte do repositório é analisada na ordem do
         ``riscv-tools vhdl-sort``. ``mutant`` é o par (arquivo, cópia):
@@ -460,7 +466,7 @@ class Formal:
             if mutant is not None and source == mutant[0]:
                 source = mutant[1]
             files.append(config if source == DEFAULT_CONFIG else source)
-        self._build(name, files, "stage_ex", flags)
+        self._build(name, files, entity, flags)
 
     @staticmethod
     def _sorted_sources() -> list[str]:
@@ -586,6 +592,8 @@ class Formal:
         if spec.probes:
             bank_proof = spec.props.name == "csr_bank_props.sv"
             probes = BANK_PROBES if bank_proof else IRQ_PROBES
+            if spec.props.name == "priv_props.sv":
+                probes = ("pr_counteren=dut.counteren_q",)
         proof = Proof(
             f"{tag}.v",
             spec.props,
@@ -602,6 +610,10 @@ class Formal:
         csr = SRC / "Zicsr/csr_file.vhd"
         if spec.kind == "tree":
             self.netlist_tree(tag, spec.generics, (spec.source, copy))
+        elif spec.kind == "muldiv":
+            self.netlist_tree(
+                tag, spec.generics, (spec.source, copy), "multdiv"
+            )
         elif spec.kind == "core":
             self.core_netlist(tag, spec.generics, copy)
         elif spec.kind == "bank" and spec.source == BANK:
@@ -664,7 +676,7 @@ def csr_file_proofs(formal: Formal) -> None:
 def csr_bank_proofs(formal: Formal) -> None:
     """Prova de que nenhum endereço de CSR responde em dois bancos.
 
-    Todos os bancos (Zicntr, Zihpm, Sscofpmf e Zcmt), por sonda no
+    Todos os bancos presentes (Zicntr, Zihpm e Sscofpmf), por sonda no
     vetor de reconhecimento do csr_file.
     """
     print("csr_file banks")
@@ -679,7 +691,9 @@ def csr_bank_proofs(formal: Formal) -> None:
                 "-gisa_zihpm=true",
                 "-gisa_sscofpmf=true",
                 "-gpriv_m_interrupts=true",
-                "-gisa_zcmt=true",
+                "-gisa_u=true",
+                "-gpriv_pmp_entries=16",
+                "-gisa_smrnmi=true",
             ),
         ),
         (
@@ -1330,114 +1344,6 @@ def zicond_proofs(formal: Formal) -> None:
     )
 
 
-FA_PROBES = ("pr_buf=dut.buf_q", "pr_valid=dut.buf_valid_q")
-
-
-def compressed_proofs(formal: Formal) -> None:
-    """Prova do alinhador da busca (Zca)."""
-    print("fetch_aligner")
-    props = FORMAL / "fetch_aligner_props.sv"
-    aligner = SRC / "Zca/fetch_aligner.vhd"
-    formal.prove_unit(
-        Unit(
-            aligner,
-            "fetch_aligner",
-            "fa",
-            extra=(SRC / "common/src/adder.vhd",),
-        ),
-        (
-            "every answered and complete instruction is the one in memory at"
-            " the PC, the address is the word of the PC or the next one and"
-            " the announced next address is the one read (induction)",
-            "PASS",
-            Proof(
-                "fa.v", props, "prove", 4, "-DPROBES", "fa_safety", FA_PROBES
-            ),
-        ),
-        (
-            "cover: a split instruction, a partial one, one out of the half"
-            " word register and a wait are reachable",
-            "PASS",
-            Proof("fa.v", props, "cover", 6, "-DCOVER", "fa_cover"),
-        ),
-    )
-
-
-def table_jump_proofs(formal: Formal) -> None:
-    """Prova do sequenciador do salto por tabela (Zcmt)."""
-    print("zcmt_sequencer")
-    props = FORMAL / "zcmt_sequencer_props.sv"
-    formal.prove_unit(
-        Unit(
-            SRC / "Zcmt/zcmt_sequencer.vhd",
-            "zcmt_sequencer",
-            "tj",
-            extra=(SRC / "common/src/adder.vhd",),
-        ),
-        (
-            "the port reads only the table entry and only while the stage"
-            " waits, never a denied one, and the jalr leaves with the word"
-            " the memory answered, or with the entry address on a fault",
-            "PASS",
-            Proof("tj.v", props, "bmc", 16, "", "tj_safety"),
-        ),
-        (
-            "cover: a jump, a denied one and the wait for an older CSR"
-            " instruction are reachable",
-            "PASS",
-            Proof("tj.v", props, "cover", 8, "-DCOVER", "tj_cover"),
-        ),
-    )
-
-
-def trace_proofs(formal: Formal) -> None:
-    """Provas do registro de retirada: a montagem e o caminho até WB."""
-    pkg = (SRC / "trace/trace_pkg.vhd",)
-    print("trace_retire")
-    props = FORMAL / "trace_retire_props.sv"
-    retire = SRC / "trace/trace_retire.vhd"
-    formal.prove_unit(
-        Unit(
-            retire,
-            "trace_retire",
-            "tr",
-            extra=(SRC / "Zca/zc_decompressor.vhd", *pkg),
-        ),
-        (
-            "trap and valid never together, zero for what the instruction"
-            " does not use, mask and data of loads and stores, also across a"
-            " word (induction)",
-            "PASS",
-            Proof("tr.v", props, "prove", 2, "", "tr_safety"),
-        ),
-        (
-            "cover: a load and a store across a word, a write to x0, a CSR"
-            " read and a trap are reachable",
-            "PASS",
-            Proof("tr.v", props, "cover", 2, "-DCOVER", "tr_cover"),
-        ),
-    )
-    print("trace_pipe")
-    props = FORMAL / "trace_pipe_props.sv"
-    pipe = SRC / "trace/trace_pipe.vhd"
-    formal.prove_unit(
-        Unit(pipe, "trace_pipe", "tp", extra=pkg),
-        (
-            "the data in WB follows the pipeline enables, intr marks the"
-            " first after a trap and the exception pulse lasts one cycle"
-            " (bounded, 8 cycles)",
-            "PASS",
-            Proof("tp.v", props, "bmc", 8, "", "tp_safety"),
-        ),
-        (
-            "cover: the pulse of a stalled MEM exception, a marked"
-            " instruction and a stalled EX exception are reachable",
-            "PASS",
-            Proof("tp.v", props, "cover", 10, "-DCOVER", "tp_cover"),
-        ),
-    )
-
-
 def core_alu_proofs(formal: Formal) -> None:
     """Provas do o_trap_take do core inteiro e da ALU."""
     print("core: o_trap_take")
@@ -1495,6 +1401,7 @@ def run(formal: Formal) -> None:
     csr_file_proofs(formal)
     csr_bank_proofs(formal)
     trap_unit_proofs(formal)
+    privilege_proofs(formal)
     stage_mem_proofs(formal)
     decoder_proofs(formal)
     counter_proofs(formal)
@@ -1502,10 +1409,11 @@ def run(formal: Formal) -> None:
     csr_time_ofp_proofs(formal)
     stage_ex_proofs(formal)
     zicond_proofs(formal)
+    muldiv_proofs(formal)
+    bitmanip_proofs(formal)
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)
-    table_jump_proofs(formal)
     for spec in load_mutants():
         formal.mutant(spec)
 

@@ -92,20 +92,20 @@ No estágio EX, a unidade `multdiv` gera internamente um pulso único de início
 
 | Operador interno | Instruções atendidas | Latência | Tratamento de casos de borda |
 | :--- | :--- | :--- | :--- |
-| Multiplicador em bloco DSP (`dsp_multiplier_rv32`, padrão) ou de Booth radix-2 (`booth_multiplier_rv32`, com `FAST_MULTIPLIER` falso) | `MUL`, `MULH`, `MULHSU`, `MULHU` | 3 ciclos (DSP) / 33 ciclos (Booth) | A parte alta signed de 32 bits recebe correção pós-multiplicação por somadores de 32 bits para operandos sem sinal (`MULHSU` e `MULHU`) |
-| Divisor não-restaurador de 34 bits (`non_restoring_divider_rv32`) | `DIV`, `DIVU`, `REM`, `REMU` | 35 ciclos (caso normal) / 2 ciclos (casos especiais) | Divisão por zero retorna quociente `0xFFFFFFFF` e resto igual ao dividendo; overflow signed ($-2^{31} / -1$) retorna quociente `0x80000000` e resto `0` |
+| Multiplicador escolhido por `MUL_IMPL` (`dsp_multiplier_rv32`, `booth_multiplier_rv32` ou `tree_multiplier`) | `MUL`, `MULH`, `MULHSU`, `MULHU` | 3 ciclos (`FPGA_DSP`, o padrão), 35 ou 19 (`ASIC_ITER`), `MUL_STAGES` + 1 (`ASIC_TREE` e `ASIC_SYNTH`) | Cada operando ganha um bit de sinal conforme o `funct3`, e o produto com sinal de 33 bits dá a parte alta sem correção |
+| Divisor restaurador de radix `DIV_RADIX` (`iterative_divider`) | `DIV`, `DIVU`, `REM`, `REMU` | 4 ciclos mais um por grupo de bits significativos do dividendo (até 36 no radix 2 e 20 no radix 4) / 3 ciclos (casos especiais) | Divisão por zero retorna quociente `0xFFFFFFFF` e resto igual ao dividendo; overflow signed ($-2^{31} / -1$) retorna quociente `0x80000000` e resto `0` |
 
 O sinal `o_stall` permanece ativo enquanto o operador está ocupado (`busy = '1'`) e durante o ciclo de pulso de conclusão (`done = '1'`), garantindo que o registrador interno de saída capture o resultado final antes da liberação do pipeline.
 
 #### 3.1.1. Fusão de pares
 
-O capítulo da extensão M recomenda executar uma só vez `MULH[[S]U]` seguido de `MUL` e `DIV[U]` seguido de `REM[U]` com os mesmos operandos. A `multdiv` cumpre a recomendação pela entidade `muldiv_fusion`, que guarda a última operação concluída por inteiro: os dois operandos, o `funct3` e o resultado completo (o produto de 64 bits com sinal, sem a correção dos modos sem sinal, ou o par quociente e resto).
+O capítulo da extensão M recomenda executar uma só vez `MULH[[S]U]` seguido de `MUL` e `DIV[U]` seguido de `REM[U]` com os mesmos operandos. A `multdiv` cumpre a recomendação pela entidade `muldiv_fusion`, que guarda a última operação concluída por inteiro: os dois operandos, o `funct3` e o resultado completo (o produto de 64 bits ou o par quociente e resto).
 
 | Aspecto | Comportamento |
 | :--- | :--- |
-| Critério de acerto | Os mesmos valores nos dois operandos, uma operação da mesma família (qualquer multiplicação, `DIV`/`REM` ou `DIVU`/`REMU`) e outra operação que não a registrada. A comparação é por valor, não por nome de registrador, então o acerto é correto quaisquer que sejam os registradores de origem e de destino |
+| Critério de acerto | Os mesmos valores nos dois operandos, uma operação da mesma família (qualquer multiplicação, `DIV`/`REM` ou `DIVU`/`REMU`), outra operação que não a registrada e, numa parte alta, o mesmo valor lido pelas duas (um operando negativo com o mesmo modo de sinal). A comparação é por valor, não por nome de registrador, então o acerto é correto quaisquer que sejam os registradores de origem e de destino |
 | Quando compara | No ciclo seguinte ao início, com os operandos já travados no estágio EX |
-| Sequência do acerto | Início (ciclo 0), comparação (ciclo 1), término (ciclo 2): a unidade em curso é interrompida e o resultado sai do registro, com a correção da parte alta aplicada ao modo da segunda instrução. O stall dura 3 ciclos, contra 4 da multiplicação em DSP (35 em Booth) e 37 da divisão por inteiro |
+| Sequência do acerto | Início (ciclo 0), comparação (ciclo 1), término (ciclo 2): a unidade em curso é interrompida e o resultado sai do registro. O stall dura 3 ciclos, contra 4 da multiplicação `FPGA_DSP` e $5 + n$ de uma divisão de $n$ bits significativos no radix 2 |
 | O que não funde | A repetição da mesma operação, valores diferentes, outra família, divisão com sinal seguida de divisão sem sinal e uma operação diferente no meio (o registro guarda só a última) |
 | Registro | Válido a partir da primeira operação concluída; só o reset o invalida. Uma operação fundida não o altera |
 | Evento | O Zihpm conta cada operação fundida no evento 9 |

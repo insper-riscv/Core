@@ -1,22 +1,31 @@
 -- =============================================================================
--- Multiplicador sequencial de Booth Radix-2 de 32 bits (Extensão RV32M)
+-- Multiplicador sequencial de Booth, radix 2 ou 4 (MUL_IMPL = ASIC_ITER)
 --
--- Implementa o algoritmo de Booth radix-2 para multiplicação com sinal de
--- dois operandos de 32 bits (i_multiplicand e i_multiplier), produzindo um
--- produto de 64 bits dividido em parte baixa (o_result_lo, para MUL) e parte
--- alta (o_result_hi, para MULH/MULHSU/MULHU).
+-- Mesma interface e mesmo contrato dos demais multiplicadores: o produto com
+-- sinal de dois operandos de data_width + 1 bits, dividido em parte baixa e
+-- parte alta de data_width bits. A cada ciclo um dígito Booth do multiplicador
+-- soma uma parcela ao acumulador, que se desloca de um bit (radix 2) ou de dois
+-- (radix 4).
 --
--- Latência: 33 ciclos de clock (1 ciclo de inicialização + 32 iterações).
--- Suporta toda a faixa com sinal de 32 bits, incluindo -2^31.
+-- Latência, do pulso de início ao o_done: iterações + 2 ciclos, com
+-- data_width + 1 iterações no radix 2 (35 ciclos em 32 bits) e
+-- ceil((data_width + 1) / 2) no radix 4 (19 ciclos em 32 bits), sempre a mesma
+-- quaisquer que sejam os operandos.
 -- =============================================================================
 
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.config_pkg.all;
-use work.pipeline_types.all;
+use work.muldiv_consts.all;
 
 entity booth_multiplier_rv32 is
+    generic (
+        -- Largura em bits de cada operando da instrução.
+        data_width : positive := XLEN;
+        -- Base do recodificador Booth, 2 ou 4.
+        radix      : positive := 2
+    );
     port (
         -- Sinal de clock do sistema.
         i_clk          : in    std_logic;
@@ -26,15 +35,15 @@ entity booth_multiplier_rv32 is
         i_start        : in    std_logic;
         -- Pulso que interrompe a operação em curso e volta ao repouso, sem produzir o_done (resultado já conhecido).
         i_abort        : in    std_logic := '0';
-        -- Multiplicando de 32 bits (operando A / rs1).
-        i_multiplicand : in    word_st;
-        -- Multiplicador de 32 bits (operando B / rs2).
-        i_multiplier   : in    word_st;
-        -- Parte baixa do produto (bits [31:0], resultado da instrução MUL).
-        o_result_lo    : out   word_st;
-        -- Parte alta do produto (bits [63:32], base para MULH/MULHSU/MULHU).
-        o_result_hi    : out   word_st;
-        -- Pulso de 1 ciclo indicando que o produto de 64 bits está pronto.
+        -- Multiplicando estendido em um bit (rs1).
+        i_multiplicand : in    std_logic_vector(data_width downto 0);
+        -- Multiplicador estendido em um bit (rs2).
+        i_multiplier   : in    std_logic_vector(data_width downto 0);
+        -- Parte baixa do produto (resultado da instrução MUL).
+        o_result_lo    : out   std_logic_vector(data_width - 1 downto 0);
+        -- Parte alta do produto (resultado de MULH, MULHSU e MULHU).
+        o_result_hi    : out   std_logic_vector(data_width - 1 downto 0);
+        -- Pulso de 1 ciclo indicando que o produto está pronto.
         o_done         : out   std_logic;
         -- Indica que o multiplicador está ocupado processando uma operação.
         o_busy         : out   std_logic
@@ -43,53 +52,80 @@ end entity booth_multiplier_rv32;
 
 architecture rtl of booth_multiplier_rv32 is
 
-    -- Estados da máquina de estados finitos do multiplicador de Booth.
+    -- Bits do multiplicador consumidos por iteração.
+    constant STEP       : positive := radix / 2;
+    -- Número de iterações.
+    constant ITERATIONS : positive := (data_width + STEP) / STEP;
+    -- Largura do registrador do multiplicador, múltipla do passo.
+    constant Q_WIDTH    : positive := ITERATIONS * STEP;
+    -- Largura do acumulador: a do multiplicando mais o passo.
+    constant ACC_WIDTH  : positive := data_width + 1 + STEP;
+
+    -- Estados da máquina de estados finitos do multiplicador.
     type state_t is (S_IDLE, S_COMPUTE, S_DONE);
 
     -- Estado atual da máquina de estados do multiplicador.
     signal state : state_t := S_IDLE;
 
-    -- Acumulador parcial superior de 33 bits (inclui bit extra de sinal).
-    signal acc_reg      : signed(32 downto 0);
-    -- Registrador de deslocamento do multiplicador de 32 bits.
-    signal q_reg        : signed(31 downto 0);
-    -- Bit extra à direita do multiplicador para codificação de Booth radix-2.
+    -- Acumulador parcial superior.
+    signal acc_reg      : signed(ACC_WIDTH - 1 downto 0);
+    -- Registrador de deslocamento do multiplicador.
+    signal q_reg        : std_logic_vector(Q_WIDTH - 1 downto 0);
+    -- Bit à direita do multiplicador para a recodificação de Booth.
     signal q_minus1_reg : std_logic;
-    -- Multiplicando estendido com sinal para 33 bits.
-    signal m_reg        : signed(32 downto 0);
-
-    -- Contador de iterações (0 a 31, totalizando 32 passos).
-    signal iter_count    : unsigned(5 downto 0);
+    -- Multiplicando registrado.
+    signal m_reg        : std_logic_vector(data_width downto 0);
+    -- Contador de iterações.
+    signal iter_count   : natural range 0 to ITERATIONS - 1;
+    -- Seleção do dígito Booth desta iteração.
+    signal digit        : booth_sel_st;
+    -- Grupo de bits recodificado nesta iteração.
+    signal group_bits   : std_logic_vector(2 downto 0);
     -- Registrador interno de ocupação durante os estados S_COMPUTE e S_DONE.
-    signal busy_reg      : std_logic := '0';
+    signal busy_reg     : std_logic := '0';
     -- Inibidor que impede reinício imediato caso i_start permaneça em '1' ao final.
     signal start_inhibit : std_logic := '0';
 
+    -- Acumulador e multiplicador juntos, de onde saem as duas metades do produto.
+    signal product      : std_logic_vector(ACC_WIDTH + Q_WIDTH - 1 downto 0);
+
 begin
+
+    assert radix = 2 or radix = 4
+        report "booth_multiplier_rv32: radix aceita 2 ou 4"
+        severity failure;
+
+    gen_radix4 : if STEP = 2 generate
+        group_bits <= q_reg(1) & q_reg(0) & q_minus1_reg;
+    else generate
+        group_bits <= q_reg(0) & q_reg(0) & q_minus1_reg;
+    end generate gen_radix4;
+
+    digit <= booth_recode(group_bits);
 
     -- Sinal o_busy sobe combinacionalmente no mesmo ciclo de i_start em S_IDLE (eager stall).
     o_busy <= '1' when (state = S_IDLE and i_start = '1' and start_inhibit = '0') else busy_reg;
 
-    proc_booth_proc : process (i_clk) is
+    proc_booth : process (i_clk) is
 
-        -- Acumulador do próximo ciclo (33 bits: soma ou subtração do multiplicando com o acumulador atual).
-        variable acc_next   : signed(32 downto 0);
-        -- Concatenação acumulador, multiplicador e bit auxiliar de Booth (66 bits) antes do deslocamento aritmético.
-        variable shift_conc : signed(65 downto 0);
+        -- Acumulador com a parcela deste dígito somada.
+        variable acc_next : signed(ACC_WIDTH - 1 downto 0);
+        -- Vai-um que completa o complemento de dois de uma parcela negativa.
+        variable carry    : natural range 0 to 1;
 
     begin
 
         if rising_edge(i_clk) then
             if i_rst = '1' then
-                state        <= S_IDLE;
+                state         <= S_IDLE;
                 start_inhibit <= '0';
-                acc_reg      <= (others => '0');
-                q_reg        <= (others => '0');
-                q_minus1_reg <= '0';
-                m_reg        <= (others => '0');
-                iter_count   <= (others => '0');
-                o_done       <= '0';
-                busy_reg     <= '0';
+                acc_reg       <= (others => '0');
+                q_reg         <= (others => '0');
+                q_minus1_reg  <= '0';
+                m_reg         <= (others => '0');
+                iter_count    <= 0;
+                o_done        <= '0';
+                busy_reg      <= '0';
             elsif i_abort = '1' then
                 state    <= S_IDLE;
                 busy_reg <= '0';
@@ -106,36 +142,28 @@ begin
                         end if;
                         if i_start = '1' and start_inhibit = '0' then
                             acc_reg      <= (others => '0');
-                            q_reg        <= signed(i_multiplier);
+                            q_reg        <= std_logic_vector(resize(signed(i_multiplier), Q_WIDTH));
                             q_minus1_reg <= '0';
-                            m_reg        <= resize(signed(i_multiplicand), 33);
-                            iter_count   <= (others => '0');
+                            m_reg        <= i_multiplicand;
+                            iter_count   <= 0;
                             state        <= S_COMPUTE;
                             busy_reg     <= '1';
                         end if;
 
                     when S_COMPUTE =>
 
-                        -- Codificação de Booth radix-2 sobre {q_reg(0), q_minus1_reg}:
-                        --   "01" -> soma o multiplicando (acc_reg + m_reg)
-                        --   "10" -> subtrai o multiplicando (acc_reg - m_reg)
-                        --   "00" ou "11" -> mantém o acumulador
-                        if q_reg(0) = '0' and q_minus1_reg = '1' then
-                            acc_next := acc_reg + m_reg;
-                        elsif q_reg(0) = '1' and q_minus1_reg = '0' then
-                            acc_next := acc_reg - m_reg;
-                        else
-                            acc_next := acc_reg;
+                        carry := 0;
+                        if digit(BOOTH_NEG) = '1' then
+                            carry := 1;
                         end if;
+                        acc_next := acc_reg + resize(signed(booth_addend(m_reg, digit)), ACC_WIDTH) + carry;
 
-                        -- Deslocamento aritmético de 1 bit à direita sobre {acc_next, q_reg, q_minus1_reg}.
-                        shift_conc := shift_right(acc_next & q_reg & q_minus1_reg, 1);
+                        -- Deslocamento aritmético de STEP bits sobre o acumulador e o multiplicador.
+                        acc_reg      <= shift_right(acc_next, STEP);
+                        q_reg        <= std_logic_vector(acc_next(STEP - 1 downto 0)) & q_reg(Q_WIDTH - 1 downto STEP);
+                        q_minus1_reg <= q_reg(STEP - 1);
 
-                        acc_reg      <= shift_conc(65 downto 33);
-                        q_reg        <= shift_conc(32 downto 1);
-                        q_minus1_reg <= shift_conc(0);
-
-                        if iter_count = to_unsigned(31, 6) then
+                        if iter_count = ITERATIONS - 1 then
                             state <= S_DONE;
                         else
                             iter_count <= iter_count + 1;
@@ -153,9 +181,10 @@ begin
             end if;
         end if;
 
-    end process proc_booth_proc;
+    end process proc_booth;
 
-    o_result_hi <= std_logic_vector(acc_reg(31 downto 0));
-    o_result_lo <= std_logic_vector(q_reg);
+    product     <= std_logic_vector(acc_reg) & q_reg;
+    o_result_lo <= product(data_width - 1 downto 0);
+    o_result_hi <= product((2 * data_width) - 1 downto data_width);
 
 end architecture rtl;

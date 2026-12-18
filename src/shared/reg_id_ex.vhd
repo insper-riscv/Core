@@ -81,12 +81,12 @@ entity reg_id_ex is
         i_fwd_rs2       : in    fwd_sel_st;
         -- Unidade que executa a instrução, um bit por unidade.
         i_unit          : in    unit_st := UNIT_NONE;
-        -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
-        i_sysf          : in    std_logic_vector(5 downto 0) := (others => '0');
+        -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal, FENCE.I e MNRET).
+        i_sysf          : in    std_logic_vector(6 downto 0) := (others => '0');
         -- Micro-operação de uma instrução do Zcmp (bit 1) e há outras depois dela (bit 0).
         i_seq           : in    std_logic_vector(1 downto 0) := (others => '0');
-        -- Salto por tabela do Zcmt (bit 0) com a busca da entrada em falha (bit 1).
-        i_tbl           : in    std_logic_vector(1 downto 0) := (others => '0');
+        -- A PMP negou a busca da instrução em ID: a palavra do PC (bit 0) ou a seguinte (bit 1).
+        i_fetch_denied  : in    std_logic_vector(1 downto 0) := "00";
         -- Indica instrução inexistente (gera exceção de instrução ilegal no estágio EX).
         i_illegal       : in    std_logic := '0';
         -- Habilita escrita na memória de dados (pós-bubble_mux).
@@ -138,11 +138,11 @@ entity reg_id_ex is
         -- Unidade registrada para o estágio EX.
         o_unit          : out   unit_st;
         -- Classes SYSTEM registradas.
-        o_sysf          : out   std_logic_vector(5 downto 0);
+        o_sysf          : out   std_logic_vector(6 downto 0);
         -- Micro-operação de uma instrução do Zcmp (bit 1) e há outras depois dela (bit 0), registrado.
         o_seq           : out   std_logic_vector(1 downto 0);
-        -- Salto por tabela do Zcmt (bit 0) com a busca da entrada em falha (bit 1), registrado.
-        o_tbl           : out   std_logic_vector(1 downto 0);
+        -- A PMP negou a busca da instrução em EX.
+        o_fetch_denied  : out   std_logic_vector(1 downto 0);
         -- Indica instrução ilegal registrada em ID/EX.
         o_illegal       : out   std_logic;
         -- Habilitação de escrita na memória de dados registrada para o estágio EX.
@@ -218,11 +218,11 @@ architecture rtl of reg_id_ex is
     -- Campo opcode armazenado.
     signal r_opcode        : opcode_st     := (others => '0');
     -- Classes SYSTEM armazenadas (o_sysf de ID).
-    signal r_sysf          : std_logic_vector(5 downto 0) := (others => '0');
+    signal r_sysf          : std_logic_vector(6 downto 0) := (others => '0');
     -- Marcas da micro-operação do Zcmp armazenadas (o_seq de ID).
     signal r_seq           : std_logic_vector(1 downto 0) := (others => '0');
-    -- Marcas do salto por tabela do Zcmt armazenadas (o_tbl de ID).
-    signal r_tbl           : std_logic_vector(1 downto 0) := (others => '0');
+    -- A PMP negou a busca da instrução armazenada.
+    signal r_fetch_denied  : std_logic_vector(1 downto 0) := "00";
     -- Campo funct3 armazenado.
     signal r_funct3        : funct3_st     := (others => '0');
 
@@ -253,7 +253,7 @@ begin
                 r_unit          <= UNIT_NONE;
                 r_sysf          <= (others => '0');
                 r_seq           <= (others => '0');
-                r_tbl           <= (others => '0');
+                r_fetch_denied  <= "00";
                 r_illegal       <= '0';
                 r_we_dmem        <= '0';
                 r_re_dmem        <= '0';
@@ -276,7 +276,7 @@ begin
                 r_unit          <= i_unit;
                 r_sysf          <= i_sysf;
                 r_seq           <= i_seq;
-                r_tbl           <= i_tbl;
+                r_fetch_denied  <= i_fetch_denied;
                 r_illegal       <= i_illegal;
                 r_we_dmem        <= i_we_dmem;
                 r_re_dmem        <= i_re_dmem;
@@ -327,7 +327,7 @@ begin
     o_unit          <= r_unit;
     o_sysf          <= r_sysf;
     o_seq           <= r_seq;
-    o_tbl           <= r_tbl;
+    o_fetch_denied  <= r_fetch_denied;
     o_illegal       <= r_illegal;
     o_we_dmem        <= r_we_dmem;
     o_re_dmem        <= r_re_dmem;

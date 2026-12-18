@@ -25,7 +25,7 @@ module props (input clk);
   wire [31:0] cause, tval, dmem_addr, dmem_wdata, ext_addr, ext_wdata, imem_addr;
   wire [3:0] dmem_be, ext_be;
 
-  stage_mem dut (
+  stage_mem dut (.i_pmp_wait(1'b0), .i_pmp_fault(1'b0), .i_pmp_tval(32'h0), 
     .i_valid(valid), .i_alu_out(alu_out), .i_ea(ea), .i_flag_imem(flag_imem), .i_flag_sdram(flag_sdram),
     .i_flag_main(flag_main), .i_flag_same(flag_same), .i_flag_ok_wr(flag_ok_wr), .i_funct3(funct3),
     .i_store_data(store_data), .i_byte_mask(byte_mask), .i_we_dmem(we_dmem), .i_re_dmem(re_dmem), .i_en_dmem(en_dmem),

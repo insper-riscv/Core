@@ -12,11 +12,62 @@ from cocotb.triggers import RisingEdge, Timer
 from tests.python.unittests.checks import check_equal
 from tests.python.unittests.dut import Dut
 
+MULHSU, MULHU = 2, 3
 A, B = 0x12345678, 0x0F0F0F0F
 LO, HI = 0xCAFEF00D, 0xDEADBEEF
 
 
-def expected_hit(recorded: int, current: int) -> int:
+def signed_operands(funct3: int) -> tuple[bool, bool]:
+    """Diz quais operandos uma multiplicação lê com sinal.
+
+    Parameters
+    ----------
+    funct3 : int
+        funct3 da multiplicação.
+
+    Returns
+    -------
+    tuple[bool, bool]
+        Sinal de rs1 e de rs2.
+    """
+    return funct3 != MULHU, funct3 < MULHSU
+
+
+def same_values(
+    recorded: int, current: int, operands: tuple[int, int]
+) -> bool:
+    """Diz se as duas multiplicações leem os operandos igual.
+
+    Parameters
+    ----------
+    recorded : int
+        funct3 da operação registrada.
+    current : int
+        funct3 da operação atual.
+    operands : tuple[int, int]
+        Operandos A e B.
+
+    Returns
+    -------
+    bool
+        Verdadeiro quando o registro serve para a operação atual.
+    """
+    if current >> 2 or current == 0:
+        return True
+    return all(
+        not (value >> 31) or old == new
+        for value, old, new in zip(
+            operands,
+            signed_operands(recorded),
+            signed_operands(current),
+            strict=True,
+        )
+    )
+
+
+def expected_hit(
+    recorded: int, current: int, operands: tuple[int, int] = (0, 0)
+) -> int:
     """Modelo do acerto para o funct3 registrado e o funct3 atual.
 
     Parameters
@@ -25,6 +76,8 @@ def expected_hit(recorded: int, current: int) -> int:
         funct3 da operação registrada.
     current : int
         funct3 da operação atual.
+    operands : tuple[int, int]
+        Operandos A e B.
 
     Returns
     -------
@@ -33,7 +86,9 @@ def expected_hit(recorded: int, current: int) -> int:
     """
     if recorded == current or (recorded >> 2) != (current >> 2):
         return 0
-    return int(current >> 2 == 0 or (recorded & 1) == (current & 1))
+    if current >> 2 == 0:
+        return int(same_values(recorded, current, operands))
+    return int((recorded & 1) == (current & 1))
 
 
 async def start(dut: Dut) -> None:
@@ -146,12 +201,15 @@ async def test_no_hit_before_first_operation(dut: Dut) -> None:
 async def test_pairing_rule(dut: Dut) -> None:
     """Todos os pares de funct3 batem com a regra da família."""
     await start(dut)
-    for recorded in range(8):
-        await record(dut, (A, B), recorded)
-        for current in range(8):
-            hit = expected_hit(recorded, current)
-            seen = await probe(dut, (A, B), current)
-            check_equal(seen, (0, hit, hit, 0), (recorded, current))
+    negative = 0x80000001
+    pairs = ((A, B), (negative, B), (A, negative), (negative, negative))
+    for operands in pairs:
+        for recorded in range(8):
+            await record(dut, operands, recorded)
+            for current in range(8):
+                hit = expected_hit(recorded, current, operands)
+                seen = await probe(dut, operands, current)
+                check_equal(seen, (0, hit, hit, 0), (recorded, current))
 
 
 @cocotb.test()

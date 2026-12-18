@@ -60,28 +60,12 @@ entity stage_id is
         i_ex_ld         : in    std_logic;
         -- Indica stall global vindo dos estágios posteriores (multdiv, SDRAM ou FENCE.I).
         i_pipe_stall    : in    std_logic;
+        -- Segura a instrução em ID enquanto a instrução em EX muda o que vale para a busca dela (escrita na PMP).
+        i_serialize     : in    std_logic := '0';
         -- O IF/ID é descartado neste ciclo (a sequência do Zcmp recomeça do início).
         i_flush         : in    std_logic := '0';
         -- Micro-operação do Zcmp (bit 1) e há outras depois dela (bit 0).
         o_seq           : out   std_logic_vector(1 downto 0);
-        -- Base da tabela de saltos do Zcmt (jvt com o modo em zero).
-        i_jvt           : in    word_st := (others => '0');
-        -- Há uma instrução CSR mais antiga em EX, que pode escrever jvt.
-        i_older_csr     : in    std_logic := '0';
-        -- Palavra lida pela porta de instruções no endereço o_tbl_addr.
-        i_tbl_word      : in    word_st := (others => '0');
-        -- A palavra de i_tbl_word é a de o_tbl_addr.
-        i_tbl_ready     : in    std_logic := '0';
-        -- A proteção de memória nega a busca de o_tbl_addr (PMP).
-        i_tbl_denied    : in    std_logic := '0';
-        -- A porta de instruções deve ler o_tbl_addr (entrada da tabela do Zcmt).
-        o_tbl_fetch     : out   std_logic;
-        -- Endereço da entrada da tabela do Zcmt.
-        o_tbl_addr      : out   word_st;
-        -- A instrução é o salto de cm.jt ou cm.jalt (bit 0) e a busca da entrada falhou (bit 1).
-        o_tbl           : out   std_logic_vector(1 downto 0);
-        -- Habilitação de escrita do PC da HDU, sem as paradas dos sequenciadores (para o contador de load-use).
-        o_hdu_pc_we     : out   std_logic;
         -- Habilitação de escrita do PC gerada pela HDU para o estágio IF.
         o_pc_we         : out   std_logic;
         -- Habilitação de escrita do registrador IF/ID gerada pela HDU.
@@ -123,8 +107,8 @@ entity stage_id is
         -- Unidade que executa a instrução, um bit por unidade (record de decodificação).
         o_unit          : out   unit_st;
         -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2 MRET,
-        -- 3 WFI e 4 instrução SYSTEM ilegal.
-        o_sysf          : out   std_logic_vector(5 downto 0);
+        -- 3 WFI, 4 instrução SYSTEM ilegal, 5 FENCE.I e 6 MNRET.
+        o_sysf          : out   std_logic_vector(6 downto 0);
         -- Habilitação de escrita na memória de dados (filtrada pelo bubble_mux).
         o_we_dmem        : out   std_logic;
         -- Habilitação de leitura na memória de dados (filtrada pelo bubble_mux).
@@ -165,6 +149,8 @@ architecture rtl of stage_id is
     signal sys_mret      : std_logic;
     -- Indicador de WFI.
     signal sys_wfi       : std_logic;
+    -- Indicador de MNRET (só com ISA_SMRNMI).
+    signal sys_mnret     : std_logic;
     -- Indicador de instrução SYSTEM ilegal.
     signal sys_illegal   : std_logic;
     -- Alias para o campo do registrador destino rd (bits [11:7]), de 5 bits.
@@ -179,7 +165,7 @@ architecture rtl of stage_id is
     -- Operação da ULA que comanda a seleção do resultado.
     signal   id_alu_sel_op : alu_op_st;
     -- Claim de cada decodificador.
-    signal   id_claims     : std_logic_vector(5 downto 0);
+    signal   id_claims     : std_logic_vector(11 downto 0);
     -- Seletor do formato de imediato.
     signal   id_ext_imm_op : ext_imm_op_st;
     -- Indica instrução do opcode SYSTEM na palavra da instrução.
@@ -209,9 +195,9 @@ architecture rtl of stage_id is
     signal id_wait_rs1   : std_logic;
     -- Instrução de 32 bits da instrução de IF/ID, antes do sequenciador do Zcmp.
     signal dec_instr     : word_st;
-    -- Habilitação de escrita do PC da HDU, antes da parada dos sequenciadores.
+    -- Habilitação de escrita do PC e do IF/ID da HDU, antes da parada do sequenciador.
     signal hdu_pc_we     : std_logic;
-    -- Habilitação de escrita do IF/ID da HDU, antes da parada dos sequenciadores.
+    -- O mesmo para o IF/ID.
     signal hdu_ifid_we   : std_logic;
     -- A instrução de IF/ID é do Zcmp e a micro-operação vem do sequenciador.
     signal seq_active    : std_logic;
@@ -219,20 +205,8 @@ architecture rtl of stage_id is
     signal seq_instr     : word_st;
     -- Há mais micro-operações depois da deste ciclo.
     signal seq_more      : std_logic;
-    -- A instrução de IF/ID é cm.jt ou cm.jalt e o sequenciador do Zcmt produz a de ID.
-    signal tj_active     : std_logic;
-    -- A entrada da tabela ainda não foi lida.
-    signal tj_wait       : std_logic;
-    -- jalr do salto por tabela.
-    signal tj_instr      : word_st;
-    -- Valor de rs1 desse jalr.
-    signal tj_value      : word_st;
-    -- A busca da entrada falhou.
-    signal tj_fault      : std_logic;
-    -- Valor de rs1 lido do banco de registradores.
-    signal rf_rs1_val    : word_st;
-    -- Bolha no ID/EX: a da HDU ou a espera do salto por tabela.
-    signal id_hold_sel   : std_logic;
+    -- Parada global ou serialização, entregue à detecção de hazards.
+    signal stall_in      : std_logic;
 
 begin
 
@@ -272,52 +246,10 @@ begin
         seq_more   <= '0';
     end generate gen_cmp;
 
-    -- cm.jt e cm.jalt param o IF/ID e o PC enquanto leem a entrada da tabela pela porta de instruções, e depois viram
-    -- um jalr com o valor lido no lugar de rs1.
-    gen_cmt : if ISA_ZCMT generate
-
-        inst_zcmt_sequencer : entity work.zcmt_sequencer
-            port map (
-                i_clk        => i_clk,
-                i_rst        => i_rst,
-                i_instr      => i_instr,
-                i_valid      => i_ifid_valid,
-                i_accept     => hdu_ifid_we,
-                i_flush      => i_flush,
-                i_older_csr  => i_older_csr,
-                i_jvt        => i_jvt,
-                i_word       => i_tbl_word,
-                i_word_ready => i_tbl_ready,
-                i_denied     => i_tbl_denied,
-                o_active     => tj_active,
-                o_wait       => tj_wait,
-                o_instr      => tj_instr,
-                o_fetch      => o_tbl_fetch,
-                o_addr       => o_tbl_addr,
-                o_value      => tj_value,
-                o_fault      => tj_fault
-            );
-
-    else generate
-        tj_active   <= '0';
-        tj_wait     <= '0';
-        tj_instr    <= (others => '0');
-        tj_value    <= (others => '0');
-        tj_fault    <= '0';
-        o_tbl_fetch <= '0';
-        o_tbl_addr  <= (others => '0');
-    end generate gen_cmt;
-
-    instr       <= seq_instr when seq_active = '1' else
-                   tj_instr when tj_active = '1' else
-                   dec_instr;
-    o_pc_we     <= hdu_pc_we and (not seq_more) and (not tj_wait);
-    o_ifid_we   <= hdu_ifid_we and (not seq_more) and (not tj_wait);
-    o_hdu_pc_we <= hdu_pc_we;
-    o_seq       <= seq_active & seq_more;
-    o_tbl       <= (tj_active and tj_fault) & tj_active;
-    id_hold_sel <= id_bubble_sel or tj_wait;
-    o_rs1_val   <= tj_value when tj_active = '1' else rf_rs1_val;
+    instr    <= seq_instr when seq_active = '1' else dec_instr;
+    o_pc_we  <= hdu_pc_we and (not seq_more);
+    o_ifid_we <= hdu_ifid_we and (not seq_more);
+    o_seq    <= seq_active & seq_more;
 
     o_rs1_idx <= id_rs1_idx;
     o_rs2_idx <= id_rs2_idx;
@@ -355,6 +287,8 @@ begin
 
     o_unit <= id_dec.unit;
 
+    stall_in <= i_pipe_stall or i_serialize;
+
     -- No RV32E o bit mais alto de cada campo de registrador usado precisa ser zero.
     id_bad_reg  <= '1' when (RVE and
                                 ((id_dec.uses_rd = '1' and id_rd_idx(4) = '1') or
@@ -374,9 +308,11 @@ begin
     sys_mret      <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_MRET) else '0';
     sys_wfi       <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_WFI) else '0';
     sys_illegal   <= '1' when (sys_is_system = '1' and sys_is_csr = '0' and sys_ecall = '0' and sys_ebreak = '0' and
-                               sys_mret = '0' and sys_wfi = '0') else '0';
+                               sys_mret = '0' and sys_wfi = '0' and sys_mnret = '0') else '0';
+    sys_mnret     <= '1' when (ISA_SMRNMI and sys_is_system = '1' and sys_no_regs = '1' and
+                               instr(31 downto 20) = IMM12_MNRET) else '0';
     sys_fencei    <= '1' when (eff_opcode = OPCODE_MISC_MEM and instr(14 downto 12) = FUNCT3_FENCE_I) else '0';
-    o_sysf        <= sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
+    o_sysf        <= sys_mnret & sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
 
     -- A legalidade de SYSTEM é da trap_unit (o_sysf); o resto é ilegal quando ninguém reivindica.
     sys_opcode   <= '1' when id_opcode = OPCODE_SYSTEM else '0';
@@ -434,7 +370,7 @@ begin
             i_rs2    => rf_rs2_idx,
             i_rd     => rf_rd_idx,
             i_d      => i_wb_data,
-            o_rs1    => rf_rs1_val,
+            o_rs1    => o_rs1_val,
             o_rs2    => o_rs2_val
         );
 
@@ -449,7 +385,7 @@ begin
             i_idex_ld       => i_ex_ld,
             i_exmem_rd      => i_mem_rd,
             i_exmem_ld      => i_mem_ld,
-            i_stall         => i_pipe_stall,
+            i_stall         => stall_in,
             o_pc_we         => hdu_pc_we,
             o_ifid_we       => hdu_ifid_we,
             o_bubble_sel    => id_bubble_sel
@@ -457,7 +393,7 @@ begin
 
     inst_bubble_mux : entity work.bubble_mux
         port map (
-            i_sel     => id_hold_sel,
+            i_sel     => id_bubble_sel,
             i_we_reg  => id_dec.we_rd,
             i_we_dmem => cu_we_dmem,
             i_re_dmem => cu_re_dmem,
@@ -468,6 +404,6 @@ begin
             o_en_dmem => o_en_dmem
         );
 
-    o_idex_valid <= i_ifid_valid and (not id_hold_sel);
+    o_idex_valid <= i_ifid_valid and (not id_bubble_sel);
 
 end architecture rtl;

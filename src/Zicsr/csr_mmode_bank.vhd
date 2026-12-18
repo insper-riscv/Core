@@ -10,11 +10,17 @@
 -- endereços de outro banco). A escrita chega pronta: o valor em i_wdata e a
 -- efetivação em i_we.
 --
--- O misa é montado bit a bit: E ou I conforme RVE, e M conforme ISA_M.
+-- O misa é montado bit a bit: E ou I conforme RVE, M conforme ISA_M e U conforme ISA_U.
+--
+-- Os campos MPP, MPRV e TW de mstatus são do banco do modo U e chegam em
+-- i_mstatus_u. Com o modo corrente abaixo de M (i_user) a interrupção é
+-- tomada sem olhar mstatus.MIE, e com i_irq_block (mnstatus.NMIE em '0')
+-- nenhuma é tomada.
 -- ============================================================================
 
 library ieee;
 use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 use work.utils_pkg.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
@@ -55,6 +61,12 @@ entity csr_mmode_bank is
         i_irq_external   : in    std_logic;
         -- Pedido de interrupção de estouro dos contadores de eventos ('0' sem Sscofpmf).
         i_ovf_irq        : in    std_logic;
+        -- MPP, MPRV e TW de mstatus, do banco do modo U (sem ele, MPP = "11").
+        i_mstatus_u      : in    word_st    := std_logic_vector(to_unsigned(16#1800#, XLEN));
+        -- O modo corrente é o U.
+        i_user           : in    std_logic := '0';
+        -- As interrupções estão todas mascaradas (mnstatus.NMIE em '0').
+        i_irq_block      : in    std_logic := '0';
         -- O endereço é deste banco.
         o_known          : out   std_logic;
         -- Valor lido combinacionalmente, zero fora dos endereços deste banco.
@@ -67,7 +79,7 @@ entity csr_mmode_bank is
         o_mepc           : out   word_st;
         -- Há interrupção pendente e habilitada em mie.
         o_irq_pending    : out   std_logic;
-        -- Há interrupção a tomar: pendente, habilitada e com mstatus.MIE em '1'.
+        -- Há interrupção a tomar: pendente, habilitada e com mstatus.MIE em '1' ou o modo abaixo de M.
         o_irq_take       : out   std_logic;
         -- Código de mcause da interrupção de maior prioridade pendente.
         o_irq_cause      : out   word_st
@@ -101,8 +113,12 @@ architecture rtl of csr_mmode_bank is
     signal mcause_reg   : word_st;
     -- Valor registrado do CSR mtval.
     signal mtval_reg    : word_st;
-    -- Palavra completa de 32 bits montada a partir dos campos de mstatus (MPP = "11", MPIE, MIE).
+    -- Palavra completa de 32 bits montada a partir dos campos de mstatus (MPP, MPRV, TW, MPIE, MIE).
     signal mstatus_value    : word_st;
+    -- MIE e MPIE nas posições deles em mstatus.
+    signal mstatus_bits     : word_st;
+    -- As interrupções de máquina estão habilitadas de forma global neste ciclo.
+    signal irq_global       : std_logic;
     -- Valor lido do misa, conforme as extensões do perfil.
     signal misa_value       : word_st;
     -- Bit LCOFIP de mip.
@@ -179,8 +195,9 @@ begin
     -- misa: cada bit sai da constante da sua extensão.
     misa_value <= misa_word(RVE);
 
-    -- Montagem da palavra mstatus: MPP (bits [12:11]) fixo em "11" (Machine Mode).
-    mstatus_value <= (12 => '1', 11 => '1', 7 => mstatus_mpie, 3 => mstatus_mie, others => '0');
+    -- Montagem da palavra mstatus: MIE e MPIE daqui, MPP, MPRV e TW do banco do modo U.
+    mstatus_bits  <= (7 => mstatus_mpie, 3 => mstatus_mie, others => '0');
+    mstatus_value <= mstatus_bits or i_mstatus_u;
 
     -- Seleção combinacional de leitura do CSR.
     with i_addr select o_rdata <=
@@ -321,7 +338,8 @@ begin
     irq_pend_vec  <= irq_in and irq_en_reg;
     any_pend      <= '1' when (irq_pend_vec /= (IRQ_COUNT - 1 downto 0 => '0') or lcofi_pend = '1') else '0';
     o_irq_pending <= any_pend;
-    o_irq_take    <= mstatus_mie when any_pend = '1' else '0';
+    irq_global    <= (mstatus_mie or i_user) and (not i_irq_block);
+    o_irq_take    <= irq_global when any_pend = '1' else '0';
     -- Prioridade do manual (3.1.9): externa, software, timer e, por último, o estouro de contador.
     o_irq_cause   <= CAUSE_IRQ_EXTERNAL when irq_pend_vec(IRQ_IDX_EXTERNAL) = '1' else
                      CAUSE_IRQ_SOFTWARE when irq_pend_vec(IRQ_IDX_SOFTWARE) = '1' else

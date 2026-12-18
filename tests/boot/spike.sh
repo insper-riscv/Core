@@ -74,6 +74,8 @@ main() {
     RV_ISA_ZICSR=1 RV_PRIV_M_INTERRUPTS=1
   run_case zicsr_af "$base_march" ilp32 rv32i_zicsr \
     RV_ISA_ZICSR=1 RV_PRIV_ACCESS_FAULTS=1
+  run_case smrnmi "$base_march" ilp32 rv32i_zicsr_smrnmi \
+    RV_ISA_ZICSR=1 RV_ISA_SMRNMI=1
   run_case zicntr_fencei "$base_march" ilp32 rv32i_zicsr_zicntr_zifencei \
     RV_ISA_ZICSR=1 RV_ISA_ZICNTR=1 RV_ISA_ZIFENCEI=1
   run_case zihpm "$base_march" ilp32 rv32i_zicsr_zihpm \
@@ -82,12 +84,11 @@ main() {
     RV_ISA_ZICSR=1 RV_ISA_ZICNTR=1 RV_ISA_ZIHPM=1 RV_ISA_SSCOFPMF=1 \
     RV_PRIV_M_INTERRUPTS=1 RV_ISA_ZIFENCEI=1 \
     RV_ISA_M=1 RV_ISA_ZICCLSM=1 RV_ISA_ZICOND=1 RV_ISA_ZIMOP=1
-  # Cada fragmento sozinho, sem o Zicsr limpar o mip antes, com a ISA completa no Spike.
+  # Cada fragmento sozinho, sem o Zicsr, com a ISA completa no Spike.
   run_case so_sscofpmf "$base_march" ilp32 "$FULL_ISA" RV_ISA_SSCOFPMF=1
   run_case so_zihpm "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZIHPM=1
   run_case so_zicntr "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZICNTR=1
   run_case so_zifencei "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZIFENCEI=1
-  run_case zcmt "$base_march" ilp32 rv32i_zicsr_zca_zcmt RV_ISA_ZICSR=1 RV_ISA_ZCMT=1
   run_case rv32e rv32e_zicsr_zifencei ilp32e rv32e_zicsr_zicntr_zihpm_zifencei \
     RV_ISA_ZICSR=1 RV_ISA_ZICNTR=1 RV_ISA_ZIHPM=1 RV_ISA_ZIFENCEI=1 \
     RV_RVE=1

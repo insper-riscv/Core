@@ -15,6 +15,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `trap_unit` with access faults | `trap_af_props.sv` | induction, cover, with the order and `mtval` mutants |
 | `stage_mem` with an error of the external port | `ext_error_props.sv` | induction, cover, with and without `PRIV_ACCESS_FAULTS`, with the mutants of the ignored error, off the external port, of the cause and of `mtval` |
 | `csr_file` with `time_external` | `csr_time_props.sv` | BMC, cover |
+| `multdiv` | `muldiv_props.sv` | BMC, cover, in a 4-bit width, for each multiplication circuit and divider radix |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` with Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` with Zihpm | `csr_hpm_props.sv` | BMC, cover, with 29, 5, 4, 3 and 2 real counters and widths from 0 to 64 bits |
@@ -23,10 +24,13 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | CSR banks of `csr_file` | `csr_bank_props.sv` | induction, cover, by probe: no address answers in two banks |
 | `decode_hub` | `decode_hub_props.sv` | induction, cover, with every extension that has a decoder: the same instruction never has two owners |
 | `zicond_decode` | `zicond_decode_props.sv` | induction, cover |
+| `bitmanip_wrap` (bit decoding, immediate and units) | `bitmanip_props.sv` | induction, cover |
+| `bitmanip_ex` (the wait of the slow operations) | `bitmanip_ex_props.sv` | bounded, cover |
 | `zimop_decode` | `zimop_props.sv` | induction, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | induction, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | induction, cover |
 | `core` with Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
+| `pmp_fetch` and `fetch_access` (fetch of a two word instruction) | `fetch_guard_props.sv` | induction, cover |
 | `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
 

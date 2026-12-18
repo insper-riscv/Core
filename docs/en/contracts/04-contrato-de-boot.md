@@ -16,7 +16,7 @@ The `boot_core.S` of Insper-RISC-V always includes the six files, after the `boo
 | `src/Zicntr/boot.inc` | `RV_ISA_ZICNTR` | No instruction |
 | `src/Zihpm/boot.inc` | `RV_ISA_ZIHPM` | No instruction |
 | `src/Sscofpmf/boot.inc` | `RV_ISA_SSCOFPMF` | No instruction |
-| `src/Zcmt/boot.inc` | `RV_ISA_ZCMT` | No instruction |
+| `src/Smrnmi/boot.inc` | `RV_ISA_SMRNMI` | No instruction |
 | `src/Zifencei/boot.inc` | `RV_ISA_ZIFENCEI` | No instruction |
 
 The inclusion order is fixed and is the one of the table. The Zicsr fragment comes first because it turns the interrupts off before any other CSR changes, and the Zifencei one comes last because `fence.i` is the last initialization instruction.
@@ -41,7 +41,7 @@ The `rv32_boot_trap` symbol is a safe handler, which never returns to the interr
 | Zicntr | `mcycle`, `mcycleh`, `minstret` and `minstreth` at 0, and bits 0 and 2 of `mcountinhibit` at 0 (both counters run from the end of the fragment) | Volume I, chapter 6, section 6.1.1, and volume II, 2.1.1.10 and 2.1.1.12 |
 | Zihpm | `mhpmevent3` to `mhpmevent31` at 0, `mhpmcounter3` to `mhpmcounter31` and the high halves at 0, and bits 3 to 31 of `mcountinhibit` at 0 | Volume I, chapter 6, section 6.1.2, and volume II, 2.1.1.10 and 2.1.1.12 |
 | Sscofpmf | `mhpmevent3h` to `mhpmevent31h` at 0 (`OF` and `MINH` cleared) and bit 13 of `mip` (`LCOFIP`) at 0 | Volume II, chapter 14 and sections 3.1.9 and 3.1.10 |
-| Zcmt | `jvt` at 0 | Volume I, chapter 28, section 28.14.3 |
+| Smrnmi | `mnstatus.NMIE` set (the NMI leaves reset masked), last before the `fence.i`. `boot_core.S` puts `j rv32_boot_trap` at addresses 0x4 (the NMI) and 0x8 (an exception with `NMIE` at 0), the default vectors of the core | Volume II, chapter 8 |
 | Zifencei | No CSR. Executes `fence.i` | Volume I, chapter 4 |
 
 The BOOT can run again without a hardware reset, when the test wait point restarts from `_reset`. For this reason the fragments assume no CSR reset value and write every value that the known state requires.
@@ -86,10 +86,10 @@ The size of each fragment with its macro on, in 4-byte instructions, does not de
 | Zicntr | 6 | 24 |
 | Zihpm | 89 | 356 |
 | Sscofpmf | 31 | 124 |
-| Zcmt | 1 | 4 |
+| Smrnmi | 1 | 4 |
 | Zifencei | 1 | 4 |
 
-With every fragment on the total is 540 bytes, which fits the 4 KiB BOOT_MEMORY together with the bank selection and the CRC validation.
+With every fragment on the total is 536 bytes, which fits the 4 KiB BOOT_MEMORY together with the bank selection and the CRC validation.
 
 ## 6. Verification
 
@@ -120,7 +120,7 @@ The Spike program ends on the HTIF `tohost`, and the failure code identifies the
 | 10 | `minstret` above 4095 |
 | 11 | Some `mhpmevent`, `mhpmcounter` or high half different from 0 |
 | 12 | Some `mhpmeventh` different from 0 |
-| 13 | `jvt` different from 0 |
+| 13 | `mnstatus.NMIE` at 0 with `RV_ISA_SMRNMI` |
 | 20 | A register outside `t0` to `t2` changed |
 | 30 | Trap with the dirty state |
 | 31 | Trap in `rv32_boot_trap` |

@@ -20,12 +20,14 @@ Uma **extensão** acrescenta instruções ou recursos à base da ISA. Um **CSR**
 | :--- | :--- |
 | Base | RV32I, com 32 registradores, ou RV32E, com 16 |
 | Multiplicação e divisão | M, ou Zmmul para ter só a multiplicação |
-| CSRs e exceções | Zicsr, no modo máquina |
+| CSRs e exceções | Zicsr, no modo máquina e, com U, no modo usuário |
 | Contadores | Zicntr (ciclos, tempo e instruções), Zihpm (eventos) e Sscofpmf (estouro de contador) |
 | Memória | Zicclsm (acesso desalinhado) e Zifencei (`FENCE.I`) |
 | Condicionais e reservadas | Zicond e Zimop |
+| Manipulação de bits | Zba, Zbb e Zbs (a extensão B), Zbc, Zbkb, Zbkc e Zbkx |
 | Dicas | Zihintntl e Zihintpause |
-| Recursos privilegiados | Interrupções de software, de timer e externa, e falha de acesso a endereço fora do mapa |
+| Instruções de 16 bits | Zca (a extensão C), Zcb, Zcmop e Zcmp |
+| Recursos privilegiados | Interrupções de software, de timer e externa, falha de acesso a endereço fora do mapa, proteção de memória física (Smpmp) e interrupção não mascarável (Smrnmi) |
 
 ## 2. Pipeline
 

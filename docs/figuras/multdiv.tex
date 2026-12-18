@@ -6,13 +6,12 @@
 
   \node[porta] (in) at (-0.4,2) {\texttt{i\_a}, \texttt{i\_b}\\\texttt{i\_funct3}};
   \node[ctrl, minimum width=36mm] (start) at (4,5.2) {\texttt{start\_pulse}\\\texttt{i\_valid} e \texttt{i\_is\_muldiv}};
-  \node[bloco, minimum width=46mm] (mul) at (4,3.4) {\texttt{dsp\_multiplier\_rv32}\\3 ciclos (padrão)\\Booth: 33 ciclos};
-  \node[opcional, minimum width=46mm] (div) at (4,0.6) {\texttt{non\_restoring\_divider\_rv32}\\35 ciclos (ISA com M)};
+  \node[bloco, minimum width=46mm] (mul) at (4,3.4) {multiplicador (\texttt{MUL\_IMPL})\\3 ciclos na \texttt{FPGA\_DSP}};
+  \node[opcional, minimum width=46mm] (div) at (4,0.6) {\texttt{iterative\_divider}\\ciclos pelo dividendo (ISA com M)};
   \node[bloco, minimum width=46mm] (fus) at (4,-2.2) {\texttt{muldiv\_fusion}\\última operação: operandos,\\\texttt{funct3} e resultado};
 
   \node[mux] (sm) at (8.2,3.4) {\texttt{fuse\_q}};
   \node[mux] (sd) at (8.2,0.6) {\texttt{fuse\_q}};
-  \node[bloco, minimum width=28mm] (corr) at (11.2,5.2) {correção da\\parte alta};
   \node[mux] (mm) at (13.9,3.4) {alta\\ou baixa};
   \node[mux] (md) at (13.9,0.6) {quoc.\\ou resto};
   \node[mux] (fm) at (16.2,2) {M ou D};
@@ -31,9 +30,8 @@
   \draw[dado] (fus.east) -| (sd.south);
   \draw[dado] (8.2,-2.2) node[ponto] {} -- (9.6,-2.2) |- (8.2,1.9) -- (sm.south);
   \node[rotulo] at (8.6,-2.6) {resultado guardado};
-  \draw[dado] ([yshift=2.5mm]sm.east) -- ++(0.3,0) |- (corr.west);
+  \draw[dado] ([yshift=2.5mm]sm.east) -- ++(0.3,0) |- (11.2,5.2) node[rotulo, above] {alta} -| (mm.north);
   \draw[dado] (sm.east) -- node[rotulo, pos=.55] {baixa} (mm.west);
-  \draw[dado] (corr.east) -| (mm.north);
   \draw[dado] (sd) -- (md);
   \draw[dado] (mm.east) -- ++(0.3,0) |- ([yshift=3mm]fm.west);
   \draw[dado] (md.east) -- ++(0.3,0) |- ([yshift=-3mm]fm.west);
@@ -43,7 +41,7 @@
   \draw[dado] (stall.east) -- ++(0.8,0) node[porta, right] {parada do\\pipeline};
 
   \node[nota, anchor=north west] at (-1.2,-3.6) {
-    Parada total: 4 ciclos na multiplicação (35 com Booth), 37 na divisão, 4 nos casos especiais e 3 na operação fundida.\\
-    A correção soma os operandos capturados no início quando \texttt{MULHSU} ou \texttt{MULHU} os leem sem sinal.};
+    Parada total: latência da unidade mais 1 ciclo (4 na \texttt{FPGA\_DSP}), 4 nos casos especiais da divisão e 3 na operação fundida.\\
+    Os operandos entram no multiplicador com um bit de sinal escolhido pelo \texttt{funct3}.};
 \end{tikzpicture}
 \end{document}

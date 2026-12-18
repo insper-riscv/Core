@@ -22,6 +22,9 @@
 -- decide a falha sozinho, sem consultar i_ext_ready, porque o escravo só o levanta
 -- junto do ready; assim o ready, que depende do endereço que a própria falha
 -- muda, não volta a entrar na decisão.
+-- A conferência da PMP é feita pelo core, sobre o endereço apresentado neste estágio: com i_pmp_wait em '1' o
+-- acesso espera por ela e nada é emitido, e com i_pmp_fault em '1' o estágio gera a falha de acesso de load ou de
+-- store, com o endereço da palavra negada (i_pmp_tval) em o_trap_tval.
 -- Um endereço acima de ADDR_BITS não emite acesso a memória nenhuma, para não alcançar o endereço cortado. Com
 -- PRIV_ACCESS_FAULTS ele gera a falha de acesso de load ou de store; sem, o store é descartado e o load lê zero
 -- (o estágio WB zera o dado).
@@ -89,6 +92,14 @@ entity stage_mem is
         -- A porta externa concluiu a transação atual com erro: nenhum escravo atende o endereço; só vale junto de
         -- i_ext_ready (o escravo não o levanta sem o ready), e é só ele que decide a falha de acesso.
         i_ext_error    : in    std_logic := '0';
+        -- O acesso espera a conferência da PMP: nada é emitido neste ciclo.
+        i_pmp_wait     : in    std_logic := '0';
+        -- A PMP negou o acesso apresentado neste ciclo.
+        i_pmp_fault    : in    std_logic := '0';
+        -- Endereço da palavra que a PMP negou (o mtval da falha).
+        i_pmp_tval     : in    word_st   := (others => '0');
+        -- Há exceção de endereço do acesso, que não depende da conferência da PMP.
+        o_ea_trap      : out   std_logic;
         -- Endereço de leitura enviado à segunda porta da memória de instruções.
         o_imem_addr2   : out   addr_st;
         -- Habilitação de leitura enviada à segunda porta da memória de instruções.
@@ -151,6 +162,8 @@ architecture rtl of stage_mem is
     signal trap_tval_int    : word_st;
     -- A porta externa concluiu o acesso em MEM com erro: falha de acesso de load ou de store.
     signal ext_fault        : std_logic;
+    -- A PMP negou o acesso em MEM, que não tem exceção de endereço.
+    signal pmp_fault        : std_logic;
     -- O endereço apresentado neste ciclo passa de ADDR_BITS bits.
     signal beyond           : std_logic;
     -- O acesso em MEM passa de ADDR_BITS e há falhas de acesso: falha de acesso de load ou de store.
@@ -214,9 +227,11 @@ begin
     end generate gen_ea_decoded;
 
     beyond       <= '1' when is_beyond_addr(unsigned(i_alu_out)) else '0';
-    access_valid <= i_valid and (not trap_take_int) and (not beyond);
+    pmp_fault    <= i_valid and (not trap_take_int) and i_pmp_fault;
+    access_valid <= i_valid and (not trap_take_int) and (not beyond) and (not i_pmp_wait) and (not pmp_fault);
+    o_ea_trap    <= trap_take_int;
 
-    range_fault <= i_valid and (not trap_take_int) and (i_re_dmem or i_we_dmem) and beyond
+    range_fault <= i_valid and (not trap_take_int) and (i_re_dmem or i_we_dmem) and beyond and (not i_pmp_wait)
                    when (PRIV_ACCESS_FAULTS and check_ea) else '0';
 
     -- A resposta de erro da porta externa conclui o acesso que foi emitido neste ciclo e gera a falha de acesso de
@@ -227,13 +242,15 @@ begin
     ext_fault <= sdram_access and i_ext_error
                  when (PRIV_ACCESS_FAULTS and check_ea) else '0';
 
-    access_fault <= ext_fault or range_fault;
+    access_fault <= ext_fault or range_fault or pmp_fault;
 
     o_trap_take  <= trap_take_int or access_fault;
     o_trap_cause <= CAUSE_STORE_FAULT when (access_fault = '1' and mem_opcode = OPCODE_STORE) else
                     CAUSE_LOAD_FAULT when access_fault = '1' else
                     trap_cause_int;
-    o_trap_tval  <= i_ea when access_fault = '1' else trap_tval_int;
+    o_trap_tval  <= i_pmp_tval when pmp_fault = '1' else
+                    i_ea when access_fault = '1' else
+                    trap_tval_int;
 
     -- A região sai da comparação do endereço com os limites constantes do mapa.
     is_imem_data     <= i_flag_imem when flags_registered else

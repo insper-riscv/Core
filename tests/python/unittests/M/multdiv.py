@@ -15,6 +15,7 @@ from cocotb.triggers import RisingEdge, Timer
 
 from tests.python.unittests.checks import Prng, check_equal, check_true
 from tests.python.unittests.dut import Dut
+from tests.python.unittests.M.muldiv_fusion import expected_hit
 
 FIRST_DIV_FUNCT3 = 4
 SIGNED_DIV_FUNCT3 = (4, 6)
@@ -218,13 +219,14 @@ async def test_back_to_back(dut: Dut) -> None:
 async def test_stall_length(dut: Dut) -> None:
     """Verifica a duração do stall.
 
-    O stall dura 4 ciclos numa multiplicação (3 ciclos do multiplicador
-    DSP mais a captura) e 37 numa divisão (os operandos nunca se
-    repetem).
+    O stall dura a latência do operador mais a captura: fixo na
+    multiplicação e, na divisão, função dos bits do dividendo.
     """
     await _reset(dut)
-    for i, (funct3, want) in enumerate(((0, 4), (3, 4), (4, 37), (7, 37))):
+    for i, funct3 in enumerate((0, 3, 4, 7)):
+        want = full_stall(dut, funct3, 12345 + i, 678)
         _, stalled = await execute(dut, funct3, 12345 + i, 678)
+        cocotb.log.info("%s: %d stall cycles", OPS[funct3], stalled)
         check_equal(
             stalled,
             want,
@@ -249,6 +251,8 @@ async def test_no_stall_without_a_valid_m_instruction(
 
 
 FUSED_STALL = 3
+SPECIAL_STALL = 4
+ASIC_ITER = 1
 
 
 def is_mult(funct3: int) -> bool:
@@ -267,13 +271,34 @@ def is_mult(funct3: int) -> bool:
     return funct3 < FIRST_DIV_FUNCT3
 
 
-def full_stall(funct3: int, a: int, b: int) -> int:
+def multiply_stall(dut: Dut) -> int:
+    """Calcula o stall de uma multiplicação pelos generics.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+
+    Returns
+    -------
+    int
+        Latência do circuito escolhido mais um ciclo.
+    """
+    if int(dut.mul_impl.value) == ASIC_ITER:
+        step = int(dut.mul_radix.value) // 2
+        return (32 + step) // step + 3
+    return int(dut.mul_stages.value) + 2
+
+
+def full_stall(dut: Dut, funct3: int, a: int, b: int) -> int:
     """Calcula o stall de uma operação executada por inteiro.
 
     Uma divisão por zero ou um overflow é curto.
 
     Parameters
     ----------
+    dut : Dut
+        Módulo sob teste.
     funct3 : int
         Campo funct3 da operação.
     a : int
@@ -287,11 +312,17 @@ def full_stall(funct3: int, a: int, b: int) -> int:
         Número de ciclos de stall esperado.
     """
     if is_mult(funct3):
-        return 4
+        return multiply_stall(dut)
     special = b == 0 or (
         funct3 in SIGNED_DIV_FUNCT3 and a == INT_MIN and b == ALL_ONES
     )
-    return 4 if special else 37
+    if special:
+        return SPECIAL_STALL
+    magnitude = a
+    if funct3 in SIGNED_DIV_FUNCT3:
+        magnitude = abs(_signed(a))
+    step = int(dut.div_radix.value) // 2
+    return 5 + (magnitude.bit_length() + step - 1) // step
 
 
 def fuses(
@@ -322,9 +353,7 @@ def fuses(
     ra, rb, rf = record
     if (a, b) != (ra, rb) or funct3 == rf:
         return False
-    if is_mult(funct3) != is_mult(rf):
-        return False
-    return is_mult(funct3) or (funct3 & 1) == (rf & 1)
+    return bool(expected_hit(rf, funct3, (a, b)))
 
 
 async def run_sequence(
@@ -356,7 +385,9 @@ async def run_sequence(
             f"{OPS[funct3]} {a:#010x}, {b:#010x}: got {got:#010x}, expected "
             f"{model(funct3, a, b):#010x}",
         )
-        want_stall = FUSED_STALL if want_fused else full_stall(funct3, a, b)
+        want_stall = (
+            FUSED_STALL if want_fused else full_stall(dut, funct3, a, b)
+        )
         check_equal(
             stalled,
             want_stall,
@@ -403,10 +434,12 @@ VALUES = (
 
 @cocotb.test()
 async def test_every_recommended_pair_fuses(dut: Dut) -> None:
-    """Verifica que todo par recomendado funde.
+    """Verifica que todo par de uma família funde.
 
-    Cada par de uma família, nas duas ordens, roda uma vez: o segundo
-    custa 3 ciclos de stall.
+    Cada par, nas duas ordens, roda uma vez: o segundo custa 3 ciclos
+    de stall. A exceção é a parte alta pedida depois de um produto que
+    leu um operando negativo com outro sinal; a ordem que o manual
+    recomenda (MULH* antes de MUL) sempre funde.
     """
     await _reset(dut)
     for gap in (0, 1):
@@ -417,9 +450,8 @@ async def test_every_recommended_pair_fuses(dut: Dut) -> None:
                 )
                 check_equal(
                     count,
-                    1,
-                    f"{OPS[first]} then {OPS[second]} {a:#x}, {b:#x} did not "
-                    f"fuse",
+                    expected_hit(first, second, (a, b)),
+                    f"{OPS[first]} then {OPS[second]} {a:#x}, {b:#x}",
                 )
                 await retire(dut, 0)
 

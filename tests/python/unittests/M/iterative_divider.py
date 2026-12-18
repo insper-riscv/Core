@@ -1,6 +1,7 @@
-"""Testes do módulo non_restoring_divider_rv32.
+"""Testes do módulo iterative_divider, radix 2 e 4.
 
-DIV, DIVU, REM e REMU como a ISA RISC-V os define.
+DIV, DIVU, REM e REMU como a ISA RISC-V os define, e a latência, que
+depende só dos bits significativos do módulo do dividendo.
 """
 
 from collections.abc import Sequence
@@ -25,6 +26,9 @@ EDGES = (
     0xFFFFFFFF,
 )
 TIMEOUT_CYCLES = 100
+LATENCY = [0]
+SPECIAL_LATENCY = 3
+BASE_LATENCY = 4
 
 
 def _signed(value: int):
@@ -82,7 +86,8 @@ async def divide(
     Returns
     -------
     tuple[int, int]
-        Quociente e resto lidos das saídas.
+        Quociente e resto lidos das saídas. A latência, do pulso de
+        início ao done, fica em ``LATENCY``.
 
     Raises
     ------
@@ -95,10 +100,11 @@ async def divide(
     dut.i_start.value = 1
     await RisingEdge(dut.i_clk)
     dut.i_start.value = 0
-    for _ in range(TIMEOUT_CYCLES):
+    for cycles in range(2, TIMEOUT_CYCLES):
         await RisingEdge(dut.i_clk)
         await Timer(1, unit="ns")
         if int(dut.o_done.value):
+            LATENCY[0] = cycles
             result = int(dut.o_quotient.value), int(dut.o_remainder.value)
             # um ciclo ocioso com start em zero libera a unidade para
             # a próxima divisão
@@ -166,3 +172,49 @@ async def test_random(dut: Dut) -> None:
     pairs = [(rng.getrandbits(32), rng.getrandbits(32)) for _ in range(60)]
     await _check(dut, pairs, unsigned=True)
     await _check(dut, pairs, unsigned=False)
+
+
+def expected_latency(
+    dividend: int, divisor: int, unsigned: bool, step: int
+) -> int:
+    """Calcula a latência esperada de uma divisão.
+
+    Parameters
+    ----------
+    dividend : int
+        Dividendo, como padrão de 32 bits.
+    divisor : int
+        Divisor, como padrão de 32 bits.
+    unsigned : bool
+        Verdadeiro para DIVU/REMU.
+    step : int
+        Bits do quociente por ciclo.
+
+    Returns
+    -------
+    int
+        Ciclos do pulso de início ao done.
+    """
+    overflow = not unsigned and (dividend, divisor) == (0x80000000, MASK)
+    if divisor == 0 or overflow:
+        return SPECIAL_LATENCY
+    magnitude = dividend if unsigned else abs(_signed(dividend))
+    return BASE_LATENCY + (magnitude.bit_length() + step - 1) // step
+
+
+@cocotb.test()
+async def test_latency_follows_the_dividend(dut: Dut) -> None:
+    """Verifica a saída antecipada em todo número de bits."""
+    await _reset(dut)
+    step = int(dut.radix.value) // 2
+    pairs = [(0, 3), (5, 0), (0x80000000, MASK)]
+    for bits in range(1, 33):
+        pairs += [((1 << bits) - 1, 3), (1 << (bits - 1), 7)]
+    worst = 0
+    for dividend, divisor in pairs:
+        for unsigned in (False, True):
+            await _check(dut, [(dividend, divisor)], unsigned)
+            want = expected_latency(dividend, divisor, unsigned, step)
+            check_equal(LATENCY[0], want, f"{dividend:#x}/{divisor:#x}")
+            worst = max(worst, want)
+    cocotb.log.info("worst latency: %d cycles", worst)
