@@ -107,7 +107,8 @@ def program() -> list[int]:
         sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
-    words += handler + table[len(handler) :]
+    used = len(handler)
+    words += handler + table[used:]
     return words
 
 
