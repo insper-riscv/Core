@@ -29,6 +29,8 @@ A matriz é a fonte única dos perfis válidos. O comando `riscv-tools profiles 
 | Zicond | `ISA_ZICOND` | `czero.eqz` e `czero.nez` |
 | Zmmul | `ISA_ZMMUL` | Multiplicação sem divisão |
 | M | `ISA_M` | Multiplicação e divisão; implica Zmmul |
+| Zcmt | `ISA_ZCMT` | Salto por tabela; implica Zca e Zicsr |
+| Zce | `ISA_ZCE` | Grupo de Zca, Zcb, Zcmp e Zcmt; implica os quatro e Zicsr |
 
 ### 2.2. Regras entre extensões
 

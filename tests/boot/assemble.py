@@ -9,7 +9,7 @@ Para cada fragmento de ``src/<Extensão>/boot.inc`` o script gera um
 ``boot_config.h`` e um ``wrap.S``, monta com o toolchain RISC-V e
 confere o disassembly: cada fragmento desligado não gera nada, ligado
 gera a quantidade esperada de instruções, e em cada combinação válida
-das macros das cinco extensões a saída é a concatenação ordenada dos
+das macros das sete extensões a saída é a concatenação ordenada dos
 fragmentos. Roda da raiz do repositório::
 
     uv run tests/boot/assemble.py
@@ -56,6 +56,7 @@ BOOT_MACROS = (
     "RV_ISA_U",
     "RV_RVE",
     "RV32_TEST_WAIT",
+    "RV_ISA_ZCMT",
 )
 
 # Fragmentos na ordem fixa de inclusão do contrato.
@@ -64,6 +65,7 @@ BOOT_FRAGMENTS = (
     "Zicntr",
     "Zihpm",
     "Sscofpmf",
+    "Zcmt",
     "Smrnmi",
     "Zifencei",
 )
@@ -76,6 +78,7 @@ SOLO_COUNT = {
     "Zihpm": 89,
     "Sscofpmf": 31,
     "Smrnmi": 1,
+    "Zcmt": 1,
     "Zifencei": 1,
 }
 SOLO_MACRO = {
@@ -84,6 +87,7 @@ SOLO_MACRO = {
     "Zihpm": "RV_ISA_ZIHPM",
     "Sscofpmf": "RV_ISA_SSCOFPMF",
     "Smrnmi": "RV_ISA_SMRNMI",
+    "Zcmt": "RV_ISA_ZCMT",
     "Zifencei": "RV_ISA_ZIFENCEI",
 }
 
@@ -101,7 +105,7 @@ EXPECTED_SYMBOL = re.compile(r" [bdtn] \.(bss|data|text|riscv\.attributes)$")
 TRAP_SYMBOL = re.compile(r"^ +U rv32_boot_trap$")
 NO_IRQ_LENGTH = 24
 BYTES_PER_INSTRUCTION = 4
-COMBINATIONS = 128
+COMBINATIONS = 256
 MIN_FIELDS = 3
 NEWLINE = "\n"
 
@@ -465,14 +469,14 @@ def zicsr_cases(suite: Suite) -> None:
 def is_valid(bits: int) -> bool:
     """Diz se a combinação de macros é válida.
 
-    O Zicntr, o Zihpm e o Smrnmi exigem o Zicsr, e o Sscofpmf exige o
-    Zihpm e as interrupções.
+    O Zicntr, o Zihpm, o Smrnmi e o Zcmt exigem o Zicsr, e o Sscofpmf
+    exige o Zihpm e as interrupções.
 
     Parameters
     ----------
     bits : int
-        Bits 0 a 6: Zicsr, Zicntr, Zihpm, Sscofpmf, interrupções,
-        Zifencei e Smrnmi.
+        Bits 0 a 7: Zicsr, Zicntr, Zihpm, Sscofpmf, interrupções,
+        Zifencei, Smrnmi e Zcmt.
 
     Returns
     -------
@@ -482,7 +486,8 @@ def is_valid(bits: int) -> bool:
     zicsr, zicntr, zihpm = bits & 1, (bits >> 1) & 1, (bits >> 2) & 1
     sscof, irq = (bits >> 3) & 1, (bits >> 4) & 1
     smrnmi = (bits >> 6) & 1
-    if (zicntr or zihpm or smrnmi) and not zicsr:
+    zcmt = (bits >> 7) & 1
+    if (zicntr or zihpm or smrnmi or zcmt) and not zicsr:
         return False
     return not (sscof and (not zihpm or not irq))
 
@@ -508,13 +513,14 @@ def combo_macros(bits: int) -> str:
         "RV_PRIV_M_INTERRUPTS",
         "RV_ISA_ZIFENCEI",
         "RV_ISA_SMRNMI",
+        "RV_ISA_ZCMT",
     )
     values = [f"{name}={(bits >> n) & 1}" for n, name in enumerate(names)]
     return " ".join(values)
 
 
 def combination(suite: Suite, bits: int) -> None:
-    """Confere uma combinação válida das macros das cinco extensões.
+    """Confere uma combinação válida das macros das sete extensões.
 
     Parameters
     ----------

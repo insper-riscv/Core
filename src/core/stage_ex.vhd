@@ -101,6 +101,8 @@ entity stage_ex is
         i_unit            : in    unit_st;
         -- A instrução em EX é uma micro-operação do Zcmp: nenhuma interrupção é tomada nela.
         i_seq_atomic      : in    std_logic                     := '0';
+        -- A busca da entrada da tabela do Zcmt falhou: o rs1 da instrução é o endereço da entrada (causa 1).
+        i_tbl_fault       : in    std_logic                     := '0';
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf            : in    std_logic_vector(6 downto 0) := (others => '0');
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
@@ -192,6 +194,8 @@ entity stage_ex is
         o_pmp_napot       : out   pmp_word_array_t;
         -- Alguma entrada de PMP ligada está travada (vale também no modo M).
         o_pmp_locked      : out   std_logic;
+        -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
+        o_jvt             : out   word_st;
         -- Controle do modo de depuração (Sdext).
         i_dbg             : in    dbg_ctrl_t                    := DBG_CTRL_NONE;
         -- O que este estágio diz ao controle de depuração.
@@ -250,6 +254,10 @@ architecture rtl of stage_ex is
     signal csr_trap_pc      : word_st;
     -- A busca da instrução em EX veio de região executável.
     signal fetch_ok         : std_logic;
+    -- A busca das palavras da própria instrução vale (sem a da tabela do Zcmt).
+    signal own_fetch_ok     : std_logic;
+    -- Endereço da parte dessa busca que falhou.
+    signal own_fault_addr   : word_st;
     -- Endereço da parte da busca que falhou (mtval).
     signal fetch_fault_addr : word_st;
     -- Valor de mtval da exceção entregue ao banco de CSRs.
@@ -721,7 +729,8 @@ begin
                 o_pmp_cfg        => o_pmp_cfg,
                 o_pmp_paddr      => o_pmp_paddr,
                 o_pmp_napot      => o_pmp_napot,
-                o_pmp_locked     => o_pmp_locked
+                o_pmp_locked     => o_pmp_locked,
+                o_jvt            => o_jvt
             );
 
         -- O alvo desalinhado depende só do bit 1 do alvo, porque o bit 0 é zero: no JALR ele sai da soma dos dois
@@ -750,9 +759,14 @@ begin
                 i_pc         => i_pc,
                 i_pc4        => i_pc4,
                 i_denied     => i_fetch_denied,
-                o_ok         => fetch_ok,
-                o_fault_addr => fetch_fault_addr
+                o_ok         => own_fetch_ok,
+                o_fault_addr => own_fault_addr
             );
+
+        -- A entrada da tabela do Zcmt é parte da busca da instrução: a falha dela é a causa 1, com mtval no endereço
+        -- da entrada, que o sequenciador põe em rs1. A falha das palavras da própria instrução vem antes.
+        fetch_ok         <= own_fetch_ok and (not i_tbl_fault);
+        fetch_fault_addr <= i_rs1_val when (i_tbl_fault = '1' and own_fetch_ok = '1') else own_fault_addr;
 
         -- As micro-operações de uma instrução do Zcmp não são interrompidas, nem pela NMI.
         nmi_pending <= i_nmi and csr_nmie and (not i_seq_atomic) and (not i_dbg.mode) and (not i_dbg.irq_block) and
@@ -845,6 +859,7 @@ begin
         trap_tval        <= (others => '0');
         csr_mtvec        <= (others => '0');
         csr_mepc         <= (others => '0');
+        o_jvt            <= (others => '0');
         ex_cf_taken      <= '0';
         ex_cf_target     <= (others => '0');
         csr_commit       <= '0';

@@ -40,6 +40,7 @@ NETLIST_SOURCES = (
     SRC / "Zicsr/trap_consts.vhd",
     SRC / "Zca/zca_consts.vhd",
     SRC / "Zca/zca_encode.vhd",
+    SRC / "Zcmt/zcmt_consts.vhd",
     SRC / "Zicsr/csr_addr_consts.vhd",
     SRC / "Zicsr/csr_event_consts.vhd",
     SRC / "Zicsr/csr_value_consts.vhd",
@@ -57,6 +58,7 @@ NETLIST_SOURCES = (
     SRC / "Zicsr/pmp_check.vhd",
     SRC / "Zicsr/csr_rnmi_bank.vhd",
     SRC / "Zicsr/csr_mmode_bank.vhd",
+    SRC / "Zcmt/csr_jvt_bank.vhd",
     SRC / "Sdext/sdext_pkg.vhd",
     SRC / "Sdext/csr_debug_bank.vhd",
 )

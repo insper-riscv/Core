@@ -101,6 +101,8 @@ sources:
   - src/Zicsr/csr_pmp_bank.vhd
   - src/Zicsr/csr_rnmi_bank.vhd
   - src/Zicsr/csr_umode_bank.vhd
+  - src/Zcmt/zcmt_consts.vhd
+  - src/Zcmt/csr_jvt_bank.vhd
   - src/Sdext/sdext_pkg.vhd
   - src/Sdext/csr_debug_bank.vhd
   - src/Zicsr/csr_file.vhd
@@ -122,6 +124,7 @@ sources:
   - src/Zifencei/fencei_decode.vhd
   - src/core/decode_hub.vhd
   - src/Zcmp/zcmp_sequencer.vhd
+  - src/Zcmt/zcmt_sequencer.vhd
   - src/core/stage_id.vhd
   - src/core/bitmanip_units.vhd
   - src/core/bitmanip_ex.vhd

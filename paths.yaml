@@ -98,6 +98,7 @@ provides:
       - src/M/dadda_pkg.vhd
       - src/Zca/zca_consts.vhd
       - src/Zicsr/pmp_consts.vhd
+      - src/Zcmt/zcmt_consts.vhd
       - src/Sdext/sdext_pkg.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
@@ -149,7 +150,7 @@ provides:
       - src/Zihpm/hpm_counter_bank.vhd
       - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
-    requires: [constants, Zicntr, Zihpm, Sdext, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
+    requires: [constants, Zicntr, Zihpm, Zcmt, Sdext, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
       - src/Zicsr/csr_mmode_bank.vhd
@@ -223,6 +224,11 @@ provides:
     sources:
       - src/Zbkx/zbkx_decode.vhd
       - src/Zbkx/zbkx_unit.vhd
+  Zcmt:
+    requires: [constants, Zca, Common-Components/adder]
+    sources:
+      - src/Zcmt/csr_jvt_bank.vhd
+      - src/Zcmt/zcmt_sequencer.vhd
   Sdext:
     requires: [constants]
     sources:
@@ -257,5 +263,6 @@ provides:
       - src/Zicntr/boot.inc
       - src/Zihpm/boot.inc
       - src/Sscofpmf/boot.inc
+      - src/Zcmt/boot.inc
       - src/Smrnmi/boot.inc
       - src/Zifencei/boot.inc
