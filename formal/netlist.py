@@ -33,6 +33,7 @@ NETLIST_SOURCES = (
     SRC / "Zicsr/trap_consts.vhd",
     SRC / "Zca/zca_consts.vhd",
     SRC / "Zca/zca_encode.vhd",
+    SRC / "Zcmt/zcmt_consts.vhd",
     SRC / "Zicsr/csr_addr_consts.vhd",
     SRC / "Zicsr/csr_event_consts.vhd",
     SRC / "Zicsr/csr_value_consts.vhd",
@@ -45,6 +46,7 @@ NETLIST_SOURCES = (
     SRC / "Zicntr/csr_counter_bank.vhd",
     SRC / "Zicsr/csr_inhibit_bank.vhd",
     SRC / "Zicsr/csr_mmode_bank.vhd",
+    SRC / "Zcmt/csr_jvt_bank.vhd",
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
 CORE_FILE = SRC / "core/core.vhd"

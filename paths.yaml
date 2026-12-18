@@ -20,7 +20,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA, Zca, Zcb, Zcmop, Zcmp]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -71,6 +71,7 @@ provides:
       - src/Zihintntl/zihintntl_consts.vhd
       - src/Zihintpause/zihintpause_consts.vhd
       - src/Zca/zca_consts.vhd
+      - src/Zcmt/zcmt_consts.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -116,7 +117,7 @@ provides:
       - src/Zihpm/hpm_counter_bank.vhd
       - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
-    requires: [constants, Zicntr, Zihpm, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
+    requires: [constants, Zicntr, Zihpm, Zcmt, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
       - src/Zicsr/csr_mmode_bank.vhd
@@ -155,6 +156,11 @@ provides:
     requires: [constants, Zca]
     sources:
       - src/Zcmp/zcmp_sequencer.vhd
+  Zcmt:
+    requires: [constants, Zca, Common-Components/adder]
+    sources:
+      - src/Zcmt/csr_jvt_bank.vhd
+      - src/Zcmt/zcmt_sequencer.vhd
   trace:
     requires: [constants, Common-Components/config]
     sources:
@@ -180,4 +186,5 @@ provides:
       - src/Zicntr/boot.inc
       - src/Zihpm/boot.inc
       - src/Sscofpmf/boot.inc
+      - src/Zcmt/boot.inc
       - src/Zifencei/boot.inc

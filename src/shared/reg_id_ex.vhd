@@ -85,6 +85,8 @@ entity reg_id_ex is
         i_sysf          : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Micro-operação de uma instrução do Zcmp (bit 1) e há outras depois dela (bit 0).
         i_seq           : in    std_logic_vector(1 downto 0) := (others => '0');
+        -- Salto por tabela do Zcmt (bit 0) com a busca da entrada em falha (bit 1).
+        i_tbl           : in    std_logic_vector(1 downto 0) := (others => '0');
         -- Indica instrução inexistente (gera exceção de instrução ilegal no estágio EX).
         i_illegal       : in    std_logic := '0';
         -- Habilita escrita na memória de dados (pós-bubble_mux).
@@ -139,6 +141,8 @@ entity reg_id_ex is
         o_sysf          : out   std_logic_vector(5 downto 0);
         -- Micro-operação de uma instrução do Zcmp (bit 1) e há outras depois dela (bit 0), registrado.
         o_seq           : out   std_logic_vector(1 downto 0);
+        -- Salto por tabela do Zcmt (bit 0) com a busca da entrada em falha (bit 1), registrado.
+        o_tbl           : out   std_logic_vector(1 downto 0);
         -- Indica instrução ilegal registrada em ID/EX.
         o_illegal       : out   std_logic;
         -- Habilitação de escrita na memória de dados registrada para o estágio EX.
@@ -217,6 +221,8 @@ architecture rtl of reg_id_ex is
     signal r_sysf          : std_logic_vector(5 downto 0) := (others => '0');
     -- Marcas da micro-operação do Zcmp armazenadas (o_seq de ID).
     signal r_seq           : std_logic_vector(1 downto 0) := (others => '0');
+    -- Marcas do salto por tabela do Zcmt armazenadas (o_tbl de ID).
+    signal r_tbl           : std_logic_vector(1 downto 0) := (others => '0');
     -- Campo funct3 armazenado.
     signal r_funct3        : funct3_st     := (others => '0');
 
@@ -247,6 +253,7 @@ begin
                 r_unit          <= UNIT_NONE;
                 r_sysf          <= (others => '0');
                 r_seq           <= (others => '0');
+                r_tbl           <= (others => '0');
                 r_illegal       <= '0';
                 r_we_dmem        <= '0';
                 r_re_dmem        <= '0';
@@ -269,6 +276,7 @@ begin
                 r_unit          <= i_unit;
                 r_sysf          <= i_sysf;
                 r_seq           <= i_seq;
+                r_tbl           <= i_tbl;
                 r_illegal       <= i_illegal;
                 r_we_dmem        <= i_we_dmem;
                 r_re_dmem        <= i_re_dmem;
@@ -319,6 +327,7 @@ begin
     o_unit          <= r_unit;
     o_sysf          <= r_sysf;
     o_seq           <= r_seq;
+    o_tbl           <= r_tbl;
     o_illegal       <= r_illegal;
     o_we_dmem        <= r_we_dmem;
     o_re_dmem        <= r_re_dmem;

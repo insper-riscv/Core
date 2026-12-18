@@ -83,6 +83,9 @@ all_decoders: ISA_M=true ISA_ZMMUL=true ISA_ZICSR=true ISA_ZICOND=true ISA_ZIMOP
 
 # Com Zca, Zcb e Zcmp, com zicsr e M.
 m_zicsr_zca_zcb_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true
+# Com o Zce (Zca, Zcb, Zcmp e Zcmt), com zicsr e M, e o mesmo com falhas de acesso.
+zce: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZCE=true
+zce_access_faults: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZCE=true PRIV_ACCESS_FAULTS=true
 
 # Endereço físico de 14 bits com mapa compacto: BOOT_MEMORY de 1 KiB, memória de instruções de 1 KiB a 4 KiB e de
 # dados de 4 KiB até o topo do espaço, para os testes do acesso acima de ADDR_BITS.

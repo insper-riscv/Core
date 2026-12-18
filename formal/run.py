@@ -664,7 +664,7 @@ def csr_file_proofs(formal: Formal) -> None:
 def csr_bank_proofs(formal: Formal) -> None:
     """Prova de que nenhum endereço de CSR responde em dois bancos.
 
-    Todos os bancos presentes (Zicntr, Zihpm e Sscofpmf), por sonda no
+    Todos os bancos (Zicntr, Zihpm, Sscofpmf e Zcmt), por sonda no
     vetor de reconhecimento do csr_file.
     """
     print("csr_file banks")
@@ -679,6 +679,7 @@ def csr_bank_proofs(formal: Formal) -> None:
                 "-gisa_zihpm=true",
                 "-gisa_sscofpmf=true",
                 "-gpriv_m_interrupts=true",
+                "-gisa_zcmt=true",
             ),
         ),
         (
@@ -1362,6 +1363,33 @@ def compressed_proofs(formal: Formal) -> None:
     )
 
 
+def table_jump_proofs(formal: Formal) -> None:
+    """Prova do sequenciador do salto por tabela (Zcmt)."""
+    print("zcmt_sequencer")
+    props = FORMAL / "zcmt_sequencer_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "Zcmt/zcmt_sequencer.vhd",
+            "zcmt_sequencer",
+            "tj",
+            extra=(SRC / "common/src/adder.vhd",),
+        ),
+        (
+            "the port reads only the table entry and only while the stage"
+            " waits, never a denied one, and the jalr leaves with the word"
+            " the memory answered, or with the entry address on a fault",
+            "PASS",
+            Proof("tj.v", props, "bmc", 16, "", "tj_safety"),
+        ),
+        (
+            "cover: a jump, a denied one and the wait for an older CSR"
+            " instruction are reachable",
+            "PASS",
+            Proof("tj.v", props, "cover", 8, "-DCOVER", "tj_cover"),
+        ),
+    )
+
+
 def trace_proofs(formal: Formal) -> None:
     """Provas do registro de retirada: a montagem e o caminho até WB."""
     pkg = (SRC / "trace/trace_pkg.vhd",)
@@ -1477,6 +1505,7 @@ def run(formal: Formal) -> None:
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)
+    table_jump_proofs(formal)
     for spec in load_mutants():
         formal.mutant(spec)
 

@@ -14,6 +14,8 @@
 --      instrução FENCE.I (o_ic_inval).
 --   5. Com ISA_ZCA, o PC anda de 2 ou de 4 e o alinhador (fetch_aligner) monta a instrução: o endereço
 --      lido é o de uma palavra (fetch_addr), que pode ser a seguinte à do PC, e a região é decodificada dele.
+--   6. Com ISA_ZCMT, a mesma porta lê a entrada da tabela de saltos que o sequenciador do ID pede (i_tbl_fetch),
+--      com o PC e o alinhador parados.
 -- =============================================================================
 
 library ieee;
@@ -71,6 +73,14 @@ entity stage_if is
         i_ic_data          : in    word_st;
         -- Indica que a cache de instruções externa possui a palavra válida para o PC atual.
         i_ic_ready         : in    std_logic;
+        -- A porta de instruções lê i_tbl_addr no lugar do endereço de busca (entrada da tabela do Zcmt).
+        i_tbl_fetch        : in    std_logic := '0';
+        -- Endereço da entrada da tabela do Zcmt.
+        i_tbl_addr         : in    word_st   := (others => '0');
+        -- Palavra lida em i_tbl_addr (zero além de ADDR_BITS).
+        o_tbl_word         : out   word_st;
+        -- A palavra de o_tbl_word vale neste ciclo, um ciclo ou mais depois de i_tbl_fetch subir.
+        o_tbl_ready        : out   std_logic;
         -- Endereço atual do Program Counter (enviado ao registrador IF/ID).
         o_pc               : out   word_st;
         -- Endereço da instrução seguinte, PC + 4 ou PC + 2 numa instrução de 16 bits (enviado ao registrador IF/ID).
@@ -124,6 +134,10 @@ architecture rtl of stage_if is
     signal addr_nx           : word_st;
     -- Endereço que as memórias de instrução leem: o PC, ou a palavra pedida pelo alinhador (Zca).
     signal fetch_addr        : word_st;
+    -- A porta de instruções lê a tabela do Zcmt neste ciclo.
+    signal tbl_fetch         : std_logic;
+    -- Endereço da porta de instruções neste ciclo: a busca, ou a entrada da tabela.
+    signal port_addr         : word_st;
     -- Endereço a ler no ciclo seguinte.
     signal fetch_addr_nx     : word_st;
     -- Palavra devolvida pela memória de instruções selecionada.
@@ -225,7 +239,7 @@ begin
             );
 
         -- A repetição volta ao endereço da instrução de IF/ID, com o registrador do alinhador descartado.
-        o_if_addr_nx <= fetch_addr(addr_st'range) when not early_fetch_addr else
+        o_if_addr_nx <= port_addr(addr_st'range) when (not early_fetch_addr or tbl_fetch = '1') else
                         i_ifid_pc(ADDR_BITS - 1 downto 2) & "00" when replay = '1' else
                         fetch_addr_nx(addr_st'range) when align_advance = '1' else
                         fetch_addr(addr_st'range);
@@ -242,17 +256,23 @@ begin
         o_if_addr_nx  <= addr_nx(addr_st'range);
     end generate gen_no_align;
 
-    is_boot_memory_if <= '1' when is_boot_addr(unsigned(fetch_addr)) else '0';
-    if_beyond         <= '1' when is_beyond_addr(unsigned(fetch_addr)) else '0';
+    tbl_fetch <= i_tbl_fetch when ISA_ZCMT else '0';
+    port_addr <= i_tbl_addr when tbl_fetch = '1' else fetch_addr;
+
+    is_boot_memory_if <= '1' when is_boot_addr(unsigned(port_addr)) else '0';
+    if_beyond         <= '1' when is_beyond_addr(unsigned(port_addr)) else '0';
     if_in_sdram       <= '1' when (is_boot_memory_if = '0' and
-                                      is_external_addr(unsigned(fetch_addr))) else
+                                      is_external_addr(unsigned(port_addr))) else
                          '0';
     -- No ciclo depois de um alvo de EX a leitura é a do endereço sequencial: a instrução não vale, e não é falta da cache
     -- (nenhuma repetição): vira bolha e o PC fica parado, para as memórias lerem o alvo.
-    if_wait           <= if_in_sdram and (not i_ic_ready) and (not late_q) and needs_word;
+    if_wait           <= if_in_sdram and (not i_ic_ready) and (not late_q) and (needs_word or tbl_fetch);
+
+    o_tbl_word    <= (others => '0') when if_beyond = '1' else mem_word;
+    o_tbl_ready   <= tbl_fetch and (not if_wait) and (not late_q);
 
     o_pc          <= if_pc;
-    o_if_addr     <= fetch_addr(addr_st'range);
+    o_if_addr     <= port_addr(addr_st'range);
     o_if_rden     <= '1';
     o_instr_valid <= (not if_wait) and (not late_q) and (not partial);
     o_ic_sel      <= if_in_sdram;

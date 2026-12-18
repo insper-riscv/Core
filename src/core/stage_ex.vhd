@@ -89,6 +89,8 @@ entity stage_ex is
         i_unit            : in    unit_st;
         -- A instrução em EX é uma micro-operação do Zcmp: nenhuma interrupção é tomada nela.
         i_seq_atomic      : in    std_logic                     := '0';
+        -- A busca da entrada da tabela do Zcmt falhou: o rs1 da instrução é o endereço da entrada (causa 1).
+        i_tbl_fault       : in    std_logic                     := '0';
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
         i_sysf            : in    std_logic_vector(5 downto 0) := (others => '0');
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
@@ -167,7 +169,9 @@ entity stage_ex is
         -- Unidades cuja instrução descarta as que vêm atrás e reinicia a busca em o_redirect_pc.
         o_unit_flush      : out   unit_st;
         -- Pulso de 1 ciclo no término de uma operação M fundida com a anterior (evento 9 do Zihpm).
-        o_muldiv_fused    : out   std_logic
+        o_muldiv_fused    : out   std_logic;
+        -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
+        o_jvt             : out   word_st
     );
 end entity stage_ex;
 
@@ -222,6 +226,8 @@ architecture rtl of stage_ex is
     signal csr_trap_pc      : word_st;
     -- A busca da instrução em EX veio de região executável.
     signal fetch_ok         : std_logic;
+    -- A busca das palavras da própria instrução vale (sem a da tabela do Zcmt).
+    signal own_fetch_ok     : std_logic;
     -- A instrução em EX tem 32 bits e está partida entre duas palavras.
     signal fetch_split      : std_logic;
     -- Endereço da palavra da metade alta de uma instrução partida.
@@ -583,7 +589,8 @@ begin
                 o_irq_pending    => open,
                 o_irq_take       => irq_take_pending,
                 o_irq_cause      => irq_cause,
-                o_mtvec_vectored => csr_mtvec_vec
+                o_mtvec_vectored => csr_mtvec_vec,
+                o_jvt            => o_jvt
             );
 
         -- O alvo desalinhado depende só do bit 1 do alvo, porque o bit 0 é zero: no JALR ele sai da soma dos dois
@@ -608,11 +615,16 @@ begin
         -- busca vale se as duas palavras são executáveis, e mtval recebe o endereço da parte que falhou.
         fetch_split <= '1' when (ISA_ZCA and i_pc(1) = '1' and i_pc4(1) = '1') else '0';
         fetch_hi    <= i_pc4((XLEN - 1) downto 2) & "00";
-        fetch_ok    <= '1' when (not PRIV_ACCESS_FAULTS) or
-                                (addr_executable(unsigned(i_pc)) and
-                                    (fetch_split = '0' or addr_executable(unsigned(fetch_hi)))) else
-                       '0';
-        fetch_fault_addr <= fetch_hi when (fetch_split = '1' and addr_executable(unsigned(i_pc))) else i_pc;
+        own_fetch_ok <= '1' when (not PRIV_ACCESS_FAULTS) or
+                                 (addr_executable(unsigned(i_pc)) and
+                                     (fetch_split = '0' or addr_executable(unsigned(fetch_hi)))) else
+                        '0';
+        -- A entrada da tabela do Zcmt é parte da busca da instrução: a falha dela é a causa 1, com mtval no endereço
+        -- da entrada, que o sequenciador põe em rs1. A falha das palavras da própria instrução vem antes.
+        fetch_ok         <= own_fetch_ok and (not i_tbl_fault);
+        fetch_fault_addr <= i_rs1_val when (i_tbl_fault = '1' and own_fetch_ok = '1') else
+                            fetch_hi when (fetch_split = '1' and addr_executable(unsigned(i_pc))) else
+                            i_pc;
 
         inst_trap_unit : entity work.trap_unit
             generic map (
@@ -683,6 +695,7 @@ begin
         trap_tval        <= (others => '0');
         csr_mtvec        <= (others => '0');
         csr_mepc         <= (others => '0');
+        o_jvt            <= (others => '0');
         ex_cf_taken      <= '0';
         ex_cf_target     <= (others => '0');
         csr_commit       <= '0';
