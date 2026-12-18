@@ -19,8 +19,8 @@ This document gathers what the RISC-V manual requires of the `Zce` group. The so
 | Member | Contents | Document |
 | :--- | :--- | :--- |
 | `Zca` | 16-bit integer forms of the `C` extension | [Zca](../Zca/instructions.md) |
-| `Zcb` | More loads, stores and short operations | [Zca](../Zca/instructions.md) |
-| `Zcmp` | `cm.push`, `cm.pop`, `cm.popret`, `cm.popretz`, `cm.mva01s` and `cm.mvsa01` | [Zca](../Zca/description.md) |
+| `Zcb` | More loads, stores and short operations | [Zcb](../Zcb/instructions.md) |
+| `Zcmp` | `cm.push`, `cm.pop`, `cm.popret`, `cm.popretz`, `cm.mva01s` and `cm.mvsa01` | [Zcmp](../Zcmp/instructions.md) |
 | `Zcmt` | `cm.jt`, `cm.jalt` and the `jvt` CSR | [Zcmt](../Zcmt/instructions.md) |
 
 `Zcmop` is not part of `Zce`.

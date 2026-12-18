@@ -52,13 +52,13 @@ The jump is an ordinary `jalr`: it clears bit 0 of the target, writes `pc + 2` t
 
 | Situation | Behavior |
 | :--- | :--- |
-| Entry in a non executable region, with `PRIV_ACCESS_FAULTS` | The memory is not read; cause 1, `mepc` on the jump instruction, `mtval` on the address of the entry and `ra` untouched |
+| Entry in a non executable region, with `PRIV_ACCESS_FAULTS`, or denied by the PMP | The memory is not read; cause 1, `mepc` on the jump instruction, `mtval` on the address of the entry and `ra` untouched |
 | Entry beyond `ADDR_BITS`, without `PRIV_ACCESS_FAULTS` | The entry read is zero, as in an instruction fetch |
 | Interrupt during the read | Stays pending until the `jalr` reaches EX; `mepc` is that of the jump instruction, which runs again |
 
 ### 5.2. PMP Check
 
-The fetch of the entry is an instruction fetch and needs the same check: execute permission in the current privilege mode (`MPRV` has no effect), over the whole word at the address `o_tbl_addr` of the ID stage, while `o_tbl_fetch` asks for the read. The denial enters at `i_tbl_denied` in the same cycle, the sequencer does not read the memory and EX raises cause 1. In `core`, the signal `tbl_denied` is the connection point and is zero without a PMP.
+The fetch of the entry is an instruction fetch and needs the same check: execute permission in the current privilege mode (`MPRV` has no effect), over the whole word at the address `o_tbl_addr` of the ID stage, while `o_tbl_fetch` asks for the read. The denial enters at `i_tbl_denied` in the same cycle, the sequencer does not read the memory and EX raises cause 1. In `core`, with `PRIV_PMP_ENTRIES` above zero, an instance of `pmp_check` checks `tbl_addr` and drives `tbl_denied`; without a PMP the signal is zero.
 
 ## 6. Pipeline Stall
 

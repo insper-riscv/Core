@@ -52,13 +52,13 @@ O salto é um `jalr` comum: zera o bit 0 do alvo, grava `pc + 2` em `rd` (`ra` e
 
 | Situação | Comportamento |
 | :--- | :--- |
-| Entrada em região não executável, com `PRIV_ACCESS_FAULTS` | A memória não é lida; causa 1, `mepc` na instrução de salto, `mtval` no endereço da entrada e `ra` intacto |
+| Entrada em região não executável, com `PRIV_ACCESS_FAULTS`, ou negada pela PMP | A memória não é lida; causa 1, `mepc` na instrução de salto, `mtval` no endereço da entrada e `ra` intacto |
 | Entrada além de `ADDR_BITS`, sem `PRIV_ACCESS_FAULTS` | A entrada lida é zero, como numa busca de instrução |
 | Interrupção durante a leitura | Fica pendente até o `jalr` chegar ao EX; `mepc` é o da instrução de salto, que roda de novo |
 
 ### 5.2. Conferência pela PMP
 
-A busca da entrada é uma busca de instrução e precisa da mesma conferência: permissão de execução no modo de privilégio atual (sem o efeito de `MPRV`), sobre a palavra inteira do endereço `o_tbl_addr` do estágio ID, enquanto `o_tbl_fetch` pede a leitura. A negação entra em `i_tbl_denied` no mesmo ciclo, o sequenciador não lê a memória e o EX gera a causa 1. No `core`, o sinal `tbl_denied` é o ponto de ligação e vale zero sem PMP.
+A busca da entrada é uma busca de instrução e precisa da mesma conferência: permissão de execução no modo de privilégio atual (sem o efeito de `MPRV`), sobre a palavra inteira do endereço `o_tbl_addr` do estágio ID, enquanto `o_tbl_fetch` pede a leitura. A negação entra em `i_tbl_denied` no mesmo ciclo, o sequenciador não lê a memória e o EX gera a causa 1. No `core`, com `PRIV_PMP_ENTRIES` maior que zero, uma instância de `pmp_check` confere `tbl_addr` e liga `tbl_denied`; sem PMP o sinal vale zero.
 
 ## 6. Parada do Pipeline
 

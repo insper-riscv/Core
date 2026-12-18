@@ -89,6 +89,7 @@ main() {
   run_case so_zihpm "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZIHPM=1
   run_case so_zicntr "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZICNTR=1
   run_case so_zifencei "$base_march" ilp32 "$FULL_ISA" RV_ISA_ZIFENCEI=1
+  run_case zcmt "$base_march" ilp32 rv32i_zicsr_zca_zcmt RV_ISA_ZICSR=1 RV_ISA_ZCMT=1
   run_case rv32e rv32e_zicsr_zifencei ilp32e rv32e_zicsr_zicntr_zihpm_zifencei \
     RV_ISA_ZICSR=1 RV_ISA_ZICNTR=1 RV_ISA_ZIHPM=1 RV_ISA_ZIFENCEI=1 \
     RV_RVE=1

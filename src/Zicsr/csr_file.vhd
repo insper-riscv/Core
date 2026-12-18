@@ -69,9 +69,9 @@
 --
 -- Este bloco é o mestre: cada extensão traz o seu banco de CSRs na própria pasta
 -- (csr_mmode_bank e csr_inhibit_bank em Zicsr, csr_counter_bank em Zicntr,
--- csr_hpm_bank em Zihpm, csr_umode_bank em U, csr_pmp_bank em Smpmp e
--- csr_rnmi_bank em Smrnmi), e aqui ficam a operação CSR, a ilegalidade, a leitura
--- registrada e a junção das leituras. Nenhum endereço responde em dois bancos.
+-- csr_hpm_bank em Zihpm, csr_jvt_bank em Zcmt, csr_umode_bank em U, csr_pmp_bank em
+-- Smpmp e csr_rnmi_bank em Smrnmi), e aqui ficam a operação CSR, a ilegalidade, a
+-- leitura registrada e a junção das leituras. Nenhum endereço responde em dois bancos.
 -- =============================================================================
 
 library ieee;
@@ -192,7 +192,9 @@ entity csr_file is
         -- Máscaras NAPOT das entradas de PMP.
         o_pmp_napot      : out   pmp_word_array_t;
         -- Alguma entrada de PMP ligada está travada (vale também no modo M).
-        o_pmp_locked     : out   std_logic
+        o_pmp_locked     : out   std_logic;
+        -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
+        o_jvt            : out   word_st
     );
 end entity csr_file;
 
@@ -233,8 +235,8 @@ architecture rtl of csr_file is
     -- Efetiva a escrita nos contadores e em mcountinhibit: instrução com efeito de escrita, válida e sem trap nem mret.
     signal cntr_we          : std_logic;
     -- Endereços reconhecidos por cada banco: bit 0 modo máquina, 1 contadores, 2 mcountinhibit, 3 Zihpm, 4 modo U,
-    -- 5 PMP e 6 Smrnmi.
-    signal bank_claims      : std_logic_vector(6 downto 0);
+    -- 5 PMP, 6 Smrnmi e 7 jvt.
+    signal bank_claims      : std_logic_vector(7 downto 0);
     -- Valor lido do banco do modo U.
     signal umode_value      : word_st;
     -- Valor lido do banco da PMP.
@@ -265,10 +267,12 @@ architecture rtl of csr_file is
     signal inhibit_word     : word_st;
     -- Valor lido do banco do Zihpm.
     signal hpm_value        : word_st;
+    -- Valor lido do banco do jvt (Zcmt).
+    signal jvt_value        : word_st;
 
 begin
 
-    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value;
+    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value;
 
     gen_rdata_comb : if not registered_rdata generate
         old_value  <= direct_value or ext_value;
@@ -310,7 +314,7 @@ begin
 
     o_bank_read <= '1' when registered_rdata else bank_read_req;
 
-    is_known_addr <= '1' when bank_claims /= "0000000" else '0';
+    is_known_addr <= '1' when bank_claims /= "00000000" else '0';
 
     o_rdata <= old_value;
 
@@ -459,6 +463,26 @@ begin
         bank_read_req  <= '0';
         ovf_irq        <= '0';
     end generate gen_zihpm;
+
+    gen_zcmt : if ISA_ZCMT generate
+
+        inst_jvt_bank : entity work.csr_jvt_bank
+            port map (
+                i_clk   => i_clk,
+                i_rst   => i_rst,
+                i_addr  => i_addr,
+                i_wdata => new_value,
+                i_we    => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+                o_known => bank_claims(7),
+                o_rdata => jvt_value,
+                o_jvt   => o_jvt
+            );
+
+    else generate
+        bank_claims(7) <= '0';
+        jvt_value      <= (others => '0');
+        o_jvt          <= (others => '0');
+    end generate gen_zcmt;
 
     inst_umode_bank : entity work.csr_umode_bank
         generic map (

@@ -25,8 +25,8 @@ Cada membro traz o seu hardware, descrito na sua pasta.
 | Membro | Constante | Implementação |
 | :--- | :--- | :--- |
 | `Zca` | `ISA_ZCA` | [Zca](../Zca/description.md) |
-| `Zcb` | `ISA_ZCB` | [Zca](../Zca/description.md) |
-| `Zcmp` | `ISA_ZCMP` | [Zca](../Zca/description.md), seção 5 |
+| `Zcb` | `ISA_ZCB` | [Zcb](../Zcb/description.md) |
+| `Zcmp` | `ISA_ZCMP` | [Zcmp](../Zcmp/description.md) |
 | `Zcmt` | `ISA_ZCMT` | [Zcmt](../Zcmt/description.md) |
 
 ## 4. Verificação

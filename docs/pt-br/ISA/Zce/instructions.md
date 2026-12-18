@@ -19,8 +19,8 @@ A `Zce` é o grupo de redução de código para microcontroladores. Ela não def
 | Membro | Conteúdo | Documento |
 | :--- | :--- | :--- |
 | `Zca` | Formas inteiras de 16 bits da extensão `C` | [Zca](../Zca/instructions.md) |
-| `Zcb` | Mais loads, stores e operações curtas | [Zca](../Zca/instructions.md) |
-| `Zcmp` | `cm.push`, `cm.pop`, `cm.popret`, `cm.popretz`, `cm.mva01s` e `cm.mvsa01` | [Zca](../Zca/description.md) |
+| `Zcb` | Mais loads, stores e operações curtas | [Zcb](../Zcb/instructions.md) |
+| `Zcmp` | `cm.push`, `cm.pop`, `cm.popret`, `cm.popretz`, `cm.mva01s` e `cm.mvsa01` | [Zcmp](../Zcmp/instructions.md) |
 | `Zcmt` | `cm.jt`, `cm.jalt` e o CSR `jvt` | [Zcmt](../Zcmt/instructions.md) |
 
 A `Zcmop` não faz parte da `Zce`.

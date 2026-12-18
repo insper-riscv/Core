@@ -39,6 +39,10 @@ _start:
 #endif
     csrw    mstatus, t0
 #endif
+#if RV_ISA_ZCMT
+    li      t0, -1
+    csrw    0x017, t0
+#endif
 #if RV_ISA_ZICNTR || RV_ISA_ZIHPM
     li      t0, -1
     csrw    mcountinhibit, t0
@@ -108,6 +112,7 @@ _start:
 #include "Zicntr/boot.inc"
 #include "Zihpm/boot.inc"
 #include "Sscofpmf/boot.inc"
+#include "Zcmt/boot.inc"
 #include "Smrnmi/boot.inc"
 #include "Zifencei/boot.inc"
 
@@ -124,6 +129,10 @@ _start:
     lla     t1, rv32_boot_trap
     xor     t0, t0, t1
     expect_zero 4
+#endif
+#if RV_ISA_ZCMT
+    csrr    t0, 0x017
+    expect_zero 14
 #endif
 #if RV_ISA_ZICSR && RV_ISA_SMRNMI
     csrr    t0, 0x744

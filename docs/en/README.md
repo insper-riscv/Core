@@ -50,6 +50,8 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zcb | [requirements](ISA/Zcb/instructions.md) | [implementation](ISA/Zcb/description.md) |  |
 | Zcmop | [requirements](ISA/Zcmop/instructions.md) | [implementation](ISA/Zcmop/description.md) |  |
 | Zcmp | [requirements](ISA/Zcmp/instructions.md) | [implementation](ISA/Zcmp/description.md) |  |
+| Zcmt | [requirements](ISA/Zcmt/instructions.md) | [implementation](ISA/Zcmt/description.md) | [boot](ISA/Zcmt/boot.md) |
+| Zce | [requirements](ISA/Zce/instructions.md) | [implementation](ISA/Zce/description.md) |  |
 | Zihintntl | [requirements](ISA/Zihintntl/instructions.md) | [implementation](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |
 | U | [requirements](ISA/U/instructions.md) | [implementation](ISA/U/description.md) |  |

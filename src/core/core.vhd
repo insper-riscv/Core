@@ -386,6 +386,30 @@ architecture rtl of core is
     signal ex_en_dmem     : std_logic;
     -- Campo opcode registrado em ID/EX.
     signal ex_opcode      : opcode_st;
+    -- Salto por tabela do Zcmt (bit 0) com a busca da entrada em falha (bit 1), em ID e registrado em ID/EX.
+    signal id_tbl         : std_logic_vector(1 downto 0);
+    -- As mesmas marcas do salto por tabela, registradas em ID/EX.
+    signal ex_tbl         : std_logic_vector(1 downto 0);
+    -- Valor de rs1 do registro de trace: o salto por tabela não lê registrador.
+    signal trace_rs1      : word_st;
+    -- Base da tabela de saltos do Zcmt (jvt).
+    signal csr_jvt        : word_st;
+    -- Há uma instrução CSR em EX, que pode escrever jvt.
+    signal ex_is_csr      : std_logic;
+    -- O sequenciador do Zcmt pede a leitura de uma entrada da tabela, no endereço tbl_addr.
+    signal tbl_fetch      : std_logic;
+    -- Endereço da entrada da tabela.
+    signal tbl_addr       : word_st;
+    -- Palavra da entrada lida pela porta de instruções.
+    signal tbl_word       : word_st;
+    -- A palavra da entrada vale neste ciclo.
+    signal tbl_ready      : std_logic;
+    -- A proteção de memória nega a busca da entrada (ligação da PMP).
+    signal tbl_denied     : std_logic;
+    -- A PMP permite essa busca.
+    signal tbl_allowed    : std_logic;
+    -- Habilitação do PC da HDU, sem as paradas dos sequenciadores.
+    signal id_hdu_pc_we   : std_logic;
     -- Campo funct3 registrado em ID/EX.
     signal ex_funct3      : funct3_st;
 
@@ -634,7 +658,7 @@ begin
     -- Eventos do Zihpm (códigos de csr_event_consts): 1 parada de multdiv, 2 espera externa, 3 desvio tomado,
     -- 4 início de acesso desalinhado, 5 a 7 das caches e da memória de instruções, 8 parada por dependência de load,
     -- 9 operação fundida de multiplicação ou divisão.
-    load_use_stall <= (not id_pc_we) and (not pipe_stall);
+    load_use_stall <= (not id_hdu_pc_we) and (not pipe_stall);
 
     proc_mis_stall_proc : process (i_clk) is
     begin
@@ -674,6 +698,9 @@ begin
     trace_retired <= memwb_valid and (not wb_repeat);
 
     -- Registro de trace: só existe com dbg_trace em true.
+    trace_rs1 <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
+    ex_is_csr <= ex_unit(UNIT_CSR) and ex_valid;
+
     gen_trace : if dbg_trace generate
         -- Palavra de instrução levada ao registro de trace.
         signal id_trace_insn : word_st;
@@ -694,7 +721,7 @@ begin
                 i_id_rs1_addr => id_rs1_idx,
                 i_id_rs2_addr => id_rs2_idx,
                 i_id_skip     => id_seq(0),
-                i_ex_rs1_data => ex_trace_rs1,
+                i_ex_rs1_data => trace_rs1,
                 i_ex_rs2_data => ex_trace_rs2,
                 i_ex_pc_next  => ex_pc_next,
                 i_ex_ea       => ex_ea,
@@ -816,7 +843,11 @@ begin
             o_if_rden          => o_if_rden,
             o_ic_sel           => o_ic_sel,
             o_ic_inval         => o_ic_inval,
-            o_replay           => if_replay
+            o_replay           => if_replay,
+            i_tbl_fetch        => tbl_fetch,
+            i_tbl_addr         => tbl_addr,
+            o_tbl_word         => tbl_word,
+            o_tbl_ready        => tbl_ready
         );
 
     inst_reg_if_id : entity work.reg_if_id
@@ -879,6 +910,15 @@ begin
             o_unit         => id_unit,
             o_sysf         => id_sysf,
             o_seq          => id_seq,
+            i_jvt          => csr_jvt,
+            i_older_csr    => ex_is_csr,
+            i_tbl_word     => tbl_word,
+            i_tbl_ready    => tbl_ready,
+            i_tbl_denied   => tbl_denied,
+            o_tbl_fetch    => tbl_fetch,
+            o_tbl_addr     => tbl_addr,
+            o_tbl          => id_tbl,
+            o_hdu_pc_we    => id_hdu_pc_we,
             i_flush        => flush_if_id,
             o_illegal      => id_illegal,
             o_we_dmem      => id_we_dmem,
@@ -915,6 +955,7 @@ begin
             i_unit        => id_unit,
             i_sysf        => id_sysf,
             i_seq         => id_seq,
+            i_tbl         => id_tbl,
             i_fetch_denied => id_fetch_denied,
             i_illegal     => id_illegal,
             i_we_dmem     => id_we_dmem,
@@ -943,6 +984,7 @@ begin
             o_unit        => ex_unit,
             o_sysf        => ex_sysf,
             o_seq         => ex_seq,
+            o_tbl         => ex_tbl,
             o_fetch_denied => ex_fetch_denied,
             o_illegal     => ex_illegal,
             o_we_dmem     => ex_we_dmem,
@@ -1005,6 +1047,7 @@ begin
             i_unit            => ex_unit,
             i_sysf            => ex_sysf,
             i_seq_atomic      => ex_seq(1),
+            i_tbl_fault       => ex_tbl(1),
             i_illegal         => ex_illegal,
             i_opcode          => ex_opcode,
             i_funct3          => ex_funct3,
@@ -1037,7 +1080,8 @@ begin
             o_unit_hold       => ex_unit_hold,
             o_unit_drain      => ex_unit_drain,
             o_unit_flush      => ex_unit_flush,
-            o_muldiv_fused    => muldiv_fused
+            o_muldiv_fused    => muldiv_fused,
+            o_jvt             => csr_jvt
         );
 
     inst_reg_ex_mem : entity work.reg_ex_mem
@@ -1196,6 +1240,30 @@ begin
                 o_denied => id_fetch_denied
             );
 
+        -- A entrada da tabela do Zcmt é uma busca de instrução: permissão X no modo corrente (o MPRV não vale), na
+        -- palavra de tbl_addr. Sem Zcmt o endereço é zero e a resposta não é lida.
+        gen_pmp_tbl : if ISA_ZCMT generate
+
+            inst_pmp_tbl : entity work.pmp_check
+                port map (
+                    i_addr    => tbl_addr,
+                    i_cfg     => pmp_cfg,
+                    i_paddr   => pmp_paddr,
+                    i_napot   => pmp_napot,
+                    i_priv_m  => priv_m,
+                    i_read    => '0',
+                    i_write   => '0',
+                    i_exec    => '1',
+                    o_allowed => tbl_allowed
+                );
+
+            tbl_denied <= not tbl_allowed;
+
+        else generate
+            tbl_allowed <= '1';
+            tbl_denied  <= '0';
+        end generate gen_pmp_tbl;
+
         inst_pmp_data : entity work.pmp_check
             port map (
                 i_addr    => mis_addr,
@@ -1250,6 +1318,8 @@ begin
         pmp_done_q      <= '0';
         pmp_ok_q        <= '1';
         pmp_data_fault  <= '0';
+        tbl_allowed     <= '1';
+        tbl_denied      <= '0';
     end generate gen_no_pmp;
 
     inst_reg_mem_wb : entity work.reg_mem_wb
