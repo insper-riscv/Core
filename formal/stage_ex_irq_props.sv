@@ -31,8 +31,9 @@ module props (input clk);
   wire [3:0] store_mask;
   wire branch_taken, jalr_taken, trap_take, trap_sig, mret_take, fencei_inval, dc_flush;
   wire muldiv_fused;
-  // One bit per execution unit (decode_pkg): 0 ALU, 1 multiply and divide, 2 CSR, 3 conditional zero, 4 FENCE.I.
-  wire [4:0] unit_hold, unit_drain, unit_flush;
+  // One bit per execution unit (decode_pkg): 0 ALU, 1 multiply and divide, 2 CSR, 3 conditional zero, 4 FENCE.I,
+  // 5 to 10 the bit manipulation units.
+  wire [10:0] unit_hold, unit_drain, unit_flush;
   // The CSR instruction that waits for the registered read and the branch that waits for its condition.
   wire csr_wait = unit_hold[2] | unit_hold[0];
 
@@ -54,7 +55,7 @@ module props (input clk);
     .i_clk(clk), .i_rst(reset), .i_base_run(base_run), .i_pipe_run(pipe_run), .i_valid(valid), .i_retire(retire),
     .i_pc(pc), .i_pc4(pc4), .i_rs1_idx(rs1_idx), .i_rd_idx(rd_idx), .i_rs1_val(rs1_val), .i_rs2_val(rs2_val),
     .i_imm(imm), .i_sel_pc4_alu(sel_pc4_alu), .i_sel_rs2_imm(sel_rs2_imm), .i_sel_pc_rs1(sel_pc_rs1),
-    .i_alu_op(alu_op), .i_alu_sel(alu_sel), .i_unit({2'b00, is_csr, is_muldiv, 1'b0}), .i_illegal(illegal),
+    .i_alu_op(alu_op), .i_alu_sel(alu_sel), .i_unit({8'b0, is_csr, is_muldiv, 1'b0}), .i_illegal(illegal),
     .i_opcode(opcode), .i_funct3(funct3), .i_sysf(sysf), .i_fwd_rs1(fwd1), .i_fwd_rs2(fwd2),
     .i_exmem_alu_out(exmem_alu_out),
     .i_memwb_alu_out(memwb_alu_out), .i_wb2_data(wb2_data), .i_dc_done(dc_done), .i_valid_raw(valid_raw),

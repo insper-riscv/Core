@@ -24,6 +24,7 @@ An **extension** adds instructions or features to the ISA base. A **CSR** is a c
 | Counters | Zicntr (cycles, time and instructions), Zihpm (events) and Sscofpmf (counter overflow) |
 | Memory | Zicclsm (misaligned access) and Zifencei (`FENCE.I`) |
 | Conditional and reserved | Zicond and Zimop |
+| Bit manipulation | Zba, Zbb and Zbs (the B extension), Zbc, Zbkb, Zbkc and Zbkx |
 | Hints | Zihintntl and Zihintpause |
 | Privileged features | Software, timer and external interrupts, and access faults for addresses outside the map |
 

@@ -17,6 +17,7 @@ tests/python/
 │   ├── M/                       # Decoder, multipliers, divider, fusion and M unit
 │   ├── Zicclsm/                 # misaligned_unit
 │   ├── Zicntr/                  # tick_divider and csr_file with and without Zicntr
+│   ├── Zb*/                     # Zba, Zbb, Zbs, Zbkb, Zbc and Zbkx: decoder and unit of each
 │   ├── Zicond/                  # zicond_decode and zicond_unit
 │   ├── Zicsr/                   # csr_decode, csr_file and trap_unit
 │   ├── Zifencei/                # fencei_unit

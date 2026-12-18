@@ -30,8 +30,20 @@ package decode_pkg is
     constant UNIT_ZICOND : natural := 3;
     -- Posição da unidade de sincronização de instruções (Zifencei)
     constant UNIT_FENCEI : natural := 4;
+    -- Posição da unidade de geração de endereços (Zba)
+    constant UNIT_ZBA : natural := 5;
+    -- Posição da unidade de manipulação básica de bits (Zbb)
+    constant UNIT_ZBB : natural := 6;
+    -- Posição da unidade de instruções de um bit (Zbs)
+    constant UNIT_ZBS : natural := 7;
+    -- Posição da unidade de manipulação de bits para criptografia (Zbkb e o que ela divide com a Zbb)
+    constant UNIT_ZBKB : natural := 8;
+    -- Posição da unidade de multiplicação sem transporte (Zbc e Zbkc)
+    constant UNIT_ZBC : natural := 9;
+    -- Posição da unidade de permutação por tabela (Zbkx)
+    constant UNIT_ZBKX : natural := 10;
     -- Quantidade de unidades de execução
-    constant UNIT_COUNT : natural := 5;
+    constant UNIT_COUNT : natural := 11;
 
     -- Vetor com um bit por unidade de execução
     subtype unit_st is std_logic_vector((UNIT_COUNT - 1) downto 0);
@@ -39,8 +51,15 @@ package decode_pkg is
     -- Nenhuma unidade
     constant UNIT_NONE : unit_st := (others => '0');
 
+    -- Unidades de manipulação de bits (Zba, Zbb, Zbs, Zbkb, Zbc e Zbkx)
+    constant UNIT_BITMANIP : unit_st := (
+        UNIT_ZBA | UNIT_ZBB | UNIT_ZBS | UNIT_ZBKB | UNIT_ZBC | UNIT_ZBKX => '1',
+        others                                                            => '0'
+    );
+
     -- Unidades que entregam o resultado do estágio EX no lugar da ULA
-    constant UNIT_WITH_RESULT : unit_st := (UNIT_MULDIV | UNIT_CSR | UNIT_ZICOND => '1', others => '0');
+    constant UNIT_WITH_RESULT : unit_st :=
+        unit_st'(UNIT_MULDIV | UNIT_CSR | UNIT_ZICOND => '1', others => '0') or UNIT_BITMANIP;
 
     -- O que um decodificador diz sobre a instrução
     type decode_t is record
@@ -93,6 +112,14 @@ package decode_pkg is
     -- Junta os records de dois decodificadores de extensão, campo a campo, por OU
     function decode_join (a : decode_t; b : decode_t) return decode_t;
 
+    -- Record de uma instrução que lê rs1 (e rs2, se uses_rs2), escreve rd e tem o resultado numa unidade própria
+    function decode_result (
+        claim    : std_logic;
+        unit_idx : natural;
+        op       : alu_op_st;
+        uses_rs2 : std_logic
+    ) return decode_t;
+
     -- Diz se o vetor de claims tem no máximo um bit em '1'
     function at_most_one (claims : std_logic_vector) return boolean;
 
@@ -123,6 +150,31 @@ package body decode_pkg is
         return joined;
 
     end function decode_join;
+
+    function decode_result (
+        claim    : std_logic;
+        unit_idx : natural;
+        op       : alu_op_st;
+        uses_rs2 : std_logic
+    ) return decode_t is
+
+        -- Record montado, vazio quando a instrução não é da unidade
+        variable dec : decode_t := DECODE_NONE;
+
+    begin
+
+        dec.claim          := claim;
+        dec.unit(unit_idx) := claim;
+        dec.set_op         := claim;
+        dec.op             := op and (op'range => claim);
+        dec.uses_rd        := claim;
+        dec.uses_rs1       := claim;
+        dec.uses_rs2       := claim and uses_rs2;
+        dec.we_rd          := claim;
+        dec.sel_pc_rs1     := claim;
+        return dec;
+
+    end function decode_result;
 
     function at_most_one (claims : std_logic_vector) return boolean is
 
