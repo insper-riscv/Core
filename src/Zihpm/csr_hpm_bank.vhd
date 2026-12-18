@@ -41,6 +41,8 @@ entity csr_hpm_bank is
         i_op          : in    funct3_st;
         -- Operando da operação CSR (rs1 ou zimm).
         i_wdata       : in    word_st;
+        -- O modo corrente é M (MINH e UINH dos seletores de evento).
+        i_priv_m      : in    std_logic := '1';
         -- Efetiva a escrita de uma instrução CSR em endereço de leitura e escrita neste ciclo.
         i_we          : in    std_logic;
         -- O endereço é o de mcountinhibit.
@@ -122,6 +124,7 @@ begin
             i_sel_hi      => in_hi_range,
             i_we          => i_we,
             i_wdata       => hpm_wdata,
+            i_priv_m      => i_priv_m,
             o_rdata       => bank_rdata,
             o_ovf_irq     => o_ovf_irq
         );

@@ -8,7 +8,7 @@ O Core não exige extensão nenhuma. Uma plataforma que liga só a base RV32I ou
 
 ## 2. Contrato de inclusão
 
-O `boot_core.S` do Insper-RISC-V inclui os cinco arquivos sempre, depois do `boot_config.h` gerado pelo Tools, sem nenhum `#if` do lado de quem inclui. Cada fragmento se desliga pela própria macro.
+O `boot_core.S` do Insper-RISC-V inclui os seis arquivos sempre, depois do `boot_config.h` gerado pelo Tools, sem nenhum `#if` do lado de quem inclui. Cada fragmento se desliga pela própria macro.
 
 | Arquivo | Macro que liga o fragmento | Sem a macro |
 | :--- | :--- | :--- |
@@ -16,6 +16,7 @@ O `boot_core.S` do Insper-RISC-V inclui os cinco arquivos sempre, depois do `boo
 | `src/Zicntr/boot.inc` | `RV_ISA_ZICNTR` | Nenhuma instrução |
 | `src/Zihpm/boot.inc` | `RV_ISA_ZIHPM` | Nenhuma instrução |
 | `src/Sscofpmf/boot.inc` | `RV_ISA_SSCOFPMF` | Nenhuma instrução |
+| `src/Smrnmi/boot.inc` | `RV_ISA_SMRNMI` | Nenhuma instrução |
 | `src/Zifencei/boot.inc` | `RV_ISA_ZIFENCEI` | Nenhuma instrução |
 
 A ordem de inclusão é fixa e é a da tabela. O fragmento do Zicsr vem primeiro porque desliga as interrupções antes de qualquer outro CSR mudar, e o do Zifencei vem por último porque o `fence.i` é a última instrução de inicialização.
@@ -40,6 +41,7 @@ O símbolo `rv32_boot_trap` é um tratador seguro, que nunca retorna ao código 
 | Zicntr | `mcycle`, `mcycleh`, `minstret` e `minstreth` em 0, e os bits 0 e 2 de `mcountinhibit` em 0 (os dois contadores correm a partir do fim do fragmento) | Volume I, capítulo 6, seção 6.1.1, e volume II, 2.1.1.10 e 2.1.1.12 |
 | Zihpm | `mhpmevent3` a `mhpmevent31` em 0, `mhpmcounter3` a `mhpmcounter31` e as metades altas em 0, e os bits 3 a 31 de `mcountinhibit` em 0 | Volume I, capítulo 6, seção 6.1.2, e volume II, 2.1.1.10 e 2.1.1.12 |
 | Sscofpmf | `mhpmevent3h` a `mhpmevent31h` em 0 (`OF` e `MINH` limpos) e o bit 13 de `mip` (`LCOFIP`) em 0 | Volume II, capítulo 14 e seções 3.1.9 e 3.1.10 |
+| Smrnmi | `mnstatus.NMIE` ligado (a NMI sai do reset mascarada), por último antes do `fence.i`. O `boot_core.S` põe `j rv32_boot_trap` nos endereços 0x4 (a NMI) e 0x8 (exceção com `NMIE` em 0), os vetores padrão do núcleo | Volume II, capítulo 8 |
 | Zifencei | Nenhum CSR. Executa `fence.i` | Volume I, capítulo 4 |
 
 A BOOT pode ser executada de novo sem reset do hardware, quando o ponto de espera dos testes recomeça pelo `_reset`. Por isso os fragmentos não supõem o valor de reset de nenhum CSR e escrevem todo valor que o estado conhecido exige.
@@ -84,6 +86,7 @@ O tamanho de cada fragmento com a sua macro ligada, em instruções de 4 bytes, 
 | Zicntr | 6 | 24 |
 | Zihpm | 89 | 356 |
 | Sscofpmf | 31 | 124 |
+| Smrnmi | 1 | 4 |
 | Zifencei | 1 | 4 |
 
 Com todos os fragmentos ligados são 536 bytes, que cabem na BOOT_MEMORY de 4 KiB junto com a seleção de banco e a validação por CRC.
@@ -98,7 +101,7 @@ make test-boot
 
 | Script | O que confere |
 | :--- | :--- |
-| `assemble.py` | Cada fragmento desligado gera zero bytes, mesmo com todas as outras macros ligadas. Ligado, gera a quantidade de instruções da seção 5. Em cada combinação válida das macros das cinco extensões, a saída é a concatenação ordenada dos fragmentos, o `fence.i` é a última instrução quando existe, só `x0` e `x5` a `x7` aparecem, não há dado nem símbolo além de `rv32_boot_trap`. As macros das extensões sem estado e o RV32E não mudam a saída |
+| `assemble.py` | Cada fragmento desligado gera zero bytes, mesmo com todas as outras macros ligadas. Ligado, gera a quantidade de instruções da seção 5. Em cada combinação válida das macros das seis extensões, a saída é a concatenação ordenada dos fragmentos, o `fence.i` é a última instrução quando existe, só `x0` e `x5` a `x7` aparecem, não há dado nem símbolo além de `rv32_boot_trap`. As macros das extensões sem estado e o RV32E não mudam a saída |
 | `spike.sh` | Suja o estado que cada extensão limpa, executa os fragmentos no Spike com a `--isa` casada e confere o estado depois deles, além de que nenhum outro registrador mudou. Roda também cada fragmento sozinho |
 
 O programa do Spike termina no `tohost` do HTIF, e o código de falha identifica a verificação que falhou.
@@ -117,6 +120,7 @@ O programa do Spike termina no `tohost` do HTIF, e o código de falha identifica
 | 10 | `minstret` acima de 4095 |
 | 11 | Algum `mhpmevent`, `mhpmcounter` ou metade alta diferente de 0 |
 | 12 | Algum `mhpmeventh` diferente de 0 |
+| 13 | `mnstatus.NMIE` em 0 com `RV_ISA_SMRNMI` |
 | 20 | Um registrador fora de `t0` a `t2` mudou |
 | 30 | Trap com o estado sujo |
 | 31 | Trap em `rv32_boot_trap` |

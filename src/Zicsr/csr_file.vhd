@@ -57,14 +57,20 @@
 --     Um contador que estoura com OF em '0' põe OF em '1' e LCOFIP em '1'; o programa limpa os dois por escrita.
 --     LCOFI tem a menor prioridade, depois de externa, software e timer, e o modo vetorado a leva a BASE + 52.
 --     Sem a extensão os endereços de mhpmeventNh são inexistentes e o bit 13 de mip e de mie lê zero.
+--   - Com ISA_U o banco do modo U (csr_umode_bank) guarda o modo de privilégio, MPP, MPRV, TW e mcounteren, e
+--     o acesso de um modo abaixo do que o endereço pede, ou a um contador que mcounteren não libera, é ilegal. Com
+--     PRIV_PMP_ENTRIES maior que zero o csr_pmp_bank guarda pmpcfg e pmpaddr, e com ISA_SMRNMI o csr_rnmi_bank guarda
+--     os CSRs da Smrnmi: a interrupção não mascarável (i_nmi_take) e o MNRET (i_mnret_take) não tocam em mstatus, e
+--     com mnstatus.NMIE em '0' nenhuma interrupção é tomada.
 --   - O registrador mcountinhibit (0x320) existe com ISA_ZICNTR ou ISA_ZIHPM: o bit 0
 --     inibe mcycle, o bit 2 inibe minstret e os bits de 3 a 2 + hpm_counters inibem os
 --     contadores de eventos; os demais bits leem zero e ignoram a escrita (o time não
 --     é inibível). Um contador inibido mantém o valor e continua legível e gravável.
 --
 -- Este bloco é o mestre: cada extensão traz o seu banco de CSRs na própria pasta
--- (csr_mmode_bank e csr_inhibit_bank em Zicsr, csr_counter_bank em Zicntr e
--- csr_hpm_bank em Zihpm), e aqui ficam a operação CSR, a ilegalidade, a leitura
+-- (csr_mmode_bank e csr_inhibit_bank em Zicsr, csr_counter_bank em Zicntr,
+-- csr_hpm_bank em Zihpm, csr_umode_bank em U, csr_pmp_bank em Smpmp e
+-- csr_rnmi_bank em Smrnmi), e aqui ficam a operação CSR, a ilegalidade, a leitura
 -- registrada e a junção das leituras. Nenhum endereço responde em dois bancos.
 -- =============================================================================
 
@@ -78,6 +84,7 @@ use work.csr_addr_consts.all;
 use work.csr_event_consts.all;
 use work.csr_value_consts.all;
 use work.decode_pkg.all;
+use work.pmp_consts.all;
 
 entity csr_file is
     generic (
@@ -163,7 +170,29 @@ entity csr_file is
         -- Código de mcause da interrupção de maior prioridade pendente (externa, software e timer).
         o_irq_cause      : out   word_st;
         -- Modo de mtvec: '1' é o vetorado (interrupção vai a BASE + 4 x causa), '0' o direto.
-        o_mtvec_vectored : out   std_logic
+        o_mtvec_vectored : out   std_logic;
+        -- Pulso de tomada de uma interrupção não mascarável (Smrnmi); i_trap_pc é o PC da instrução abortada.
+        i_nmi_take       : in    std_logic                                         := '0';
+        -- Pulso que comanda o retorno de uma interrupção não mascarável (MNRET).
+        i_mnret_take     : in    std_logic                                         := '0';
+        -- O modo corrente é M (sempre '1' sem ISA_U).
+        o_priv_m         : out   std_logic;
+        -- O modo que loads e stores usam é M (MPRV).
+        o_data_priv_m    : out   std_logic;
+        -- mstatus.TW.
+        o_tw             : out   std_logic;
+        -- mnstatus.NMIE (sempre '1' sem ISA_SMRNMI).
+        o_nmie           : out   std_logic;
+        -- Endereço de retorno de uma interrupção não mascarável (mnepc).
+        o_mnepc          : out   word_st;
+        -- Campos pmpcfg das entradas de PMP.
+        o_pmp_cfg        : out   pmp_cfg_array_t;
+        -- pmpaddr das entradas de PMP.
+        o_pmp_paddr      : out   pmp_word_array_t;
+        -- Máscaras NAPOT das entradas de PMP.
+        o_pmp_napot      : out   pmp_word_array_t;
+        -- Alguma entrada de PMP ligada está travada (vale também no modo M).
+        o_pmp_locked     : out   std_logic
     );
 end entity csr_file;
 
@@ -203,8 +232,29 @@ architecture rtl of csr_file is
     signal ext_value       : word_st;
     -- Efetiva a escrita nos contadores e em mcountinhibit: instrução com efeito de escrita, válida e sem trap nem mret.
     signal cntr_we          : std_logic;
-    -- Endereços reconhecidos por cada banco: bit 0 modo máquina, 1 contadores, 2 mcountinhibit, 3 Zihpm.
-    signal bank_claims      : std_logic_vector(3 downto 0);
+    -- Endereços reconhecidos por cada banco: bit 0 modo máquina, 1 contadores, 2 mcountinhibit, 3 Zihpm, 4 modo U,
+    -- 5 PMP e 6 Smrnmi.
+    signal bank_claims      : std_logic_vector(6 downto 0);
+    -- Valor lido do banco do modo U.
+    signal umode_value      : word_st;
+    -- Valor lido do banco da PMP.
+    signal pmp_value        : word_st;
+    -- Valor lido do banco da Smrnmi.
+    signal rnmi_value       : word_st;
+    -- O modo corrente é M.
+    signal priv_m           : std_logic;
+    -- mnstatus.NMIE.
+    signal nmie             : std_logic;
+    -- O MNPP de mnstatus é M.
+    signal mnpp_m           : std_logic;
+    -- Campos de mstatus do banco do modo U.
+    signal mstatus_u        : word_st;
+    -- O acesso ao CSR é negado ao modo corrente.
+    signal denied           : std_logic;
+    -- A negação como a ilegalidade e a escrita a usam: registrada com registered_rdata.
+    signal denied_use       : std_logic;
+    -- denied capturado na borda anterior (registered_rdata).
+    signal denied_q         : std_logic := '0';
     -- Valor lido do banco do modo máquina.
     signal mmode_value      : word_st;
     -- Valor lido do banco dos contadores.
@@ -218,11 +268,12 @@ architecture rtl of csr_file is
 
 begin
 
-    direct_value <= mmode_value or cntr_value;
+    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value;
 
     gen_rdata_comb : if not registered_rdata generate
-        old_value <= direct_value or ext_value;
-        known_use <= is_known_addr;
+        old_value  <= direct_value or ext_value;
+        known_use  <= is_known_addr;
+        denied_use <= denied;
     end generate gen_rdata_comb;
 
     gen_rdata_reg : if registered_rdata generate
@@ -246,18 +297,20 @@ begin
         begin
 
             if rising_edge(i_clk) then
-                known_q <= is_known_addr;
+                known_q  <= is_known_addr;
+                denied_q <= denied;
             end if;
 
         end process proc_known_reg;
 
-        known_use <= known_q;
+        known_use  <= known_q;
+        denied_use <= denied_q;
 
     end generate gen_rdata_reg;
 
     o_bank_read <= '1' when registered_rdata else bank_read_req;
 
-    is_known_addr <= '1' when bank_claims /= "0000" else '0';
+    is_known_addr <= '1' when bank_claims /= "0000000" else '0';
 
     o_rdata <= old_value;
 
@@ -269,10 +322,11 @@ begin
 
     has_write_effect <= '1' when (i_op(1 downto 0) = CSR_OP_WRITE or i_src_zero = '0') else '0';
     is_read_only     <= '1' when i_addr(11 downto 10) = CSR_ADDR_READ_ONLY else '0';
-    o_illegal        <= (not known_use) or (has_write_effect and is_read_only);
+    o_illegal        <= (not known_use) or denied_use or (has_write_effect and is_read_only);
 
+    -- A interrupção não mascarável aborta a instrução sem passar por mstatus, então barra a escrita aqui.
     csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and known_use = '1' and
-                                    is_read_only = '0') else
+                                    is_read_only = '0' and denied_use = '0' and i_nmi_take = '0') else
                        '0';
 
     -- O banco do Zihpm seleciona o contador cedo; aqui só se exclui a escrita em endereço somente-leitura.
@@ -312,6 +366,9 @@ begin
             i_irq_timer      => i_irq_timer,
             i_irq_external   => i_irq_external,
             i_ovf_irq        => ovf_irq,
+            i_mstatus_u      => mstatus_u,
+            i_user           => not priv_m,
+            i_irq_block      => not nmie,
             o_known          => bank_claims(0),
             o_rdata          => mmode_value,
             o_mtvec          => o_mtvec,
@@ -387,6 +444,7 @@ begin
                 i_op          => i_op,
                 i_wdata       => i_wdata,
                 i_we          => hpm_we,
+                i_priv_m      => priv_m,
                 i_sel_inhibit => inhibit_known,
                 i_events      => i_events,
                 o_known       => bank_claims(3),
@@ -401,5 +459,66 @@ begin
         bank_read_req  <= '0';
         ovf_irq        <= '0';
     end generate gen_zihpm;
+
+    inst_umode_bank : entity work.csr_umode_bank
+        generic map (
+            hpm_counters => hpm_counters
+        )
+        port map (
+            i_clk         => i_clk,
+            i_rst         => i_rst,
+            i_addr        => i_addr,
+            i_wdata       => new_value,
+            i_we          => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+            i_trap_take   => i_trap_take,
+            i_mret_take   => i_mret_take,
+            i_nmi_take    => i_nmi_take,
+            i_mnret_take  => i_mnret_take,
+            i_mnpp_m      => mnpp_m,
+            i_nmie        => nmie,
+            o_known       => bank_claims(4),
+            o_rdata       => umode_value,
+            o_priv_m      => priv_m,
+            o_data_priv_m => o_data_priv_m,
+            o_tw          => o_tw,
+            o_mstatus     => mstatus_u,
+            o_denied      => denied
+        );
+
+    inst_pmp_bank : entity work.csr_pmp_bank
+        port map (
+            i_clk    => i_clk,
+            i_rst    => i_rst,
+            i_addr   => i_addr,
+            i_wdata  => new_value,
+            i_we     => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+            o_known  => bank_claims(5),
+            o_rdata  => pmp_value,
+            o_cfg    => o_pmp_cfg,
+            o_paddr  => o_pmp_paddr,
+            o_napot  => o_pmp_napot,
+            o_locked => o_pmp_locked
+        );
+
+    inst_rnmi_bank : entity work.csr_rnmi_bank
+        port map (
+            i_clk        => i_clk,
+            i_rst        => i_rst,
+            i_addr       => i_addr,
+            i_wdata      => new_value,
+            i_we         => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+            i_nmi_take   => i_nmi_take,
+            i_pc         => i_trap_pc,
+            i_mnret_take => i_mnret_take,
+            i_priv_m     => priv_m,
+            o_known      => bank_claims(6),
+            o_rdata      => rnmi_value,
+            o_nmie       => nmie,
+            o_mnpp_m     => mnpp_m,
+            o_mnepc      => o_mnepc
+        );
+
+    o_priv_m <= priv_m;
+    o_nmie   <= nmie;
 
 end architecture rtl;

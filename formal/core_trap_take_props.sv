@@ -12,7 +12,7 @@ module props (input clk);
   wire if_rden, imem_rden2, dmem_en, dmem_wren, dmem_rden, sdram_rden, sdram_wren, mem_advance, ic_sel, ic_inval;
   wire dc_flush, trap, trap_take, retire;
 
-  core dut (.i_clk(clk), .i_rst(reset), .o_if_addr(if_addr), .o_if_rden(if_rden), .i_boot_memory_data(boot_memory_data),
+  core dut (.i_nmi(1'b0), .i_clk(clk), .i_rst(reset), .o_if_addr(if_addr), .o_if_rden(if_rden), .i_boot_memory_data(boot_memory_data),
     .i_imem_data(imem_data), .o_imem_addr2(imem_addr2), .o_imem_rden2(imem_rden2), .i_imem_data2(imem_data2),
     .o_dmem_addr(dmem_addr), .o_dmem_wdata(dmem_wdata), .i_dmem_rdata(dmem_rdata), .o_dmem_en(dmem_en), .o_dmem_wren(dmem_wren),
     .o_dmem_rden(dmem_rden), .o_dmem_byteena(dmem_byteena), .o_ext_addr(sdram_addr), .o_ext_wdata(sdram_wdata),
