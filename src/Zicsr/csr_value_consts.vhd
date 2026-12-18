@@ -72,8 +72,13 @@ package body csr_value_consts is
 
         misa(MISA_BIT_E) := to_sl(rve);
         misa(MISA_BIT_I) := to_sl(not rve);
+        -- O bit C segue só a Zca porque o núcleo não tem F nem D; com elas, o manual privilegiado exige
+        -- também as formas comprimidas de ponto flutuante (Zcf e Zcd).
         -- extensions:begin misa
         misa(MISA_BIT_M) := to_sl(ISA_M);
+        misa(MISA_BIT_U) := to_sl(ISA_U);
+        misa(MISA_BIT_B) := to_sl(CAP_B);
+        misa(MISA_BIT_C) := to_sl(ISA_ZCA);
         -- extensions:end misa
         return misa;
 
