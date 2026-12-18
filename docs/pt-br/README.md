@@ -55,6 +55,7 @@
 | U | [requisitos](ISA/U/instructions.md) | [implementação](ISA/U/description.md) |  |
 | Smpmp | [requisitos](ISA/Smpmp/instructions.md) | [implementação](ISA/Smpmp/description.md) |  |
 | Smrnmi | [requisitos](ISA/Smrnmi/instructions.md) | [implementação](ISA/Smrnmi/description.md) |  |
+| Sdext | [requisitos](ISA/Sdext/instructions.md) | [implementação](ISA/Sdext/description.md) |  |
 
 ## 4. Verificação e perfis
 
