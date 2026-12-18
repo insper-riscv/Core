@@ -22,10 +22,6 @@ extensions:
   - {name: Zicond,   config_key: ISA_ZICOND}
   - {name: Zmmul,    config_key: ISA_ZMMUL}
   - {name: M,        config_key: ISA_M,  base_letter: m, implies: [ISA_ZMMUL]}
-  - {name: Zca,      config_key: ISA_ZCA}
-  - {name: Zcb,      config_key: ISA_ZCB,    implies: [ISA_ZCA]}
-  - {name: Zcmp,     config_key: ISA_ZCMP,   implies: [ISA_ZCA]}
-  - {name: Zcmop,    config_key: ISA_ZCMOP,  implies: [ISA_ZCA]}
   - {name: B,        config_key: ISA_B,  base_letter: b, implies: [ISA_ZBA, ISA_ZBB, ISA_ZBS], group: true}
   - {name: Zba,      config_key: ISA_ZBA}
   - {name: Zbb,      config_key: ISA_ZBB}
@@ -34,6 +30,10 @@ extensions:
   - {name: Zbkb,     config_key: ISA_ZBKB}
   - {name: Zbkc,     config_key: ISA_ZBKC}
   - {name: Zbkx,     config_key: ISA_ZBKX}
+  - {name: Zca,      config_key: ISA_ZCA}
+  - {name: Zcb,      config_key: ISA_ZCB,    implies: [ISA_ZCA]}
+  - {name: Zcmp,     config_key: ISA_ZCMP,   implies: [ISA_ZCA]}
+  - {name: Zcmop,    config_key: ISA_ZCMOP,  implies: [ISA_ZCA]}
 mutually_exclusive:
   - [Zicsr, Zicntr]
   - [Zicsr, Zihpm]

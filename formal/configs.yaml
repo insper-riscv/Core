@@ -78,6 +78,12 @@ m_irq_zicsr_zifencei: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_ZIFENCEI=true IS
 m_zicsr_zifencei: ISA_ZICSR=true ISA_ZIFENCEI=true ISA_M=true ISA_ZMMUL=true
 # Com zihpm, com zicsr, com zicntr, com M.
 m_zicntr_zicsr_zihpm: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true ISA_M=true ISA_ZMMUL=true
+# Com PMP de 16 entradas.
+pmp16: ISA_ZICSR=true PRIV_PMP_ENTRIES=16
+# Com o modo U.
+umode: ISA_ZICSR=true ISA_ZICNTR=true ISA_U=true
+# Com o modo U e Smrnmi.
+smrnmi: ISA_ZICSR=true ISA_U=true ISA_SMRNMI=true
 # Toda extensão que tem decodificador no decode_hub.
 all_decoders: ISA_M=true ISA_ZMMUL=true ISA_ZICSR=true ISA_ZICOND=true ISA_ZIMOP=true ISA_ZIFENCEI=true ISA_ZIHINTNTL=true ISA_ZIHINTPAUSE=true ISA_ZBA=true ISA_ZBB=true ISA_ZBS=true ISA_ZBC=true ISA_ZBKB=true ISA_ZBKC=true ISA_ZBKX=true
 
@@ -100,3 +106,5 @@ zbb: ISA_ZICSR=true ISA_ZBB=true
 zbkb: ISA_ZICSR=true ISA_ZBKB=true
 # Com zicsr e só a Zbkc, sem a Zbc.
 zbkc: ISA_ZICSR=true ISA_ZBKC=true
+# Com Zca, PMP de 16 entradas e falhas de acesso, para a busca das duas palavras.
+fetch_guard: ISA_ZICSR=true ISA_ZCA=true PRIV_PMP_ENTRIES=16 PRIV_ACCESS_FAULTS=true

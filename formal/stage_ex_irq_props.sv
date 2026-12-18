@@ -48,9 +48,9 @@ module props (input clk);
   wire sys_wfi = sys_system && sys_no_regs && imm[11:0] == 12'h105;
   wire sys_illegal = sys_system && !sys_csr && !sys_ecall && !sys_ebreak && !sys_mret && !sys_wfi;
   wire sys_fencei = opcode == 7'b0001111 && funct3 == 3'b001;
-  wire [5:0] sysf = {sys_fencei, sys_illegal, sys_wfi, sys_mret, sys_ebreak, sys_ecall};
+  wire [6:0] sysf = {1'b0, sys_fencei, sys_illegal, sys_wfi, sys_mret, sys_ebreak, sys_ecall};
 
-  stage_ex dut (
+  stage_ex dut (.i_nmi(1'b0), .i_fetch_denied(1'b0), 
     .i_hpm_events(16'h0), .i_irq_software(irq_sw), .i_irq_timer(irq_tm), .i_irq_external(irq_ex),
     .i_clk(clk), .i_rst(reset), .i_base_run(base_run), .i_pipe_run(pipe_run), .i_valid(valid), .i_retire(retire),
     .i_pc(pc), .i_pc4(pc4), .i_rs1_idx(rs1_idx), .i_rd_idx(rd_idx), .i_rs1_val(rs1_val), .i_rs2_val(rs2_val),

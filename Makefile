@@ -5,7 +5,7 @@ WDIR  := build/ghdl
 
 VHDL := $(shell find src -name '*.vhd' -not -path 'src/common/*' | sort) $(sort $(wildcard src/common/src/*.vhd))
 
-.PHONY: check check-rv64 profiles profile-matrix configs test test-boot formal paths clean
+.PHONY: check check-rv64 profiles profile-matrix configs test test-boot test-priv formal paths clean
 
 # GHDL syntax check of every source, in dependency order (riscv-tools vhdl-sort).
 check:
@@ -77,6 +77,11 @@ test-boot:
 	uv run --script tests/boot/assemble.py
 	bash tests/boot/spike.sh
 	PYTHONPATH=. uv run --script tests/bitmanip/spike.py
+
+# Permission tests of the user mode, the PMP and the Smrnmi: each configuration runs tests/priv on Spike and on the
+# core and compares the signatures (needs the riscv32-unknown-elf toolchain, Spike and GHDL, all in dev_tools).
+test-priv:
+	uv run python tests/priv/run.py
 
 # Every path the configuration lists exists, and the tree has the shape the Capstone defines (riscv-tools check-tree).
 paths: configs

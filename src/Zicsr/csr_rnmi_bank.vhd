@@ -8,7 +8,7 @@
 --     MNRET o liga de novo. Sem o modo U, MNPP lê "11".
 --   - A tomada de uma NMI grava em mnepc o PC da instrução abortada, em
 --     mncause só o bit de interrupção e em MNPP o modo corrente.
---   - mnepc tem os dois bits baixos em zero.
+--   - mnepc tem o bit 0 em zero; o bit 1 é gravável só com ISA_ZCA, como o do mepc.
 --
 -- Sem ISA_SMRNMI nenhum endereço é deste banco e NMIE vale sempre '1'.
 -- ============================================================================
@@ -69,6 +69,10 @@ architecture rtl of csr_rnmi_bank is
     signal mnpp_q     : std_logic := '1';
     -- mnscratch registrado.
     signal scratch_q  : word_st   := (others => '0');
+    -- Bit 1 gravado em mnepc por uma NMI e por uma escrita de CSR.
+    signal pc_bit1    : std_logic;
+    -- O mesmo bit vindo da escrita.
+    signal wdata_bit1 : std_logic;
     -- mnepc registrado.
     signal mnepc_q    : word_st   := (others => '0');
     -- mncause registrado.
@@ -93,6 +97,9 @@ begin
         sel_cause   <= to_sl(i_addr = ADDR_MNCAUSE);
         sel_status  <= to_sl(i_addr = ADDR_MNSTATUS);
 
+        pc_bit1    <= i_pc(1) when ISA_ZCA else '0';
+        wdata_bit1 <= i_wdata(1) when ISA_ZCA else '0';
+
         proc_rnmi : process (i_clk) is
         begin
 
@@ -106,7 +113,7 @@ begin
                 elsif i_nmi_take = '1' then
                     nmie_q    <= '0';
                     mnpp_q    <= i_priv_m;
-                    mnepc_q   <= i_pc((XLEN - 1) downto 2) & "00";
+                    mnepc_q   <= i_pc((XLEN - 1) downto 2) & pc_bit1 & '0';
                     mncause_q <= CAUSE_NMI;
                 elsif i_mnret_take = '1' then
                     nmie_q <= '1';
@@ -115,7 +122,7 @@ begin
                         scratch_q <= i_wdata;
                     end if;
                     if sel_epc = '1' then
-                        mnepc_q <= i_wdata((XLEN - 1) downto 2) & "00";
+                        mnepc_q <= i_wdata((XLEN - 1) downto 2) & wdata_bit1 & '0';
                     end if;
                     if sel_cause = '1' then
                         mncause_q <= i_wdata;

@@ -5,6 +5,12 @@ from typing import Protocol
 from netlist import ROOT, SRC, Proof, Unit
 
 FORMAL = ROOT / "formal"
+FETCH_SOURCES = (SRC / "Zicsr/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
+FETCH_GENERICS = (
+    "-gisa_zca=true",
+    "-gpriv_pmp_entries=16",
+    "-gpriv_access_faults=true",
+)
 
 
 class Prover(Protocol):
@@ -12,6 +18,31 @@ class Prover(Protocol):
 
     def prove_unit(self, unit: Unit, *rows: tuple[str, str, Proof]) -> None:
         """Sintetiza a netlist da unidade e roda as provas sobre ela."""
+
+
+def fetch_guard_proofs(formal: Prover) -> None:
+    """Prova da busca das duas palavras de uma instrução."""
+    props = FORMAL / "fetch_guard_props.sv"
+    formal.prove_unit(
+        Unit(
+            ROOT / "tests/vhdl/fetch_guard_wrap.vhd",
+            "fetch_guard_wrap",
+            "fguard",
+            FETCH_GENERICS,
+            extra=FETCH_SOURCES,
+        ),
+        (
+            "every word of the instruction passes the PMP and the map, mtval"
+            " gets the first failing part",
+            "PASS",
+            Proof("fguard.v", props, "prove", 2, "", "fguard_safety"),
+        ),
+        (
+            "cover: the second word alone is denied or not executable",
+            "PASS",
+            Proof("fguard.v", props, "cover", 2, "-DCOVER", "fguard_cover"),
+        ),
+    )
 
 
 def privilege_proofs(formal: Prover) -> None:
@@ -84,6 +115,7 @@ def privilege_proofs(formal: Prover) -> None:
                 ),
             ),
         )
+    fetch_guard_proofs(formal)
     trap = SRC / "Zicsr/trap_unit.vhd"
     props = FORMAL / "trap_priv_props.sv"
     formal.prove_unit(

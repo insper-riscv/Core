@@ -31,10 +31,12 @@ tree:
       zihintntl_decode: [formal/zihintntl_props.sv]
       zihintpause_decode: [formal/zihintpause_props.sv]
       fetch_aligner: [formal/fetch_aligner_props.sv]
+      pmp_fetch: [formal/fetch_guard_props.sv]
+      fetch_access: [formal/fetch_guard_props.sv]
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, Zca, Zcb, Zcmop, Zcmp]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -92,6 +94,7 @@ provides:
       - src/Zihintpause/zihintpause_consts.vhd
       - src/M/dadda_pkg.vhd
       - src/Zca/zca_consts.vhd
+      - src/Zicsr/pmp_consts.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -149,6 +152,11 @@ provides:
       - src/Zicsr/csr_inhibit_bank.vhd
       - src/Zicsr/csr_file.vhd
       - src/Zicsr/trap_unit.vhd
+      - src/Zicsr/csr_pmp_bank.vhd
+      - src/Zicsr/csr_rnmi_bank.vhd
+      - src/Zicsr/csr_umode_bank.vhd
+      - src/Zicsr/pmp_check.vhd
+      - src/Zicsr/pmp_fetch.vhd
   Zicond:
     requires: [constants]
     sources:
@@ -225,6 +233,7 @@ provides:
       - src/core/stage_id.vhd
       - src/core/bitmanip_units.vhd
       - src/core/bitmanip_ex.vhd
+      - src/core/fetch_access.vhd
       - src/core/stage_ex.vhd
       - src/core/stage_mem.vhd
       - src/core/stage_wb.vhd
@@ -238,4 +247,5 @@ provides:
       - src/Zicntr/boot.inc
       - src/Zihpm/boot.inc
       - src/Sscofpmf/boot.inc
+      - src/Smrnmi/boot.inc
       - src/Zifencei/boot.inc

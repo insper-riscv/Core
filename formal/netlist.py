@@ -51,6 +51,11 @@ NETLIST_SOURCES = (
     SRC / "Zihpm/csr_hpm_bank.vhd",
     SRC / "Zicntr/csr_counter_bank.vhd",
     SRC / "Zicsr/csr_inhibit_bank.vhd",
+    SRC / "Zicsr/pmp_consts.vhd",
+    SRC / "Zicsr/csr_umode_bank.vhd",
+    SRC / "Zicsr/csr_pmp_bank.vhd",
+    SRC / "Zicsr/pmp_check.vhd",
+    SRC / "Zicsr/csr_rnmi_bank.vhd",
     SRC / "Zicsr/csr_mmode_bank.vhd",
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
