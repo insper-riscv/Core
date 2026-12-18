@@ -12,7 +12,7 @@ from tests.python.unittests.dut import Dut
 
 ENTRIES = 16
 # pmpcfg de uma entrada NA4 travada e só de leitura, e de uma NAPOT de
-# todo o espaço com R, W e X.
+# qualquer endereço com R, W e X.
 NA4_LOCKED_R = 0x91
 NAPOT_RWX = 0x1F
 DENIED_WORD = 0x104
