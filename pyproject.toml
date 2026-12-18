@@ -150,7 +150,7 @@ max-module-lines = 1500
 disable = ["duplicate-code"]
 
 [tool.deptry]
-known_first_party = ["bitmanip_proofs", "compressed", "muldiv", "netlist", "privilege", "retire_trace"]
+known_first_party = ["bitmanip_proofs", "compressed", "muldiv", "netlist", "privilege", "retire_trace", "sdext"]
 # The default exclude list also skips tests/, which is the only Python of
 # this repository.
 exclude = [

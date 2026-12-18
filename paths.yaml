@@ -33,6 +33,9 @@ tree:
       fetch_aligner: [formal/fetch_aligner_props.sv]
       pmp_fetch: [formal/fetch_guard_props.sv]
       fetch_access: [formal/fetch_guard_props.sv]
+      debug_ctrl: [formal/debug_ctrl_props.sv]
+      csr_debug_bank: [formal/csr_debug_bank_props.sv]
+      debug_instr_filter: [formal/debug_instr_filter_props.sv]
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
