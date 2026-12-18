@@ -28,8 +28,8 @@ PROGRAM = """
     00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 """
 DATA = 0x8100
-# Marca de cm.jt, mcause, mepc menos o endereço do cm.jalt, mtval menos a
-# base da tabela (entrada 40) e ra.
+# Marca de cm.jt, mcause, mepc menos o endereço do cm.jalt, mtval menos
+# a base da tabela (entrada 40) e ra.
 EXPECTED = {0: 0x11, 4: 1, 8: 0, 12: 160, 16: 0x5A}
 
 
