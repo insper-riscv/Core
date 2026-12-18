@@ -1,8 +1,8 @@
 """Testes do modo de depuração com o modo U e a Zca.
 
-O programa entra no modo U e conta num laço com um c.nop, um
-cm.mva01s e um FENCE.I, que uma interrupção não aborta e que o passo
-a passo não pode executar junto da instrução anterior. O depurador
+O programa entra no modo U e conta num laço com um cm.mva01s, um
+cm.jt (salto por tabela) e um FENCE.I, que o passo a passo não pode
+executar junto da instrução anterior. O depurador
 para o hart no modo U, anda passo a passo, usa CSRs de máquina no
 modo de depuração e retoma no modo U, o que o ECALL do fim prova pela
 causa.
@@ -51,8 +51,11 @@ MSCRATCH = 0x340
 USER_ECALL_CAUSE = 8
 BRANCH_NOT_EQUAL = 1
 ITERATIONS = 200
-# c.nop e cm.mva01s s0, s1 na mesma palavra.
-C_NOP_CM_MVA01S = 0xAC660001
+# cm.mva01s s0, s1 e cm.jt 0 na mesma palavra.
+CM_MVA01S_CM_JT = 0xA002AC66
+JVT = 0x017
+# Palavra da tabela de saltos do cm.jt, alinhada a 64 bytes.
+TABLE_WORD = 96
 FENCE_I = 0x0000100F
 HANDLER_WORD = 64
 USER_WORD = 16
@@ -76,6 +79,8 @@ def program() -> list[int]:
         csrrw(0, MTVEC, 13),
         addi(10, 0, USER_WORD * 4),
         csrrw(0, MEPC, 10),
+        addi(10, 0, TABLE_WORD * 4),
+        csrrw(0, JVT, 10),
         # mstatus.MPP sai do reset em U.
         MRET,
     ]
@@ -83,7 +88,7 @@ def program() -> list[int]:
     user = [
         addi(5, 0, 0),
         addi(5, 5, 1),
-        C_NOP_CM_MVA01S,
+        CM_MVA01S_CM_JT,
         FENCE_I,
         b_type(BRANCH_NOT_EQUAL, 5, 6, -12),
         EBREAK,
@@ -91,8 +96,10 @@ def program() -> list[int]:
     ]
     words = machine + user
     words += [NOP] * (HANDLER_WORD - len(words))
-    return [
-        *words,
+    table = [NOP] * (TABLE_WORD - HANDLER_WORD)
+    # A entrada 0 da tabela leva ao FENCE.I, a palavra seguinte.
+    table.append(4 * (LOOP + 2))
+    handler = [
         sw(5, 7, 0),
         csrrs(10, MCAUSE, 0),
         sw(10, 7, 4),
@@ -100,6 +107,8 @@ def program() -> list[int]:
         sw(14, 7, DONE_ADDR - DATA_BASE),
         jal_self(),
     ]
+    words += handler + table[len(handler) :]
+    return words
 
 
 @cocotb.test()

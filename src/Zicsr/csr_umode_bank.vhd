@@ -134,8 +134,19 @@ architecture rtl of csr_umode_bank is
     signal sel_counteren : std_logic;
     -- O endereço é o de menvcfg ou menvcfgh.
     signal sel_envcfg    : std_logic;
+    -- Entrada no modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_enter     : std_logic;
+    -- Saída do modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_resume    : std_logic;
+    -- dcsr.prv é M.
+    signal dbg_prv_m     : std_logic;
 
 begin
+
+    -- Sem ISA_SDEXT as entradas de depuração não são lidas.
+    dbg_enter  <= i_dbg_enter when ISA_SDEXT else '0';
+    dbg_resume <= i_dbg_resume when ISA_SDEXT else '0';
+    dbg_prv_m  <= i_dbg_prv_m when ISA_SDEXT else '1';
 
     gen_umode : if ISA_U generate
 
@@ -148,11 +159,11 @@ begin
                     mpp_m_q  <= '0';
                     mprv_q   <= '0';
                     tw_q     <= '0';
-                elsif i_dbg_enter = '1' then
+                elsif dbg_enter = '1' then
                     priv_m_q <= '1';
-                elsif i_dbg_resume = '1' then
-                    priv_m_q <= i_dbg_prv_m;
-                    if i_dbg_prv_m = '0' then
+                elsif dbg_resume = '1' then
+                    priv_m_q <= dbg_prv_m;
+                    if dbg_prv_m = '0' then
                         mprv_q <= '0';
                     end if;
                 elsif i_trap_take = '1' then

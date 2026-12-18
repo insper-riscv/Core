@@ -262,6 +262,10 @@ architecture rtl of csr_file is
     signal debug_value      : word_st;
     -- dcsr.prv é M.
     signal dbg_prv_m        : std_logic;
+    -- Controle de depuração, ausente sem ISA_SDEXT.
+    signal dbg              : dbg_ctrl_t;
+    -- Entrada no modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_enter        : std_logic;
     -- Valor lido do banco do modo U.
     signal umode_value      : word_st;
     -- Valor lido do banco da PMP.
@@ -296,6 +300,10 @@ architecture rtl of csr_file is
     signal jvt_value        : word_st;
 
 begin
+
+    -- Sem ISA_SDEXT as entradas de depuração não são lidas.
+    dbg       <= i_dbg when ISA_SDEXT else DBG_CTRL_NONE;
+    dbg_enter <= i_dbg_enter when ISA_SDEXT else '0';
 
     direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value;
 
@@ -357,7 +365,7 @@ begin
     -- barram a escrita aqui.
     csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and known_use = '1' and
                                     is_read_only = '0' and denied_use = '0' and i_nmi_take = '0' and
-                                    i_dbg_enter = '0') else
+                                    dbg_enter = '0') else
                        '0';
 
     -- O banco do Zihpm seleciona o contador cedo; aqui só se exclui a escrita em endereço somente-leitura.
@@ -527,8 +535,8 @@ begin
             i_mnret_take  => i_mnret_take,
             i_mnpp_m      => mnpp_m,
             i_nmie        => nmie,
-            i_dbg_enter   => i_dbg_enter,
-            i_dbg_resume  => i_dbg.resume,
+            i_dbg_enter   => dbg_enter,
+            i_dbg_resume  => dbg.resume,
             i_dbg_prv_m   => dbg_prv_m,
             o_known       => bank_claims(4),
             o_rdata       => umode_value,
@@ -579,13 +587,13 @@ begin
             i_addr    => i_addr,
             i_wdata   => new_value,
             i_we      => csr_write_valid and (not i_trap_early) and (not i_mret_take),
-            i_mode    => i_dbg.mode,
-            i_enter   => i_dbg_enter,
+            i_mode    => dbg.mode,
+            i_enter   => dbg_enter,
             i_cause   => i_dbg_cause,
             i_pc      => i_trap_pc,
             i_priv_m  => priv_m,
             i_nmip    => i_dbg_nmip,
-            i_data    => i_dbg.data,
+            i_data    => dbg.data,
             o_known   => bank_claims(8),
             o_rdata   => debug_value,
             o_dpc     => o_dpc,

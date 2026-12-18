@@ -150,7 +150,7 @@ begin
                     scratch1_q <= (others => '0');
                 elsif i_enter = '1' then
                     cause_q <= i_cause;
-                    prv_m_q <= i_priv_m;
+                    prv_m_q <= i_priv_m or to_sl(not ISA_U);
                     dpc_q   <= i_pc((XLEN - 1) downto 2) & pc_bit1 & '0';
                 elsif i_we = '1' then
                     if sel_dcsr = '1' then
