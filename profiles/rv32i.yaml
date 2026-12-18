@@ -122,6 +122,7 @@ sources:
   - src/core/stage_id.vhd
   - src/core/bitmanip_units.vhd
   - src/core/bitmanip_ex.vhd
+  - src/core/fetch_access.vhd
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd
   - src/core/stage_wb.vhd
