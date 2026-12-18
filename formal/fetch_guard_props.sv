@@ -26,6 +26,10 @@ module props (input clk);
   wire first_ok = ref_pmp[0] && ref_exec[0];
   wire second_ok = !two || (ref_pmp[1] && ref_exec[1]);
 
+  // Four entries are enough for the composition of the two words; the decision over all 16 entries is proven in
+  // pmp_check_props.sv. Without the limit yices redoes that proof between the checkers and their references.
+  always @(*) assume (cfg[127:32] == 96'h0);
+
   always @(*) begin
     // 16-bit instructions exist only with Zca, which also allows the address 2 mod 4.
     assert (ok == (first_ok && second_ok));
