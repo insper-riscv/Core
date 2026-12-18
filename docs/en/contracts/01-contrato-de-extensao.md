@@ -25,6 +25,12 @@ stage_id
     fencei_decode         Zifencei
     zihintntl_decode      Zihintntl
     zihintpause_decode    Zihintpause
+    zba_decode            Zba
+    zbb_decode            Zbb
+    zbs_decode            Zbs
+    zbkb_decode           Zbkb
+    zbc_decode            Zbc
+    zbkx_decode           Zbkx
 ```
 
 Every decoder returns the same record, `decode_t`, from the `decode_pkg` package:
@@ -50,6 +56,12 @@ Every decoder returns the same record, `decode_t`, from the `decode_pkg` package
 | `Zifencei` | `src/Zifencei/fencei_decode.vhd` | `opcode = OPCODE_MISC_MEM` and `funct3 = FUNCT3_FENCE_I` | Instruction synchronization unit |
 | `Zihintntl` | `src/Zihintntl/zihintntl_decode.vhd` | `add x0, x0, x2` to `x5` (see [Zihintntl](../ISA/Zihintntl/instructions.md)) | Only `hint` |
 | `Zihintpause` | `src/Zihintpause/zihintpause_decode.vhd` | The word `0x0100000F` (see [Zihintpause](../ISA/Zihintpause/instructions.md)) | Only `hint` |
+| `Zba` | `src/Zba/zba_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0010000` | Unit of the extension, with a code in `op` |
+| `Zbb` | `src/Zbb/zbb_decode.vhd` | `clz`, `ctz`, `cpop`, `sext.b`, `sext.h`, `zext.h`, `orc.b`, `min`, `max` | Unit of the extension, with a code in `op` |
+| `Zbs` | `src/Zbs/zbs_decode.vhd` | `bclr`, `bext`, `binv`, `bset` | Unit of the extension, with a code in `op` |
+| `Zbkb` | `src/Zbkb/zbkb_decode.vhd` | `andn`, `orn`, `xnor`, `rol`, `ror`, `rori`, `rev8`, `brev8`, `pack`, `packh`, `zip`, `unzip` | Unit of the extension, with a code in `op` |
+| `Zbc` | `src/Zbc/zbc_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0000101`, `funct3 = 001` to `011` | Unit of the extension, with a code in `op` |
+| `Zbkx` | `src/Zbkx/zbkx_decode.vhd` | `opcode = OPCODE_OP`, `funct7 = 0010100` | Unit of the extension, with a code in `op` |
 
 Join rules:
 
@@ -64,7 +76,7 @@ A new extension comes with its decoder and one instance in `decode_hub`, without
 
 The record of the decoder follows the pipeline: hazard detection uses the register read fields, and the `reg_id_ex` register carries the `unit` field to the EX stage. `stage_ex` tells the top level, per execution unit, what it asks of the pipeline, and `src/core/core.vhd` joins the bits without naming any extension:
 
-1. **Stall of the whole pipeline (`o_unit_hold`):** the multiplication or division in progress, the CSR instruction that waits for the registered read and the branch that waits for the registered condition (ALU bit). The `mis_stall` of Zicclsm, which belongs to the MEM stage, adds to the stall.
+1. **Stall of the whole pipeline (`o_unit_hold`):** the multiplication or division in progress, the CSR instruction that waits for the registered read, the slow bit operation (`clz`, `ctz`, `cpop` and those of Zbc, one more cycle, in the bit of its unit) and the branch that waits for the registered condition (ALU bit). The `mis_stall` of Zicclsm, which belongs to the MEM stage, adds to the stall.
 2. **Hold of the instruction in EX (`o_unit_drain`):** the earlier stages stop and MEM drains, as in the `FENCE.I` that waits for the data cache flush.
 3. **Discard of the instructions behind (`o_unit_flush`):** flushes `reg_if_id` and `reg_id_ex` and redirects the PC to `o_redirect_pc`, as in a completed `FENCE.I`.
 
@@ -72,7 +84,7 @@ The exception return (`o_mret_take`) and the take of an exception or interrupt (
 
 ### 2.3. Result Path and Forwarding
 
-In the EX stage (`src/core/stage_ex.vhd`), the `unit` field selects the result: that of the ALU or that of the multiply and divide unit, the CSR bank or the conditional zero unit, which are merged into `o_final_result`. `JAL` and `JALR` deliver `PC + 4`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
+In the EX stage (`src/core/stage_ex.vhd`), the `unit` field selects the result: that of the ALU or that of the multiply and divide unit, the CSR bank or the conditional zero unit or that of the bit manipulation units (joined in `src/core/bitmanip_ex.vhd`), which are merged into `o_final_result`. `JAL` and `JALR` deliver `PC + 4`. As a result, the value traverses `reg_ex_mem` and `reg_mem_wb` and is served by the forwarding network (`forwarding_unit`) without special paths in the register file.
 
 ## 3. Specification per Extension
 

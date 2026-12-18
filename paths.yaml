@@ -11,6 +11,20 @@ tree:
       muldiv_fusion: []
       trap_unit: []
       zicond_decode: []
+      zba_decode: [formal/bitmanip_props.sv]
+      zba_unit: [formal/bitmanip_props.sv]
+      zbb_decode: [formal/bitmanip_props.sv]
+      zbb_unit: [formal/bitmanip_props.sv]
+      zbs_decode: [formal/bitmanip_props.sv]
+      zbs_unit: [formal/bitmanip_props.sv]
+      zbkb_decode: [formal/bitmanip_props.sv]
+      zbkb_unit: [formal/bitmanip_props.sv]
+      zbc_decode: [formal/bitmanip_props.sv]
+      zbc_unit: [formal/bitmanip_props.sv]
+      zbkx_decode: [formal/bitmanip_props.sv]
+      zbkx_unit: [formal/bitmanip_props.sv]
+      bitmanip_units: [formal/bitmanip_props.sv]
+      bitmanip_ex: [formal/bitmanip_ex_props.sv]
       decode_hub: [formal/decode_hub_props.sv]
       zicond_unit: [formal/zicond_props.sv]
       zimop_decode: [formal/zimop_props.sv]
@@ -20,7 +34,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, ISA, Zca, Zcb, Zcmop, Zcmp]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, Zca, Zcb, Zcmop, Zcmp]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -59,6 +73,12 @@ provides:
       - src/shared/pc_src_consts.vhd
       - src/shared/mem_map_consts.vhd
       - src/shared/word_consts.vhd
+      - src/Zba/zba_consts.vhd
+      - src/Zbb/zbb_consts.vhd
+      - src/Zbs/zbs_consts.vhd
+      - src/Zbkb/zbkb_consts.vhd
+      - src/Zbc/zbc_consts.vhd
+      - src/Zbkx/zbkx_consts.vhd
       - src/shared/fwd_consts.vhd
       - src/Zicond/zicond_consts.vhd
       - src/M/muldiv_consts.vhd
@@ -161,6 +181,36 @@ provides:
     requires: [constants, Zca]
     sources:
       - src/Zcmp/zcmp_sequencer.vhd
+  Zba:
+    requires: [constants, Common-Components/adder]
+    sources:
+      - src/Zba/zba_decode.vhd
+      - src/Zba/zba_unit.vhd
+  Zbb:
+    requires: [constants]
+    sources:
+      - src/Zbb/zbb_decode.vhd
+      - src/Zbb/zbb_unit.vhd
+  Zbs:
+    requires: [constants]
+    sources:
+      - src/Zbs/zbs_decode.vhd
+      - src/Zbs/zbs_unit.vhd
+  Zbkb:
+    requires: [constants]
+    sources:
+      - src/Zbkb/zbkb_decode.vhd
+      - src/Zbkb/zbkb_unit.vhd
+  Zbc:
+    requires: [constants]
+    sources:
+      - src/Zbc/zbc_decode.vhd
+      - src/Zbc/zbc_unit.vhd
+  Zbkx:
+    requires: [constants]
+    sources:
+      - src/Zbkx/zbkx_decode.vhd
+      - src/Zbkx/zbkx_unit.vhd
   trace:
     requires: [constants, Common-Components/config]
     sources:
@@ -168,11 +218,13 @@ provides:
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
   core:
-    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
+    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
     sources:
       - src/core/stage_if.vhd
       - src/core/decode_hub.vhd
       - src/core/stage_id.vhd
+      - src/core/bitmanip_units.vhd
+      - src/core/bitmanip_ex.vhd
       - src/core/stage_ex.vhd
       - src/core/stage_mem.vhd
       - src/core/stage_wb.vhd

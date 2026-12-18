@@ -54,6 +54,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
+from bitmanip_proofs import bitmanip_proofs
+from compressed import compressed_proofs
 from muldiv import muldiv_proofs
 from netlist import (
     BANK,
@@ -1335,39 +1337,6 @@ def zicond_proofs(formal: Formal) -> None:
     )
 
 
-FA_PROBES = ("pr_buf=dut.buf_q", "pr_valid=dut.buf_valid_q")
-
-
-def compressed_proofs(formal: Formal) -> None:
-    """Prova do alinhador da busca (Zca)."""
-    print("fetch_aligner")
-    props = FORMAL / "fetch_aligner_props.sv"
-    aligner = SRC / "Zca/fetch_aligner.vhd"
-    formal.prove_unit(
-        Unit(
-            aligner,
-            "fetch_aligner",
-            "fa",
-            extra=(SRC / "common/src/adder.vhd",),
-        ),
-        (
-            "every answered and complete instruction is the one in memory at"
-            " the PC, the address is the word of the PC or the next one and"
-            " the announced next address is the one read (induction)",
-            "PASS",
-            Proof(
-                "fa.v", props, "prove", 4, "-DPROBES", "fa_safety", FA_PROBES
-            ),
-        ),
-        (
-            "cover: a split instruction, a partial one, one out of the half"
-            " word register and a wait are reachable",
-            "PASS",
-            Proof("fa.v", props, "cover", 6, "-DCOVER", "fa_cover"),
-        ),
-    )
-
-
 def trace_proofs(formal: Formal) -> None:
     """Provas do registro de retirada: a montagem e o caminho até WB."""
     pkg = (SRC / "trace/trace_pkg.vhd",)
@@ -1481,6 +1450,7 @@ def run(formal: Formal) -> None:
     stage_ex_proofs(formal)
     zicond_proofs(formal)
     muldiv_proofs(formal)
+    bitmanip_proofs(formal)
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)

@@ -37,6 +37,12 @@
 | Zicclsm | [requisitos](ISA/Zicclsm/instructions.md) | [implementação](ISA/Zicclsm/description.md) |  |
 | Zifencei | [requisitos](ISA/Zifencei/instructions.md) | [implementação](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requisitos](ISA/Zicond/instructions.md) | [implementação](ISA/Zicond/description.md) |  |
+| Zba | [requisitos](ISA/Zba/instructions.md) | [implementação](ISA/Zba/description.md) |  |
+| Zbb | [requisitos](ISA/Zbb/instructions.md) | [implementação](ISA/Zbb/description.md) |  |
+| Zbs | [requisitos](ISA/Zbs/instructions.md) | [implementação](ISA/Zbs/description.md) |  |
+| Zbkb | [requisitos](ISA/Zbkb/instructions.md) | [implementação](ISA/Zbkb/description.md) |  |
+| Zbc | [requisitos](ISA/Zbc/instructions.md) | [implementação](ISA/Zbc/description.md) |  |
+| Zbkx | [requisitos](ISA/Zbkx/instructions.md) | [implementação](ISA/Zbkx/description.md) |  |
 | Zimop | [requisitos](ISA/Zimop/instructions.md) | [implementação](ISA/Zimop/description.md) |  |
 | Zca, Zcb e Zcmop | [requisitos](ISA/Zca/instructions.md) | [implementação](ISA/Zca/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
@@ -69,6 +75,7 @@
 | Classificação do barramento e endereço do somador | [P11](timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md) |
 | Decisão tardia do PC | [P12](timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md) |
 | Desvio e leitura de CSR registrados | [P13](timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md) |
+| Operações lentas de bits com um ciclo a mais | [P14](timing/P14_BITS_OPERACAO_LENTA_COM_UM_CICLO_A_MAIS.md) |
 
 ## 6. Defeitos diagnosticados
 

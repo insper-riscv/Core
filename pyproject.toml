@@ -80,6 +80,8 @@ extend-select = [
 # os testes sorteiam com semente fixa (não é criptografia).
 "tests/python/unittests/Zca/*.py" = ["PLR2004", "PLR0913", "PLR0917", "S311"]
 "tests/python/unittests/Zcmp/*.py" = ["PLR2004"]
+# O spike.py chama o montador, o ligador e o Spike do toolchain, achados no PATH, com argumentos montados aqui.
+"tests/bitmanip/spike.py" = ["S603"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -148,7 +150,7 @@ max-module-lines = 1500
 disable = ["duplicate-code"]
 
 [tool.deptry]
-known_first_party = ["muldiv", "netlist"]
+known_first_party = ["bitmanip_proofs", "compressed", "muldiv", "netlist"]
 # The default exclude list also skips tests/, which is the only Python of
 # this repository.
 exclude = [

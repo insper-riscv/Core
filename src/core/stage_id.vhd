@@ -161,7 +161,7 @@ architecture rtl of stage_id is
     -- Operação da ULA que comanda a seleção do resultado.
     signal   id_alu_sel_op : alu_op_st;
     -- Claim de cada decodificador.
-    signal   id_claims     : std_logic_vector(5 downto 0);
+    signal   id_claims     : std_logic_vector(11 downto 0);
     -- Seletor do formato de imediato.
     signal   id_ext_imm_op : ext_imm_op_st;
     -- Indica instrução do opcode SYSTEM na palavra da instrução.
