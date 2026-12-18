@@ -18,6 +18,7 @@ NETLIST_SOURCES = (
     SRC / "shared/opcode_consts.vhd",
     SRC / "shared/funct3_consts.vhd",
     SRC / "shared/funct7_consts.vhd",
+    SRC / "M/muldiv_consts.vhd",
     SRC / "shared/alu_consts.vhd",
     SRC / "shared/ext_imm_consts.vhd",
     SRC / "shared/ext_dmem_consts.vhd",

@@ -24,37 +24,11 @@ O parâmetro de divisão do decodificador recebe o valor de `ISA_M`. Sem divisã
 
 ## 4. Multiplicadores
 
-O generic `FAST_MULTIPLIER` da `multdiv` escolhe o multiplicador instanciado. O `core` usa o padrão, verdadeiro, e não expõe o generic. Os dois têm as mesmas portas e entregam o produto com sinal de 64 bits.
-
-### 4.1. Multiplicador DSP (padrão)
-
-Os operandos entram em registradores no ciclo do pulso de início, e o produto de 32 por 32 bits passa por mais dois registradores, que a síntese absorve nos blocos DSP. O resultado fica válido 3 ciclos depois do pulso.
-
-### 4.2. Multiplicador de Booth Radix-2
-
-O multiplicador faz a multiplicação com sinal de 32 por 32 bits e produz o produto de 64 bits. Mantém um acumulador de 33 bits, o multiplicador de 32 bits, um bit auxiliar à direita e o multiplicando estendido com sinal para 33 bits. A cada passo examina o par formado pelo bit menos significativo do multiplicador e pelo bit auxiliar.
-
-| Par | Operação sobre o acumulador |
-| :--- | :--- |
-| `01` | Soma o multiplicando |
-| `10` | Subtrai o multiplicando |
-| `00` ou `11` | Mantém o acumulador |
-
-Em seguida o conjunto é deslocado um bit à direita, de forma aritmética. Após 32 passos, o acumulador e o multiplicador formam as metades alta e baixa do produto. A latência é de 33 ciclos (1 de inicialização e 32 passos), e a faixa com sinal inclui $-2^{31}$.
-
-### 4.3. Metade Alta sem Sinal
-
-A metade baixa vale para qualquer interpretação de sinal. A metade alta sai interpretada como com sinal nos dois operandos, e a `multdiv` a corrige para os modos sem sinal com dois somadores de 32 bits.
-
-$$
-\text{alta}_{\text{corrigida}} = \text{alta} + (A_{31} \land \neg s_A) \cdot B + (B_{31} \land \neg s_B) \cdot A \pmod{2^{32}}
-$$
-
-Nessa expressão, $s_A$ e $s_B$ valem 1 quando o respectivo operando tem sinal. Para `MULH` a correção é nula, para `MULHSU` só vale o termo que soma $A$ e para `MULHU` valem os dois termos.
+A constante `MUL_IMPL` escolhe o multiplicador, e os circuitos, os ciclos de cada um e a extensão dos operandos para 33 bits estão na seção 5.1 de [M](../M/description.md). A `Zmmul` usa os mesmos, com os mesmos parâmetros.
 
 ## 5. Parada do Pipeline
 
-Com o multiplicador DSP, a latência na unidade é de 3 ciclos e o pipeline para por 4. Com o de Booth, a latência é de 33 ciclos e o pipeline para por 35. A lógica de parada e o custo das demais operações estão em [M](../M/description.md).
+Os ciclos de parada são a latência do multiplicador mais um, e a lógica de parada está em [M](../M/description.md).
 
 ---
 

@@ -90,7 +90,7 @@ def check_run(
 async def test_timer_at_many_instants(dut: Dut) -> None:
     """Verifica mepc preciso com a interrupção em muitos instantes."""
     # Semente que cobre todos os tipos com o desvio resolvido depois.
-    dmem, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 9, GAPS)
+    dmem, prog, entries = await run_sweep(dut, 0, SEEDS[0] + 15, GAPS)
     check_run(dmem, prog, entries)
     check_count(entries, 31)
     kinds = covered_kinds(prog, entries)

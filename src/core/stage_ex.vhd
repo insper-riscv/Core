@@ -395,6 +395,12 @@ begin
     gen_m : if ISA_ZMMUL generate
 
         inst_muldiv : entity work.multdiv
+            generic map (
+                mul_impl   => MUL_IMPL,
+                mul_radix  => MUL_RADIX,
+                mul_stages => MUL_STAGES,
+                div_radix  => DIV_RADIX
+            )
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,

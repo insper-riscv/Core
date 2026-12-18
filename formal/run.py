@@ -53,6 +53,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
+from muldiv import muldiv_proofs
 from netlist import (
     BANK,
     BANK_PROBES,
@@ -444,8 +445,9 @@ class Formal:
         name: str,
         generics: tuple[str, ...],
         mutant: tuple[Path, Path] | None = None,
+        entity: str = "stage_ex",
     ) -> None:
-        """Netlist do stage_ex, que precisa da árvore de fontes inteira.
+        """Netlist do stage_ex ou do multdiv, da árvore de fontes.
 
         Cada fonte do repositório é analisada na ordem do
         ``riscv-tools vhdl-sort``. ``mutant`` é o par (arquivo, cópia):
@@ -459,7 +461,7 @@ class Formal:
             if mutant is not None and source == mutant[0]:
                 source = mutant[1]
             files.append(config if source == DEFAULT_CONFIG else source)
-        self._build(name, files, "stage_ex", flags)
+        self._build(name, files, entity, flags)
 
     @staticmethod
     def _sorted_sources() -> list[str]:
@@ -601,6 +603,10 @@ class Formal:
         csr = SRC / "Zicsr/csr_file.vhd"
         if spec.kind == "tree":
             self.netlist_tree(tag, spec.generics, (spec.source, copy))
+        elif spec.kind == "muldiv":
+            self.netlist_tree(
+                tag, spec.generics, (spec.source, copy), "multdiv"
+            )
         elif spec.kind == "core":
             self.core_netlist(tag, spec.generics, copy)
         elif spec.kind == "bank" and spec.source == BANK:
@@ -1435,6 +1441,7 @@ def run(formal: Formal) -> None:
     csr_time_ofp_proofs(formal)
     stage_ex_proofs(formal)
     zicond_proofs(formal)
+    muldiv_proofs(formal)
     core_alu_proofs(formal)
     trace_proofs(formal)
     for spec in load_mutants():
