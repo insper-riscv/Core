@@ -20,12 +20,14 @@ An **extension** adds instructions or features to the ISA base. A **CSR** is a c
 | :--- | :--- |
 | Base | RV32I, with 32 registers, or RV32E, with 16 |
 | Multiplication and division | M, or Zmmul for multiplication only |
-| CSRs and exceptions | Zicsr, in machine mode |
+| CSRs and exceptions | Zicsr, in machine mode and, with U, in user mode |
 | Counters | Zicntr (cycles, time and instructions), Zihpm (events) and Sscofpmf (counter overflow) |
 | Memory | Zicclsm (misaligned access) and Zifencei (`FENCE.I`) |
 | Conditional and reserved | Zicond and Zimop |
+| Bit manipulation | Zba, Zbb and Zbs (the B extension), Zbc, Zbkb, Zbkc and Zbkx |
 | Hints | Zihintntl and Zihintpause |
-| Privileged features | Software, timer and external interrupts, and access faults for addresses outside the map |
+| 16-bit instructions | Zca (the C extension), Zcb, Zcmop and Zcmp |
+| Privileged features | Software, timer and external interrupts, access faults for addresses outside the map, physical memory protection (Smpmp) and non-maskable interrupt (Smrnmi) |
 
 ## 2. Pipeline
 

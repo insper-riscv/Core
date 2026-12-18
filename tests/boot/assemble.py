@@ -51,13 +51,22 @@ BOOT_MACROS = (
     "RV_ISA_ZIHINTPAUSE",
     "RV_PRIV_M_INTERRUPTS",
     "RV_ISA_SSCOFPMF",
+    "RV_ISA_SMRNMI",
     "RV_PRIV_ACCESS_FAULTS",
+    "RV_ISA_U",
     "RV_RVE",
     "RV32_TEST_WAIT",
 )
 
 # Fragmentos na ordem fixa de inclusão do contrato.
-BOOT_FRAGMENTS = ("Zicsr", "Zicntr", "Zihpm", "Sscofpmf", "Zifencei")
+BOOT_FRAGMENTS = (
+    "Zicsr",
+    "Zicntr",
+    "Zihpm",
+    "Sscofpmf",
+    "Smrnmi",
+    "Zifencei",
+)
 
 # Instruções de cada fragmento com a sua macro e as interrupções
 # ligadas.
@@ -66,6 +75,7 @@ SOLO_COUNT = {
     "Zicntr": 6,
     "Zihpm": 89,
     "Sscofpmf": 31,
+    "Smrnmi": 1,
     "Zifencei": 1,
 }
 SOLO_MACRO = {
@@ -73,6 +83,7 @@ SOLO_MACRO = {
     "Zicntr": "RV_ISA_ZICNTR",
     "Zihpm": "RV_ISA_ZIHPM",
     "Sscofpmf": "RV_ISA_SSCOFPMF",
+    "Smrnmi": "RV_ISA_SMRNMI",
     "Zifencei": "RV_ISA_ZIFENCEI",
 }
 
@@ -90,7 +101,7 @@ EXPECTED_SYMBOL = re.compile(r" [bdtn] \.(bss|data|text|riscv\.attributes)$")
 TRAP_SYMBOL = re.compile(r"^ +U rv32_boot_trap$")
 NO_IRQ_LENGTH = 24
 BYTES_PER_INSTRUCTION = 4
-COMBINATIONS = 64
+COMBINATIONS = 128
 MIN_FIELDS = 3
 NEWLINE = "\n"
 
@@ -454,14 +465,14 @@ def zicsr_cases(suite: Suite) -> None:
 def is_valid(bits: int) -> bool:
     """Diz se a combinação de macros é válida.
 
-    O Zicntr e o Zihpm exigem o Zicsr, e o Sscofpmf exige o Zihpm e as
-    interrupções.
+    O Zicntr, o Zihpm e o Smrnmi exigem o Zicsr, e o Sscofpmf exige o
+    Zihpm e as interrupções.
 
     Parameters
     ----------
     bits : int
-        Bits 0 a 5: Zicsr, Zicntr, Zihpm, Sscofpmf, interrupções e
-        Zifencei.
+        Bits 0 a 6: Zicsr, Zicntr, Zihpm, Sscofpmf, interrupções,
+        Zifencei e Smrnmi.
 
     Returns
     -------
@@ -470,7 +481,8 @@ def is_valid(bits: int) -> bool:
     """
     zicsr, zicntr, zihpm = bits & 1, (bits >> 1) & 1, (bits >> 2) & 1
     sscof, irq = (bits >> 3) & 1, (bits >> 4) & 1
-    if (zicntr or zihpm) and not zicsr:
+    smrnmi = (bits >> 6) & 1
+    if (zicntr or zihpm or smrnmi) and not zicsr:
         return False
     return not (sscof and (not zihpm or not irq))
 
@@ -495,6 +507,7 @@ def combo_macros(bits: int) -> str:
         "RV_ISA_SSCOFPMF",
         "RV_PRIV_M_INTERRUPTS",
         "RV_ISA_ZIFENCEI",
+        "RV_ISA_SMRNMI",
     )
     values = [f"{name}={(bits >> n) & 1}" for n, name in enumerate(names)]
     return " ".join(values)

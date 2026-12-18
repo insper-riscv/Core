@@ -2,12 +2,21 @@
 -- Unidade integrada de multiplicação e divisão inteira (Extensão RV32M)
 --
 -- Coordena a execução das 8 instruções da extensão M no estágio EX (com
--- ISA_M falso, só as 4 multiplicações da extensão Zmmul, sem o divisor):
---   - Multiplicação (3 ciclos via dsp_multiplier_rv32, ou 33 via booth_multiplier_rv32 com FAST_MULTIPLIER falso):
---     MUL (32 bits baixos), MULH (32 bits altos signed x signed),
---     MULHSU (32 bits altos signed x unsigned) e MULHU (32 bits altos unsigned x unsigned).
---   - Divisão e Resto (35 ciclos via non_restoring_divider_rv32):
---     DIV, DIVU, REM e REMU.
+-- ISA_M falso, só as 4 multiplicações da extensão Zmmul, sem o divisor).
+--
+-- Cada operando ganha um bit, o de sinal que a instrução pede (MUL e MULH leem
+-- os dois com sinal, MULHSU só o rs1 e MULHU nenhum), e o multiplicador é sempre
+-- com sinal, de data_width + 1 bits. O circuito vem dos generics:
+--
+--   mul_impl    Circuito                              Latência (start ao done)
+--   FPGA_DSP    `*` com 2 estágios, no bloco DSP      3
+--   ASIC_ITER   Booth sequencial, mul_radix 2 ou 4    35 ou 19 (em 32 bits)
+--   ASIC_TREE   Booth radix 2 ou 4 e árvore de Dadda  mul_stages + 1
+--   ASIC_SYNTH  `*` com mul_stages registradores      mul_stages + 1
+--
+-- A latência da multiplicação não depende dos operandos. A divisão usa o
+-- iterative_divider, de radix div_radix e com saída antecipada: até 36 ciclos
+-- no radix 2 e 20 no radix 4, em 32 bits, e 3 nos casos especiais.
 --
 -- Gera internamente o pulso único de início (start_pulse) no primeiro ciclo em
 -- que uma instrução válida da extensão M entra no estágio EX (i_valid = '1' e
@@ -17,19 +26,18 @@
 -- O stall é o OU do pulso de início (combinacional, para parar a instrução já no
 -- primeiro ciclo) com um flip-flop que guarda o sinal de ocupado do ciclo anterior.
 -- Esse flip-flop cobre os ciclos de cálculo e o de término, e assim o pulso de
--- término não entra na lógica de stall do pipeline. Por isso o stall dura a latência do
--- operador mais 2 ciclos, o do estado de término e o de captura do resultado: 35 na
--- multiplicação, 37 na divisão normal e 4 nos casos especiais.
+-- término não entra na lógica de stall do pipeline. Por isso o stall dura a
+-- latência do operador mais 1 ciclo, o da captura do resultado.
 --
 -- Fusão de pares (recomendação do capítulo da extensão M): ao terminar, cada
 -- operação grava num registro os dois operandos, o funct3 e o resultado completo
--- (produto de 64 bits ou o par resto e quociente). Se a instrução seguinte tem os
--- mesmos valores de operandos, é outra operação da mesma família (qualquer
--- multiplicação, ou DIV/REM, ou DIVU/REMU) e o registro é válido, ela não repete o
--- cálculo: no ciclo seguinte ao início a comparação acusa o acerto, a unidade em
--- curso é interrompida e o resultado sai do registro um ciclo depois. O stall dura
--- 3 ciclos (início, comparação e término). O acerto depende só dos valores, então é
--- sempre correto, quaisquer que sejam os registradores de origem e de destino.
+-- (produto ou o par resto e quociente). Se a instrução seguinte tem os mesmos
+-- valores de operandos, é outra operação da mesma família e o registro serve para
+-- ela (ver muldiv_fusion), ela não repete o cálculo: no ciclo seguinte ao início a
+-- comparação acusa o acerto, a unidade em curso é interrompida e o resultado sai
+-- do registro um ciclo depois. O stall dura 3 ciclos (início, comparação e
+-- término). O acerto depende só dos valores, então é sempre correto, quaisquer que
+-- sejam os registradores de origem e de destino.
 -- =============================================================================
 
 library ieee;
@@ -38,12 +46,21 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.funct3_consts.all;
+use work.utils_pkg.all;
 use work.muldiv_consts.all;
 
 entity multdiv is
     generic (
-        -- Verdadeiro: o produto sai do multiplicador de bloco DSP (3 ciclos); falso: do Booth radix-2 (33 ciclos).
-        FAST_MULTIPLIER : boolean := true
+        -- Largura em bits dos operandos e do resultado.
+        data_width : positive   := XLEN;
+        -- Circuito do multiplicador.
+        mul_impl   : mul_impl_t := FPGA_DSP;
+        -- Base do recodificador Booth de ASIC_ITER e ASIC_TREE, 2 ou 4.
+        mul_radix  : positive   := 2;
+        -- Estágios de pipeline de ASIC_TREE e ASIC_SYNTH, de 1 a 4.
+        mul_stages : positive   := 2;
+        -- Base do divisor, 2 ou 4.
+        div_radix  : positive   := 2
     );
     port (
         -- Sinal de clock do sistema.
@@ -56,12 +73,12 @@ entity multdiv is
         i_is_muldiv : in    std_logic := '0';
         -- Código funct3 que seleciona a operação (MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU).
         i_funct3    : in    funct3_st;
-        -- Primeiro operando de 32 bits (rs1).
-        i_a         : in    word_st;
-        -- Segundo operando de 32 bits (rs2).
-        i_b         : in    word_st;
-        -- Resultado final de 32 bits registrado ao término da operação.
-        o_result    : out   word_st;
+        -- Primeiro operando (rs1).
+        i_a         : in    std_logic_vector(data_width - 1 downto 0);
+        -- Segundo operando (rs2).
+        i_b         : in    std_logic_vector(data_width - 1 downto 0);
+        -- Resultado final registrado ao término da operação.
+        o_result    : out   std_logic_vector(data_width - 1 downto 0);
         -- Indica que o estágio EX deve permanecer em stall aguardando o resultado da extensão M.
         o_stall     : out   std_logic;
         -- Indica que o multiplicador ou o divisor está em execução.
@@ -93,9 +110,9 @@ architecture rtl of multdiv is
     -- Indica se o funct3 atual seleciona divisão/resto sem sinal (DIVU ou REMU).
     signal is_unsigned : std_logic;
 
-    -- Pulso de partida direcionado exclusivamente ao multiplicador de Booth.
+    -- Pulso de partida direcionado exclusivamente ao multiplicador.
     signal start_mul : std_logic;
-    -- Pulso de partida direcionado exclusivamente ao divisor não-restaurador.
+    -- Pulso de partida direcionado exclusivamente ao divisor.
     signal start_div : std_logic;
 
     -- Código funct3 travado no início da operação (garante seleção estável ao concluir).
@@ -106,76 +123,86 @@ architecture rtl of multdiv is
     signal is_mul_hi_lat  : std_logic;
     -- Indica se a operação travada é de resto de divisão (REM, REMU).
     signal is_rem_lat     : std_logic;
-    -- Modo de sinal dos operandos A e B ("11"=signed/signed, "10"=signed/unsigned, "00"=unsigned/unsigned).
-    signal signed_mode    : signed_mode_st;
 
-    -- Parte baixa (bits [31:0]) produzida pelo multiplicador de Booth.
-    signal mul_lo     : word_st;
-    -- Parte alta (bits [63:32]) produzida pelo multiplicador de Booth (interpretação signed).
-    signal mul_hi     : word_st;
-    -- Resultado selecionado da multiplicação (parte baixa ou alta corrigida).
-    signal mul_result : word_st;
+    -- Multiplicando com o bit de sinal que a instrução pede.
+    signal mul_a : std_logic_vector(data_width downto 0);
+    -- Multiplicador com o bit de sinal que a instrução pede.
+    signal mul_b : std_logic_vector(data_width downto 0);
 
-    -- Quociente de 32 bits produzido pelo divisor não-restaurador.
-    signal div_quotient  : word_st;
-    -- Resto de 32 bits produzido pelo divisor não-restaurador.
-    signal div_remainder : word_st;
+    -- Parte baixa do produto.
+    signal mul_lo     : std_logic_vector(data_width - 1 downto 0);
+    -- Parte alta do produto, já no modo de sinal da instrução.
+    signal mul_hi     : std_logic_vector(data_width - 1 downto 0);
+    -- Resultado selecionado da multiplicação (parte baixa ou alta).
+    signal mul_result : std_logic_vector(data_width - 1 downto 0);
+
+    -- Quociente produzido pelo divisor.
+    signal div_quotient  : std_logic_vector(data_width - 1 downto 0);
+    -- Resto produzido pelo divisor.
+    signal div_remainder : std_logic_vector(data_width - 1 downto 0);
     -- Resultado selecionado da divisão (quociente ou resto).
-    signal div_result    : word_st;
+    signal div_result    : std_logic_vector(data_width - 1 downto 0);
 
-    -- Sinais de estado do multiplicador de Booth.
+    -- Sinais de estado do multiplicador.
     signal mult_busy : std_logic;
-    -- Pulso de conclusão do multiplicador de Booth.
+    -- Pulso de conclusão do multiplicador.
     signal mult_done : std_logic;
-    -- Sinais de estado do divisor não-restaurador.
+    -- Sinais de estado do divisor.
     signal div_busy  : std_logic;
-    -- Pulso de conclusão do divisor não-restaurador.
+    -- Pulso de conclusão do divisor.
     signal div_done  : std_logic;
     -- Sinal interno de ocupação combinando multiplicador e divisor.
     signal busy_int  : std_logic;
     -- Pulso interno de conclusão combinando multiplicador e divisor.
     signal done_int  : std_logic;
 
-    -- Operando A capturado na partida, de onde saem os termos de correção da parte alta.
-    signal a_latched      : word_st;
-    -- Operando B capturado na partida, para o mesmo uso.
-    signal b_latched      : word_st;
-    -- Termo de correção unsigned para o operando A quando interpretado como sem sinal (MULHU).
-    signal corr_a         : word_st;
-    -- Termo de correção unsigned para o operando B quando interpretado como sem sinal (MULHSU e MULHU).
-    signal corr_b         : word_st;
-    -- Soma intermediária da parte alta com o termo de correção A.
-    signal high_plus_a    : word_st;
-    -- Parte alta do produto corrigida para modos sem sinal (MULHSU / MULHU).
-    signal high_corrected : word_st;
-
     -- Resultado combinacional selecionado no ciclo em que done_int pulsa.
-    signal result_mux : word_st;
+    signal result_mux : std_logic_vector(data_width - 1 downto 0);
 
     -- Metade baixa do resultado completo da última operação (MUL baixo ou quociente), guardada na fusão.
-    signal rec_lo     : word_st;
-    -- Metade alta do resultado completo da última operação (produto alto sem correção ou resto).
-    signal rec_hi     : word_st;
+    signal rec_lo     : std_logic_vector(data_width - 1 downto 0);
+    -- Metade alta do resultado completo da última operação (produto alto ou resto).
+    signal rec_hi     : std_logic_vector(data_width - 1 downto 0);
     -- Metade baixa do resultado completo da operação que termina, a gravar no registro.
-    signal full_lo    : word_st;
+    signal full_lo    : std_logic_vector(data_width - 1 downto 0);
     -- Metade alta do resultado completo da operação que termina, a gravar no registro.
-    signal full_hi    : word_st;
+    signal full_hi    : std_logic_vector(data_width - 1 downto 0);
     -- Acerto registrado da fusão: '1' no ciclo de término da operação fundida.
     signal fuse_q     : std_logic;
     -- Próximo valor do flip-flop de ocupado (o acerto zera o ocupado do ciclo de término).
     signal active_nxt : std_logic;
     -- Parte baixa do produto escolhida entre o multiplicador e o registro.
-    signal mul_lo_src : word_st;
+    signal mul_lo_src : std_logic_vector(data_width - 1 downto 0);
     -- Parte alta do produto escolhida entre o multiplicador e o registro.
-    signal mul_hi_src : word_st;
+    signal mul_hi_src : std_logic_vector(data_width - 1 downto 0);
     -- Quociente escolhido entre o divisor e o registro.
-    signal div_q_src  : word_st;
+    signal div_q_src  : std_logic_vector(data_width - 1 downto 0);
     -- Resto escolhido entre o divisor e o registro.
-    signal div_r_src  : word_st;
+    signal div_r_src  : std_logic_vector(data_width - 1 downto 0);
     -- Habilita a gravação do resultado: término normal ou término fundido.
     signal result_we  : std_logic;
 
 begin
+
+    assert mul_radix = 2 or mul_radix = 4
+        report "multdiv: mul_radix aceita 2 ou 4"
+        severity failure;
+
+    assert mul_stages <= 4
+        report "multdiv: mul_stages aceita 1 a 4"
+        severity failure;
+
+    assert mul_radix = 2 or mul_impl = ASIC_ITER or mul_impl = ASIC_TREE
+        report "multdiv: mul_radix 4 exige mul_impl ASIC_ITER ou ASIC_TREE"
+        severity failure;
+
+    assert mul_stages = 2 or mul_impl = ASIC_TREE or mul_impl = ASIC_SYNTH
+        report "multdiv: mul_stages diferente de 2 exige mul_impl ASIC_TREE ou ASIC_SYNTH"
+        severity failure;
+
+    assert div_radix = 2 or div_radix = 4
+        report "multdiv: div_radix aceita 2 ou 4"
+        severity failure;
 
     -- Geração de pulso único de partida por instrução M no estágio EX.
     start_pulse <= i_is_muldiv and i_valid and (not started_q);
@@ -215,11 +242,6 @@ begin
     is_mul_hi_lat <= '0' when funct3_latched = FUNCT3_MUL else '1';
     is_rem_lat    <= '1' when (funct3_latched = FUNCT3_REM or funct3_latched = FUNCT3_REMU) else '0';
 
-    with funct3_latched select signed_mode <=
-        SIGNED_BOTH when FUNCT3_MUL | FUNCT3_MULH | FUNCT3_DIV | FUNCT3_REM,
-        SIGNED_A_ONLY when FUNCT3_MULHSU,
-        SIGNED_NONE when others;
-
     busy_int <= mult_busy or div_busy;
     done_int <= mult_done or div_done;
 
@@ -245,48 +267,84 @@ begin
     o_stall <= stall_int;
     o_fused <= fuse_q;
 
-    -- Instância única do multiplicador: o de bloco DSP (3 ciclos) ou o de Booth radix-2 de 32 bits (33 ciclos).
-    gen_fast_mul : if FAST_MULTIPLIER generate
+    -- Extensão dos operandos pelo funct3 da entrada, já no ciclo do pulso de início.
+    mul_a <= (i_a(data_width - 1) and mul_a_signed(i_funct3)) & i_a;
+    mul_b <= (i_b(data_width - 1) and mul_b_signed(i_funct3)) & i_b;
 
-        inst_dsp_multiplier : entity work.dsp_multiplier_rv32
-            port map (
-                i_clk          => i_clk,
-                i_rst          => i_rst,
-                i_start        => start_mul,
-                i_abort        => fuse_q,
-                i_multiplicand => i_a,
-                i_multiplier   => i_b,
-                o_result_lo    => mul_lo,
-                o_result_hi    => mul_hi,
-                o_done         => mult_done,
-                o_busy         => mult_busy
-            );
-
-    end generate gen_fast_mul;
-
-    gen_booth_mul : if not FAST_MULTIPLIER generate
+    -- Instância única do multiplicador, escolhida por mul_impl.
+    gen_mul : if mul_impl = ASIC_ITER generate
 
         inst_booth_multiplier : entity work.booth_multiplier_rv32
+            generic map (
+                data_width => data_width,
+                radix      => mul_radix
+            )
             port map (
                 i_clk          => i_clk,
                 i_rst          => i_rst,
                 i_start        => start_mul,
                 i_abort        => fuse_q,
-                i_multiplicand => i_a,
-                i_multiplier   => i_b,
+                i_multiplicand => mul_a,
+                i_multiplier   => mul_b,
                 o_result_lo    => mul_lo,
                 o_result_hi    => mul_hi,
                 o_done         => mult_done,
                 o_busy         => mult_busy
             );
 
-    end generate gen_booth_mul;
+    elsif mul_impl = ASIC_TREE generate
 
-    -- Instância única do divisor não-restaurador de 32 bits (atende signed e unsigned).
+        inst_tree_multiplier : entity work.tree_multiplier
+            generic map (
+                data_width => data_width,
+                radix      => mul_radix,
+                stages     => mul_stages
+            )
+            port map (
+                i_clk          => i_clk,
+                i_rst          => i_rst,
+                i_start        => start_mul,
+                i_abort        => fuse_q,
+                i_multiplicand => mul_a,
+                i_multiplier   => mul_b,
+                o_result_lo    => mul_lo,
+                o_result_hi    => mul_hi,
+                o_done         => mult_done,
+                o_busy         => mult_busy
+            );
+
+    else generate
+
+        -- FPGA_DSP (sempre 2 estágios, pelos asserts acima) e ASIC_SYNTH.
+        inst_dsp_multiplier : entity work.dsp_multiplier_rv32
+            generic map (
+                data_width => data_width,
+                stages     => mul_stages
+            )
+            port map (
+                i_clk          => i_clk,
+                i_rst          => i_rst,
+                i_start        => start_mul,
+                i_abort        => fuse_q,
+                i_multiplicand => mul_a,
+                i_multiplier   => mul_b,
+                o_result_lo    => mul_lo,
+                o_result_hi    => mul_hi,
+                o_done         => mult_done,
+                o_busy         => mult_busy
+            );
+
+    end generate gen_mul;
+
+    -- Instância única do divisor (atende com e sem sinal).
 
     gen_divider : if ISA_M generate
 
-        inst_divider : entity work.non_restoring_divider_rv32
+        inst_divider : entity work.iterative_divider
+            generic map (
+                data_width => data_width,
+                radix      => div_radix
+            )
             port map (
                 i_clk         => i_clk,
                 i_rst         => i_rst,
@@ -298,9 +356,7 @@ begin
                 o_quotient    => div_quotient,
                 o_remainder   => div_remainder,
                 o_done        => div_done,
-                o_busy        => div_busy,
-                o_div_by_zero => open,
-                o_overflow    => open
+                o_busy        => div_busy
             );
 
     else generate
@@ -310,70 +366,20 @@ begin
         div_busy      <= '0';
     end generate gen_divider;
 
-    -- Operandos da instrução em curso, capturados na partida como o funct3: o término é pelo menos um ciclo depois, e
-    -- a correção não passa pelo caminho do adiantamento até o registrador do resultado.
-    inst_a_reg : entity work.generic_register
-        generic map (
-            data_width => word_st'length
-        )
-        port map (
-            i_clk    => i_clk,
-            i_rst    => i_rst,
-            i_enable => start_pulse,
-            i_d      => i_a,
-            o_d      => a_latched
-        );
-
-    inst_b_reg : entity work.generic_register
-        generic map (
-            data_width => word_st'length
-        )
-        port map (
-            i_clk    => i_clk,
-            i_rst    => i_rst,
-            i_enable => start_pulse,
-            i_d      => i_b,
-            o_d      => b_latched
-        );
-
-    -- Correção da parte alta para operandos sem sinal (MULHSU / MULHU).
-    corr_a <= b_latched when (a_latched(31) = '1' and signed_mode(1) = '0') else (others => '0');
-    corr_b <= a_latched when (b_latched(31) = '1' and signed_mode(0) = '0') else (others => '0');
-
-    inst_adder_corr_a : entity work.adder
-        generic map (
-            data_width => word_st'length
-        )
-        port map (
-            i_a => mul_hi_src,
-            i_b => corr_a,
-            o_d => high_plus_a
-        );
-
-    inst_adder_corr_b : entity work.adder
-        generic map (
-            data_width => word_st'length
-        )
-        port map (
-            i_a => high_plus_a,
-            i_b => corr_b,
-            o_d => high_corrected
-        );
-
     inst_mux_mul_res : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => mul_lo_src,
-            i_d1  => high_corrected,
+            i_d1  => mul_hi_src,
             i_sel => is_mul_hi_lat,
             o_d   => mul_result
         );
 
     inst_mux_div_res : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_q_src,
@@ -384,7 +390,7 @@ begin
 
     inst_mux_final_res : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_result,
@@ -396,7 +402,7 @@ begin
     -- Registrador de captura do resultado final no pulso done_int.
     inst_result_reg : entity work.generic_register
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_clk    => i_clk,
@@ -415,7 +421,7 @@ begin
     -- Resultado completo da operação que termina: produto de 64 bits ou o par resto e quociente.
     inst_mux_full_lo : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_quotient,
@@ -426,7 +432,7 @@ begin
 
     inst_mux_full_hi : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_remainder,
@@ -436,6 +442,9 @@ begin
         );
 
     inst_fusion : entity work.muldiv_fusion
+        generic map (
+            data_width => data_width
+        )
         port map (
             i_clk         => i_clk,
             i_rst         => i_rst,
@@ -456,7 +465,7 @@ begin
     -- No término fundido o resultado completo vem do registro, no lugar das unidades interrompidas.
     inst_mux_mul_lo_src : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => mul_lo,
@@ -467,7 +476,7 @@ begin
 
     inst_mux_mul_hi_src : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => mul_hi,
@@ -478,7 +487,7 @@ begin
 
     inst_mux_div_q_src : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_quotient,
@@ -489,7 +498,7 @@ begin
 
     inst_mux_div_r_src : entity work.mux_2x1
         generic map (
-            data_width => word_st'length
+            data_width => data_width
         )
         port map (
             i_d0  => div_remainder,

@@ -51,10 +51,16 @@ entity pc_fetch is
         i_late_take     : in    std_logic := '0';
         -- O alvo de i_late_take é o do JALR (i_jalr_target) em vez do desvio ou JAL (i_branch_target).
         i_late_jalr     : in    std_logic := '0';
+        -- A instrução atual tem 16 bits (Zca): o passo sequencial é de 2 bytes. Sem ISA_ZCA não tem efeito.
+        i_half          : in    std_logic := '0';
+        -- A instrução atual ainda está incompleta (Zca): o passo sequencial é zero. Sem ISA_ZCA não tem efeito.
+        i_hold          : in    std_logic := '0';
         -- Valor atual do PC enviado ao barramento de busca e ao registrador IF/ID.
         o_pc            : out   word_st;
-        -- Valor de PC + 4 enviado ao registrador de estágio IF/ID.
+        -- Valor de PC + 4.
         o_pc4           : out   word_st;
+        -- Endereço da instrução seguinte à atual: PC + 4, ou PC + 2 numa instrução de 16 bits.
+        o_pc_seq        : out   word_st;
         -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_fetch_addr), ou o
         -- PC atual (sem ele).
         o_addr_nx       : out   word_st;
@@ -88,6 +94,10 @@ architecture rtl of pc_fetch is
     signal pc_we_eff  : std_logic;
     -- Endereço sequencial do ciclo seguinte (PC + 4, a repetição ou o PC parado).
     signal addr_seq   : word_st;
+    -- PC + 2.
+    signal pc2_wire   : word_st;
+    -- Endereço da instrução seguinte à atual (PC + 2 ou PC + 4).
+    signal pc_step    : word_st;
 
 begin
 
@@ -102,7 +112,21 @@ begin
             o_d => pc4_wire
         );
 
-    seq_next <= i_replay_pc when i_replay = '1' else pc4_wire;
+    -- PC + 2 sai sem somador próprio: na primeira metade da palavra só o bit 1 muda, e na segunda é a palavra de
+    -- PC + 4 com o bit 1 zero.
+    gen_half_step : if ISA_ZCA generate
+        pc2_wire <= pc_reg(XLEN - 1 downto 2) & "10" when pc_reg(1) = '0' else pc4_wire(XLEN - 1 downto 2) & "00";
+        pc_step  <= pc2_wire when i_half = '1' else pc4_wire;
+        seq_next <= i_replay_pc when i_replay = '1' else
+                    pc_reg when i_hold = '1' else
+                    pc_step;
+    end generate gen_half_step;
+
+    gen_word_step : if not ISA_ZCA generate
+        pc2_wire <= pc4_wire;
+        pc_step  <= pc4_wire;
+        seq_next <= i_replay_pc when i_replay = '1' else pc4_wire;
+    end generate gen_word_step;
 
     -- Multiplexador 4x1 de seleção do próximo valor do PC.
     inst_pc_mux : entity work.mux_4x1
@@ -174,7 +198,8 @@ begin
             o_d      => pc_reg
         );
 
-    o_pc  <= pc_reg;
-    o_pc4 <= pc4_wire;
+    o_pc     <= pc_reg;
+    o_pc4    <= pc4_wire;
+    o_pc_seq <= pc_step;
 
 end architecture rtl;

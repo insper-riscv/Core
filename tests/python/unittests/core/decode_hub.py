@@ -15,8 +15,19 @@ from tests.python.unittests.dut import Dut, signal
 # Bits de o_claims, um por decodificador
 CLAIM_BASE, CLAIM_M, CLAIM_ZICOND, CLAIM_ZIMOP = 1, 2, 4, 8
 CLAIM_CSR, CLAIM_FENCEI = 16, 32
+CLAIM_ZBA, CLAIM_ZBB, CLAIM_ZBS = 64, 128, 256
+CLAIM_ZBKB, CLAIM_ZBC, CLAIM_ZBKX = 512, 1024, 2048
+ALL_CLAIMS = 0xFFF
 # Bits do campo unit do record
 UNIT_ALU, UNIT_MULDIV, UNIT_CSR, UNIT_ZICOND, UNIT_FENCEI = 1, 2, 4, 8, 16
+UNIT_ZBA, UNIT_ZBB, UNIT_ZBS, UNIT_ZBKB, UNIT_ZBC, UNIT_ZBKX = (
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+)
 ALU_ADD = 0b00000
 ALU_BGEU = 0b11111
 OP_IMM = 0b0010011
@@ -71,10 +82,10 @@ async def test_no_instruction_has_two_owners(dut: Dut) -> None:
                 check_equal(
                     claims & (claims - 1),
                     0,
-                    f"{opcode:07b}/{funct3}/{funct7:07b}: {claims:06b}",
+                    f"{opcode:07b}/{funct3}/{funct7:07b}: {claims:012b}",
                 )
                 check_equal(_field(dut, "claim"), int(claims != 0))
-    check_equal(seen, 63, f"decodificadores exercitados: {seen:06b}")
+    check_equal(seen, ALL_CLAIMS, f"decodificadores exercitados: {seen:012b}")
 
 
 @cocotb.test()
@@ -89,6 +100,15 @@ async def test_the_record_names_the_unit(dut: Dut) -> None:
         (0x300150F3, CLAIM_CSR, UNIT_CSR, 1, 0, 0),  # csrrwi
         (0x81C040F3, CLAIM_ZIMOP, UNIT_ALU, 1, 0, 0),  # mop.r.0 x1
         (0x0000100F, CLAIM_FENCEI, UNIT_FENCEI, 0, 0, 0),  # fence.i
+        (0x203120B3, CLAIM_ZBA, UNIT_ZBA, 1, 1, 1),  # sh1add x1, x2, x3
+        (0x60011093, CLAIM_ZBB, UNIT_ZBB, 1, 1, 0),  # clz x1, x2
+        (0x0A3140B3, CLAIM_ZBB, UNIT_ZBB, 1, 1, 1),  # min x1, x2, x3
+        (0x483110B3, CLAIM_ZBS, UNIT_ZBS, 1, 1, 1),  # bclr x1, x2, x3
+        (0x48311093, CLAIM_ZBS, UNIT_ZBS, 1, 1, 0),  # bclri x1, x2, 3
+        (0x403170B3, CLAIM_ZBKB, UNIT_ZBKB, 1, 1, 1),  # andn x1, x2, x3
+        (0x08F11093, CLAIM_ZBKB, UNIT_ZBKB, 1, 1, 0),  # zip x1, x2
+        (0x0A3110B3, CLAIM_ZBC, UNIT_ZBC, 1, 1, 1),  # clmul x1, x2, x3
+        (0x283120B3, CLAIM_ZBKX, UNIT_ZBKX, 1, 1, 1),  # xperm4 x1, x2, x3
     )
     names = ("unit", "we_rd", "uses_rs1", "uses_rs2")
     for instr, claims, *want in cases:

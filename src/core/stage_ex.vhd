@@ -11,7 +11,8 @@
 --   4. Banco de CSRs e detector de exceções (csr_file e trap_unit, quando ISA_ZICSR = true).
 --   5. Unidade de sincronização FENCE.I (fencei_unit, quando ISA_ZIFENCEI = true).
 --   6. Unidade de condicionais zero (zicond_unit, quando ISA_ZICOND = true).
---   7. Gerenciador de alinhamento de escrita em memória (store_manager).
+--   7. Unidades de manipulação de bits (bitmanip_ex: Zba, Zbb, Zbs, Zbkb, Zbc, Zbkc e Zbkx).
+--   8. Gerenciador de alinhamento de escrita em memória (store_manager).
 -- =============================================================================
 
 library ieee;
@@ -26,6 +27,7 @@ use work.byte_mask_consts.all;
 use work.decode_pkg.all;
 use ieee.numeric_std.all;
 use work.mem_map_consts.all;
+use work.pmp_consts.all;
 
 entity stage_ex is
     generic (
@@ -36,7 +38,11 @@ entity stage_ex is
         -- Largura em bits de cada contador de eventos real.
         hpm_width     : natural range 0 to 64 := 64;
         -- O CSR time espelha o mtime da plataforma (porta i_mtime) no lugar do contador próprio.
-        time_external : boolean               := false
+        time_external : boolean               := false;
+        -- Endereço do tratador de uma interrupção não mascarável (Smrnmi).
+        nmi_vector     : word_st              := (others => '0');
+        -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (Smrnmi).
+        nmi_exc_vector : word_st              := (others => '0')
     );
     port (
         -- Vetor de eventos do SoC: o bit K vale '1' nos ciclos do evento de código K (contadores do Zihpm).
@@ -49,6 +55,10 @@ entity stage_ex is
         i_irq_timer       : in    std_logic                     := '0';
         -- Interrupção externa de máquina (MEIP), de nível.
         i_irq_external    : in    std_logic                     := '0';
+        -- Interrupção não mascarável (Smrnmi), de nível, no domínio de clock do núcleo.
+        i_nmi             : in    std_logic                     := '0';
+        -- A PMP negou a busca da instrução em EX.
+        i_fetch_denied    : in    std_logic_vector(1 downto 0)  := "00";
         -- Sinal de clock principal do processador.
         i_clk             : in    std_logic;
         -- Sinal de reset ativo em '1'.
@@ -63,7 +73,7 @@ entity stage_ex is
         i_retire          : in    std_logic                     := '0';
         -- Endereço PC da instrução no estágio EX.
         i_pc              : in    word_st;
-        -- Valor PC + 4 da instrução no estágio EX.
+        -- Endereço da instrução seguinte à do estágio EX: PC + 4, ou PC + 2 numa instrução de 16 bits.
         i_pc4             : in    word_st;
         -- Índice do registrador fonte rs1 no estágio EX.
         i_rs1_idx         : in    reg_field_st;
@@ -87,8 +97,10 @@ entity stage_ex is
         i_alu_sel         : in    alu_sel_st;
         -- Unidade que executa a instrução em EX, um bit por unidade (decodificado no ID).
         i_unit            : in    unit_st;
+        -- A instrução em EX é uma micro-operação do Zcmp: nenhuma interrupção é tomada nela.
+        i_seq_atomic      : in    std_logic                     := '0';
         -- Classes SYSTEM decodificadas em ID (ECALL, EBREAK, MRET, WFI, SYSTEM ilegal).
-        i_sysf            : in    std_logic_vector(5 downto 0) := (others => '0');
+        i_sysf            : in    std_logic_vector(6 downto 0) := (others => '0');
         -- Indica instrução inexistente em EX ('1' = ilegal; só gera exceção com ISA_ZICSR).
         i_illegal         : in    std_logic;
         -- Campo opcode da instrução no estágio EX.
@@ -165,7 +177,19 @@ entity stage_ex is
         -- Unidades cuja instrução descarta as que vêm atrás e reinicia a busca em o_redirect_pc.
         o_unit_flush      : out   unit_st;
         -- Pulso de 1 ciclo no término de uma operação M fundida com a anterior (evento 9 do Zihpm).
-        o_muldiv_fused    : out   std_logic
+        o_muldiv_fused    : out   std_logic;
+        -- O modo corrente é M.
+        o_priv_m          : out   std_logic;
+        -- O modo que loads e stores usam é M (MPRV).
+        o_data_priv_m     : out   std_logic;
+        -- Campos pmpcfg das entradas de PMP.
+        o_pmp_cfg         : out   pmp_cfg_array_t;
+        -- pmpaddr das entradas de PMP.
+        o_pmp_paddr       : out   pmp_word_array_t;
+        -- Máscaras NAPOT das entradas de PMP.
+        o_pmp_napot       : out   pmp_word_array_t;
+        -- Alguma entrada de PMP ligada está travada (vale também no modo M).
+        o_pmp_locked      : out   std_logic
     );
 end entity stage_ex;
 
@@ -220,6 +244,8 @@ architecture rtl of stage_ex is
     signal csr_trap_pc      : word_st;
     -- A busca da instrução em EX veio de região executável.
     signal fetch_ok         : std_logic;
+    -- Endereço da parte da busca que falhou (mtval).
+    signal fetch_fault_addr : word_st;
     -- Valor de mtval da exceção entregue ao banco de CSRs.
     signal csr_trap_tval    : word_st;
     -- Indica que o campo rs1/zimm da instrução CSR é igual a zero.
@@ -262,6 +288,8 @@ architecture rtl of stage_ex is
     signal csr_mepc         : word_st;
     -- Há interrupção a tomar (pendente, habilitada e com mstatus.MIE em '1'), vinda do banco de CSRs.
     signal irq_take_pending : std_logic;
+    -- A interrupção a tomar, sem as micro-operações de uma instrução do Zcmp, que não são interrompidas no meio.
+    signal irq_take_gated   : std_logic;
     -- Código de mcause da interrupção a tomar.
     signal irq_cause        : word_st;
     -- A tomada de trap deste estágio é a de uma interrupção.
@@ -270,6 +298,20 @@ architecture rtl of stage_ex is
     signal csr_mtvec_vec    : std_logic;
     -- Destino de uma interrupção no modo vetorado: BASE com os bits 5 a 2 trocados pelo código da causa.
     signal irq_vector_pc    : word_st;
+    -- O modo corrente é M.
+    signal csr_priv_m       : std_logic;
+    -- mstatus.TW.
+    signal csr_tw           : std_logic;
+    -- mnstatus.NMIE.
+    signal csr_nmie         : std_logic;
+    -- Endereço de retorno de MNRET.
+    signal csr_mnepc        : word_st;
+    -- Interrupção não mascarável pendente e não mascarada.
+    signal nmi_pending      : std_logic;
+    -- Tomada de interrupção não mascarável neste ciclo.
+    signal nmi_take_int     : std_logic;
+    -- Pulso interno de MNRET.
+    signal mnret_take_int   : std_logic;
     -- Indica que houve desvio ou salto tomado na instrução atual em EX.
     signal ex_cf_taken      : std_logic;
     -- Endereço alvo do desvio ou salto tomado em EX.
@@ -298,6 +340,12 @@ architecture rtl of stage_ex is
 
     -- Resultado da instrução da extensão Zicond em EX.
     signal ex_zicond_result  : word_st;
+    -- Resultado da unidade de manipulação de bits, zero fora dela.
+    signal ex_bitm_result : word_st;
+    -- A instrução de bits em EX espera o ciclo a mais.
+    signal ex_bitm_wait   : std_logic;
+    -- Retenção do pipeline pela espera, no bit da unidade da instrução.
+    signal bitm_hold      : unit_st;
     -- A ULA fornece o resultado final.
     signal final_alu_en : std_logic;
     -- Resultado das demais fontes, zero quando é a ULA.
@@ -395,6 +443,12 @@ begin
     gen_m : if ISA_ZMMUL generate
 
         inst_muldiv : entity work.multdiv
+            generic map (
+                mul_impl   => MUL_IMPL,
+                mul_radix  => MUL_RADIX,
+                mul_stages => MUL_STAGES,
+                div_radix  => DIV_RADIX
+            )
             port map (
                 i_clk       => i_clk,
                 i_rst       => i_rst,
@@ -433,6 +487,30 @@ begin
     else generate
         ex_zicond_result <= (others => '0');
     end generate gen_zicond;
+
+    -- =========================================================================
+    -- Manipulação de Bits: Zba, Zbb, Zbs, Zbkb, Zbc, Zbkc e Zbkx
+    -- =========================================================================
+
+    inst_bitmanip : entity work.bitmanip_ex
+        port map (
+            i_clk     => i_clk,
+            i_rst     => i_rst,
+            i_valid   => i_valid_raw,
+            i_discard => i_mem_trap_take,
+            i_run     => i_pipe_run,
+            i_unit    => i_unit,
+            i_op      => i_alu_op,
+            i_opcode  => i_opcode,
+            i_rs1     => ex_fwd_rs1_val,
+            i_rs2     => ex_fwd_rs2_val,
+            i_imm     => i_imm,
+            o_result  => ex_bitm_result,
+            o_wait    => ex_bitm_wait
+        );
+
+    -- A instrução de bits lenta retém o pipeline no ciclo da espera, na posição da unidade dela.
+    bitm_hold <= i_unit and UNIT_BITMANIP and (unit_st'range => ex_bitm_wait);
 
     -- =========================================================================
     -- Extensão Zifencei: Sincronização de Memória de Instruções (FENCE.I)
@@ -477,17 +555,21 @@ begin
 
     gen_csr : if ISA_ZICSR generate
         -- A exceção do estágio MEM é de uma instrução mais antiga: vale no lugar da deste estágio.
-        csr_trap_take  <= trap_take_int or i_mem_trap_take;
+        -- A interrupção não mascarável não passa por mstatus nem mepc: chega ao banco por i_nmi_take.
+        csr_trap_take  <= (trap_take_int and (not nmi_take_int)) or i_mem_trap_take;
         csr_trap_early <= trap_take_nocf or i_mem_trap_take;
         csr_trap_cause <= i_mem_trap_cause when i_mem_trap_take = '1' else trap_cause;
         csr_trap_pc    <= i_mem_trap_pc when i_mem_trap_take = '1' else i_pc;
         csr_trap_tval  <= i_mem_trap_tval when i_mem_trap_take = '1' else trap_tval;
 
         csr_commit   <= i_unit(UNIT_CSR) and i_valid and i_pipe_run;
+        irq_take_gated <= irq_take_pending and (not i_seq_atomic);
         csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
-        br_misal <= '1' when (i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else '0';
+        -- Com ISA_ZCA todo alvo é múltiplo de 2 e não há alvo desalinhado.
+        br_misal <= '1' when (not ISA_ZCA and i_valid_raw = '1' and i_opcode = OPCODE_BRANCH and i_imm(1) = '1') else
+                    '0';
         cf_wait  <= br_misal and (not cf_wait_q);
 
         proc_cf_wait_proc : process (i_clk) is
@@ -570,7 +652,18 @@ begin
                 o_irq_pending    => open,
                 o_irq_take       => irq_take_pending,
                 o_irq_cause      => irq_cause,
-                o_mtvec_vectored => csr_mtvec_vec
+                o_mtvec_vectored => csr_mtvec_vec,
+                i_nmi_take       => nmi_take_int,
+                i_mnret_take     => mnret_take_int,
+                o_priv_m         => csr_priv_m,
+                o_data_priv_m    => o_data_priv_m,
+                o_tw             => csr_tw,
+                o_nmie           => csr_nmie,
+                o_mnepc          => csr_mnepc,
+                o_pmp_cfg        => o_pmp_cfg,
+                o_pmp_paddr      => o_pmp_paddr,
+                o_pmp_napot      => o_pmp_napot,
+                o_pmp_locked     => o_pmp_locked
             );
 
         -- O alvo desalinhado depende só do bit 1 do alvo, porque o bit 0 é zero: no JALR ele sai da soma dos dois
@@ -591,7 +684,20 @@ begin
 
         -- A busca vale se o PC da instrução cai na BOOT_MEMORY, na memória de instruções ou na de dados no barramento;
         -- sai de um registrador, fora do caminho da ULA.
-        fetch_ok <= '1' when (not PRIV_ACCESS_FAULTS) or addr_executable(unsigned(i_pc)) else '0';
+        -- A instrução de 32 bits em endereço múltiplo de 2 e não de 4 (Zca) ocupa a palavra do PC e a seguinte: a busca
+        -- vale se as duas são executáveis e nenhuma foi negada pela PMP, que chega conferida do estágio ID; mtval
+        -- recebe o endereço da parte que falhou.
+        inst_fetch_access : entity work.fetch_access
+            port map (
+                i_pc         => i_pc,
+                i_pc4        => i_pc4,
+                i_denied     => i_fetch_denied,
+                o_ok         => fetch_ok,
+                o_fault_addr => fetch_fault_addr
+            );
+
+        -- As micro-operações de uma instrução do Zcmp não são interrompidas, nem pela NMI.
+        nmi_pending <= i_nmi and csr_nmie and (not i_seq_atomic) when ISA_SMRNMI else '0';
 
         inst_trap_unit : entity work.trap_unit
             generic map (
@@ -600,7 +706,7 @@ begin
             )
             port map (
                 i_fetch_ok    => fetch_ok,
-                i_pc          => i_pc,
+                i_pc          => fetch_fault_addr,
                 i_ex_valid    => i_valid,
                 i_run         => i_pipe_run,
                 i_opcode      => i_opcode,
@@ -614,8 +720,13 @@ begin
                 i_cf_target   => ex_cf_target,
                 i_csr_illegal => csr_illegal,
                 i_illegal     => i_illegal,
-                i_irq_take    => irq_take_pending,
+                i_irq_take    => irq_take_gated,
                 i_irq_cause   => irq_cause,
+                i_priv_m      => csr_priv_m,
+                i_tw          => csr_tw,
+                i_nmi         => nmi_pending,
+                o_mnret_take  => mnret_take_int,
+                o_nmi         => nmi_take_int,
                 o_take        => trap_take_int,
                 o_take_nocf   => trap_take_nocf,
                 o_mret_take   => mret_take_int,
@@ -654,6 +765,18 @@ begin
 
         trap_take_int    <= '0';
         mret_take_int    <= '0';
+        mnret_take_int   <= '0';
+        nmi_take_int     <= '0';
+        nmi_pending      <= '0';
+        csr_priv_m       <= '1';
+        csr_tw           <= '0';
+        csr_nmie         <= '1';
+        csr_mnepc        <= (others => '0');
+        o_data_priv_m    <= '1';
+        o_pmp_cfg        <= (others => (others => '0'));
+        o_pmp_paddr      <= (others => (others => '0'));
+        o_pmp_napot      <= (others => (others => '0'));
+        o_pmp_locked     <= '0';
         trap_is_irq      <= '0';
         csr_mtvec_vec    <= '0';
         irq_take_pending <= '0';
@@ -680,14 +803,19 @@ begin
     o_trap_sig       <= sig_take;
     o_trap_sig_cause <= sig_cause when sig_take = '1' else (others => '0');
     o_trap_sig_pc    <= i_pc when sig_take = '1' else (others => '0');
-    o_mret_take      <= mret_take_int;
+    -- MNRET descarta o pipeline e reinicia a busca como o MRET.
+    o_mret_take      <= mret_take_int or mnret_take_int;
+    o_priv_m         <= csr_priv_m;
 
     -- Uma interrupção no modo vetorado vai a BASE + 4 x causa; a BASE tem 64 bytes de alinhamento nesse modo e a
     -- causa vale no máximo 13, então a soma é a troca dos bits 5 a 2 pelos 4 bits baixos do código da causa.
     irq_vector_pc <= csr_mtvec((XLEN - 1) downto 6) & trap_cause(3 downto 0) & BYTE_OFFSET_0;
 
     o_redirect_pc <= csr_mepc when mret_take_int = '1' else
+                     csr_mnepc when mnret_take_int = '1' else
                      i_pc4 when fencei_take_int = '1' else
+                     nmi_vector when nmi_take_int = '1' else
+                     nmi_exc_vector when (ISA_SMRNMI and csr_nmie = '0') else
                      irq_vector_pc when (trap_is_irq = '1' and csr_mtvec_vec = '1') else
                      csr_mtvec;
 
@@ -702,10 +830,12 @@ begin
     final_other  <= i_pc4 when i_sel_pc4_alu = '1' else
                     (ex_muldiv_result and (word_st'range => i_unit(UNIT_MULDIV))) or
                     (csr_rdata and (word_st'range => i_unit(UNIT_CSR))) or
-                    (ex_zicond_result and (word_st'range => i_unit(UNIT_ZICOND)));
+                    (ex_zicond_result and (word_st'range => i_unit(UNIT_ZICOND))) or
+                    ex_bitm_result;
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
-    o_unit_hold  <= (UNIT_ALU => cf_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0');
+    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0') or
+                    bitm_hold;
     o_unit_drain <= (UNIT_FENCEI => fencei_busy, others => '0');
     o_unit_flush <= (UNIT_FENCEI => fencei_take_int, others => '0');
 

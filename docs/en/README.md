@@ -37,9 +37,24 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zicclsm | [requirements](ISA/Zicclsm/instructions.md) | [implementation](ISA/Zicclsm/description.md) |  |
 | Zifencei | [requirements](ISA/Zifencei/instructions.md) | [implementation](ISA/Zifencei/description.md) | [boot](ISA/Zifencei/boot.md) |
 | Zicond | [requirements](ISA/Zicond/instructions.md) | [implementation](ISA/Zicond/description.md) |  |
+| B | [requirements](ISA/B/instructions.md) | [implementation](ISA/B/description.md) |  |
+| Zba | [requirements](ISA/Zba/instructions.md) | [implementation](ISA/Zba/description.md) |  |
+| Zbb | [requirements](ISA/Zbb/instructions.md) | [implementation](ISA/Zbb/description.md) |  |
+| Zbs | [requirements](ISA/Zbs/instructions.md) | [implementation](ISA/Zbs/description.md) |  |
+| Zbc | [requirements](ISA/Zbc/instructions.md) | [implementation](ISA/Zbc/description.md) |  |
+| Zbkb | [requirements](ISA/Zbkb/instructions.md) | [implementation](ISA/Zbkb/description.md) |  |
+| Zbkc | [requirements](ISA/Zbkc/instructions.md) | [implementation](ISA/Zbkc/description.md) |  |
+| Zbkx | [requirements](ISA/Zbkx/instructions.md) | [implementation](ISA/Zbkx/description.md) |  |
 | Zimop | [requirements](ISA/Zimop/instructions.md) | [implementation](ISA/Zimop/description.md) |  |
+| Zca | [requirements](ISA/Zca/instructions.md) | [implementation](ISA/Zca/description.md) |  |
+| Zcb | [requirements](ISA/Zcb/instructions.md) | [implementation](ISA/Zcb/description.md) |  |
+| Zcmop | [requirements](ISA/Zcmop/instructions.md) | [implementation](ISA/Zcmop/description.md) |  |
+| Zcmp | [requirements](ISA/Zcmp/instructions.md) | [implementation](ISA/Zcmp/description.md) |  |
 | Zihintntl | [requirements](ISA/Zihintntl/instructions.md) | [implementation](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |
+| U | [requirements](ISA/U/instructions.md) | [implementation](ISA/U/description.md) |  |
+| Smpmp | [requirements](ISA/Smpmp/instructions.md) | [implementation](ISA/Smpmp/description.md) |  |
+| Smrnmi | [requirements](ISA/Smrnmi/instructions.md) | [implementation](ISA/Smrnmi/description.md) |  |
 
 ## 4. Verification and profiles
 
@@ -68,6 +83,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Bus classification and adder address | [P11](timing/P11_CLASSIFICACAO_DO_BARRAMENTO_REGISTRADA_E_ENDERECO_DO_SOMADOR.md) |
 | Late PC decision | [P12](timing/P12_DECISAO_TARDIA_DO_PC_E_CONTROLES_DECODIFICADOS_EM_REGISTRADOR.md) |
 | Registered branch and CSR read | [P13](timing/P13_DESVIO_REGISTRADO_COMPARADOR_PROPRIO_E_LEITURA_REGISTRADA_DE_CSR.md) |
+| Slow bit operations with one more cycle | [P14](timing/P14_BITS_OPERACAO_LENTA_COM_UM_CICLO_A_MAIS.md) |
 
 ## 6. Diagnosed defects
 

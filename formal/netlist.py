@@ -18,6 +18,7 @@ NETLIST_SOURCES = (
     SRC / "shared/opcode_consts.vhd",
     SRC / "shared/funct3_consts.vhd",
     SRC / "shared/funct7_consts.vhd",
+    SRC / "M/muldiv_consts.vhd",
     SRC / "shared/alu_consts.vhd",
     SRC / "shared/ext_imm_consts.vhd",
     SRC / "shared/ext_dmem_consts.vhd",
@@ -30,7 +31,15 @@ NETLIST_SOURCES = (
     SRC / "shared/mem_map_consts.vhd",
     SRC / "shared/word_consts.vhd",
     SRC / "Zicond/zicond_consts.vhd",
+    SRC / "Zba/zba_consts.vhd",
+    SRC / "Zbb/zbb_consts.vhd",
+    SRC / "Zbs/zbs_consts.vhd",
+    SRC / "Zbkb/zbkb_consts.vhd",
+    SRC / "Zbc/zbc_consts.vhd",
+    SRC / "Zbkx/zbkx_consts.vhd",
     SRC / "Zicsr/trap_consts.vhd",
+    SRC / "Zca/zca_consts.vhd",
+    SRC / "Zca/zca_encode.vhd",
     SRC / "Zicsr/csr_addr_consts.vhd",
     SRC / "Zicsr/csr_event_consts.vhd",
     SRC / "Zicsr/csr_value_consts.vhd",
@@ -42,6 +51,11 @@ NETLIST_SOURCES = (
     SRC / "Zihpm/csr_hpm_bank.vhd",
     SRC / "Zicntr/csr_counter_bank.vhd",
     SRC / "Zicsr/csr_inhibit_bank.vhd",
+    SRC / "Zicsr/pmp_consts.vhd",
+    SRC / "Zicsr/csr_umode_bank.vhd",
+    SRC / "Zicsr/csr_pmp_bank.vhd",
+    SRC / "Zicsr/pmp_check.vhd",
+    SRC / "Zicsr/csr_rnmi_bank.vhd",
     SRC / "Zicsr/csr_mmode_bank.vhd",
 )
 CORE_PROFILE = ROOT / "profiles/rv32im_zicsr.yaml"
@@ -57,6 +71,12 @@ HUB_SOURCES = (
     SRC / "Zifencei/fencei_decode.vhd",
     SRC / "Zihintntl/zihintntl_decode.vhd",
     SRC / "Zihintpause/zihintpause_decode.vhd",
+    SRC / "Zba/zba_decode.vhd",
+    SRC / "Zbb/zbb_decode.vhd",
+    SRC / "Zbs/zbs_decode.vhd",
+    SRC / "Zbkb/zbkb_decode.vhd",
+    SRC / "Zbc/zbc_decode.vhd",
+    SRC / "Zbkx/zbkx_decode.vhd",
 )
 # Constantes das extensões que têm decodificador, todas ligadas na prova
 # do decode_hub.
@@ -69,6 +89,28 @@ HUB_EXTENSIONS = (
     "-gisa_zifencei=true",
     "-gisa_zihintntl=true",
     "-gisa_zihintpause=true",
+    "-gisa_zba=true",
+    "-gisa_zbb=true",
+    "-gisa_zbs=true",
+    "-gisa_zbc=true",
+    "-gisa_zbkb=true",
+    "-gisa_zbkc=true",
+    "-gisa_zbkx=true",
+)
+# O caminho da manipulação de bits, depois dos decodificadores: o
+# decode_hub, o extensor de imediato e as unidades.
+BITMANIP_SOURCES = (
+    *HUB_SOURCES,
+    SRC / "core/decode_hub.vhd",
+    SRC / "I-E/extender_imm.vhd",
+    SRC / "common/src/adder.vhd",
+    SRC / "Zba/zba_unit.vhd",
+    SRC / "Zbb/zbb_unit.vhd",
+    SRC / "Zbs/zbs_unit.vhd",
+    SRC / "Zbkb/zbkb_unit.vhd",
+    SRC / "Zbc/zbc_unit.vhd",
+    SRC / "Zbkx/zbkx_unit.vhd",
+    SRC / "core/bitmanip_units.vhd",
 )
 STAGE_EX = SRC / "core/stage_ex.vhd"
 IRQ_PROBES = (

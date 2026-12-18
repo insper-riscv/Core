@@ -18,7 +18,7 @@ module props (input clk);
     .\i_wb[insn] (insn), .\i_wb[pc_rdata] (pc_rdata), .\i_wb[pc_next] (pc_next),
     .\i_wb[rs1_addr] (rs1), .\i_wb[rs2_addr] (rs2), .\i_wb[rs1_rdata] (rs1_val), .\i_wb[rs2_rdata] (rs2_val),
     .\i_wb[mem_addr] (addr), .\i_wb[mem_wdata] (store_data), .\i_wb[mem_wmask] (store_mask),
-    .\i_wb[intr] (intr), .i_retired(retired), .i_trap(trap), .i_rd_we(rd_we), .i_rd_idx(rd), .i_rd_data(rd_data),
+    .\i_wb[intr] (intr), .\i_wb[skip] (1'b0), .i_retired(retired), .i_trap(trap), .i_rd_we(rd_we), .i_rd_idx(rd), .i_rd_data(rd_data),
     .\o_trace[valid] (t_valid), .\o_trace[insn] (t_insn), .\o_trace[trap] (t_trap), .\o_trace[halt] (t_halt),
     .\o_trace[intr] (t_intr), .\o_trace[mode] (t_mode), .\o_trace[ixl] (t_ixl), .\o_trace[rs1_addr] (t_rs1),
     .\o_trace[rs2_addr] (t_rs2), .\o_trace[rs1_rdata] (t_rs1_val), .\o_trace[rs2_rdata] (t_rs2_val),

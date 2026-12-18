@@ -15,6 +15,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `trap_unit` com falhas de acesso | `trap_af_props.sv` | indução, cover, com os mutantes da ordem e do `mtval` |
 | `stage_mem` com erro da porta externa | `ext_error_props.sv` | indução, cover, com e sem `PRIV_ACCESS_FAULTS`, com os mutantes do erro ignorado, fora da porta externa, da causa e do `mtval` |
 | `csr_file` com `time_external` | `csr_time_props.sv` | BMC, cover |
+| `multdiv` | `muldiv_props.sv` | BMC, cover, em largura de 4 bits, para cada circuito de multiplicação e radix do divisor |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
 | `csr_file` com Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` com Zihpm | `csr_hpm_props.sv` | BMC, cover, com 29, 5, 4, 3 e 2 contadores reais e larguras de 0 a 64 bits |
@@ -23,10 +24,13 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | bancos de CSR do `csr_file` | `csr_bank_props.sv` | indução, cover, por sonda: nenhum endereço responde em dois bancos |
 | `decode_hub` | `decode_hub_props.sv` | indução, cover, com toda extensão que tem decodificador: a mesma instrução nunca tem dois donos |
 | `zicond_decode` | `zicond_decode_props.sv` | indução, cover |
+| `bitmanip_wrap` (decodificação, imediato e unidades de bits) | `bitmanip_props.sv` | indução, cover |
+| `bitmanip_ex` (a espera das operações lentas) | `bitmanip_ex_props.sv` | limitada, cover |
 | `zimop_decode` | `zimop_props.sv` | indução, cover |
 | `zihintntl_decode` | `zihintntl_props.sv` | indução, cover |
 | `zihintpause_decode` | `zihintpause_props.sv` | indução, cover |
 | `core` com Zicsr (`o_trap_take`) | `core_trap_take_props.sv` | BMC, cover |
+| `pmp_fetch` e `fetch_access` (busca de uma instrução de duas palavras) | `fetch_guard_props.sv` | indução, cover |
 | `trace_retire` | `trace_retire_props.sv` | indução, cover, com os campos zerados, o destino `x0` e o acesso que cruza a palavra |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, com as habilitações do pipeline, a marca `intr` e o pulso de exceção de um ciclo |
 

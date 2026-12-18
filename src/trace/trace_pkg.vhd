@@ -121,6 +121,8 @@ package trace_pkg is
         mem_wmask : byte_mask_st;
         -- A instrução é a primeira a sair de EX depois de um trap tomado, a primeira do tratador.
         intr      : std_logic;
+        -- A instrução é uma micro-operação do Zcmp que não é a última: não gera registro de retirada.
+        skip      : std_logic;
     end record trace_wb_t;
 
     -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com dbg_trace em false.
@@ -135,7 +137,8 @@ package trace_pkg is
         mem_addr  => (others => '0'),
         mem_wdata => (others => '0'),
         mem_wmask => (others => '0'),
-        intr      => '0'
+        intr      => '0',
+        skip      => '0'
     );
 
 end package trace_pkg;

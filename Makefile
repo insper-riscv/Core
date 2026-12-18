@@ -5,7 +5,7 @@ WDIR  := build/ghdl
 
 VHDL := $(shell find src -name '*.vhd' -not -path 'src/common/*' | sort) $(sort $(wildcard src/common/src/*.vhd))
 
-.PHONY: check check-rv64 profiles profile-matrix configs test test-boot formal paths clean
+.PHONY: check check-rv64 profiles profile-matrix configs test test-boot test-priv formal paths clean
 
 # GHDL syntax check of every source, in dependency order (riscv-tools vhdl-sort).
 check:
@@ -41,15 +41,16 @@ profiles: profile-matrix check-rv64
 
 # Profiles of profiles/matrix.yaml (riscv-tools profiles) build with their constants: each one analyzes the sources of
 # `check` (their order) with its own config_pkg, which GHDL cannot share between profiles because every unit depends on
-# it, and elaborates the core, in parallel. The CI job has 15 minutes, so by default one profile in MATRIX_STRIDE is
-# built (96 of the 480); `make profile-matrix MATRIX_STRIDE=1` builds all of them.
-MATRIX_STRIDE ?= 5
+# it, and elaborates the core, in parallel. The number of profiles doubles with each extension and the CI job has
+# 15 minutes, so it builds a fixed sample of MATRIX_SAMPLE of them, each base and each extension alone included
+# (`riscv-tools profiles --sample`).
+MATRIX_SAMPLE ?= 96
 profile-matrix: check
 	@riscv-tools vhdl-sort $(VHDL) | tr ' ' '\n' > $(WDIR)/order.txt
-	@riscv-tools profiles --spec profiles/matrix.yaml --format generics | awk 'NR % $(MATRIX_STRIDE) == 1' | \
-	  sed -e 's/^-g//' -e 's/ -g/ /g' | \
+	@riscv-tools profiles --spec profiles/matrix.yaml --format generics --sample $(MATRIX_SAMPLE) > $(WDIR)/matrix.txt
+	@sed -e 's/^-g//' -e 's/ -g/ /g' $(WDIR)/matrix.txt | \
 	  QUIET=1 xargs -P $$(nproc) -L 1 bash -c 'bash formal/build_profile.sh matrix_$$0 $(WDIR)/matrix/$$0 "$$*" "" $$(cat $(WDIR)/order.txt) || exit 255'
-	@echo "matrix: $$(riscv-tools profiles --spec profiles/matrix.yaml --format names | awk 'NR % $(MATRIX_STRIDE) == 1' | wc -l) profiles build"
+	@echo "matrix: $$(wc -l < $(WDIR)/matrix.txt) profiles build"
 
 # Formal proofs of the CSR bank, the trap unit, the counters and the fusion record, with their mutants
 # (SymbiYosys, Yosys and one engine of the CI image: FORMAL_ENGINE is yices, bitwuzla or abc-bmc3);
@@ -70,10 +71,17 @@ test: configs
 
 # Boot fragments (src/<Extension>/boot.inc): assembles every combination of the boot_config.h macros and runs the
 # fragments on Spike over a dirty state. Needs the riscv32-unknown-elf toolchain and Spike of the ci-elf image
-# (SPIKE=/opt/riscv-foundation/spike/bin/spike there), so it is not part of `make test`.
+# (SPIKE=/opt/riscv-foundation/spike/bin/spike there), so it is not part of `make test`. It also checks the bit
+# manipulation reference model against the assembler and Spike (tests/bitmanip/spike.py).
 test-boot:
 	uv run --script tests/boot/assemble.py
 	bash tests/boot/spike.sh
+	PYTHONPATH=. uv run --script tests/bitmanip/spike.py
+
+# Permission tests of the user mode, the PMP and the Smrnmi: each configuration runs tests/priv on Spike and on the
+# core and compares the signatures (needs the riscv32-unknown-elf toolchain, Spike and GHDL, all in dev_tools).
+test-priv:
+	uv run python tests/priv/run.py
 
 # Every path the configuration lists exists, and the tree has the shape the Capstone defines (riscv-tools check-tree).
 paths: configs
