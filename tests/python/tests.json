@@ -4390,6 +4390,7 @@
             "src/Zca/zc_decompressor.vhd",
             "src/Zcmp/zcmp_sequencer.vhd",
             "src/common/src/adder.vhd",
+            "src/Zcmt/zcmt_consts.vhd",
             "src/Zcmt/zcmt_sequencer.vhd",
             "src/core/stage_id.vhd"
         ],

@@ -145,7 +145,7 @@ begin
 
                     when ST_DATA =>
 
-                        if i_word_ready = '1' then
+                        if allowed = '0' or i_word_ready = '1' then
                             state_q <= ST_DONE;
                         end if;
 
@@ -170,7 +170,7 @@ begin
             if state_q = ST_IDLE then
                 addr_q  <= entry_addr;
                 fault_q <= '0';
-            elsif state_q = ST_ADDR and allowed = '0' then
+            elsif (state_q = ST_ADDR or state_q = ST_DATA) and allowed = '0' then
                 value_q <= addr_q;
                 fault_q <= '1';
             elsif state_q = ST_DATA and i_word_ready = '1' then
