@@ -3,6 +3,7 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
+# pylint: disable=too-many-lines
 """Verificação formal do Core com o SymbiYosys.
 
 Cobre o banco de CSRs, a unidade de traps, os contadores, o registro de
@@ -1334,6 +1335,39 @@ def zicond_proofs(formal: Formal) -> None:
     )
 
 
+FA_PROBES = ("pr_buf=dut.buf_q", "pr_valid=dut.buf_valid_q")
+
+
+def compressed_proofs(formal: Formal) -> None:
+    """Prova do alinhador da busca (Zca)."""
+    print("fetch_aligner")
+    props = FORMAL / "fetch_aligner_props.sv"
+    aligner = SRC / "Zca/fetch_aligner.vhd"
+    formal.prove_unit(
+        Unit(
+            aligner,
+            "fetch_aligner",
+            "fa",
+            extra=(SRC / "common/src/adder.vhd",),
+        ),
+        (
+            "every answered and complete instruction is the one in memory at"
+            " the PC, the address is the word of the PC or the next one and"
+            " the announced next address is the one read (induction)",
+            "PASS",
+            Proof(
+                "fa.v", props, "prove", 4, "-DPROBES", "fa_safety", FA_PROBES
+            ),
+        ),
+        (
+            "cover: a split instruction, a partial one, one out of the half"
+            " word register and a wait are reachable",
+            "PASS",
+            Proof("fa.v", props, "cover", 6, "-DCOVER", "fa_cover"),
+        ),
+    )
+
+
 def trace_proofs(formal: Formal) -> None:
     """Provas do registro de retirada: a montagem e o caminho até WB."""
     pkg = (SRC / "trace/trace_pkg.vhd",)
@@ -1341,7 +1375,12 @@ def trace_proofs(formal: Formal) -> None:
     props = FORMAL / "trace_retire_props.sv"
     retire = SRC / "trace/trace_retire.vhd"
     formal.prove_unit(
-        Unit(retire, "trace_retire", "tr", extra=pkg),
+        Unit(
+            retire,
+            "trace_retire",
+            "tr",
+            extra=(SRC / "Zca/zc_decompressor.vhd", *pkg),
+        ),
         (
             "trap and valid never together, zero for what the instruction"
             " does not use, mask and data of loads and stores, also across a"
@@ -1444,6 +1483,7 @@ def run(formal: Formal) -> None:
     muldiv_proofs(formal)
     core_alu_proofs(formal)
     trace_proofs(formal)
+    compressed_proofs(formal)
     for spec in load_mutants():
         formal.mutant(spec)
 

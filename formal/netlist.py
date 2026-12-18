@@ -32,6 +32,8 @@ NETLIST_SOURCES = (
     SRC / "shared/word_consts.vhd",
     SRC / "Zicond/zicond_consts.vhd",
     SRC / "Zicsr/trap_consts.vhd",
+    SRC / "Zca/zca_consts.vhd",
+    SRC / "Zca/zca_encode.vhd",
     SRC / "Zicsr/csr_addr_consts.vhd",
     SRC / "Zicsr/csr_event_consts.vhd",
     SRC / "Zicsr/csr_value_consts.vhd",
