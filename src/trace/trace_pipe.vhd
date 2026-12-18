@@ -39,6 +39,8 @@ entity trace_pipe is
         i_id_rs1_addr : in    reg_field_st;
         -- Índice do segundo registrador fonte da instrução em ID.
         i_id_rs2_addr : in    reg_field_st;
+        -- A instrução em ID é uma micro-operação do Zcmp que não é a última.
+        i_id_skip     : in    std_logic := '0';
         -- Valor de rs1 depois do adiantamento, na instrução em EX.
         i_ex_rs1_data : in    word_st;
         -- Valor de rs2 depois do adiantamento, na instrução em EX.
@@ -111,6 +113,7 @@ begin
                 ex_q.pc_rdata <= i_id_pc;
                 ex_q.rs1_addr <= i_id_rs1_addr;
                 ex_q.rs2_addr <= i_id_rs2_addr;
+                ex_q.skip     <= i_id_skip;
             end if;
         end if;
 

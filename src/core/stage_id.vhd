@@ -34,7 +34,7 @@ entity stage_id is
         i_rst           : in    std_logic;
         -- Bit de validade da instrução presente no registrador IF/ID.
         i_ifid_valid    : in    std_logic;
-        -- Palavra de instrução de 32 bits presente no registrador IF/ID.
+        -- Palavra de instrução presente no registrador IF/ID: a de 32 bits, ou a de 16 bits nos bits [15:0].
         i_instr         : in    word_st;
         -- Habilitação de escrita no banco de registradores vinda do estágio WB.
         i_wb_we         : in    std_logic;
@@ -60,6 +60,10 @@ entity stage_id is
         i_ex_ld         : in    std_logic;
         -- Indica stall global vindo dos estágios posteriores (multdiv, SDRAM ou FENCE.I).
         i_pipe_stall    : in    std_logic;
+        -- O IF/ID é descartado neste ciclo (a sequência do Zcmp recomeça do início).
+        i_flush         : in    std_logic := '0';
+        -- Micro-operação do Zcmp (bit 1) e há outras depois dela (bit 0).
+        o_seq           : out   std_logic_vector(1 downto 0);
         -- Habilitação de escrita do PC gerada pela HDU para o estágio IF.
         o_pc_we         : out   std_logic;
         -- Habilitação de escrita do registrador IF/ID gerada pela HDU.
@@ -120,8 +124,10 @@ end entity stage_id;
 
 architecture rtl of stage_id is
 
-    -- Alias para o campo opcode (bits [6:0]) da instrução em IF/ID.
-    alias id_opcode      : opcode_st is i_instr(6 downto 0);
+    -- Instrução de 32 bits que o estágio decodifica: a de IF/ID, ou a expansão da de 16 bits (Zca).
+    signal instr         : word_st;
+    -- Alias para o campo opcode (bits [6:0]) da instrução decodificada.
+    alias id_opcode     : opcode_st is instr(6 downto 0);
     -- Classes da instrução SYSTEM decodificadas em ID (ver o_sysf).
     -- Opcode que o ID entrega ao EX: o da instrução, ou o que o Zimop põe no lugar.
     signal eff_opcode    : opcode_st;
@@ -144,11 +150,11 @@ architecture rtl of stage_id is
     -- Indicador de instrução SYSTEM ilegal.
     signal sys_illegal   : std_logic;
     -- Alias para o campo do registrador destino rd (bits [11:7]), de 5 bits.
-    alias id_rd_idx      : reg_field_st is i_instr(11 downto 7);
+    alias id_rd_idx      : reg_field_st is instr(11 downto 7);
     -- Alias para o campo do registrador fonte rs1 (bits [19:15]), de 5 bits.
-    alias id_rs1_idx     : reg_field_st is i_instr(19 downto 15);
+    alias id_rs1_idx     : reg_field_st is instr(19 downto 15);
     -- Alias para o campo do registrador fonte rs2 (bits [24:20]), de 5 bits.
-    alias id_rs2_idx     : reg_field_st is i_instr(24 downto 20);
+    alias id_rs2_idx     : reg_field_st is instr(24 downto 20);
 
     -- O que a instrução faz, segundo o decodificador mestre.
     signal   id_dec        : decode_t;
@@ -183,8 +189,60 @@ architecture rtl of stage_id is
     signal id_bad_reg    : std_logic;
     -- A detecção de hazard espera o load em rs1.
     signal id_wait_rs1   : std_logic;
+    -- Instrução de 32 bits da instrução de IF/ID, antes do sequenciador do Zcmp.
+    signal dec_instr     : word_st;
+    -- Habilitação de escrita do PC e do IF/ID da HDU, antes da parada do sequenciador.
+    signal hdu_pc_we     : std_logic;
+    signal hdu_ifid_we   : std_logic;
+    -- A instrução de IF/ID é do Zcmp e a micro-operação vem do sequenciador.
+    signal seq_active    : std_logic;
+    -- Micro-operação de 32 bits do sequenciador.
+    signal seq_instr     : word_st;
+    -- Há mais micro-operações depois da deste ciclo.
+    signal seq_more      : std_logic;
 
 begin
+
+    gen_c : if ISA_ZCA generate
+
+        inst_zc_decompressor : entity work.zc_decompressor
+            port map (
+                i_instr      => i_instr,
+                o_instr      => dec_instr,
+                o_compressed => open
+            );
+
+    else generate
+        dec_instr <= i_instr;
+    end generate gen_c;
+
+    -- As instruções do Zcmp viram uma sequência de micro-operações: o IF/ID e o PC ficam parados até a última, e cada
+    -- micro-operação entra no ID/EX quando a HDU deixa (sem parada).
+    gen_cmp : if ISA_ZCMP generate
+
+        inst_zcmp_sequencer : entity work.zcmp_sequencer
+            port map (
+                i_clk    => i_clk,
+                i_rst    => i_rst,
+                i_instr  => i_instr,
+                i_valid  => i_ifid_valid,
+                i_accept => hdu_ifid_we,
+                i_flush  => i_flush,
+                o_active => seq_active,
+                o_instr  => seq_instr,
+                o_more   => seq_more
+            );
+
+    else generate
+        seq_active <= '0';
+        seq_instr  <= (others => '0');
+        seq_more   <= '0';
+    end generate gen_cmp;
+
+    instr    <= seq_instr when seq_active = '1' else dec_instr;
+    o_pc_we  <= hdu_pc_we and (not seq_more);
+    o_ifid_we <= hdu_ifid_we and (not seq_more);
+    o_seq    <= seq_active & seq_more;
 
     o_rs1_idx <= id_rs1_idx;
     o_rs2_idx <= id_rs2_idx;
@@ -192,7 +250,7 @@ begin
 
     inst_decode_hub : entity work.decode_hub
         port map (
-            i_instr       => i_instr,
+            i_instr       => instr,
             o_dec         => id_dec,
             o_alu_sel_op  => id_alu_sel_op,
             o_claims      => id_claims,
@@ -232,17 +290,17 @@ begin
     -- Classes da instrução SYSTEM, com as mesmas equações que a unidade de trap usaria em EX a partir dos campos da
     -- instrução: a decodificação sai do estágio EX e entra no ID/EX já pronta
     sys_is_system <= '1' when eff_opcode = OPCODE_SYSTEM else '0';
-    sys_is_csr    <= '1' when (sys_is_system = '1' and i_instr(14 downto 12) /= FUNCT3_PRIV and
-                               i_instr(14 downto 12) /= FUNCT3_SYSTEM_RESERVED) else '0';
-    sys_no_regs   <= '1' when (i_instr(14 downto 12) = FUNCT3_PRIV and id_rd_idx = REG_ZERO and
+    sys_is_csr    <= '1' when (sys_is_system = '1' and instr(14 downto 12) /= FUNCT3_PRIV and
+                               instr(14 downto 12) /= FUNCT3_SYSTEM_RESERVED) else '0';
+    sys_no_regs   <= '1' when (instr(14 downto 12) = FUNCT3_PRIV and id_rd_idx = REG_ZERO and
                                id_rs1_idx = REG_ZERO) else '0';
-    sys_ecall     <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_ECALL) else '0';
-    sys_ebreak    <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_EBREAK) else '0';
-    sys_mret      <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_MRET) else '0';
-    sys_wfi       <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and i_instr(31 downto 20) = IMM12_WFI) else '0';
+    sys_ecall     <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_ECALL) else '0';
+    sys_ebreak    <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_EBREAK) else '0';
+    sys_mret      <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_MRET) else '0';
+    sys_wfi       <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_WFI) else '0';
     sys_illegal   <= '1' when (sys_is_system = '1' and sys_is_csr = '0' and sys_ecall = '0' and sys_ebreak = '0' and
                                sys_mret = '0' and sys_wfi = '0') else '0';
-    sys_fencei    <= '1' when (eff_opcode = OPCODE_MISC_MEM and i_instr(14 downto 12) = FUNCT3_FENCE_I) else '0';
+    sys_fencei    <= '1' when (eff_opcode = OPCODE_MISC_MEM and instr(14 downto 12) = FUNCT3_FENCE_I) else '0';
     o_sysf        <= sys_fencei & sys_illegal & sys_wfi & sys_mret & sys_ebreak & sys_ecall;
 
     -- A legalidade de SYSTEM é da trap_unit (o_sysf); o resto é ilegal quando ninguém reivindica.
@@ -252,7 +310,7 @@ begin
 
     inst_extender_imm : entity work.extender_imm
         port map (
-            i_instr => i_instr(31 downto 7),
+            i_instr => instr(31 downto 7),
             i_op    => id_ext_imm_op,
             o_imm   => o_imm
         );
@@ -317,8 +375,8 @@ begin
             i_exmem_rd      => i_mem_rd,
             i_exmem_ld      => i_mem_ld,
             i_stall         => i_pipe_stall,
-            o_pc_we         => o_pc_we,
-            o_ifid_we       => o_ifid_we,
+            o_pc_we         => hdu_pc_we,
+            o_ifid_we       => hdu_ifid_we,
             o_bubble_sel    => id_bubble_sel
         );
 

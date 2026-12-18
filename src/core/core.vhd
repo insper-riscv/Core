@@ -245,7 +245,7 @@ architecture rtl of core is
     signal ifid_pc    : word_st;
     -- Endereço PC + 4 registrado em IF/ID.
     signal ifid_pc4   : word_st;
-    -- Instrução de 32 bits registrada em IF/ID.
+    -- Instrução registrada em IF/ID, como a memória a entregou (a de 16 bits nos bits [15:0]).
     signal ifid_instr : word_st;
 
     -- =========================================================================
@@ -363,6 +363,10 @@ architecture rtl of core is
     signal id_sysf        : std_logic_vector(5 downto 0);
     -- Classes SYSTEM registradas em ID/EX.
     signal ex_sysf        : std_logic_vector(5 downto 0);
+    -- Micro-operação do Zcmp (bit 1) e há mais depois dela (bit 0), em ID.
+    signal id_seq         : std_logic_vector(1 downto 0);
+    -- As mesmas marcas, registradas em ID/EX.
+    signal ex_seq         : std_logic_vector(1 downto 0);
     -- Indicador de instrução inexistente registrado em ID/EX.
     signal ex_illegal     : std_logic;
     -- Habilitação de escrita na memória registrada em ID/EX.
@@ -574,7 +578,8 @@ begin
 
     o_trap       <= trap_sig;
     o_trap_take  <= any_trap_take or trap_sig;
-    retire_pulse <= ex_valid_live and pipe_run and (not trap_take) and (not trap_sig);
+    -- Uma instrução do Zcmp retira uma vez, na última micro-operação.
+    retire_pulse <= ex_valid_live and pipe_run and (not trap_take) and (not trap_sig) and (not ex_seq(0));
 
     -- Eventos do Zihpm (códigos de csr_event_consts): 1 parada de multdiv, 2 espera externa, 3 desvio tomado,
     -- 4 início de acesso desalinhado, 5 a 7 das caches e da memória de instruções, 8 parada por dependência de load,
@@ -620,7 +625,13 @@ begin
 
     -- Registro de trace: só existe com dbg_trace em true.
     gen_trace : if dbg_trace generate
+        -- Palavra de instrução levada ao registro de trace.
+        signal id_trace_insn : word_st;
     begin
+
+        -- O registro traz a instrução como a memória a entregou; a de 16 bits, estendida com zeros.
+        id_trace_insn <= x"0000" & ifid_instr(15 downto 0) when (ISA_ZCA and ifid_instr(1 downto 0) /= "11") else
+                         ifid_instr;
 
         inst_trace_pipe : entity work.trace_pipe
             port map (
@@ -628,10 +639,11 @@ begin
                 i_rst         => i_rst,
                 i_idex_en     => pipe_run,
                 i_exmem_en    => base_run,
-                i_id_insn     => ifid_instr,
+                i_id_insn     => id_trace_insn,
                 i_id_pc       => ifid_pc,
                 i_id_rs1_addr => id_rs1_idx,
                 i_id_rs2_addr => id_rs2_idx,
+                i_id_skip     => id_seq(0),
                 i_ex_rs1_data => ex_trace_rs1,
                 i_ex_rs2_data => ex_trace_rs2,
                 i_ex_pc_next  => ex_pc_next,
@@ -815,6 +827,8 @@ begin
             o_fwd_rs2      => id_fwd_rs2,
             o_unit         => id_unit,
             o_sysf         => id_sysf,
+            o_seq          => id_seq,
+            i_flush        => flush_if_id,
             o_illegal      => id_illegal,
             o_we_dmem      => id_we_dmem,
             o_re_dmem      => id_re_dmem,
@@ -849,6 +863,7 @@ begin
             i_fwd_rs2     => id_fwd_rs2,
             i_unit        => id_unit,
             i_sysf        => id_sysf,
+            i_seq         => id_seq,
             i_illegal     => id_illegal,
             i_we_dmem     => id_we_dmem,
             i_re_dmem     => id_re_dmem,
@@ -875,6 +890,7 @@ begin
             o_fwd_rs2     => ex_fwd_rs2,
             o_unit        => ex_unit,
             o_sysf        => ex_sysf,
+            o_seq         => ex_seq,
             o_illegal     => ex_illegal,
             o_we_dmem     => ex_we_dmem,
             o_re_dmem     => ex_re_dmem,
@@ -925,6 +941,7 @@ begin
             i_alu_sel         => ex_alu_sel,
             i_unit            => ex_unit,
             i_sysf            => ex_sysf,
+            i_seq_atomic      => ex_seq(1),
             i_illegal         => ex_illegal,
             i_opcode          => ex_opcode,
             i_funct3          => ex_funct3,
