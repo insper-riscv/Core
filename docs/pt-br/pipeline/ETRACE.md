@@ -53,11 +53,24 @@ No modo `PARTIAL` a pilha guarda os 16 bits baixos do endereço de retorno.
 
 O `riscv-tools trace decode` reconstrói o caminho a partir do ELF. Sem `Zca`, a opção `address-lsb=2` informa o alinhamento, e a exceção implícita pede `trap-vector`.
 
-## 6. Verificação
+## 6. Dados
+
+Com `DBG_TRACE_DATA`, a porta `i_rhti_data` recebe `o_rhti_data`, e `trTeDataControl` liga o trace de dados, omite valores ou endereços e escolhe o endereço inteiro ou em diferença para o último acesso do mesmo tamanho.
+
+| Acesso | `format` do pacote | Conteúdo |
+| :--- | :--- | :--- |
+| Load e store | 0 | Tamanho, valor inteiro e endereço |
+| Load e store do `Zcmp` | 1 | O mesmo do load e do store |
+| CSR | 2 | Número, valor lido e operando |
+
+O envelope ganha o campo `type` de um bit, 0 nas instruções e 1 nos dados, que o decodificador recebe em `type-bits=1`. Os dois fluxos se unem pacote a pacote, com o de instruções na frente. Um acesso que não cabe na fila se perde, e o endereço seguinte de cada tamanho volta a ir inteiro. Com `trTeDataStallEna` o codificador para o hart antes disso.
+
+## 7. Verificação
 
 | Onde | O que confere |
 | :--- | :--- |
 | `CoreETrace` | O caminho decodificado contra o RVFI em cada modo, com traps, interrupções e destino lento |
+| `CoreETraceData` | Os acessos decodificados contra o RVFI, com o endereço inteiro e em diferença |
 | Testes por entidade | Pilha, preditor, cache, envelope, fila, filtro e registradores |
 
 ---

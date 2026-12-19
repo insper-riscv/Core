@@ -40,6 +40,8 @@ tree:
     exceptions:
       trigger_unit: its port is an array of records that the GHDL VPI does not expose; CoreSdtrig covers it
       etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      etrace_data: exercitado de ponta a ponta por CoreETraceData, que decodifica o que ele produz
+      trace_arbiter: exercitado de ponta a ponta por CoreETraceData
       etrace_payload: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
       trace_encoder: exercitado de ponta a ponta por CoreETrace
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
@@ -283,6 +285,8 @@ provides:
       - src/trace/etrace_payload.vhd
       - src/trace/etrace_packer.vhd
       - src/trace/trace_queue.vhd
+      - src/trace/etrace_data.vhd
+      - src/trace/trace_arbiter.vhd
       - src/trace/trace_encoder.vhd
   core:
     requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp, Zilsd]
