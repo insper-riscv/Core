@@ -49,6 +49,8 @@ class Config:
         Endereços de busca que o testbench confere depois da NMI.
     compressed : bool
         Liga a Zca no núcleo, no montador e no Spike.
+    pairs : bool
+        Liga a Zilsd e a Zclsd, com a Zca.
     """
 
     name: str
@@ -59,6 +61,29 @@ class Config:
     irq: bool = False
     fetch: str = ""
     compressed: bool = False
+    pairs: bool = False
+
+    @property
+    def march(self) -> str:
+        """Base e letras da ISA que o montador e o Spike recebem.
+
+        Returns
+        -------
+        str
+            ``rv32i`` ou ``rv32ic``.
+        """
+        return f"rv32i{'c' if self.compressed else ''}"
+
+    @property
+    def pair_extensions(self) -> str:
+        """Sufixo das extensões de par de registradores.
+
+        Returns
+        -------
+        str
+            ``_zilsd_zclsd`` ou nada.
+        """
+        return "_zilsd_zclsd" if self.pairs else ""
 
 
 CONFIGS = (
@@ -69,6 +94,7 @@ CONFIGS = (
     Config("split", 16, False, "split.S", compressed=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
+    Config("pairs", 16, False, "pairs.S", compressed=True, pairs=True),
 )
 
 
@@ -109,7 +135,7 @@ def build_reference(config: Config, out: Path) -> None:
     run(
         [
             GCC,
-            f"-march=rv32i{'c' if config.compressed else ''}_zicsr_zifencei",
+            f"-march={config.march}_zicsr_zifencei{config.pair_extensions}",
             "-mabi=ilp32",
             "-nostdlib",
             "-nostartfiles",
@@ -143,7 +169,7 @@ def build_reference(config: Config, out: Path) -> None:
             "utf-8",
         )
         return
-    isa = f"rv32i{'c' if config.compressed else ''}_zicsr_zicntr_zicclsm"
+    isa = f"{config.march}_zicsr_zicntr_zicclsm{config.pair_extensions}"
     if config.smrnmi:
         isa += "_smrnmi"
     spike = shutil.which("spike")
@@ -185,6 +211,8 @@ def run_core(config: Config, out: Path) -> bool:
         sets += " ISA_SMRNMI=true"
     if config.compressed:
         sets += " ISA_ZCA=true"
+    if config.pairs:
+        sets += " ISA_ZILSD=true ISA_ZCLSD=true"
     if config.irq or config.fetch:
         sets += " PRIV_M_INTERRUPTS=true"
     package = out / "config_pkg.vhd"

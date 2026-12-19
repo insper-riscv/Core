@@ -52,6 +52,8 @@
 | Zcmp | [requisitos](ISA/Zcmp/instructions.md) | [implementação](ISA/Zcmp/description.md) |  |
 | Zcmt | [requisitos](ISA/Zcmt/instructions.md) | [implementação](ISA/Zcmt/description.md) | [boot](ISA/Zcmt/boot.md) |
 | Zce | [requisitos](ISA/Zce/instructions.md) | [implementação](ISA/Zce/description.md) |  |
+| Zilsd | [requisitos](ISA/Zilsd/instructions.md) | [implementação](ISA/Zilsd/description.md) |  |
+| Zclsd | [requisitos](ISA/Zclsd/instructions.md) | [implementação](ISA/Zclsd/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
 | U | [requisitos](ISA/U/instructions.md) | [implementação](ISA/U/description.md) |  |

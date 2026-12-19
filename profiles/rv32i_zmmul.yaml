@@ -112,6 +112,7 @@ sources:
   - src/trace/trace_pkg.vhd
   - src/trace/trace_pipe.vhd
   - src/Zca/zca_consts.vhd
+  - src/Zilsd/zilsd_consts.vhd
   - src/Zca/zca_encode.vhd
   - src/Zca/zc_decompressor.vhd
   - src/trace/trace_retire.vhd
@@ -121,6 +122,7 @@ sources:
   - src/core/decode_hub.vhd
   - src/Zcmp/zcmp_sequencer.vhd
   - src/Zcmt/zcmt_sequencer.vhd
+  - src/Zilsd/zilsd_sequencer.vhd
   - src/core/stage_id.vhd
   - src/core/bitmanip_units.vhd
   - src/core/bitmanip_ex.vhd
