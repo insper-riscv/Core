@@ -5,7 +5,7 @@ from typing import Protocol
 from netlist import ROOT, SRC, Proof, Unit
 
 FORMAL = ROOT / "formal"
-FETCH_SOURCES = (SRC / "Zicsr/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
+FETCH_SOURCES = (SRC / "Smpmp/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
 FETCH_GENERICS = (
     "-gisa_zca=true",
     "-gpriv_pmp_entries=16",
