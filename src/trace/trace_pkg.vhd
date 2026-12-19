@@ -3,12 +3,16 @@
 --
 -- Tipo da porta de trace do núcleo (o_trace), uma instrução retirada por vez, no
 -- formato do RISC-V Formal Interface (RVFI) e na ordem dos campos dele. Com o
--- generic dbg_trace em false o núcleo mantém a porta em TRACE_NONE (tudo em zero);
+-- generic rvfi_trace em false o núcleo mantém a porta em TRACE_NONE (tudo em zero);
 -- o conteúdo e a regra de cada campo estão em docs/pt-br/pipeline/TRACE.md.
+--
+-- Com ISA_ZILSD uma instrução pode mover um par de registradores e 8 bytes, então os
+-- campos de dado e de máscara têm o dobro da largura (TRACE_PARTS palavras).
 -- =============================================================================
 
 library ieee;
 use ieee.std_logic_1164.all;
+use work.utils_pkg.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.byte_mask_consts.all;
@@ -31,6 +35,13 @@ package trace_pkg is
 
     -- Código de causa de um trap, sem o bit de interrupção do mcause.
     subtype trace_cause_st is std_logic_vector(4 downto 0);
+
+    -- Palavras que uma instrução retirada move: o par da Zilsd move duas.
+    constant TRACE_PARTS : natural := pick(ISA_ZILSD, 2, 1);
+    -- Valor de registrador ou de memória do registro, com o par na metade alta.
+    subtype trace_data_st is std_logic_vector((TRACE_PARTS * XLEN) - 1 downto 0);
+    -- Máscara de bytes do registro, um bit por byte de trace_data_st.
+    subtype trace_mask_st is std_logic_vector((TRACE_PARTS * byte_mask_st'length) - 1 downto 0);
 
     -- Uma instrução retirada, com os campos e a ordem do RVFI.
     type trace_t is record
@@ -55,12 +66,12 @@ package trace_pkg is
         rs2_addr  : reg_field_st;
         -- Valor lido no primeiro registrador fonte, depois do adiantamento.
         rs1_rdata : word_st;
-        -- Valor lido no segundo registrador fonte, depois do adiantamento.
-        rs2_rdata : word_st;
-        -- Índice do registrador escrito, zero se a instrução não escreve registrador.
+        -- Valor lido no segundo registrador fonte, depois do adiantamento; num sd, o par, com o ímpar na metade alta.
+        rs2_rdata : trace_data_st;
+        -- Índice do registrador escrito, zero se a instrução não escreve registrador; num ld, o par do par.
         rd_addr   : reg_field_st;
-        -- Valor escrito no registrador destino, zero se rd_addr é zero.
-        rd_wdata  : word_st;
+        -- Valor escrito no registrador destino, zero se rd_addr é zero; num ld, o par, com o ímpar na metade alta.
+        rd_wdata  : trace_data_st;
         -- Endereço da instrução.
         pc_rdata  : word_st;
         -- Endereço da instrução seguinte na ordem de execução.
@@ -68,16 +79,16 @@ package trace_pkg is
         -- Endereço efetivo do acesso à memória, em bytes e sem alinhar, zero sem acesso.
         mem_addr  : word_st;
         -- Bytes lidos da palavra que contém mem_addr, um bit por byte.
-        mem_rmask : byte_mask_st;
+        mem_rmask : trace_mask_st;
         -- Bytes escritos da palavra que contém mem_addr, um bit por byte.
-        mem_wmask : byte_mask_st;
-        -- Palavra lida que contém mem_addr, válida nos bytes de mem_rmask.
-        mem_rdata : word_st;
-        -- Palavra escrita que contém mem_addr, válida nos bytes de mem_wmask.
-        mem_wdata : word_st;
+        mem_wmask : trace_mask_st;
+        -- Palavra lida que contém mem_addr, válida nos bytes de mem_rmask; num ld, os 8 bytes a partir de mem_addr.
+        mem_rdata : trace_data_st;
+        -- Palavra escrita que contém mem_addr, válida nos bytes de mem_wmask; num sd, os 8 bytes a partir de mem_addr.
+        mem_wdata : trace_data_st;
     end record trace_t;
 
-    -- Registro sem instrução retirada: todos os campos em zero. É o valor da porta com dbg_trace em false.
+    -- Registro sem instrução retirada: todos os campos em zero. É o valor da porta com rvfi_trace em false.
     constant TRACE_NONE : trace_t := (
         valid     => '0',
         insn      => (others => '0'),
@@ -126,8 +137,10 @@ package trace_pkg is
         mem_wmask : byte_mask_st;
         -- A instrução é a primeira a sair de EX depois de um trap tomado, a primeira do tratador.
         intr      : std_logic;
-        -- A instrução é uma micro-operação do Zcmp que não é a última: não gera registro de retirada.
+        -- Micro-operação do Zcmp ou da Zilsd que não é a última: não gera registro de retirada próprio.
         skip      : std_logic;
+        -- O hart está no modo de depuração, ou entra nele, no ciclo desta instrução ou bolha: nada dela é informado.
+        debug     : std_logic;
         -- Modo de privilégio em que a instrução foi executada.
         mode      : trace_mode_st;
         -- O desvio condicional ou o salto com o destino no binário foi tomado em EX.
@@ -146,7 +159,7 @@ package trace_pkg is
         tval      : word_st;
     end record trace_wb_t;
 
-    -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com dbg_trace em false.
+    -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com rvfi_trace em false.
     constant TRACE_WB_NONE : trace_wb_t := (
         insn      => (others => '0'),
         pc_rdata  => (others => '0'),
@@ -160,6 +173,7 @@ package trace_pkg is
         mem_wmask => (others => '0'),
         intr      => '0',
         skip      => '0',
+        debug     => '0',
         mode      => (others => '0'),
         taken     => '0',
         is_load   => '0',

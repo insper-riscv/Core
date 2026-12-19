@@ -39,6 +39,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions:
       trigger_unit: its port is an array of records that the GHDL VPI does not expose; CoreSdtrig covers it
+      trace_pair: exercitado de ponta a ponta por CoreTraceIntegration
       etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
       ntrace_control: exercitado de ponta a ponta por CoreNTrace, que decodifica o que ele produz
       ntrace_packer: exercitado de ponta a ponta por CoreNTrace
@@ -274,6 +275,7 @@ provides:
       - src/trace/trace_pkg.vhd
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
+      - src/trace/trace_pair.vhd
       - src/trace/rhti_itype.vhd
       - src/trace/rhti_unit.vhd
       - src/trace/etrace_pkg.vhd

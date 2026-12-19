@@ -10,8 +10,10 @@
 -- sijump marca o salto por registrador cuja base é o destino do lui ou auipc retirado imediatamente antes.
 --
 -- Com DBG_TRACE_DATA, a interface de dados acompanha a retirada com o load, o store ou o acesso a CSR. Cada acesso
--- de uma instrução do Zcmp sai no ciclo da micro-operação, com os campos da instrução válidos e iretire em '0' até
--- a última.
+-- de uma instrução do Zcmp ou do par da Zilsd sai no ciclo da micro-operação, com os campos da instrução válidos e
+-- iretire em '0' até a última, e dtype de acesso múltiplo.
+--
+-- No modo de depuração o hart não informa nada do que roda: trcstate vale DEBUG, sem retirada, trap nem dado.
 -- =============================================================================
 
 library ieee;
@@ -20,6 +22,8 @@ use ieee.numeric_std.all;
 use work.config_pkg.all;
 use work.pipeline_types.all;
 use work.opcode_consts.all;
+use work.funct3_consts.all;
+use work.zilsd_consts.all;
 use work.trace_pkg.all;
 use work.rhti_pkg.all;
 
@@ -101,7 +105,7 @@ begin
     begin
 
         if rising_edge(i_clk) then
-            if i_rst = '1' or i_trap = '1' or i_irq = '1' then
+            if i_rst = '1' or i_trap = '1' or i_irq = '1' or i_wb.debug = '1' then
                 prev_upper_q <= '0';
             elsif retire = '1' then
                 prev_upper_q <= '0';
@@ -154,6 +158,11 @@ begin
             end if;
         end if;
 
+        if i_wb.debug = '1' then
+            rec          := RHTI_INSTR_NONE;
+            rec.trcstate := RHTI_TRCSTATE_DEBUG;
+        end if;
+
         o_instr <= rec;
 
     end process proc_instr;
@@ -163,7 +172,7 @@ begin
         signal size_bits : word_st;
         -- A instrução é um acesso a CSR.
         signal is_csr : boolean;
-        -- A instrução é do Zcmp, com vários acessos.
+        -- A instrução é do Zcmp ou um par da Zilsd, com vários acessos.
         signal multi : boolean;
     begin
 
@@ -173,7 +182,9 @@ begin
             (others => '1') when others;
 
         is_csr <= ISA_ZICSR and full(6 downto 0) = OPCODE_SYSTEM and full(13 downto 12) /= "00";
-        multi  <= ISA_ZCMP and i_wb.insn(1 downto 0) = "10" and i_wb.insn(15 downto 13) = "101";
+        multi  <= (ISA_ZCMP and i_wb.insn(1 downto 0) = "10" and i_wb.insn(15 downto 13) = "101") or
+                  (ISA_ZILSD and (full(6 downto 0) = OPCODE_LOAD or full(6 downto 0) = OPCODE_STORE) and
+                   full(14 downto 12) = FUNCT3_DOUBLE);
 
         proc_data : process (all) is
 

@@ -34,7 +34,7 @@ The first micro-operation accesses the word at `imm` with the even register and 
 | `mtval` | Address of the word that failed |
 | Interrupt and NMI | Not taken between the micro-operations |
 | PMP and access faults | Each word is checked as a 4-byte access |
-| `minstret` and trace | One retirement per instruction; the retirement record carries only the access of the last micro-operation |
+| `minstret` and trace | One retirement per instruction; the [RVFI record](../../pipeline/TRACE.md) joins both accesses into one of 8 bytes, and the [RHTI](../../pipeline/RHTI.md) delivers both |
 
 ## 5. Pipeline Stall
 

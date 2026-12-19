@@ -5,7 +5,7 @@
 -- valores dos registradores fonte, o pc seguinte pelo fluxo de EX, o endereço efetivo e o dado de store.
 -- Tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa as mesmas habilitações deles, então
 -- o dado em o_wb é o da instrução que o registrador MEM/WB guarda. A validade da instrução não passa aqui:
--- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade só com dbg_trace em true.
+-- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade com rvfi_trace ou DBG_TRACE.
 --
 -- Três marcas acompanham os dados, porque o pipeline não as guarda:
 --   1. trap: a instrução gerou uma exceção e foi descartada antes de chegar a WB. o_trap vale um único ciclo, o
@@ -14,6 +14,9 @@
 --   2. intr: um trap tomado arma a marca, e a próxima instrução que sai de EX (retirada ou com exceção) a leva.
 --   3. irq: uma interrupção descarta a instrução de EX, e a marca vai no lugar dela até WB; o_irq vale um único
 --      ciclo, depois de todas as instruções mais antigas.
+--
+-- A marca debug segue o mesmo caminho, também nas bolhas, e chega a WB alinhada com as instruções: as mais antigas
+-- que a entrada no modo de depuração ainda saem, e o que roda dentro dele fica marcado.
 -- =============================================================================
 
 library ieee;
@@ -77,6 +80,8 @@ entity trace_pipe is
         i_mem_cause   : in    trace_cause_st := (others => '0');
         -- Valor da exceção de MEM.
         i_mem_tval    : in    word_st := (others => '0');
+        -- O hart está no modo de depuração, ou entra nele, neste ciclo de EX.
+        i_ex_debug    : in    std_logic := '0';
         -- Pulso: a instrução em EX é retirada neste ciclo.
         i_ex_retire   : in    std_logic;
         -- Pulso: a instrução em EX gera uma exceção síncrona neste ciclo (uma interrupção não conta).
@@ -171,8 +176,10 @@ begin
                 mem_q.result    <= i_ex_result;
                 mem_q.cause     <= i_ex_cause;
                 mem_q.tval      <= i_ex_tval;
+                mem_q.debug     <= i_ex_debug;
             end if;
             if i_rst = '1' then
+                mem_q.debug <= '0';
                 mem_trap_q <= '0';
                 mem_irq_q  <= '0';
             elsif i_exmem_en = '1' then
@@ -198,6 +205,7 @@ begin
                 end if;
             end if;
             if i_rst = '1' then
+                wb_q.debug <= '0';
                 wb_trap_q <= '0';
                 wb_irq_q  <= '0';
             else

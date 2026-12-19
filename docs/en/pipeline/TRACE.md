@@ -41,6 +41,8 @@ The fields follow the order and the names of RVFI, without `order`, and the orde
 | 19 | `mem_rdata` | `XLEN` | 8 | Data read, valid in the bytes of `mem_rmask` and zero in the others |
 | 20 | `mem_wdata` | `XLEN` | 8 | Data written, valid in the bytes of `mem_wmask` |
 
+With `ISA_ZILSD`, `rs2_rdata`, `rd_wdata`, `mem_rdata` and `mem_wdata` are 64 bits wide (16 digits) and `mem_rmask` and `mem_wmask` are 8 bits wide (2 digits). An `ld` or `sd` comes out in a single record: `mem_addr` is the lower of the two addresses, the mask is `0xff`, the value of the odd register is in the high half, and `rd_addr` (or `rs2_addr`) is the even register. Without the extension the widths are those of the table.
+
 ### 2.1. Mask and Data of the Access
 
 | Access | Bit 0 of the mask | Data |
@@ -124,7 +126,7 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 
 ## 6. Data Path to the Record
 
-With `rvfi_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `rvfi_trace` at `false` neither exists.
+With `rvfi_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `ISA_ZILSD`, `trace_pair` (`src/trace/trace_pair.vhd`) keeps the access of the first micro-operation of a pair and joins it to the record of the second. In Debug Mode `trace_pipe` marks every cycle, and what runs in it does not show in the record. With `rvfi_trace` at `false` the record uses none of them.
 
 | Data | Source | Stage where it enters |
 | :--- | :--- | :--- |

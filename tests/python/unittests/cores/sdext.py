@@ -268,8 +268,8 @@ async def test_halts_at_any_cycle_do_not_change_the_result(dut: Dut) -> None:
             yield from dbg.halt()
             yield from dbg.resume()
 
-    # Com dbg_trace, o registro não traz nada do modo de depuração: cada
-    # instrução continua onde a anterior disse.
+    # Com rvfi_trace, o registro não traz nada do modo de depuração:
+    # cada instrução continua onde a anterior disse.
     recorder = TraceRecorder(dut)
     memory = await _run(dut, loop_program(), Debugger(dut, script))
     records = recorder.stop()

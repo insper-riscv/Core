@@ -54,7 +54,7 @@ O CSR `0x7B4` fica na faixa reservada ao modo de depuração e é o espelho de `
 | `WFI` | `NOP` |
 | `FENCE.I` | Como no modo máquina, com o descarte da cache de dados e a invalidação da de instruções |
 
-As instruções do modo de depuração não aparecem em `o_retire`, em `o_trap_take` nem no registro de trace.
+As instruções do modo de depuração não aparecem em `o_retire`, em `o_trap_take`, no registro RVFI nem na [RHTI](../../pipeline/RHTI.md), que informa só `trcstate` igual a `DEBUG`.
 
 ## 5. CSRs
 

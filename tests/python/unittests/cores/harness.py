@@ -311,6 +311,12 @@ def _check_rhti(dut: Dut) -> Callable[[], None]:
     return RhtiMonitor(dut).stop
 
 
+def _ic_wait(options: RunOptions) -> _IcWait | None:
+    """Monta a espera da cache de instruções, quando pedida."""
+    ic_latency = options.get("ic_latency")
+    return None if ic_latency is None else _IcWait(ic_latency)
+
+
 async def run_program(
     dut: Dut,
     program: list[int],
@@ -362,8 +368,7 @@ async def run_program(
     imem, memories, slave = _models(dut, program, options)
     finish_rhti = _check_rhti(dut)
     monitor = options.get("monitor")
-    ic_latency = options.get("ic_latency")
-    ic_wait = None if ic_latency is None else _IcWait(ic_latency)
+    ic_wait = _ic_wait(options)
 
     first_word = imem.get(0, 0) if options.get("boot_fetch") else 0
     await _start(dut, slave is not None, first_word)

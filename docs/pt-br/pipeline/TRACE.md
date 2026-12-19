@@ -41,6 +41,8 @@ Os campos seguem a ordem e os nomes do RVFI, sem o `order`, e a ordem da tabela 
 | 19 | `mem_rdata` | `XLEN` | 8 | Dado lido, válido nos bytes de `mem_rmask` e zero nos outros |
 | 20 | `mem_wdata` | `XLEN` | 8 | Dado escrito, válido nos bytes de `mem_wmask` |
 
+Com `ISA_ZILSD`, `rs2_rdata`, `rd_wdata`, `mem_rdata` e `mem_wdata` têm 64 bits (16 dígitos) e `mem_rmask` e `mem_wmask` têm 8 bits (2 dígitos). Um `ld` ou `sd` sai num registro só: `mem_addr` é o menor dos dois endereços, a máscara é `0xff`, o valor do registrador ímpar fica na metade alta, e `rd_addr` (ou `rs2_addr`) é o registrador par. Sem a extensão as larguras são as da tabela.
+
 ### 2.1. Máscara e Dado do Acesso
 
 | Acesso | Bit 0 da máscara | Dado |
@@ -124,7 +126,7 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 
 ## 6. Caminho dos Dados até o Registro
 
-Com `rvfi_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`src/trace/trace_pipe.vhd`) leva os dados de cada instrução em paralelo ao pipeline, de ID até WB, com um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e a habilitação de cada um deles. A `trace_retire` (`src/trace/trace_retire.vhd`) é combinacional e monta o registro em WB, com esses dados e com a escrita que o estágio WB faz no banco de registradores. Com `rvfi_trace` em `false` as duas não existem.
+Com `rvfi_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`src/trace/trace_pipe.vhd`) leva os dados de cada instrução em paralelo ao pipeline, de ID até WB, com um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e a habilitação de cada um deles. A `trace_retire` (`src/trace/trace_retire.vhd`) é combinacional e monta o registro em WB, com esses dados e com a escrita que o estágio WB faz no banco de registradores. Com `ISA_ZILSD`, a `trace_pair` (`src/trace/trace_pair.vhd`) guarda o acesso da primeira micro-operação de um par e o junta ao registro da segunda. No modo de depuração a `trace_pipe` marca cada ciclo, e o que roda nele não sai no registro. Com `rvfi_trace` em `false` nenhuma delas é usada pelo registro.
 
 | Dado | Origem | Estágio em que entra |
 | :--- | :--- | :--- |

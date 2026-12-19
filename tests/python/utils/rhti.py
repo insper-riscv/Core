@@ -43,6 +43,8 @@ POPRETS = (0xBC, 0xBE)
 TABLE_JUMP = 0b101000
 FIRST_LINKING = 32
 SP = 2
+# Bytes de uma palavra, o maior acesso de uma micro-operação.
+WORD_BYTES = 4
 
 
 class Kind(NamedTuple):
@@ -203,6 +205,20 @@ def read(record: Any, *names: str) -> tuple[int, ...]:
     return tuple(int(getattr(record, name).value) for name in names)
 
 
+def _pair_half(
+    daddr: int, address: int, value: int, where: str
+) -> tuple[int, int, int]:
+    """Separa do par da Zilsd a palavra que a RHTI entrega na retirada.
+
+    A retirada traz os 8 bytes, e a RHTI, no mesmo ciclo, só o acesso da
+    última micro-operação.
+    """
+    half = daddr - address
+    check_true(half in (0, WORD_BYTES), f"acesso fora do par {where}")
+    word = (value >> (8 * half)) & ((1 << (8 * WORD_BYTES)) - 1)
+    return daddr, WORD_BYTES, word
+
+
 class RhtiMonitor:
     """Compara a RHTI com o RVFI enquanto o núcleo roda.
 
@@ -322,11 +338,13 @@ class RhtiMonitor:
         # cruza a palavra.
         low = (mask & -mask).bit_length() - 1
         width = mask.bit_count()
-        keep = (1 << (8 * width)) - 1
         daddr, dsize, found = read(data, "daddr", "dsize", "data")
+        value = (word >> (8 * low)) & ((1 << (8 * width)) - 1)
+        if width > WORD_BYTES:
+            address, width, value = _pair_half(daddr, address, value, where)
         check_equal(
-            (daddr, 1 << dsize, found & keep),
-            (address, width, (word >> (8 * low)) & keep),
+            (daddr, 1 << dsize, found & ((1 << (8 * width)) - 1)),
+            (address, width, value),
             f"daddr, dsize e data {where}",
         )
         self.counts["accesses"] += 1

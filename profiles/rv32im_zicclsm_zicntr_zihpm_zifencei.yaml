@@ -123,6 +123,7 @@ sources:
   - src/Zca/zca_encode.vhd
   - src/Zca/zc_decompressor.vhd
   - src/trace/trace_retire.vhd
+  - src/trace/trace_pair.vhd
   - src/trace/rhti_itype.vhd
   - src/trace/rhti_unit.vhd
   - src/Zca/fetch_aligner.vhd

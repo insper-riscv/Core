@@ -54,7 +54,7 @@ The CSR `0x7B4` is in the range reserved to Debug Mode and is the shadow of `dat
 | `WFI` | `NOP` |
 | `FENCE.I` | As in machine mode, with the flush of the data cache and the invalidation of the instruction cache |
 
-The instructions of Debug Mode do not show in `o_retire`, in `o_trap_take` or in the trace record.
+The instructions of Debug Mode do not show in `o_retire`, in `o_trap_take`, in the RVFI record or in the [RHTI](../../pipeline/RHTI.md), which only reports `trcstate` equal to `DEBUG`.
 
 ## 5. CSRs
 

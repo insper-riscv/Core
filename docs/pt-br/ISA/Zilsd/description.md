@@ -34,7 +34,7 @@ A primeira micro-operação acessa a palavra em `imm` com o registrador par e a 
 | `mtval` | Endereço da palavra que falhou |
 | Interrupção e NMI | Não são tomadas entre as micro-operações |
 | PMP e falhas de acesso | Cada palavra é conferida como um acesso de 4 bytes |
-| `minstret` e trace | Uma retirada por instrução; o registro de retirada traz só o acesso da última micro-operação |
+| `minstret` e trace | Uma retirada por instrução; o [registro RVFI](../../pipeline/TRACE.md) junta os dois acessos num de 8 bytes, e a [RHTI](../../pipeline/RHTI.md) entrega os dois |
 
 ## 5. Parada do Pipeline
 

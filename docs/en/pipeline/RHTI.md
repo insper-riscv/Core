@@ -27,7 +27,9 @@ An event is a retirement, an exception or an interrupt. The three come out in pr
 | `cause` | Zero | Trap cause | Trap cause |
 | `tval` | Zero | Trap value | Zero |
 
-`ECALL` and `EBREAK` raise the exception without retiring. A `Zcmp` instruction retires once, at its last micro-operation.
+`ECALL` and `EBREAK` raise the exception without retiring. A `Zcmp` instruction and a `Zilsd` or `Zclsd` pair retire once, at the last micro-operation.
+
+Debug Mode produces no event at all: the halt does not come out as an interrupt, and the instructions handed over by the *Debug Module* show neither in the RHTI nor in the RVFI record.
 
 ## 3. Instruction Type
 
@@ -57,18 +59,18 @@ An event is a retirement, an exception or an interrupt. The three come out in pr
 | :--- | :--- | :--- | :--- |
 | Load | 0 | Effective address | Value read, at the access size |
 | Store | 1 | Effective address | Value written, at the access size |
-| `Zcmp` load and store | 2 and 3 | Address of each micro-operation | Value of the micro-operation |
+| `Zcmp`, `Zilsd` and `Zclsd` pair loads and stores | 2 and 3 | Address of each micro-operation | Value of the micro-operation |
 | CSR access | 4, 5 and 6 | CSR number | Operand in the low half and value read in the high half |
 
-The data of a load or store comes out in the cycle of the retirement. The accesses of a `Zcmp` instruction come out one by one before its retirement, with the instruction fields valid and `iretire` at `'0'`. The instruction that raises an exception does not deliver its own access.
+The data of a load or store comes out in the cycle of the retirement. The accesses of a `Zcmp` instruction and the first access of a pair come out one by one before its retirement, with the instruction fields valid and `iretire` at `'0'`. The instruction that raises an exception does not deliver its own access.
 
 ## 6. Fields with No Source in the Core
 
 | Field | Value |
 | :--- | :--- |
 | `ctx` and `ctype` | Zero, no context to report |
-| `trigger` | Zero |
-| `trcstate` | 0, the hart does not inhibit the trace |
+| `trigger` | Zero: `Sdtrig` only has the exception action and the enter Debug Mode action, not the trace ones (2, 3 and 4) |
+| `trcstate` | 1 (`DEBUG`) while the hart is in Debug Mode, and 0 outside it |
 | `timestamp` | The 48 low bits of the `i_mtime` port |
 
 ## 7. Verification
@@ -77,6 +79,7 @@ The data of a load or store comes out in the cycle of the retirement. The access
 | :--- | :--- |
 | Core tests with `CHECK_RHTI` | Each event against the RVFI record of the same cycle, with the type rebuilt from the encoding |
 | Per-entity tests | The classification of each instruction type |
+| `CoreTraceIntegration` | The pairs, Debug Mode and both kinds of `Sdtrig` firing |
 
 ---
 

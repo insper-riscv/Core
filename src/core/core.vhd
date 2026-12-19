@@ -780,7 +780,8 @@ begin
                   ex_pc4;
 
     ex_trace_trap <= (trap_take and (not trap_irq)) or trap_sig;
-    trace_retired <= memwb_valid and (not wb_repeat);
+    -- O que roda no modo de depuração chega a WB, mas não sai no RVFI nem na RHTI.
+    trace_retired <= memwb_valid and (not wb_repeat) and (not trace_wb.debug);
 
     -- O caminho dos dados do trace existe com o RVFI (rvfi_trace) ou com o trace do processador (DBG_TRACE).
     trace_rs1    <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
@@ -825,6 +826,7 @@ begin
                 i_ex_irq      => ex_trace_irq and (not dbg_hide),
                 i_mem_cause   => mem_trap_cause(4 downto 0),
                 i_mem_tval    => mem_trap_tval,
+                i_ex_debug    => dbg_hide,
                 i_ex_retire   => retire_pulse and (not dbg_ctrl.mode),
                 i_ex_trap     => trace_ex_trap,
                 i_trap_enter  => trace_enter,
@@ -847,6 +849,9 @@ begin
     end generate gen_no_trace;
 
     gen_rvfi : if rvfi_trace generate
+        -- Registro da instrução ou micro-operação, antes da junção do par.
+        signal retire_record : trace_t;
+    begin
 
         inst_trace_retire : entity work.trace_retire
             port map (
@@ -856,8 +861,27 @@ begin
                 i_rd_we   => wb_we,
                 i_rd_idx  => wb_rd,
                 i_rd_data => wb_data,
-                o_trace   => o_trace
+                o_trace   => retire_record
             );
+
+        gen_pair : if ISA_ZILSD generate
+
+            inst_trace_pair : entity work.trace_pair
+                port map (
+                    i_clk     => i_clk,
+                    i_rst     => i_rst,
+                    i_wb      => trace_wb,
+                    i_retired => trace_retired,
+                    i_trap    => trace_trap,
+                    i_irq     => trace_irq,
+                    i_rd_data => wb_data,
+                    i_trace   => retire_record,
+                    o_trace   => o_trace
+                );
+
+        else generate
+            o_trace <= retire_record;
+        end generate gen_pair;
 
     end generate gen_rvfi;
 

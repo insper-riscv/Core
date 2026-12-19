@@ -129,6 +129,8 @@ sdext: ISA_ZICSR=true ISA_SDEXT=true
 sdext_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true
 # Modo de depuração com o modo U, a Zca, o Zcmp, o Zcmt e o Zifencei.
 sdext_user: ISA_ZICSR=true ISA_U=true ISA_ZCA=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZIFENCEI=true ISA_SDEXT=true
+# Trace do processador com Zilsd, depuração e gatilhos juntos.
+trace_integration: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZILSD=true ISA_ZCLSD=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true ISA_SDTRIG=true DBG_TRIGGERS=8 DBG_TRACE=true DBG_TRACE_DATA=true
 # Gatilhos de depuração no núcleo, com M, interrupções, Zca e Sdext.
 sdtrig_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true ISA_SDTRIG=true DBG_TRIGGERS=8
 # Trace do processador ligado, com a interface de dados, para os testes da RHTI.

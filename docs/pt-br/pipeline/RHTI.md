@@ -27,7 +27,9 @@ Um evento é uma retirada, uma exceção ou uma interrupção. Os três saem na 
 | `cause` | Zero | Causa do trap | Causa do trap |
 | `tval` | Zero | Valor do trap | Zero |
 
-`ECALL` e `EBREAK` geram a exceção sem retirar. Uma instrução do `Zcmp` retira uma vez, na última micro-operação.
+`ECALL` e `EBREAK` geram a exceção sem retirar. Uma instrução do `Zcmp` e um par da `Zilsd` ou da `Zclsd` retiram uma vez, na última micro-operação.
+
+No modo de depuração não há evento nenhum: a parada não sai como interrupção, e as instruções entregues pelo *Debug Module* não saem na RHTI nem no registro RVFI.
 
 ## 3. Tipo da Instrução
 
@@ -57,18 +59,18 @@ O `itype` tem 4 bits. Um registrador de ligação é `x1` ou `x5`.
 | :--- | :--- | :--- | :--- |
 | Load | 0 | Endereço efetivo | Valor lido, no tamanho do acesso |
 | Store | 1 | Endereço efetivo | Valor escrito, no tamanho do acesso |
-| Load e store do `Zcmp` | 2 e 3 | Endereço de cada micro-operação | Valor da micro-operação |
+| Load e store do `Zcmp` e dos pares da `Zilsd` e da `Zclsd` | 2 e 3 | Endereço de cada micro-operação | Valor da micro-operação |
 | Acesso a CSR | 4, 5 e 6 | Número do CSR | Operando na metade baixa e valor lido na alta |
 
-O dado de um load ou store sai no ciclo da retirada. Os acessos de uma instrução do `Zcmp` saem um a um antes da retirada dela, com os campos da instrução válidos e `iretire` em `'0'`. A instrução que gera uma exceção não entrega o próprio acesso.
+O dado de um load ou store sai no ciclo da retirada. Os acessos de uma instrução do `Zcmp` e o primeiro acesso de um par saem um a um antes da retirada dela, com os campos da instrução válidos e `iretire` em `'0'`. A instrução que gera uma exceção não entrega o próprio acesso.
 
 ## 6. Campos sem Origem no Núcleo
 
 | Campo | Valor |
 | :--- | :--- |
 | `ctx` e `ctype` | Zero, sem contexto a informar |
-| `trigger` | Zero |
-| `trcstate` | 0, o hart não inibe o trace |
+| `trigger` | Zero: a `Sdtrig` só tem a ação de exceção e a de entrar no modo de depuração, e não as de trace (2, 3 e 4) |
+| `trcstate` | 1 (`DEBUG`) enquanto o hart está no modo de depuração, e 0 fora dele |
 | `timestamp` | Os 48 bits baixos da porta `i_mtime` |
 
 ## 7. Verificação
@@ -77,6 +79,7 @@ O dado de um load ou store sai no ciclo da retirada. Os acessos de uma instruç�
 | :--- | :--- |
 | Testes do núcleo com `CHECK_RHTI` | Cada evento contra o registro RVFI do mesmo ciclo, com o tipo refeito da codificação |
 | Testes por entidade | A classificação de cada tipo de instrução |
+| `CoreTraceIntegration` | Os pares, o modo de depuração e os dois tipos de disparo da `Sdtrig` |
 
 ---
 
