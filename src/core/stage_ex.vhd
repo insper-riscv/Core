@@ -30,6 +30,7 @@ use work.mem_map_consts.all;
 use work.pmp_consts.all;
 use work.trap_consts.all;
 use work.sdext_pkg.all;
+use work.sdtrig_pkg.all;
 
 entity stage_ex is
     generic (
@@ -371,6 +372,28 @@ architecture rtl of stage_ex is
     signal csr_hold        : std_logic;
     -- Parada do desvio que espera um ciclo pela condição registrada.
     signal cf_hold         : std_logic;
+    -- Parada do load ou store que espera a comparação do endereço pelos gatilhos.
+    signal trig_hold       : std_logic;
+    -- Há uma instrução em EX que os gatilhos conferem.
+    signal trig_valid      : std_logic;
+    -- A instrução em EX é um load ou um store.
+    signal trig_load, trig_store : std_logic;
+    -- Configuração dos gatilhos mcontrol6.
+    signal trig_cfg        : trig_cfg_array_t;
+    -- Disparo pendente de icount, itrigger ou etrigger, a ação dele e tcontrol.mte.
+    signal trig_pending, trig_pend_debug, trig_mte : std_logic;
+    -- Disparos, a ação deles e o uso do disparo pendente.
+    signal trig_exec, trig_data, trig_debug, trig_pend_fire : std_logic;
+    -- mtval dos disparos.
+    signal trig_exec_tval, trig_data_tval : word_st;
+    -- A exceção tomada é a de um gatilho.
+    signal trap_is_trig    : std_logic;
+    -- Uma instrução terminou, por retirada ou exceção (icount).
+    signal trig_step       : std_logic;
+    -- O disparo pendente é tomado neste ciclo.
+    signal trig_pend_taken : std_logic;
+    -- Um gatilho com essa ação entra no modo de depuração.
+    signal dbg_trig_take   : std_logic;
     -- A unidade de FENCE.I aguarda o flush da cache de dados.
     signal fencei_busy     : std_logic;
     -- Pulso interno de conclusão de FENCE.I.
@@ -624,9 +647,16 @@ begin
                                         ((csr_priv_m and dbg_ebreakm) or
                                             ((not csr_priv_m) and dbg_ebreaku)) = '1') else
                            '0';
-        dbg_enter       <= dbg_halt_take or dbg_ebreak_take;
+        dbg_trig_take   <= '1' when (ISA_SDEXT and ISA_SDTRIG and trap_take_int = '1' and trap_is_trig = '1' and
+                                        trig_debug = '1' and i_mem_trap_take = '0') else
+                           '0';
+        dbg_enter       <= dbg_halt_take or dbg_ebreak_take or dbg_trig_take;
         dbg_nmip        <= i_nmi when ISA_SMRNMI else '0';
-        dbg_cause       <= DBG_CAUSE_EBREAK when dbg_ebreak_take = '1' else dbg.cause;
+        dbg_cause       <= DBG_CAUSE_TRIGGER when dbg_trig_take = '1' else
+                           DBG_CAUSE_EBREAK when dbg_ebreak_take = '1' else dbg.cause;
+        trig_step       <= (i_retire or (trap_take_int and (not trap_is_irq)) or i_mem_trap_take) and
+                           (not dbg.mode) and (not dbg_enter);
+        trig_pend_taken <= trap_take_int and trap_is_trig and trig_pend_fire;
         csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
@@ -728,6 +758,12 @@ begin
                 o_dbg_ebreaku    => dbg_ebreaku,
                 o_dbg_data_we    => dbg_data_we,
                 o_dbg_data       => dbg_data,
+                i_trig_step      => trig_step,
+                i_trig_pend_taken => trig_pend_taken,
+                o_trig_cfg       => trig_cfg,
+                o_trig_pending   => trig_pending,
+                o_trig_pend_debug => trig_pend_debug,
+                o_trig_mte       => trig_mte,
                 o_priv_m         => csr_priv_m,
                 o_data_priv_m    => o_data_priv_m,
                 o_tw             => csr_tw,
@@ -812,10 +848,56 @@ begin
                 o_take        => trap_take_int,
                 o_take_nocf   => trap_take_nocf,
                 o_mret_take   => mret_take_int,
+                i_trig_exec      => trig_exec,
+                i_trig_data      => trig_data,
+                i_trig_exec_tval => trig_exec_tval,
+                i_trig_data_tval => trig_data_tval,
+                o_trig           => trap_is_trig,
                 o_irq         => trap_is_irq,
                 o_cause       => trap_cause,
                 o_tval        => trap_tval
             );
+
+        gen_sdtrig : if ISA_SDTRIG generate
+
+            trig_valid <= i_valid_raw and (not i_mem_trap_take);
+            trig_load  <= '1' when i_opcode = OPCODE_LOAD else '0';
+            trig_store <= '1' when i_opcode = OPCODE_STORE else '0';
+
+            inst_trigger_unit : entity work.trigger_unit
+                port map (
+                    i_clk        => i_clk,
+                    i_rst        => i_rst,
+                    i_cfg        => trig_cfg,
+                    i_pending    => trig_pending,
+                    i_pend_debug => trig_pend_debug,
+                    i_mte        => trig_mte,
+                    i_debug_mode => dbg.mode,
+                    i_priv_m     => csr_priv_m,
+                    i_valid      => trig_valid,
+                    i_run        => i_pipe_run,
+                    i_load       => trig_load,
+                    i_store      => trig_store,
+                    i_pc         => i_pc,
+                    i_ea         => ex_sum,
+                    o_wait       => trig_hold,
+                    o_fire_exec  => trig_exec,
+                    o_fire_data  => trig_data,
+                    o_debug      => trig_debug,
+                    o_pend_fire  => trig_pend_fire,
+                    o_exec_tval  => trig_exec_tval,
+                    o_data_tval  => trig_data_tval
+                );
+
+        else generate
+            trig_hold      <= '0';
+            trig_exec      <= '0';
+            trig_data      <= '0';
+            trig_debug     <= '0';
+            trig_pend_fire <= '0';
+            trig_exec_tval <= (others => '0');
+            trig_data_tval <= (others => '0');
+        end generate gen_sdtrig;
 
     else generate
         -- Sem CSRs o detector só sinaliza: qualquer instrução CSR é ilegal e um desvio desalinhado não é checado.
@@ -840,6 +922,7 @@ begin
                 i_illegal     => i_illegal,
                 o_take        => sig_take,
                 o_mret_take   => sig_mret,
+                o_trig        => open,
                 o_irq         => open,
                 o_cause       => sig_cause,
                 o_tval        => sig_tval
@@ -892,6 +975,9 @@ begin
         dbg_step         <= '0';
         dbg_data_we      <= '0';
         dbg_data         <= (others => '0');
+        trig_hold        <= '0';
+        trap_is_trig     <= '0';
+        dbg_trig_take    <= '0';
     end generate gen_csr;
 
     o_trap_take      <= trap_take_int;
@@ -940,7 +1026,7 @@ begin
                     ex_bitm_result;
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
-    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0') or
+    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold or trig_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0') or
                     bitm_hold;
     o_unit_drain <= (UNIT_FENCEI => fencei_busy, others => '0');
     o_unit_flush <= (UNIT_FENCEI => fencei_take_int, others => '0');

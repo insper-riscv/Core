@@ -86,6 +86,7 @@ use work.csr_value_consts.all;
 use work.decode_pkg.all;
 use work.pmp_consts.all;
 use work.sdext_pkg.all;
+use work.sdtrig_pkg.all;
 
 entity csr_file is
     generic (
@@ -214,6 +215,18 @@ entity csr_file is
         o_dbg_ebreakm    : out   std_logic;
         -- dcsr.ebreaku.
         o_dbg_ebreaku    : out   std_logic;
+        -- Uma instrução terminou neste ciclo, por retirada ou por exceção (icount).
+        i_trig_step      : in    std_logic                                          := '0';
+        -- O disparo pendente dos gatilhos foi tomado.
+        i_trig_pend_taken : in   std_logic                                          := '0';
+        -- Configuração dos gatilhos mcontrol6 (Sdtrig).
+        o_trig_cfg       : out   trig_cfg_array_t;
+        -- Há disparo pendente de icount, itrigger ou etrigger.
+        o_trig_pending   : out   std_logic;
+        -- O disparo pendente entra no modo de depuração.
+        o_trig_pend_debug : out  std_logic;
+        -- tcontrol.mte.
+        o_trig_mte       : out   std_logic;
         -- Pulso de escrita do CSR que espelha data0.
         o_dbg_data_we    : out   std_logic;
         -- Valor escrito no CSR que espelha data0.
@@ -258,8 +271,10 @@ architecture rtl of csr_file is
     -- Efetiva a escrita nos contadores e em mcountinhibit: instrução com efeito de escrita, válida e sem trap nem mret.
     signal cntr_we          : std_logic;
     -- Endereços reconhecidos por cada banco: bit 0 modo máquina, 1 contadores, 2 mcountinhibit, 3 Zihpm, 4 modo U,
-    -- 5 PMP, 6 Smrnmi, 7 jvt e 8 depuração.
-    signal bank_claims      : std_logic_vector(8 downto 0);
+    -- 5 PMP, 6 Smrnmi, 7 jvt, 8 depuração e 9 gatilhos.
+    signal bank_claims      : std_logic_vector(9 downto 0);
+    -- Valor lido do banco dos gatilhos.
+    signal trigger_value    : word_st;
     -- Valor lido do banco de depuração.
     signal debug_value      : word_st;
     -- dcsr.prv é M.
@@ -307,7 +322,7 @@ begin
     dbg       <= i_dbg when ISA_SDEXT else DBG_CTRL_NONE;
     dbg_enter <= i_dbg_enter when ISA_SDEXT else '0';
 
-    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value;
+    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value or trigger_value;
 
     gen_rdata_comb : if not registered_rdata generate
         old_value  <= direct_value or ext_value;
@@ -349,7 +364,7 @@ begin
 
     o_bank_read <= '1' when registered_rdata else bank_read_req;
 
-    is_known_addr <= '1' when bank_claims /= "000000000" else '0';
+    is_known_addr <= '1' when bank_claims /= "0000000000" else '0';
 
     o_rdata <= old_value;
 
@@ -607,6 +622,39 @@ begin
             o_data_we => o_dbg_data_we,
             o_data    => o_dbg_data
         );
+
+    gen_sdtrig : if ISA_SDTRIG generate
+
+        inst_trigger_bank : entity work.csr_trigger_bank
+            port map (
+                i_clk        => i_clk,
+                i_rst        => i_rst,
+                i_addr       => i_addr,
+                i_wdata      => new_value,
+                i_we         => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+                i_mode       => dbg.mode,
+                i_priv_m     => priv_m,
+                i_trap_take  => i_trap_take,
+                i_trap_cause => i_trap_cause,
+                i_mret_take  => i_mret_take,
+                i_step_done  => i_trig_step,
+                i_pend_taken => i_trig_pend_taken,
+                o_known      => bank_claims(9),
+                o_rdata      => trigger_value,
+                o_cfg        => o_trig_cfg,
+                o_pending    => o_trig_pending,
+                o_pend_debug => o_trig_pend_debug,
+                o_mte        => o_trig_mte
+            );
+
+    else generate
+        bank_claims(9)    <= '0';
+        trigger_value     <= (others => '0');
+        o_trig_cfg        <= (others => TRIG_CFG_OFF);
+        o_trig_pending    <= '0';
+        o_trig_pend_debug <= '0';
+        o_trig_mte        <= '0';
+    end generate gen_sdtrig;
 
     o_priv_m <= priv_m;
     o_nmie   <= nmie;

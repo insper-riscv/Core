@@ -53,6 +53,9 @@ class Config:
         Liga a Zilsd e a Zclsd, com a Zca.
     smepmp : bool
         Liga a Smepmp no núcleo e no Spike.
+    triggers : bool
+        Liga a Sdtrig, com 8 gatilhos mcontrol6 no núcleo e os mesmos 11
+        gatilhos no Spike.
     """
 
     name: str
@@ -65,6 +68,7 @@ class Config:
     compressed: bool = False
     pairs: bool = False
     smepmp: bool = False
+    triggers: bool = False
 
     @property
     def march(self) -> str:
@@ -95,6 +99,7 @@ CONFIGS = (
     Config("pmp16", 16, False),
     Config("umode", 0, False),
     Config("split", 16, False, "split.S", compressed=True),
+    Config("sdtrig", 0, False, "sdtrig.S", triggers=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
     Config("pairs", 16, False, "pairs.S", compressed=True, pairs=True),
@@ -178,6 +183,7 @@ def build_reference(config: Config, out: Path) -> None:
         isa += "_smrnmi"
     if config.smepmp:
         isa += "_smepmp"
+    triggers = ["--triggers=11"] if config.triggers else []
     spike = shutil.which("spike")
     if spike is None:
         raise RuntimeError("spike not found")
@@ -189,6 +195,7 @@ def build_reference(config: Config, out: Path) -> None:
             "--disable-dtb",
             "--wfi-as-nop",
             f"--pmpregions={config.pmp}",
+            *triggers,
             "-m0x0:0x20000",
             f"+signature={out / 'reference.sig'}",
             "+signature-granularity=4",
@@ -215,6 +222,7 @@ def core_sets(config: Config) -> str:
         (config.pairs, "ISA_ZILSD=true ISA_ZCLSD=true"),
         (config.smepmp, "ISA_SMEPMP=true"),
         (config.compressed, "ISA_ZCA=true"),
+        (config.triggers, "ISA_SDTRIG=true DBG_TRIGGERS=8"),
         (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
     )
     extra = [constant for wanted, constant in switches if wanted]
@@ -236,8 +244,8 @@ def run_core(config: Config, out: Path) -> bool:
     bool
         Verdadeiro se a assinatura é igual à do Spike.
     """
-    sets = core_sets(config)
     package = out / "config_pkg.vhd"
+    sets = core_sets(config)
     run(["bash", "formal/config_variant.sh", "--set", sets, str(package)])
     listed = (ROOT / "profiles/rv32im_zicsr.yaml").read_text("utf-8")
     sources: list[Path] = []
