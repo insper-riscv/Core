@@ -31,7 +31,7 @@ def _extensions(dut: Dut) -> Extensions:
     """
     values = {
         name: bool(int(signal(dut, f"has_{name}").value))
-        for name in ("zcb", "zcmop", "mul", "zbb")
+        for name in ("zcb", "zcmop", "mul", "zbb", "zclsd")
     }
     return Extensions(**values)
 

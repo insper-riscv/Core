@@ -1,6 +1,6 @@
 """Testes do modulo.
 
-Com o generic dbg_trace em false, a porta o_trace do núcleo fica em
+Com o generic rvfi_trace em false, a porta o_trace do núcleo fica em
 TRACE_NONE: todos os campos do registro RVFI valem zero em todo ciclo,
 mesmo com instruções retiradas, loads, stores e desvios.
 """

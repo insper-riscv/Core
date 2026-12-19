@@ -4,12 +4,12 @@ This document defines the record that the core exposes for each retired instruct
 
 ## 1. Port and Generic
 
-The core (`core`) has the generic `dbg_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
+The core (`core`) has the generic `rvfi_trace` (default `false`) and the output port `o_trace`, of the type `trace_t` of the package `trace_pkg` (`src/trace/trace_pkg.vhd`).
 
 | Item | Rule |
 | :--- | :--- |
-| `dbg_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the port generates no logic or register |
-| `dbg_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
+| `rvfi_trace = false` | `o_trace` is `TRACE_NONE` (every field zero) in every cycle, the port generates no logic or register |
+| `rvfi_trace = true` | `o_trace` carries at most one instruction per cycle, the one in WB, retired with `valid` at `'1'` or excepted with `trap` at `'1'` |
 | Retirement | `valid` at `'1'` in the first cycle of the instruction in WB, once per instruction and in program order, a few cycles after its `o_retire` pulse. `o_retire` pulses in EX and therefore also counts the instruction that later raises an exception in MEM, which comes out with `trap` |
 | Exception | The instruction that raises a synchronous exception comes out with `trap` at `'1'` and `valid` at `'0'`, and only `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` and `ixl` hold. The interrupted instruction does not appear in the record, because it is executed again |
 | `order` counter | It does not exist in the hardware: the testbench numbers the lines of the file of section 3 |
@@ -25,7 +25,7 @@ The fields follow the order and the names of RVFI, without `order`, and the orde
 | 3 | `trap` | 1 | 1 | The instruction raised a synchronous exception and wrote neither a register nor memory, and comes out with `valid` at `'0'` |
 | 4 | `halt` | 1 | 1 | Always zero, because the core never halts |
 | 5 | `intr` | 1 | 1 | The instruction is the first of the handler of an interrupt or an exception (only with Zicsr, which provides the handler) |
-| 6 | `mode` | 2 | 1 | Privilege mode, always 3 (machine mode) |
+| 6 | `mode` | 2 | 1 | Privilege mode, 3 in machine mode and 0 in user mode |
 | 7 | `ixl` | 2 | 1 | Width of `XLEN`, always 1 (32 bits) |
 | 8 | `rs1_addr` | 5 | 2 | Index of the first source register, zero if the instruction does not read it |
 | 9 | `rs2_addr` | 5 | 2 | Index of the second source register, zero if the instruction does not read it |
@@ -40,6 +40,8 @@ The fields follow the order and the names of RVFI, without `order`, and the orde
 | 18 | `mem_wmask` | 4 | 1 | Bytes written, one bit per byte (section 2.1) |
 | 19 | `mem_rdata` | `XLEN` | 8 | Data read, valid in the bytes of `mem_rmask` and zero in the others |
 | 20 | `mem_wdata` | `XLEN` | 8 | Data written, valid in the bytes of `mem_wmask` |
+
+With `ISA_ZILSD`, `rs2_rdata`, `rd_wdata`, `mem_rdata` and `mem_wdata` are 64 bits wide (16 digits) and `mem_rmask` and `mem_wmask` are 8 bits wide (2 digits). An `ld` or `sd` comes out in a single record: `mem_addr` is the lower of the two addresses, the mask is `0xff`, the value of the odd register is in the high half, and `rd_addr` (or `rs2_addr`) is the even register. Without the extension the widths are those of the table.
 
 ### 2.1. Mask and Data of the Access
 
@@ -71,7 +73,7 @@ The cocotb testbench writes the record to a text file, with the writer of `tests
 
 ### 3.1. How to Record
 
-The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `dbg_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
+The writer watches the `o_trace` port while the program runs and writes the file at the end. The core needs `rvfi_trace` at `true` (parameter of the entry in `tests/python/tests.json`).
 
 ```python
 recorder = TraceRecorder(dut)
@@ -124,7 +126,7 @@ Spike writes, for each retired instruction, the mode, the `pc`, the instruction,
 
 ## 6. Data Path to the Record
 
-With `dbg_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `dbg_trace` at `false` neither exists.
+With `rvfi_trace` at `true`, the core instantiates two entities. `trace_pipe` (`src/trace/trace_pipe.vhd`) carries the data of each instruction alongside the pipeline, from ID to WB, with one stage per barrier register (ID/EX, EX/MEM and MEM/WB) and the enable of each one. `trace_retire` (`src/trace/trace_retire.vhd`) is combinational and assembles the record in WB from that data and from the write that the WB stage performs on the register file. With `ISA_ZILSD`, `trace_pair` (`src/trace/trace_pair.vhd`) keeps the access of the first micro-operation of a pair and joins it to the record of the second. In Debug Mode `trace_pipe` marks every cycle, and what runs in it does not show in the record. With `rvfi_trace` at `false` the record uses none of them.
 
 | Data | Source | Stage where it enters |
 | :--- | :--- | :--- |

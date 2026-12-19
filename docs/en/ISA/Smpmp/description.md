@@ -1,6 +1,6 @@
 # Smpmp: implementation in the Core
 
-This document describes the physical memory protection of the Core. The number of entries is the `PRIV_PMP_ENTRIES` constant of the `config_pkg`, which is 0 (default), 16 or 64 and requires `ISA_ZICSR` when not zero. There is no `Smepmp`.
+This document describes the physical memory protection of the Core. The number of entries is the `PRIV_PMP_ENTRIES` constant of the `config_pkg`, which is 0 (default), 16 or 64 and requires `ISA_ZICSR` when not zero. [Smepmp](../Smepmp/description.md) adds `mseccfg`, with which M mode is subject to the entries too.
 
 ## 1. Reference
 

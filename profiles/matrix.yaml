@@ -35,6 +35,8 @@ extensions:
   - {name: Zcmp,     config_key: ISA_ZCMP,   implies: [ISA_ZCA]}
   - {name: Zcmt,     config_key: ISA_ZCMT,   implies: [ISA_ZCA, ISA_ZICSR]}
   - {name: Zcmop,    config_key: ISA_ZCMOP,  implies: [ISA_ZCA]}
+  - {name: Zilsd,    config_key: ISA_ZILSD}
+  - {name: Zclsd,    config_key: ISA_ZCLSD,  implies: [ISA_ZILSD, ISA_ZCA]}
   - {name: Zce,      config_key: ISA_ZCE,    implies: [ISA_ZCA, ISA_ZCB, ISA_ZCMP, ISA_ZCMT, ISA_ZICSR], group: true}
 mutually_exclusive:
   - [Zicsr, Zicntr]
@@ -54,3 +56,5 @@ mutually_exclusive:
   - [Zcmp, Zce]
   - [Zcmt, Zce]
   - [Zicsr, Zce]
+  - [Zilsd, Zclsd]
+  - [Zca, Zclsd]

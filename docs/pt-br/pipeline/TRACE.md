@@ -4,12 +4,12 @@ Este documento define o registro que o núcleo expõe para cada instrução reti
 
 ## 1. Porta e Generic
 
-O núcleo (`core`) tem o generic `dbg_trace` (padrão `false`) e a porta de saída `o_trace`, do tipo `trace_t` do pacote `trace_pkg` (`src/trace/trace_pkg.vhd`).
+O núcleo (`core`) tem o generic `rvfi_trace` (padrão `false`) e a porta de saída `o_trace`, do tipo `trace_t` do pacote `trace_pkg` (`src/trace/trace_pkg.vhd`).
 
 | Item | Regra |
 | :--- | :--- |
-| `dbg_trace = false` | `o_trace` vale `TRACE_NONE` (todos os campos em zero) em todo ciclo, a porta não gera lógica nem registrador |
-| `dbg_trace = true` | `o_trace` traz no máximo uma instrução por ciclo, a que está em WB, retirada com `valid` em `'1'` ou com exceção com `trap` em `'1'` |
+| `rvfi_trace = false` | `o_trace` vale `TRACE_NONE` (todos os campos em zero) em todo ciclo, a porta não gera lógica nem registrador |
+| `rvfi_trace = true` | `o_trace` traz no máximo uma instrução por ciclo, a que está em WB, retirada com `valid` em `'1'` ou com exceção com `trap` em `'1'` |
 | Retirada | `valid` em `'1'` no primeiro ciclo da instrução em WB, uma vez por instrução e na ordem do programa, alguns ciclos depois do pulso `o_retire` dela. O `o_retire` pulsa em EX e por isso também conta a instrução que depois gera uma exceção em MEM, que sai com `trap` |
 | Exceção | A instrução que gera uma exceção síncrona sai com `trap` em `'1'` e `valid` em `'0'`, e só `insn`, `pc_rdata`, `pc_wdata`, `intr`, `mode` e `ixl` valem. A instrução interrompida não sai no registro, porque é executada de novo |
 | Contador `order` | Não existe no hardware: o testbench numera as linhas do arquivo da seção 3 |
@@ -25,7 +25,7 @@ Os campos seguem a ordem e os nomes do RVFI, sem o `order`, e a ordem da tabela 
 | 3 | `trap` | 1 | 1 | A instrução gerou uma exceção síncrona e não escreveu registrador nem memória, e sai com `valid` em `'0'` |
 | 4 | `halt` | 1 | 1 | Sempre zero, porque o núcleo não para |
 | 5 | `intr` | 1 | 1 | A instrução é a primeira do tratador de uma interrupção ou de uma exceção (só com Zicsr, que dá o tratador) |
-| 6 | `mode` | 2 | 1 | Modo de privilégio, sempre 3 (modo máquina) |
+| 6 | `mode` | 2 | 1 | Modo de privilégio, 3 no modo máquina e 0 no modo usuário |
 | 7 | `ixl` | 2 | 1 | Largura de `XLEN`, sempre 1 (32 bits) |
 | 8 | `rs1_addr` | 5 | 2 | Índice do primeiro registrador fonte, zero se a instrução não o lê |
 | 9 | `rs2_addr` | 5 | 2 | Índice do segundo registrador fonte, zero se a instrução não o lê |
@@ -40,6 +40,8 @@ Os campos seguem a ordem e os nomes do RVFI, sem o `order`, e a ordem da tabela 
 | 18 | `mem_wmask` | 4 | 1 | Bytes escritos, um bit por byte (seção 2.1) |
 | 19 | `mem_rdata` | `XLEN` | 8 | Dado lido, válido nos bytes de `mem_rmask` e zero nos outros |
 | 20 | `mem_wdata` | `XLEN` | 8 | Dado escrito, válido nos bytes de `mem_wmask` |
+
+Com `ISA_ZILSD`, `rs2_rdata`, `rd_wdata`, `mem_rdata` e `mem_wdata` têm 64 bits (16 dígitos) e `mem_rmask` e `mem_wmask` têm 8 bits (2 dígitos). Um `ld` ou `sd` sai num registro só: `mem_addr` é o menor dos dois endereços, a máscara é `0xff`, o valor do registrador ímpar fica na metade alta, e `rd_addr` (ou `rs2_addr`) é o registrador par. Sem a extensão as larguras são as da tabela.
 
 ### 2.1. Máscara e Dado do Acesso
 
@@ -71,7 +73,7 @@ O testbench cocotb grava o registro num arquivo de texto, com o gravador de `tes
 
 ### 3.1. Como Gravar
 
-O gravador observa a porta `o_trace` enquanto o programa roda e escreve o arquivo no fim. O núcleo precisa de `dbg_trace` em `true` (parâmetro da entrada em `tests/python/tests.json`).
+O gravador observa a porta `o_trace` enquanto o programa roda e escreve o arquivo no fim. O núcleo precisa de `rvfi_trace` em `true` (parâmetro da entrada em `tests/python/tests.json`).
 
 ```python
 recorder = TraceRecorder(dut)
@@ -124,7 +126,7 @@ O Spike escreve, por instrução retirada, o modo, o `pc`, a instrução, o regi
 
 ## 6. Caminho dos Dados até o Registro
 
-Com `dbg_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`src/trace/trace_pipe.vhd`) leva os dados de cada instrução em paralelo ao pipeline, de ID até WB, com um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e a habilitação de cada um deles. A `trace_retire` (`src/trace/trace_retire.vhd`) é combinacional e monta o registro em WB, com esses dados e com a escrita que o estágio WB faz no banco de registradores. Com `dbg_trace` em `false` as duas não existem.
+Com `rvfi_trace` em `true`, o núcleo instancia duas entidades. A `trace_pipe` (`src/trace/trace_pipe.vhd`) leva os dados de cada instrução em paralelo ao pipeline, de ID até WB, com um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e a habilitação de cada um deles. A `trace_retire` (`src/trace/trace_retire.vhd`) é combinacional e monta o registro em WB, com esses dados e com a escrita que o estágio WB faz no banco de registradores. Com `ISA_ZILSD`, a `trace_pair` (`src/trace/trace_pair.vhd`) guarda o acesso da primeira micro-operação de um par e o junta ao registro da segunda. No modo de depuração a `trace_pipe` marca cada ciclo, e o que roda nele não sai no registro. Com `rvfi_trace` em `false` nenhuma delas é usada pelo registro.
 
 | Dado | Origem | Estágio em que entra |
 | :--- | :--- | :--- |

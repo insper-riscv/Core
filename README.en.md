@@ -22,12 +22,12 @@ An **extension** adds instructions or features to the ISA base. A **CSR** is a c
 | Multiplication and division | M, or Zmmul for multiplication only |
 | CSRs and exceptions | Zicsr, in machine mode and, with U, in user mode |
 | Counters | Zicntr (cycles, time and instructions), Zihpm (events) and Sscofpmf (counter overflow) |
-| Memory | Zicclsm (misaligned access) and Zifencei (`FENCE.I`) |
+| Memory | Zicclsm (misaligned access), Zifencei (`FENCE.I`), Zilsd and Zclsd (load and store pairs) |
 | Conditional and reserved | Zicond and Zimop |
 | Bit manipulation | Zba, Zbb and Zbs (the B extension), Zbc, Zbkb, Zbkc and Zbkx |
 | Hints | Zihintntl and Zihintpause |
 | 16-bit instructions | Zca (the C extension), Zcb, Zcmop and Zcmp |
-| Privileged features | Software, timer and external interrupts, access faults for addresses outside the map, physical memory protection (Smpmp) and non-maskable interrupt (Smrnmi) |
+| Privileged features | Software, timer and external interrupts, access faults for addresses outside the map, physical memory protection (Smpmp and Smepmp), non-maskable interrupt (Smrnmi), debug mode (Sdext) and debug triggers (Sdtrig) |
 
 ## 2. Pipeline
 
@@ -111,7 +111,7 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `hpm_counters` | `29` | Number of implemented event counters |
 | `hpm_width` | `64` | Width in bits of each event counter |
 | `early_fetch_addr` | `false` | Sends the fetch address one cycle early to the instruction memories |
-| `dbg_trace` | `false` | Publishes each completed instruction on `o_trace`, in the RVFI (RISC-V Formal Interface) format |
+| `rvfi_trace` | `false` | Publishes each completed instruction on `o_trace`, in the RVFI (RISC-V Formal Interface) format |
 
 ## 4. Use it in a design
 

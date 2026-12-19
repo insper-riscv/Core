@@ -22,12 +22,12 @@ Uma **extensão** acrescenta instruções ou recursos à base da ISA. Um **CSR**
 | Multiplicação e divisão | M, ou Zmmul para ter só a multiplicação |
 | CSRs e exceções | Zicsr, no modo máquina e, com U, no modo usuário |
 | Contadores | Zicntr (ciclos, tempo e instruções), Zihpm (eventos) e Sscofpmf (estouro de contador) |
-| Memória | Zicclsm (acesso desalinhado) e Zifencei (`FENCE.I`) |
+| Memória | Zicclsm (acesso desalinhado), Zifencei (`FENCE.I`), Zilsd e Zclsd (pares de load e store) |
 | Condicionais e reservadas | Zicond e Zimop |
 | Manipulação de bits | Zba, Zbb e Zbs (a extensão B), Zbc, Zbkb, Zbkc e Zbkx |
 | Dicas | Zihintntl e Zihintpause |
 | Instruções de 16 bits | Zca (a extensão C), Zcb, Zcmop e Zcmp |
-| Recursos privilegiados | Interrupções de software, de timer e externa, falha de acesso a endereço fora do mapa, proteção de memória física (Smpmp) e interrupção não mascarável (Smrnmi) |
+| Recursos privilegiados | Interrupções de software, de timer e externa, falha de acesso a endereço fora do mapa, proteção de memória física (Smpmp e Smepmp), interrupção não mascarável (Smrnmi), modo de depuração (Sdext) e gatilhos de depuração (Sdtrig) |
 
 ## 2. Pipeline
 
@@ -111,7 +111,7 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `hpm_counters` | `29` | Quantidade de contadores de eventos implementados |
 | `hpm_width` | `64` | Largura em bits de cada contador de eventos |
 | `early_fetch_addr` | `false` | Envia o endereço de busca um ciclo adiantado às memórias de instruções |
-| `dbg_trace` | `false` | Publica cada instrução concluída em `o_trace`, no formato RVFI (RISC-V Formal Interface) |
+| `rvfi_trace` | `false` | Publica cada instrução concluída em `o_trace`, no formato RVFI (RISC-V Formal Interface) |
 
 ## 4. Usar num projeto
 

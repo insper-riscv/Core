@@ -12,6 +12,9 @@
 | Sinais entre os estágios | [PIPELINE_ARCHITECTURE_GUIDE.md](pipeline/PIPELINE_ARCHITECTURE_GUIDE.md) |
 | Memória de outra largura | [MEMORY_WIDTH.md](pipeline/MEMORY_WIDTH.md) |
 | Registro de instruções (RVFI) | [TRACE.md](pipeline/TRACE.md) |
+| Sinais para o codificador de trace (RHTI) | [RHTI.md](pipeline/RHTI.md) |
+| Codificador de trace (E-Trace) | [ETRACE.md](pipeline/ETRACE.md) |
+| Codificador de trace (N-Trace) | [NTRACE.md](pipeline/NTRACE.md) |
 
 ## 2. Contratos
 
@@ -52,11 +55,16 @@
 | Zcmp | [requisitos](ISA/Zcmp/instructions.md) | [implementação](ISA/Zcmp/description.md) |  |
 | Zcmt | [requisitos](ISA/Zcmt/instructions.md) | [implementação](ISA/Zcmt/description.md) | [boot](ISA/Zcmt/boot.md) |
 | Zce | [requisitos](ISA/Zce/instructions.md) | [implementação](ISA/Zce/description.md) |  |
+| Zilsd | [requisitos](ISA/Zilsd/instructions.md) | [implementação](ISA/Zilsd/description.md) |  |
+| Zclsd | [requisitos](ISA/Zclsd/instructions.md) | [implementação](ISA/Zclsd/description.md) |  |
 | Zihintntl | [requisitos](ISA/Zihintntl/instructions.md) | [implementação](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
 | U | [requisitos](ISA/U/instructions.md) | [implementação](ISA/U/description.md) |  |
 | Smpmp | [requisitos](ISA/Smpmp/instructions.md) | [implementação](ISA/Smpmp/description.md) |  |
+| Smepmp | [requisitos](ISA/Smepmp/instructions.md) | [implementação](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requisitos](ISA/Smrnmi/instructions.md) | [implementação](ISA/Smrnmi/description.md) |  |
+| Sdext | [requisitos](ISA/Sdext/instructions.md) | [implementação](ISA/Sdext/description.md) |  |
+| Sdtrig | [requisitos](ISA/Sdtrig/instructions.md) | [implementação](ISA/Sdtrig/description.md) |  |
 
 ## 4. Verificação e perfis
 

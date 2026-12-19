@@ -51,6 +51,7 @@ async def record(dut: Dut, insn: int, **inputs: int) -> dict[str, int]:
         "mem_wdata": inputs.get("wdata", 0),
         "mem_wmask": inputs.get("wmask", 0),
         "intr": 1,
+        "mode": 3,
     }
     for name, value in values.items():
         getattr(wb, name).value = value

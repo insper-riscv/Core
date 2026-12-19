@@ -9,6 +9,7 @@ da placa. A memória de instruções responde no mesmo ciclo (na placa ela
 é clocada antes do núcleo).
 """
 
+import os
 from collections.abc import Callable
 from typing import TypedDict, Unpack
 
@@ -22,6 +23,7 @@ from tests.python.unittests.cores.sdram_stall import (
     bytes_merge,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rhti import RhtiMonitor
 
 DATA_BASE = 0x8000
 DONE_ADDR = DATA_BASE + 0x7FC
@@ -44,6 +46,7 @@ class RunOptions(TypedDict, total=False):
     sdram_error: Callable[[int], bool] | None
     boot_fetch: bool
     drain: int
+    done_addr: int
 
 
 OPTIONS = {
@@ -57,6 +60,7 @@ OPTIONS = {
     "sdram_error",
     "boot_fetch",
     "drain",
+    "done_addr",
 }
 DATA_PORTS = (
     "i_ext_rdata",
@@ -289,13 +293,37 @@ async def _serve(
         await slave.step()
 
 
+def _check_rhti(dut: Dut) -> Callable[[], None]:
+    """Liga a conferência da RHTI contra o RVFI, com ``CHECK_RHTI``.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+
+    Returns
+    -------
+    Callable
+        Encerra a conferência no fim do programa.
+    """
+    if os.environ.get("CHECK_RHTI") != "1":
+        return lambda: None
+    return RhtiMonitor(dut).stop
+
+
+def _ic_wait(options: RunOptions) -> _IcWait | None:
+    """Monta a espera da cache de instruções, quando pedida."""
+    ic_latency = options.get("ic_latency")
+    return None if ic_latency is None else _IcWait(ic_latency)
+
+
 async def run_program(
     dut: Dut,
     program: list[int],
     max_cycles: int = 4000,
     **options: Unpack[RunOptions],
 ) -> dict[int, int]:
-    """Roda até o programa gravar 1 em DONE_ADDR e devolve os dados.
+    """Roda até o programa gravar 1 em done_addr e devolve os dados.
 
     A memória de dados volta como {endereço: palavra}. As opções vêm por
     nome.
@@ -319,7 +347,7 @@ async def run_program(
     endereço 0 ainda no reset; sem ela o núcleo executa primeiro uma
     palavra zero. ``drain`` mantém os modelos por mais esses ciclos
     depois do fim, para as instruções que ainda estão no pipeline
-    saírem.
+    saírem. ``done_addr`` troca DONE_ADDR num mapa em que ele não cabe.
 
     Parameters
     ----------
@@ -338,13 +366,14 @@ async def run_program(
         Conteúdo da memória de dados ao final, como {endereço: palavra}.
     """
     imem, memories, slave = _models(dut, program, options)
+    finish_rhti = _check_rhti(dut)
     monitor = options.get("monitor")
-    ic_latency = options.get("ic_latency")
-    ic_wait = None if ic_latency is None else _IcWait(ic_latency)
+    ic_wait = _ic_wait(options)
 
     first_word = imem.get(0, 0) if options.get("boot_fetch") else 0
     await _start(dut, slave is not None, first_word)
     drain = options.get("drain", 0)
+    done_addr = options.get("done_addr", DONE_ADDR)
     end = max_cycles
     for cycle in range(max_cycles + drain):
         await RisingEdge(dut.i_clk)
@@ -358,10 +387,11 @@ async def run_program(
         await _serve(dut, memories, slave, ic_wait)
         if monitor is not None:
             monitor(dut)
-        if end == max_cycles and memories.dmem.get(DONE_ADDR) == 1:
+        if end == max_cycles and memories.dmem.get(done_addr) == 1:
             end = cycle + drain
         if cycle >= end:
             break
 
-    check_equal(memories.dmem.get(DONE_ADDR), 1, "the program did not finish")
+    check_equal(memories.dmem.get(done_addr), 1, "the program did not finish")
+    finish_rhti()
     return memories.dmem
