@@ -117,6 +117,7 @@ CONFIGS = (
     Config("umode", 0, False),
     Config("split", 16, False, "split.S", compressed=True),
     Config("sdtrig", 0, False, "sdtrig.S", triggers=True),
+    Config("sdtrig_c", 0, False, "sdtrig_c.S", compressed=True, triggers=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
     Config("pairs", 16, False, "pairs.S", compressed=True, pairs=True),
