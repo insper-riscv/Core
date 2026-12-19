@@ -53,11 +53,24 @@ In the `PARTIAL` mode the stack keeps the 16 low bits of the return address.
 
 `riscv-tools trace decode` rebuilds the path from the ELF. Without `Zca`, the option `address-lsb=2` gives the alignment, and implicit exception needs `trap-vector`.
 
-## 6. Verification
+## 6. Data
+
+With `DBG_TRACE_DATA`, the port `i_rhti_data` receives `o_rhti_data`, and `trTeDataControl` turns data tracing on, leaves out values or addresses, and chooses a full address or a difference from the last access of the same size.
+
+| Access | Packet `format` | Content |
+| :--- | :--- | :--- |
+| Load and store | 0 | Size, full value and address |
+| `Zcmp` load and store | 1 | Same as load and store |
+| CSR | 2 | Number, value read and operand |
+
+The envelope gains the one-bit `type` field, 0 for instructions and 1 for data, which the decoder receives as `type-bits=1`. The two streams are merged packet by packet, with the instruction stream first. An access that does not fit in the queue is lost, and the next address of each size goes in full again. With `trTeDataStallEna` the encoder stalls the hart before that happens.
+
+## 7. Verification
 
 | Where | What it checks |
 | :--- | :--- |
 | `CoreETrace` | The decoded path against the RVFI in every mode, with traps, interrupts and a slow sink |
+| `CoreETraceData` | The decoded accesses against the RVFI, with full and differential addresses |
 | Per-entity tests | Stack, predictor, cache, envelope, queue, filter and registers |
 
 ---

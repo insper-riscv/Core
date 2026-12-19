@@ -21,6 +21,7 @@ from tests.python.utils.rvfi import Record, TraceRecorder
 
 # Endereços de palavra dos registradores do codificador.
 TE_CONTROL, TE_FEATURES = 0, 2
+TE_DATA_CONTROL = 4
 # trTeActive, trTeEnable, trTeInstTracing e trTeEmpty.
 ACTIVE, ENABLE, TRACING, EMPTY = 1, 2, 4, 8
 # trTeInstMode 6 e a parada do hart.
@@ -152,6 +153,8 @@ class TraceSession:
         Bits a mais de ``trTeControl``.
     ready : Callable, optional
         Diz, por ciclo, se o destino aceita uma transferência.
+    data : int, optional
+        ``trTeDataControl``.
     """
 
     def __init__(
@@ -160,6 +163,7 @@ class TraceSession:
         features: int = 0,
         control: int = SYNC_16,
         ready: Callable[[int], bool] | None = None,
+        data: int = 0,
     ) -> None:
         self.dut = dut
         self.stream = bytearray()
@@ -170,6 +174,7 @@ class TraceSession:
         self._writes = [
             (TE_CONTROL, ACTIVE),
             (TE_FEATURES, features),
+            (TE_DATA_CONTROL, data),
             (TE_CONTROL, base),
             (TE_CONTROL, base | ENABLE),
             (TE_CONTROL, base | ENABLE | TRACING),

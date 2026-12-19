@@ -149,6 +149,8 @@ architecture rtl of trace_core_wrap is
 
     -- Interface de instruções da RHTI.
     signal rhti : rhti_instr_t;
+    -- Interface de dados da RHTI.
+    signal rhti_data : rhti_data_t;
     -- Fluxo do codificador.
     signal stream : trace_stream_t;
     -- Parada pedida.
@@ -210,7 +212,7 @@ begin
             i_irq_external => i_irq_external,
             i_nmi => i_nmi,
             o_rhti        => rhti,
-            o_rhti_data   => open,
+            o_rhti_data   => rhti_data,
             i_trace_stall => stall
         );
 
@@ -219,6 +221,7 @@ begin
             i_clk      => i_clk,
             i_rst      => i_rst,
             i_rhti     => rhti,
+            i_rhti_data => rhti_data,
             i_address  => i_te_address,
             i_write    => i_te_write,
             i_data_in  => i_te_data_in,

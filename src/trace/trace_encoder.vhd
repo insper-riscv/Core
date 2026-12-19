@@ -28,6 +28,8 @@ entity trace_encoder is
         i_rst      : in    std_logic;
         -- Interface de instruções da RHTI.
         i_rhti     : in    rhti_instr_t;
+        -- Interface de dados da RHTI, lida com DBG_TRACE_DATA.
+        i_rhti_data : in    rhti_data_t := RHTI_DATA_NONE;
         -- Endereço da palavra no bloco de registradores.
         i_address  : in    std_logic_vector(TR_COMPONENT_ADDR_WIDTH - 3 downto 0);
         -- Pulso de escrita no registrador.
@@ -70,6 +72,14 @@ architecture rtl of trace_encoder is
     signal qualified : std_logic;
     -- O trace está parado.
     signal stopping : std_logic;
+    -- Não há dados por enviar.
+    signal data_empty : std_logic;
+    -- Fluxo dos pacotes de instrução e o aceite dele.
+    signal instr_ready : std_logic;
+    -- O hart deve parar por causa dos dados.
+    signal data_stall : std_logic;
+    -- Um pacote de dados se perdeu.
+    signal data_dropped : std_logic;
     -- Pedido do algoritmo, pedido de apoio e o escolhido.
     signal request : te_request_t;
     -- Sinal support do grupo acima.
@@ -151,7 +161,7 @@ begin
             i_data_in   => i_data_in,
             o_data_out  => o_data_out,
             i_empty     => empty,
-            i_overflow  => lost or o_stall,
+            i_overflow  => lost or data_dropped or o_stall,
             i_trace_on  => i_rhti.trigger(RHTI_TRIGGER_ON_BIT),
             i_trace_off => i_rhti.trigger(RHTI_TRIGGER_OFF_BIT),
             i_time      => i_rhti.timestamp,
@@ -167,7 +177,7 @@ begin
             i_filter_instr => config.inst_filter,
             i_filter_data  => config.data_filter,
             i_rhti         => i_rhti,
-            i_daddr  => (others => '0'),
+            i_daddr  => i_rhti_data.daddr,
             o_instr  => filtered,
             o_data   => data_filtered,
             o_notify => notify
@@ -206,7 +216,7 @@ begin
         elsif start_pending_q = '1' then
             rec.kind    := TE_SUPPORT;
             rec.enabled := '1';
-        elsif stop_pending_q = '1' and pipe_empty = '1' then
+        elsif stop_pending_q = '1' and pipe_empty = '1' and data_empty = '1' then
             rec.kind   := TE_SUPPORT;
             rec.status := status_q;
         end if;
@@ -217,7 +227,7 @@ begin
 
     selected   <= request when request.kind /= TE_NOTHING else support;
     resync_off <= not (or config.sync_mode);
-    data_mode  <= (not (or config.data_compress)) & (not (or config.data_compress)) & config.data_no_value &
+    data_mode  <= '1' & (not (or config.data_compress)) & config.data_no_value &
                   config.data_no_addr & config.data_tracing;
 
     inst_payload : entity work.etrace_payload
@@ -254,12 +264,99 @@ begin
             i_length => length,
             o_free   => free,
             o_stream => stream,
-            i_ready  => i_ready
+            i_ready  => instr_ready
         );
 
-    o_stream <= stream;
-    o_stall  <= config.stall and tracing and to_sl(free <= STALL_MARGIN);
-    empty    <= pipe_empty and not stream.valid and not (start_pending_q or stop_pending_q or lost_pending_q);
+    gen_data : if DBG_TRACE_DATA generate
+        -- Carga, pacote e fila dos dados.
+        signal data_payload : te_payload_st;
+        -- Bytes do pacote de dados.
+        signal data_bytes : std_logic_vector(8 * TE_PACKET_BYTES - 1 downto 0);
+        -- Comprimento do pacote de dados.
+        signal data_length : natural range 1 to TE_PACKET_BYTES;
+        -- O acesso deste ciclo entra no trace de dados.
+        signal wanted : std_logic;
+        -- O pacote de dados entra na fila.
+        signal data_push : std_logic;
+        -- Posições livres na fila de dados.
+        signal data_free : natural range 0 to QUEUE_DEPTH;
+        -- Fluxo dos pacotes de dados.
+        signal data_stream : trace_stream_t;
+        -- Aceite do fluxo dos dados.
+        signal data_ready : std_logic;
+        -- Endereços anteriores a esquecer: um começo ou uma perda.
+        signal restart : std_logic;
+    begin
+
+        wanted       <= i_rhti_data.dretire and config.data_tracing and config.enable and data_filtered and
+                        to_sl(i_rhti.trcstate = RHTI_TRCSTATE_ON) and not held;
+        data_push    <= wanted and to_sl(data_free /= 0);
+        data_dropped <= wanted and to_sl(data_free = 0);
+        restart      <= reset or not config.data_tracing or data_dropped or start_pending_q;
+
+        inst_data : entity work.etrace_data
+            port map (
+                i_clk        => i_clk,
+                i_restart    => restart,
+                i_data       => i_rhti_data,
+                i_sent       => data_push,
+                i_no_value   => config.data_no_value,
+                i_no_address => config.data_no_addr,
+                i_difference => or config.data_compress,
+                o_payload    => data_payload
+            );
+
+        inst_data_packer : entity work.etrace_packer
+            port map (
+                i_payload   => data_payload,
+                i_source_on => config.source_on and not config.inhibit_source,
+                i_source    => config.source,
+                o_bytes     => data_bytes,
+                o_length    => data_length
+            );
+
+        inst_data_queue : entity work.trace_queue
+            generic map (
+                packet_bytes => TE_PACKET_BYTES,
+                depth        => QUEUE_DEPTH
+            )
+            port map (
+                i_clk    => i_clk,
+                i_rst    => reset,
+                i_push   => data_push,
+                i_bytes  => data_bytes,
+                i_length => data_length,
+                o_free   => data_free,
+                o_stream => data_stream,
+                i_ready  => data_ready
+            );
+
+        inst_arbiter : entity work.trace_arbiter
+            port map (
+                i_clk          => i_clk,
+                i_rst          => reset,
+                i_first        => stream,
+                o_first_ready  => instr_ready,
+                i_second       => data_stream,
+                o_second_ready => data_ready,
+                o_stream       => o_stream,
+                i_ready        => i_ready
+            );
+
+        data_empty <= not data_stream.valid;
+        data_stall <= config.data_stall and config.data_tracing and to_sl(data_free <= STALL_MARGIN);
+
+    else generate
+        o_stream     <= stream;
+        instr_ready  <= i_ready;
+        data_empty   <= '1';
+        data_stall   <= '0';
+        data_dropped <= '0';
+    end generate gen_data;
+
+    o_stall <= (config.stall and tracing and to_sl(free <= STALL_MARGIN)) or data_stall;
+    empty   <= pipe_empty and data_empty and not stream.valid and
+               not (start_pending_q or stop_pending_q or lost_pending_q);
 
     proc_support_state : process (i_clk) is
     begin
