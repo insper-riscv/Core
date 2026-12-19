@@ -39,6 +39,9 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions:
       trigger_unit: its port is an array of records that the GHDL VPI does not expose; CoreSdtrig covers it
+      etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      etrace_payload: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      trace_encoder: exercitado de ponta a ponta por CoreETrace
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
   identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce, Sdext, Zilsd, Zclsd, Smepmp, Sdtrig]
 references:
@@ -262,13 +265,25 @@ provides:
       - src/Sdtrig/csr_trigger_bank.vhd
       - src/Sdtrig/trigger_unit.vhd
   trace:
-    requires: [constants, Common-Components/config, Common-Components/rhti]
+    requires: [constants, Common-Components/config, Common-Components/rhti, Common-Components/trace_stream, Common-Components/trace_control]
     sources:
       - src/trace/trace_pkg.vhd
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
       - src/trace/rhti_itype.vhd
       - src/trace/rhti_unit.vhd
+      - src/trace/etrace_pkg.vhd
+      - src/trace/trace_encoder_pkg.vhd
+      - src/trace/trace_registers.vhd
+      - src/trace/trace_filter.vhd
+      - src/trace/trace_return_stack.vhd
+      - src/trace/trace_branch_predictor.vhd
+      - src/trace/trace_jump_cache.vhd
+      - src/trace/etrace_control.vhd
+      - src/trace/etrace_payload.vhd
+      - src/trace/etrace_packer.vhd
+      - src/trace/trace_queue.vhd
+      - src/trace/trace_encoder.vhd
   core:
     requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp, Zilsd]
     sources:

@@ -13,6 +13,7 @@
 | Memória de outra largura | [MEMORY_WIDTH.md](pipeline/MEMORY_WIDTH.md) |
 | Registro de instruções (RVFI) | [TRACE.md](pipeline/TRACE.md) |
 | Sinais para o codificador de trace (RHTI) | [RHTI.md](pipeline/RHTI.md) |
+| Codificador de trace (E-Trace) | [ETRACE.md](pipeline/ETRACE.md) |
 
 ## 2. Contratos
 
