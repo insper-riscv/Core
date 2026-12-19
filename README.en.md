@@ -27,7 +27,7 @@ An **extension** adds instructions or features to the ISA base. A **CSR** is a c
 | Bit manipulation | Zba, Zbb and Zbs (the B extension), Zbc, Zbkb, Zbkc and Zbkx |
 | Hints | Zihintntl and Zihintpause |
 | 16-bit instructions | Zca (the C extension), Zcb, Zcmop and Zcmp |
-| Privileged features | Software, timer and external interrupts, access faults for addresses outside the map, physical memory protection (Smpmp) and non-maskable interrupt (Smrnmi) |
+| Privileged features | Software, timer and external interrupts, access faults for addresses outside the map, physical memory protection (Smpmp) non-maskable interrupt (Smrnmi) and debug mode (Sdext) |
 
 ## 2. Pipeline
 

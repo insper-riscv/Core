@@ -113,3 +113,10 @@ zbkb: ISA_ZICSR=true ISA_ZBKB=true
 zbkc: ISA_ZICSR=true ISA_ZBKC=true
 # Com Zca, PMP de 16 entradas e falhas de acesso, para a busca das duas palavras.
 fetch_guard: ISA_ZICSR=true ISA_ZCA=true PRIV_PMP_ENTRIES=16 PRIV_ACCESS_FAULTS=true
+
+# Modo de depuração: controle do hart e banco de CSRs.
+sdext: ISA_ZICSR=true ISA_SDEXT=true
+# Modo de depuração no núcleo, com M e interrupções.
+sdext_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true
+# Modo de depuração com o modo U, a Zca, o Zcmp, o Zcmt e o Zifencei.
+sdext_user: ISA_ZICSR=true ISA_U=true ISA_ZCA=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZIFENCEI=true ISA_SDEXT=true

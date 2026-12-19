@@ -10,6 +10,8 @@
 --   - MRET: o modo vira MPP, MPP vira U e, ao sair de M, MPRV vira 0.
 --   - Interrupção não mascarável (Smrnmi): o modo vira M, sem tocar em mstatus.
 --   - MNRET: o modo vira o MNPP de mnstatus e, ao sair de M, MPRV vira 0.
+--   - Entrada no modo de depuração (Sdext): o modo vira M, sem tocar em mstatus.
+--     Saída: o modo vira dcsr.prv e, ao sair de M, MPRV vira 0.
 --   - MPP é WARL: qualquer valor escrito diferente de "11" vira U.
 --   - MPRV faz loads e stores usarem o modo de MPP; com i_nmie = '0' ele é
 --     ignorado, como manda a Smrnmi.
@@ -60,6 +62,12 @@ entity csr_umode_bank is
         i_mnpp_m       : in    std_logic;
         -- mnstatus.NMIE (sempre '1' sem Smrnmi).
         i_nmie         : in    std_logic;
+        -- Pulso de entrada no modo de depuração.
+        i_dbg_enter    : in    std_logic := '0';
+        -- Pulso de saída do modo de depuração.
+        i_dbg_resume   : in    std_logic := '0';
+        -- dcsr.prv é M.
+        i_dbg_prv_m    : in    std_logic := '1';
         -- O endereço é deste banco.
         o_known        : out   std_logic;
         -- Valor lido, zero fora dos endereços deste banco.
@@ -126,8 +134,19 @@ architecture rtl of csr_umode_bank is
     signal sel_counteren : std_logic;
     -- O endereço é o de menvcfg ou menvcfgh.
     signal sel_envcfg    : std_logic;
+    -- Entrada no modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_enter     : std_logic;
+    -- Saída do modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_resume    : std_logic;
+    -- dcsr.prv é M.
+    signal dbg_prv_m     : std_logic;
 
 begin
+
+    -- Sem ISA_SDEXT as entradas de depuração não são lidas.
+    dbg_enter  <= i_dbg_enter when ISA_SDEXT else '0';
+    dbg_resume <= i_dbg_resume when ISA_SDEXT else '0';
+    dbg_prv_m  <= i_dbg_prv_m when ISA_SDEXT else '1';
 
     gen_umode : if ISA_U generate
 
@@ -140,6 +159,13 @@ begin
                     mpp_m_q  <= '0';
                     mprv_q   <= '0';
                     tw_q     <= '0';
+                elsif dbg_enter = '1' then
+                    priv_m_q <= '1';
+                elsif dbg_resume = '1' then
+                    priv_m_q <= dbg_prv_m;
+                    if dbg_prv_m = '0' then
+                        mprv_q <= '0';
+                    end if;
                 elsif i_trap_take = '1' then
                     mpp_m_q  <= priv_m_q;
                     priv_m_q <= '1';
