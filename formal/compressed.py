@@ -1,4 +1,4 @@
-"""Provas do alinhador da busca (Zca) e do salto por tabela (Zcmt).
+"""Provas do alinhador da busca (Zca) e dos sequenciadores Zcmp e Zcmt.
 
 O módulo é à parte para o ``run.py`` não passar do limite de linhas do
 pylint.
@@ -47,6 +47,37 @@ def compressed_proofs(formal: Prover) -> None:
             " word register and a wait are reachable",
             "PASS",
             Proof("fa.v", props, "cover", 6, "-DCOVER", "fa_cover"),
+        ),
+    )
+
+
+def sequence_proofs(formal: Prover) -> None:
+    """Prova do sequenciador do push, do pop e dos movimentos (Zcmp)."""
+    print("zcmp_sequencer")
+    props = FORMAL / "zcmp_sequencer_props.sv"
+    formal.prove_unit(
+        Unit(SRC / "Zcmp/zcmp_sequencer.vhd", "zcmp_sequencer", "zp"),
+        (
+            "only the Zcmp encodings are taken, each one leaves the"
+            " micro-operations of the manual, in order and in the exact"
+            " number, and the reserved forms leave one illegal instruction"
+            " (induction)",
+            "PASS",
+            Proof(
+                "zp.v",
+                props,
+                "prove",
+                3,
+                "-DPROBES",
+                "zp_safety",
+                ("pr_idx=dut.idx_q",),
+            ),
+        ),
+        (
+            "cover: the longest push and popretz, the second move and a"
+            " flush in the middle of a sequence are reachable",
+            "PASS",
+            Proof("zp.v", props, "cover", 20, "-DCOVER", "zp_cover"),
         ),
     )
 

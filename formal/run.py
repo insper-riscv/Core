@@ -55,7 +55,11 @@ from pathlib import Path
 from typing import cast
 
 from bitmanip_proofs import bitmanip_proofs
-from compressed import compressed_proofs, table_jump_proofs
+from compressed import (
+    compressed_proofs,
+    sequence_proofs,
+    table_jump_proofs,
+)
 from muldiv import muldiv_proofs
 from netlist import (
     BANK,
@@ -1499,7 +1503,7 @@ def run(formal: Formal) -> None:
     compressed_proofs(formal)
     sdext_proofs(formal)
     table_jump_proofs(formal)
-    table_jump_proofs(formal)
+    sequence_proofs(formal)
     for spec in load_mutants():
         formal.mutant(spec)
 
