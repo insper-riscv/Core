@@ -49,6 +49,9 @@ class Config:
         Endereços de busca que o testbench confere depois da NMI.
     compressed : bool
         Liga a Zca no núcleo, no montador e no Spike.
+    triggers : bool
+        Liga a Sdtrig, com 8 gatilhos mcontrol6 no núcleo e os mesmos 11
+        gatilhos no Spike.
     """
 
     name: str
@@ -59,6 +62,7 @@ class Config:
     irq: bool = False
     fetch: str = ""
     compressed: bool = False
+    triggers: bool = False
 
 
 CONFIGS = (
@@ -67,6 +71,7 @@ CONFIGS = (
     Config("pmp16", 16, False),
     Config("umode", 0, False),
     Config("split", 16, False, "split.S", compressed=True),
+    Config("sdtrig", 0, False, "sdtrig.S", triggers=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
 )
@@ -146,6 +151,7 @@ def build_reference(config: Config, out: Path) -> None:
     isa = f"rv32i{'c' if config.compressed else ''}_zicsr_zicntr_zicclsm"
     if config.smrnmi:
         isa += "_smrnmi"
+    triggers = ["--triggers=11"] if config.triggers else []
     spike = shutil.which("spike")
     if spike is None:
         raise RuntimeError("spike not found")
@@ -157,12 +163,36 @@ def build_reference(config: Config, out: Path) -> None:
             "--disable-dtb",
             "--wfi-as-nop",
             f"--pmpregions={config.pmp}",
+            *triggers,
             "-m0x0:0x20000",
             f"+signature={out / 'reference.sig'}",
             "+signature-granularity=4",
             str(elf),
         ]
     )
+
+
+def core_sets(config: Config) -> str:
+    """Lista as constantes do config_pkg da configuração.
+
+    Parameters
+    ----------
+    config : Config
+        Configuração.
+
+    Returns
+    -------
+    str
+        As atribuições do config_variant.sh.
+    """
+    sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
+    options = (
+        (config.smrnmi, "ISA_SMRNMI=true"),
+        (config.compressed, "ISA_ZCA=true"),
+        (config.triggers, "ISA_SDTRIG=true DBG_TRIGGERS=8"),
+        (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
+    )
+    return " ".join([sets, *(text for wanted, text in options if wanted)])
 
 
 def run_core(config: Config, out: Path) -> bool:
@@ -180,14 +210,8 @@ def run_core(config: Config, out: Path) -> bool:
     bool
         Verdadeiro se a assinatura é igual à do Spike.
     """
-    sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
-    if config.smrnmi:
-        sets += " ISA_SMRNMI=true"
-    if config.compressed:
-        sets += " ISA_ZCA=true"
-    if config.irq or config.fetch:
-        sets += " PRIV_M_INTERRUPTS=true"
     package = out / "config_pkg.vhd"
+    sets = core_sets(config)
     run(["bash", "formal/config_variant.sh", "--set", sets, str(package)])
     listed = (ROOT / "profiles/rv32im_zicsr.yaml").read_text("utf-8")
     sources: list[Path] = []
