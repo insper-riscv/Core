@@ -1,4 +1,4 @@
-"""Provas do alinhador da busca (Zca), para o run.py.
+"""Provas do alinhador da busca (Zca) e do salto por tabela (Zcmt).
 
 O módulo é à parte para o ``run.py`` não passar do limite de linhas do
 pylint.
@@ -47,5 +47,32 @@ def compressed_proofs(formal: Prover) -> None:
             " word register and a wait are reachable",
             "PASS",
             Proof("fa.v", props, "cover", 6, "-DCOVER", "fa_cover"),
+        ),
+    )
+
+
+def table_jump_proofs(formal: Prover) -> None:
+    """Prova do sequenciador do salto por tabela (Zcmt)."""
+    print("zcmt_sequencer")
+    props = FORMAL / "zcmt_sequencer_props.sv"
+    formal.prove_unit(
+        Unit(
+            SRC / "Zcmt/zcmt_sequencer.vhd",
+            "zcmt_sequencer",
+            "tj",
+            extra=(SRC / "common/src/adder.vhd",),
+        ),
+        (
+            "the port reads only the table entry and only while the stage"
+            " waits, never a denied one, and the jalr leaves with the word"
+            " the memory answered, or with the entry address on a fault",
+            "PASS",
+            Proof("tj.v", props, "bmc", 16, "", "tj_safety"),
+        ),
+        (
+            "cover: a jump, a denied one and the wait for an older CSR"
+            " instruction are reachable",
+            "PASS",
+            Proof("tj.v", props, "cover", 8, "-DCOVER", "tj_cover"),
         ),
     )

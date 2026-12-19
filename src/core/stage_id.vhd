@@ -66,6 +66,24 @@ entity stage_id is
         i_flush         : in    std_logic := '0';
         -- Micro-operação do Zcmp (bit 1) e há outras depois dela (bit 0).
         o_seq           : out   std_logic_vector(1 downto 0);
+        -- Base da tabela de saltos do Zcmt (jvt com o modo em zero).
+        i_jvt           : in    word_st := (others => '0');
+        -- Há uma instrução CSR mais antiga em EX, que pode escrever jvt.
+        i_older_csr     : in    std_logic := '0';
+        -- Palavra lida pela porta de instruções no endereço o_tbl_addr.
+        i_tbl_word      : in    word_st := (others => '0');
+        -- A palavra de i_tbl_word é a de o_tbl_addr.
+        i_tbl_ready     : in    std_logic := '0';
+        -- A proteção de memória nega a busca de o_tbl_addr (PMP).
+        i_tbl_denied    : in    std_logic := '0';
+        -- A porta de instruções deve ler o_tbl_addr (entrada da tabela do Zcmt).
+        o_tbl_fetch     : out   std_logic;
+        -- Endereço da entrada da tabela do Zcmt.
+        o_tbl_addr      : out   word_st;
+        -- A instrução é o salto de cm.jt ou cm.jalt (bit 0) e a busca da entrada falhou (bit 1).
+        o_tbl           : out   std_logic_vector(1 downto 0);
+        -- Habilitação de escrita do PC da HDU, sem as paradas dos sequenciadores (para o contador de load-use).
+        o_hdu_pc_we     : out   std_logic;
         -- Habilitação de escrita do PC gerada pela HDU para o estágio IF.
         o_pc_we         : out   std_logic;
         -- Habilitação de escrita do registrador IF/ID gerada pela HDU.
@@ -195,9 +213,9 @@ architecture rtl of stage_id is
     signal id_wait_rs1   : std_logic;
     -- Instrução de 32 bits da instrução de IF/ID, antes do sequenciador do Zcmp.
     signal dec_instr     : word_st;
-    -- Habilitação de escrita do PC e do IF/ID da HDU, antes da parada do sequenciador.
+    -- Habilitação de escrita do PC da HDU, antes da parada dos sequenciadores.
     signal hdu_pc_we     : std_logic;
-    -- O mesmo para o IF/ID.
+    -- Habilitação de escrita do IF/ID da HDU, antes da parada dos sequenciadores.
     signal hdu_ifid_we   : std_logic;
     -- A instrução de IF/ID é do Zcmp e a micro-operação vem do sequenciador.
     signal seq_active    : std_logic;
@@ -205,6 +223,20 @@ architecture rtl of stage_id is
     signal seq_instr     : word_st;
     -- Há mais micro-operações depois da deste ciclo.
     signal seq_more      : std_logic;
+    -- A instrução de IF/ID é cm.jt ou cm.jalt e o sequenciador do Zcmt produz a de ID.
+    signal tj_active     : std_logic;
+    -- A entrada da tabela ainda não foi lida.
+    signal tj_wait       : std_logic;
+    -- jalr do salto por tabela.
+    signal tj_instr      : word_st;
+    -- Valor de rs1 desse jalr.
+    signal tj_value      : word_st;
+    -- A busca da entrada falhou.
+    signal tj_fault      : std_logic;
+    -- Valor de rs1 lido do banco de registradores.
+    signal rf_rs1_val    : word_st;
+    -- Bolha no ID/EX: a da HDU ou a espera do salto por tabela.
+    signal id_hold_sel   : std_logic;
     -- Parada global ou serialização, entregue à detecção de hazards.
     signal stall_in      : std_logic;
 
@@ -246,10 +278,52 @@ begin
         seq_more   <= '0';
     end generate gen_cmp;
 
-    instr    <= seq_instr when seq_active = '1' else dec_instr;
-    o_pc_we  <= hdu_pc_we and (not seq_more);
-    o_ifid_we <= hdu_ifid_we and (not seq_more);
-    o_seq    <= seq_active & seq_more;
+    -- cm.jt e cm.jalt param o IF/ID e o PC enquanto leem a entrada da tabela pela porta de instruções, e depois viram
+    -- um jalr com o valor lido no lugar de rs1.
+    gen_cmt : if ISA_ZCMT generate
+
+        inst_zcmt_sequencer : entity work.zcmt_sequencer
+            port map (
+                i_clk        => i_clk,
+                i_rst        => i_rst,
+                i_instr      => i_instr,
+                i_valid      => i_ifid_valid,
+                i_accept     => hdu_ifid_we,
+                i_flush      => i_flush,
+                i_older_csr  => i_older_csr,
+                i_jvt        => i_jvt,
+                i_word       => i_tbl_word,
+                i_word_ready => i_tbl_ready,
+                i_denied     => i_tbl_denied,
+                o_active     => tj_active,
+                o_wait       => tj_wait,
+                o_instr      => tj_instr,
+                o_fetch      => o_tbl_fetch,
+                o_addr       => o_tbl_addr,
+                o_value      => tj_value,
+                o_fault      => tj_fault
+            );
+
+    else generate
+        tj_active   <= '0';
+        tj_wait     <= '0';
+        tj_instr    <= (others => '0');
+        tj_value    <= (others => '0');
+        tj_fault    <= '0';
+        o_tbl_fetch <= '0';
+        o_tbl_addr  <= (others => '0');
+    end generate gen_cmt;
+
+    instr       <= seq_instr when seq_active = '1' else
+                   tj_instr when tj_active = '1' else
+                   dec_instr;
+    o_pc_we     <= hdu_pc_we and (not seq_more) and (not tj_wait);
+    o_ifid_we   <= hdu_ifid_we and (not seq_more) and (not tj_wait);
+    o_hdu_pc_we <= hdu_pc_we;
+    o_seq       <= seq_active & seq_more;
+    o_tbl       <= (tj_active and tj_fault) & tj_active;
+    id_hold_sel <= id_bubble_sel or tj_wait;
+    o_rs1_val   <= tj_value when tj_active = '1' else rf_rs1_val;
 
     o_rs1_idx <= id_rs1_idx;
     o_rs2_idx <= id_rs2_idx;
@@ -370,7 +444,7 @@ begin
             i_rs2    => rf_rs2_idx,
             i_rd     => rf_rd_idx,
             i_d      => i_wb_data,
-            o_rs1    => o_rs1_val,
+            o_rs1    => rf_rs1_val,
             o_rs2    => o_rs2_val
         );
 
@@ -393,7 +467,7 @@ begin
 
     inst_bubble_mux : entity work.bubble_mux
         port map (
-            i_sel     => id_bubble_sel,
+            i_sel     => id_hold_sel,
             i_we_reg  => id_dec.we_rd,
             i_we_dmem => cu_we_dmem,
             i_re_dmem => cu_re_dmem,
@@ -404,6 +478,6 @@ begin
             o_en_dmem => o_en_dmem
         );
 
-    o_idex_valid <= i_ifid_valid and (not id_bubble_sel);
+    o_idex_valid <= i_ifid_valid and (not id_hold_sel);
 
 end architecture rtl;

@@ -55,7 +55,7 @@ from pathlib import Path
 from typing import cast
 
 from bitmanip_proofs import bitmanip_proofs
-from compressed import compressed_proofs
+from compressed import compressed_proofs, table_jump_proofs
 from muldiv import muldiv_proofs
 from netlist import (
     BANK,
@@ -676,7 +676,7 @@ def csr_file_proofs(formal: Formal) -> None:
 def csr_bank_proofs(formal: Formal) -> None:
     """Prova de que nenhum endereço de CSR responde em dois bancos.
 
-    Todos os bancos presentes (Zicntr, Zihpm e Sscofpmf), por sonda no
+    Todos os bancos (Zicntr, Zihpm, Sscofpmf e Zcmt), por sonda no
     vetor de reconhecimento do csr_file.
     """
     print("csr_file banks")
@@ -694,6 +694,7 @@ def csr_bank_proofs(formal: Formal) -> None:
                 "-gisa_u=true",
                 "-gpriv_pmp_entries=16",
                 "-gisa_smrnmi=true",
+                "-gisa_zcmt=true",
             ),
         ),
         (
@@ -1414,6 +1415,8 @@ def run(formal: Formal) -> None:
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)
+    table_jump_proofs(formal)
+    table_jump_proofs(formal)
     for spec in load_mutants():
         formal.mutant(spec)
 
