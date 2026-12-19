@@ -122,15 +122,15 @@ provides:
     sources:
       - src/M/m_decode.vhd
       - src/M/booth_multiplier_rv32.vhd
+      - src/M/mul_pipe_ctrl.vhd
       - src/M/dsp_multiplier_rv32.vhd
       - src/M/muldiv_fusion.vhd
-      - src/M/multdiv.vhd
       - src/M/dadda_level.vhd
       - src/M/dots_cut.vhd
       - src/M/iterative_divider.vhd
-      - src/M/mul_pipe_ctrl.vhd
       - src/M/partial_products.vhd
       - src/M/tree_multiplier.vhd
+      - src/M/multdiv.vhd
   Zicclsm:
     requires: [constants, Common-Components/registers]
     sources:
@@ -179,8 +179,8 @@ provides:
     requires: [constants, Common-Components/adder]
     sources:
       - src/Zca/fetch_aligner.vhd
-      - src/Zca/zc_decompressor.vhd
       - src/Zca/zca_encode.vhd
+      - src/Zca/zc_decompressor.vhd
   Zcmp:
     requires: [constants, Zca]
     sources:
