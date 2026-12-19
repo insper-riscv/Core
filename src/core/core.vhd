@@ -16,6 +16,7 @@ use work.decode_pkg.all;
 use work.fwd_consts.all;
 use work.mem_map_consts.all;
 use work.trace_pkg.all;
+use work.rhti_pkg.all;
 use work.pmp_consts.all;
 
 entity core is
@@ -37,9 +38,9 @@ entity core is
         -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo de
         -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
         early_fetch_addr : boolean                   := false;
-        -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
-        -- núcleo é o mesmo de antes.
-        dbg_trace     : boolean                      := false;
+        -- Liga o registro de instruções retiradas (RVFI) na porta o_trace, usado na verificação; desligado, a porta
+        -- fica em TRACE_NONE. Os sinais para o codificador de trace (o_rhti) dependem só de DBG_TRACE.
+        rvfi_trace    : boolean                      := false;
         -- Endereço do tratador de uma interrupção não mascarável (ISA_SMRNMI), alinhado a 4 bytes.
         nmi_vector     : word_st := std_logic_vector(to_unsigned(4, XLEN));
         -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
@@ -144,8 +145,12 @@ entity core is
         o_trap_take      : out   std_logic;
         -- Pulso de um ciclo: uma instrução foi retirada em EX (válida, com o pipeline andando e sem exceção).
         o_retire         : out   std_logic;
-        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com dbg_trace em false.
+        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com rvfi_trace em false.
         o_trace          : out   trace_t;
+        -- Interface de instruções da RHTI para o codificador de trace: em RHTI_INSTR_NONE sem DBG_TRACE.
+        o_rhti           : out   rhti_instr_t;
+        -- Interface de dados da RHTI: em RHTI_DATA_NONE sem DBG_TRACE_DATA.
+        o_rhti_data      : out   rhti_data_t;
         -- Eventos das caches e da memória de instruções para os contadores do Zihpm: bit 0 falha da cache de
         -- instruções (evento 5), bit 1 falha da cache de dados (6), bit 2 ciclo de espera pela memória de
         -- instruções (7); pulsos de um ciclo.
@@ -431,13 +436,23 @@ architecture rtl of core is
     signal ex_pc_next        : word_st;
     -- O trap tomado em EX é uma interrupção.
     signal trap_irq          : std_logic;
+    -- Causa do trap tomado em EX, para o trace.
+    signal ex_exc_cause      : word_st;
+    -- Valor do trap tomado em EX, para o trace.
+    signal ex_exc_tval       : word_st;
+    -- Modo de privilégio da instrução em EX.
+    signal ex_mode           : trace_mode_st;
+    -- O núcleo toma uma interrupção, no lugar da instrução em EX.
+    signal ex_trace_irq      : std_logic;
+    -- Pulso de interrupção junto dos dados em WB.
+    signal trace_irq         : std_logic;
     -- A instrução em EX gera uma exceção síncrona, tratada em mtvec ou apenas sinalizada (sem Zicsr).
     signal ex_trace_trap     : std_logic;
     -- A instrução em WB gerou uma exceção (pulso de um ciclo, TRACE).
     signal trace_trap        : std_logic;
     -- Primeiro ciclo de uma instrução válida em WB, o da retirada no registro de trace.
     signal trace_retired     : std_logic;
-    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com dbg_trace em false).
+    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE sem RVFI e sem DBG_TRACE).
     signal trace_wb          : trace_wb_t;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
     signal ex_branch_taken   : std_logic;
@@ -697,11 +712,13 @@ begin
     ex_trace_trap <= (trap_take and (not trap_irq)) or trap_sig;
     trace_retired <= memwb_valid and (not wb_repeat);
 
-    -- Registro de trace: só existe com dbg_trace em true.
-    trace_rs1 <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
-    ex_is_csr <= ex_unit(UNIT_CSR) and ex_valid;
+    -- O caminho dos dados do trace existe com o RVFI (rvfi_trace) ou com o trace do processador (DBG_TRACE).
+    trace_rs1    <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
+    ex_is_csr    <= ex_unit(UNIT_CSR) and ex_valid;
+    ex_mode      <= TRACE_MODE_MACHINE when priv_m = '1' else TRACE_MODE_USER;
+    ex_trace_irq <= trap_take and trap_irq;
 
-    gen_trace : if dbg_trace generate
+    gen_trace : if rvfi_trace or DBG_TRACE generate
         -- Palavra de instrução levada ao registro de trace.
         signal id_trace_insn : word_st;
     begin
@@ -727,14 +744,39 @@ begin
                 i_ex_ea       => ex_ea,
                 i_ex_wdata    => ex_store_data,
                 i_ex_wmask    => ex_store_byteena,
+                i_ex_mode     => ex_mode,
+                i_ex_taken    => ex_branch_taken,
+                i_ex_load     => ex_re_dmem,
+                i_ex_store    => ex_we_dmem,
+                i_ex_mem_size => ex_funct3(1 downto 0),
+                i_ex_result   => ex_final_result,
+                i_ex_cause    => ex_exc_cause(4 downto 0),
+                i_ex_tval     => ex_exc_tval,
+                i_ex_irq      => ex_trace_irq,
+                i_mem_cause   => mem_trap_cause(4 downto 0),
+                i_mem_tval    => mem_trap_tval,
                 i_ex_retire   => retire_pulse,
                 i_ex_trap     => ex_trace_trap,
                 i_trap_enter  => any_trap_take,
                 i_mem_trap    => mem_trap_take,
                 i_trap_vector => ex_redirect_pc,
                 o_wb          => trace_wb,
-                o_trap        => trace_trap
+                o_trap        => trace_trap,
+                o_irq         => trace_irq
             );
+
+    end generate gen_trace;
+
+    gen_no_trace : if not (rvfi_trace or DBG_TRACE) generate
+    begin
+
+        trace_wb   <= TRACE_WB_NONE;
+        trace_trap <= '0';
+        trace_irq  <= '0';
+
+    end generate gen_no_trace;
+
+    gen_rvfi : if rvfi_trace generate
 
         inst_trace_retire : entity work.trace_retire
             port map (
@@ -747,16 +789,34 @@ begin
                 o_trace   => o_trace
             );
 
-    end generate gen_trace;
+    end generate gen_rvfi;
 
-    gen_no_trace : if not dbg_trace generate
-    begin
+    gen_no_rvfi : if not rvfi_trace generate
+        o_trace <= TRACE_NONE;
+    end generate gen_no_rvfi;
 
-        trace_wb   <= TRACE_WB_NONE;
-        trace_trap <= '0';
-        o_trace    <= TRACE_NONE;
+    gen_rhti : if DBG_TRACE generate
 
-    end generate gen_no_trace;
+        inst_rhti_unit : entity work.rhti_unit
+            port map (
+                i_clk     => i_clk,
+                i_rst     => i_rst,
+                i_wb      => trace_wb,
+                i_retired => trace_retired,
+                i_trap    => trace_trap,
+                i_irq     => trace_irq,
+                i_rd_data => wb_data,
+                i_time    => i_mtime,
+                o_instr   => o_rhti,
+                o_data    => o_rhti_data
+            );
+
+    end generate gen_rhti;
+
+    gen_no_rhti : if not DBG_TRACE generate
+        o_rhti      <= RHTI_INSTR_NONE;
+        o_rhti_data <= RHTI_DATA_NONE;
+    end generate gen_no_rhti;
 
     -- O desvio é resolvido em EX e aplicado no ciclo seguinte: o comparador termina num registrador, e o descarte do
     -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).
@@ -1071,6 +1131,8 @@ begin
             o_redirect_pc     => ex_redirect_pc,
             o_trap_take       => trap_take,
             o_trap_irq        => trap_irq,
+            o_exc_cause       => ex_exc_cause,
+            o_exc_tval        => ex_exc_tval,
             o_trap_sig        => trap_sig,
             o_trap_sig_cause  => o_trap_cause,
             o_trap_sig_pc     => o_trap_pc,
