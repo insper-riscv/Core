@@ -35,6 +35,10 @@ module props (input clk);
     else if (we && addr == 12'h747 && (rlb || l_bits == 16'h0)) rlb <= wdata[2];
   end
 
+  // pr_rlb (probe of the RLB register of the mseccfg bank) ties the model to it, which the induction needs.
+  wire pr_rlb;
+  always @(*) if (f_past) assert (pr_rlb == rlb);
+
   // mseccfg reads back the three bits and mseccfgh reads zero.
   always @(*) if (f_past) begin
     if (addr == 12'h747) assert (known && rdata == {29'h0, rlb, secfg});

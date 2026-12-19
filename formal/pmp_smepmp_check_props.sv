@@ -16,27 +16,13 @@ module props (input clk);
   wire mmwp = secfg[1];
   wire [31:0] word = {2'b00, addr[31:2]};
 
-  // {M mode R W X, U mode R W X} of each LRWX value, in the order of the table of the manual.
-  function [5:0] mml_rights(input [3:0] lrwx);
-    case (lrwx)
-      4'b0000: mml_rights = 6'b000_000;
-      4'b0001: mml_rights = 6'b000_001;
-      4'b0010: mml_rights = 6'b110_100;
-      4'b0011: mml_rights = 6'b110_110;
-      4'b0100: mml_rights = 6'b000_100;
-      4'b0101: mml_rights = 6'b000_101;
-      4'b0110: mml_rights = 6'b000_110;
-      4'b0111: mml_rights = 6'b000_111;
-      4'b1000: mml_rights = 6'b000_000;
-      4'b1001: mml_rights = 6'b001_000;
-      4'b1010: mml_rights = 6'b001_001;
-      4'b1011: mml_rights = 6'b101_001;
-      4'b1100: mml_rights = 6'b100_000;
-      4'b1101: mml_rights = 6'b101_000;
-      4'b1110: mml_rights = 6'b110_000;
-      default: mml_rights = 6'b100_100;
-    endcase
-  endfunction
+  // {M mode R W X, U mode R W X} of each LRWX value, in the order of the table of the manual, LRWX 1111 first. A
+  // constant vector and not a case: Yosys turns a case table into a ROM, whose contents are free in the induction.
+  localparam [95:0] MML_RIGHTS = {
+    6'b100_100, 6'b110_000, 6'b101_000, 6'b100_000,
+    6'b101_001, 6'b001_001, 6'b001_000, 6'b000_000,
+    6'b000_111, 6'b000_110, 6'b000_101, 6'b000_100,
+    6'b110_110, 6'b110_100, 6'b000_001, 6'b000_000};
 
   wire [15:0] hit, grant;
   genvar i;
@@ -53,7 +39,9 @@ module props (input clk);
       assign hit[i] = c[4:3] == 2'b01 ? (word >= floor_addr && word < top) :
                       c[4:3] == 2'b10 ? word == top :
                       c[4:3] == 2'b11 ? ((word ^ top) & ~napot[32 * i +: 32]) == 32'h0 : 1'b0;
-      wire [5:0] rights = mml_rights({c[7], c[0], c[1], c[2]});
+      wire [3:0] lrwx = {c[7], c[0], c[1], c[2]};
+      wire [95:0] shifted = MML_RIGHTS >> (7'd6 * {3'b000, lrwx});
+      wire [5:0] rights = shifted[5:0];
       wire [2:0] mine = priv_m ? rights[5:3] : rights[2:0];
       assign grant[i] = mml ? |(mine & {rd, wr, ex}) :
                         (priv_m && !c[7]) || (rd && c[0]) || (wr && c[1]) || (ex && c[2]);

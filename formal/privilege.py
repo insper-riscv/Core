@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from netlist import ROOT, SRC, Proof, Unit
+from netlist import ROOT, SMEPMP_PROBES, SRC, Proof, Unit
 
 FORMAL = ROOT / "formal"
 FETCH_SOURCES = (SRC / "Smpmp/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
@@ -54,6 +54,7 @@ def smepmp_proofs(formal: Prover) -> None:
             "pmp_smepmp_check",
             "pmp_check with mseccfg follows the truth table of the manual",
             2,
+            (),
         ),
         (
             "Smpmp/csr_pmp_bank",
@@ -61,9 +62,10 @@ def smepmp_proofs(formal: Prover) -> None:
             "pmp_smepmp_bank",
             "mseccfg is sticky and Smepmp keeps the locked rules",
             4,
+            SMEPMP_PROBES,
         ),
     )
-    for unit, name, props, label, depth in units:
+    for unit, name, props, label, depth, probes in units:
         source = SRC / f"{unit}.vhd"
         path = FORMAL / f"{props}_props.sv"
         generics = ("-gpriv_pmp_entries=16", "-gisa_smepmp=true")
@@ -72,13 +74,27 @@ def smepmp_proofs(formal: Prover) -> None:
             (
                 f"{label} (induction)",
                 "PASS",
-                Proof(f"{name}.v", path, "prove", depth, "", f"{name}_safety"),
+                Proof(
+                    f"{name}.v",
+                    path,
+                    "prove",
+                    depth,
+                    "",
+                    f"{name}_safety",
+                    probes,
+                ),
             ),
             (
                 f"cover: {source.stem} with Smepmp",
                 "PASS",
                 Proof(
-                    f"{name}.v", path, "cover", 8, "-DCOVER", f"{name}_cover"
+                    f"{name}.v",
+                    path,
+                    "cover",
+                    8,
+                    "-DCOVER",
+                    f"{name}_cover",
+                    probes,
                 ),
             ),
         )

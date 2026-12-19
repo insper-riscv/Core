@@ -124,6 +124,8 @@ IRQ_PROBES = (
     "pr_mode=dut.inst_mmode_bank.mtvec_mode",
     "pr_mtvec=dut.inst_mmode_bank.mtvec_reg",
 )
+# Sonda do RLB do banco do mseccfg, dentro do csr_pmp_bank.
+SMEPMP_PROBES = ("pr_rlb=dut.gen_pmp_inst_mseccfg_bank.rlb_q",)
 # Sonda do vetor que diz qual banco de CSRs reconhece o endereço.
 BANK_PROBES = ("pr_claims=dut.bank_claims",)
 
