@@ -44,6 +44,7 @@ class RunOptions(TypedDict, total=False):
     sdram_error: Callable[[int], bool] | None
     boot_fetch: bool
     drain: int
+    done_addr: int
 
 
 OPTIONS = {
@@ -57,6 +58,7 @@ OPTIONS = {
     "sdram_error",
     "boot_fetch",
     "drain",
+    "done_addr",
 }
 DATA_PORTS = (
     "i_ext_rdata",
@@ -295,7 +297,7 @@ async def run_program(
     max_cycles: int = 4000,
     **options: Unpack[RunOptions],
 ) -> dict[int, int]:
-    """Roda até o programa gravar 1 em DONE_ADDR e devolve os dados.
+    """Roda até o programa gravar 1 em done_addr e devolve os dados.
 
     A memória de dados volta como {endereço: palavra}. As opções vêm por
     nome.
@@ -319,7 +321,7 @@ async def run_program(
     endereço 0 ainda no reset; sem ela o núcleo executa primeiro uma
     palavra zero. ``drain`` mantém os modelos por mais esses ciclos
     depois do fim, para as instruções que ainda estão no pipeline
-    saírem.
+    saírem. ``done_addr`` troca DONE_ADDR num mapa em que ele não cabe.
 
     Parameters
     ----------
@@ -345,6 +347,7 @@ async def run_program(
     first_word = imem.get(0, 0) if options.get("boot_fetch") else 0
     await _start(dut, slave is not None, first_word)
     drain = options.get("drain", 0)
+    done_addr = options.get("done_addr", DONE_ADDR)
     end = max_cycles
     for cycle in range(max_cycles + drain):
         await RisingEdge(dut.i_clk)
@@ -358,10 +361,10 @@ async def run_program(
         await _serve(dut, memories, slave, ic_wait)
         if monitor is not None:
             monitor(dut)
-        if end == max_cycles and memories.dmem.get(DONE_ADDR) == 1:
+        if end == max_cycles and memories.dmem.get(done_addr) == 1:
             end = cycle + drain
         if cycle >= end:
             break
 
-    check_equal(memories.dmem.get(DONE_ADDR), 1, "the program did not finish")
+    check_equal(memories.dmem.get(done_addr), 1, "the program did not finish")
     return memories.dmem
