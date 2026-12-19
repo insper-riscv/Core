@@ -113,3 +113,35 @@ zbkb: ISA_ZICSR=true ISA_ZBKB=true
 zbkc: ISA_ZICSR=true ISA_ZBKC=true
 # Com Zca, PMP de 16 entradas e falhas de acesso, para a busca das duas palavras.
 fetch_guard: ISA_ZICSR=true ISA_ZCA=true PRIV_PMP_ENTRIES=16 PRIV_ACCESS_FAULTS=true
+
+# Com zicsr, M, Zilsd e Zclsd, e o mesmo com as falhas de acesso.
+zilsd: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZILSD=true ISA_ZCA=true ISA_ZCLSD=true
+zilsd_faults: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZILSD=true ISA_ZCA=true ISA_ZCLSD=true PRIV_ACCESS_FAULTS=true
+# PMP de 16 entradas com a Smepmp.
+smepmp: ISA_ZICSR=true PRIV_PMP_ENTRIES=16 ISA_SMEPMP=true
+# Com M, um circuito de multiplicação fora do padrão em cada, para os testes do núcleo.
+m_asic_iter: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_ITER MUL_RADIX=4 DIV_RADIX=4
+m_asic_tree: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_TREE MUL_RADIX=4 MUL_STAGES=4
+m_asic_synth: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_SYNTH MUL_STAGES=3 DIV_RADIX=4
+# Modo de depuração: controle do hart e banco de CSRs.
+sdext: ISA_ZICSR=true ISA_SDEXT=true
+# Modo de depuração no núcleo, com M e interrupções.
+sdext_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true
+# Modo de depuração com o modo U, a Zca, o Zcmp, o Zcmt e o Zifencei.
+sdext_user: ISA_ZICSR=true ISA_U=true ISA_ZCA=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZIFENCEI=true ISA_SDEXT=true
+# Trace do processador com Zilsd, depuração e gatilhos juntos.
+trace_integration: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZILSD=true ISA_ZCLSD=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true ISA_SDTRIG=true DBG_TRIGGERS=8 DBG_TRACE=true DBG_TRACE_DATA=true
+# Gatilhos de depuração no núcleo, com M, interrupções, Zca e Sdext.
+sdtrig_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true ISA_SDTRIG=true DBG_TRIGGERS=8
+# Trace do processador ligado, com a interface de dados, para os testes da RHTI.
+rhti: ISA_ZICSR=true ISA_ZICNTR=true ISA_U=true DBG_TRACE=true DBG_TRACE_DATA=true
+# O mesmo com interrupts e M.
+rhti_m_irq_zicsr: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_DATA=true
+# O mesmo com Zca, Zcb e Zcmp.
+rhti_m_zicsr_zca_zcb_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true DBG_TRACE=true DBG_TRACE_DATA=true
+# Codificador E-Trace com todos os modos opcionais no hardware.
+etrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3 DBG_TRACE_BPRED_BITS=4 DBG_TRACE_JTC_BITS=4
+# O mesmo codificador com o trace de dados.
+etrace_data: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_DATA=true
+# Codificador N-Trace com o retorno implícito.
+ntrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3

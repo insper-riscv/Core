@@ -10,7 +10,8 @@ module props (input clk);
   (* anyseq *) wire [31:0] irq_cause;
   wire take, mret_take, irq; wire [31:0] cause, tval;
 
-  trap_unit dut (.i_priv_m(1'b1), .i_tw(1'b0), .i_nmi(1'b0), .i_ex_valid(ex_valid), .i_run(run), .i_opcode(opcode), .i_funct3(funct3), .i_rd_idx(rd_idx),
+  trap_unit dut (.i_trig_exec(1'b0), .i_trig_data(1'b0), .i_trig_exec_tval(32'h0), .i_trig_data_tval(32'h0),
+                 .i_priv_m(1'b1), .i_tw(1'b0), .i_nmi(1'b0), .i_ex_valid(ex_valid), .i_run(run), .i_opcode(opcode), .i_funct3(funct3), .i_rd_idx(rd_idx),
     .i_rs1_idx(rs1_idx), .i_imm12(imm12), .i_ea(ea), .i_cf_taken(cf_taken), .i_cf_target(cf_target),
     .i_csr_illegal(csr_illegal), .i_illegal(illegal), .i_irq_take(irq_take), .i_irq_cause(irq_cause),
     .o_take(take), .o_mret_take(mret_take), .o_irq(irq), .o_cause(cause), .o_tval(tval));

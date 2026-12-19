@@ -9,7 +9,7 @@ module props (input clk);
   wire allowed;
 
   pmp_check dut (.i_addr(addr), .i_cfg(cfg), .i_paddr(paddr), .i_napot(napot), .i_priv_m(priv_m), .i_read(rd),
-    .i_write(wr), .i_exec(ex), .o_allowed(allowed));
+    .i_write(wr), .i_exec(ex), .i_secfg(2'b00), .o_allowed(allowed));
 
   wire [31:0] word = {2'b00, addr[31:2]};
 

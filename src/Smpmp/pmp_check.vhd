@@ -11,6 +11,16 @@
 --     tipo de acesso estiver ligado, e em modo M também se L = 0.
 --   - Sem nenhuma que case, passa só em modo M.
 --
+-- Com a Smepmp (i_secfg), MMWP nega no modo M o que nenhuma entrada casa, e
+-- MML muda o que L e RW = 01 significam:
+--
+--   - RW = 01 é região compartilhada: com L = 0, dados (o modo M lê e
+--     escreve, o U lê e, com X, escreve); com L = 1, código (os dois
+--     executam e, com X, o modo M também lê).
+--   - LRWX = 1111 é compartilhada só de leitura.
+--   - Nas demais, L = 1 é regra só do modo M e L = 0 só do modo U.
+--   - Sem entrada que case, o modo M não executa.
+--
 -- A escolha da entrada é uma árvore de log2(PRIV_PMP_ENTRIES) níveis.
 -- ============================================================================
 
@@ -40,6 +50,8 @@ entity pmp_check is
         i_write   : in    std_logic;
         -- O acesso é uma busca de instrução.
         i_exec    : in    std_logic;
+        -- MML e MMWP de mseccfg (Smepmp).
+        i_secfg   : in    pmp_secfg_st := (others => '0');
         -- O acesso é permitido.
         o_allowed : out   std_logic
     );
@@ -69,6 +81,10 @@ begin
         signal napot_hit  : std_logic;
         -- Máscara de bits ignorados: a NAPOT, ou zero em NA4.
         signal ignore     : word_st;
+        -- Permissão sem MML.
+        signal base_ok    : std_logic;
+        -- Permissão com MML.
+        signal mml_ok     : std_logic;
     begin
 
         gen_first : if i = 0 generate
@@ -85,15 +101,35 @@ begin
         hit(i)    <= (above_prev and below(i)) when mode = PMP_A_TOR else
                      napot_hit when mode(1) = '1' else
                      '0';
-        grant(i)  <= (i_priv_m and (not i_cfg(i)(PMP_BIT_L))) or
-                     (i_read and i_cfg(i)(PMP_BIT_R)) or
-                     (i_write and i_cfg(i)(PMP_BIT_W)) or
-                     (i_exec and i_cfg(i)(PMP_BIT_X));
+        base_ok <= (i_priv_m and (not i_cfg(i)(PMP_BIT_L))) or
+                   (i_read and i_cfg(i)(PMP_BIT_R)) or
+                   (i_write and i_cfg(i)(PMP_BIT_W)) or
+                   (i_exec and i_cfg(i)(PMP_BIT_X));
+
+        gen_mml : if ISA_SMEPMP generate
+
+            inst_pmp_mml : entity work.pmp_mml
+                port map (
+                    i_cfg     => i_cfg(i),
+                    i_priv_m  => i_priv_m,
+                    i_read    => i_read,
+                    i_write   => i_write,
+                    i_exec    => i_exec,
+                    o_allowed => mml_ok
+                );
+
+            grant(i) <= mml_ok when i_secfg(PMP_SEC_MML) = '1' else base_ok;
+
+        else generate
+            mml_ok   <= '0';
+            grant(i) <= base_ok;
+        end generate gen_mml;
+
 
     end generate gen_entry;
 
     -- A primeira entrada que casa, por pares: em cada nível o par de baixo índice vale sobre o de cima.
-    proc_select : process (hit, grant, i_priv_m) is
+    proc_select : process (hit, grant, i_priv_m, i_exec, i_secfg) is
 
         -- Casamento de cada nó do nível corrente.
         variable found : std_logic_vector(PMP_SLOTS - 1 downto 0);
@@ -128,7 +164,7 @@ begin
         if found(0) = '1' then
             o_allowed <= ok(0);
         else
-            o_allowed <= i_priv_m;
+            o_allowed <= i_priv_m and (not i_secfg(PMP_SEC_MMWP)) and (not (i_secfg(PMP_SEC_MML) and i_exec));
         end if;
 
     end process proc_select;

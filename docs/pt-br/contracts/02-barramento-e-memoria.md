@@ -10,7 +10,7 @@ Os limites do espaço de endereçamento de instruções (estágio IF) e de dados
 | `INSTR_BASE`, `INSTR_END` | `0x00001000`, `0x00008000` | Faixa da memória de instruções em bytes, com o fim exclusivo (`0x00001000 .. 0x00007FFF` por padrão); precisa ter tamanho positivo e começar depois da Memória de boot |
 | `MEM_INSTR_ON_BUS` | `false` | Falso, a memória de instruções é alcançada pela porta direta do núcleo, de latência fixa e sem handshake; verdadeiro, pelo barramento (`o_ext_*` e a porta de instruções), dentro ou fora do chip |
 | `DATA_BASE`, `DATA_END` | `0x00008000`, `0x40000000` | Faixa da memória de dados em bytes, com o fim exclusivo (`0x00008000 .. 0x3FFFFFFF` por padrão); começa depois da memória de instruções |
-| `MEM_DATA_ON_BUS` | `false` | Falso, a memória de dados é alcançada pela porta direta (`o_ram_*`); verdadeiro, pelo barramento (`o_ext_*`) |
+| `MEM_DATA_ON_BUS` | `false` | Falso, a memória de dados é alcançada pela porta direta (`o_dmem_*`); verdadeiro, pelo barramento (`o_ext_*`) |
 | `MEM_L1I`, `MEM_L1D` | `false` | A cache de instruções exige `MEM_INSTR_ON_BUS` e a cache de dados exige `MEM_DATA_ON_BUS`; o `check_config` recusa as outras combinações |
 
 O caminho de um acesso segue a região, e não o papel dele:

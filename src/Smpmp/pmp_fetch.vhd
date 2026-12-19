@@ -27,6 +27,8 @@ entity pmp_fetch is
         i_napot  : in    pmp_word_array_t;
         -- A busca é feita no modo M.
         i_priv_m : in    std_logic;
+        -- MML e MMWP de mseccfg (Smepmp).
+        i_secfg  : in    pmp_secfg_st := (others => '0');
         -- A PMP nega a palavra do PC (bit 0) ou a seguinte (bit 1).
         o_denied : out   std_logic_vector(1 downto 0)
     );
@@ -53,6 +55,7 @@ begin
             i_read    => '0',
             i_write   => '0',
             i_exec    => '1',
+            i_secfg   => i_secfg,
             o_allowed => lo_allowed
         );
 
@@ -69,6 +72,7 @@ begin
                 i_read    => '0',
                 i_write   => '0',
                 i_exec    => '1',
+                i_secfg   => i_secfg,
                 o_allowed => hi_allowed
             );
 

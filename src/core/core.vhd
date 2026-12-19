@@ -11,12 +11,16 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.config_pkg.all;
+use work.utils_pkg.all;
 use work.pipeline_types.all;
 use work.decode_pkg.all;
 use work.fwd_consts.all;
 use work.mem_map_consts.all;
 use work.trace_pkg.all;
+use work.rhti_pkg.all;
 use work.pmp_consts.all;
+use work.csr_addr_consts.all;
+use work.sdext_pkg.all;
 
 entity core is
     generic (
@@ -37,9 +41,9 @@ entity core is
         -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo de
         -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
         early_fetch_addr : boolean                   := false;
-        -- Liga o registro de instruções retiradas na porta o_trace; desligado, a porta fica em TRACE_NONE e o
-        -- núcleo é o mesmo de antes.
-        dbg_trace     : boolean                      := false;
+        -- Liga o registro de instruções retiradas (RVFI) na porta o_trace, usado na verificação; desligado, a porta
+        -- fica em TRACE_NONE. Os sinais para o codificador de trace (o_rhti) dependem só de DBG_TRACE.
+        rvfi_trace    : boolean                      := false;
         -- Endereço do tratador de uma interrupção não mascarável (ISA_SMRNMI), alinhado a 4 bytes.
         nmi_vector     : word_st := std_logic_vector(to_unsigned(4, XLEN));
         -- Endereço do tratador das exceções tomadas com mnstatus.NMIE em '0' (ISA_SMRNMI), alinhado a 4 bytes.
@@ -144,8 +148,15 @@ entity core is
         o_trap_take      : out   std_logic;
         -- Pulso de um ciclo: uma instrução foi retirada em EX (válida, com o pipeline andando e sem exceção).
         o_retire         : out   std_logic;
-        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com dbg_trace em false.
+        -- Parada pedida pelo codificador de trace (o_stall dele): a instrução em ID espera, e as que já saíram dela
+        -- terminam.
+        i_trace_stall    : in    std_logic := '0';
+        -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com rvfi_trace em false.
         o_trace          : out   trace_t;
+        -- Interface de instruções da RHTI para o codificador de trace: em RHTI_INSTR_NONE sem DBG_TRACE.
+        o_rhti           : out   rhti_instr_t;
+        -- Interface de dados da RHTI: em RHTI_DATA_NONE sem DBG_TRACE_DATA.
+        o_rhti_data      : out   rhti_data_t;
         -- Eventos das caches e da memória de instruções para os contadores do Zihpm: bit 0 falha da cache de
         -- instruções (evento 5), bit 1 falha da cache de dados (6), bit 2 ciclo de espera pela memória de
         -- instruções (7); pulsos de um ciclo.
@@ -160,7 +171,42 @@ entity core is
         -- Interrupção externa de máquina (MEIP), de nível, no domínio de clock do núcleo.
         i_irq_external   : in    std_logic                     := '0';
         -- Interrupção não mascarável (Smrnmi), de nível, no domínio de clock do núcleo; sem ISA_SMRNMI é ignorada.
-        i_nmi            : in    std_logic                     := '0'
+        i_nmi            : in    std_logic                     := '0';
+
+        -- Interface do Debug Module (extensão Sdext), toda no domínio de clock do núcleo; sem ISA_SDEXT as entradas são
+        -- ignoradas e as saídas ficam em '0'. O protocolo está no cabeçalho de debug_ctrl.
+        -- Pedido de parada, de nível.
+        i_dbg_haltreq      : in    std_logic := '0';
+        -- Pedido de retomada, de nível.
+        i_dbg_resumereq    : in    std_logic := '0';
+        -- Pedido de parada logo depois do reset.
+        i_dbg_resethaltreq : in    std_logic := '0';
+        -- Reconhece o reset sinalizado em o_dbg_havereset.
+        i_dbg_ackhavereset : in    std_logic := '0';
+        -- O hart está parado no modo de depuração.
+        o_dbg_halted       : out   std_logic;
+        -- O hart está rodando.
+        o_dbg_running      : out   std_logic;
+        -- Pulso: o pedido de retomada foi atendido.
+        o_dbg_resumeack    : out   std_logic;
+        -- O hart passou por um reset ainda não reconhecido.
+        o_dbg_havereset    : out   std_logic;
+        -- O Debug Module oferece uma instrução ao hart parado.
+        i_dbg_instr_valid  : in    std_logic := '0';
+        -- A instrução oferecida.
+        i_dbg_instr        : in    std_logic_vector(31 downto 0) := (others => '0');
+        -- A instrução é aceita neste ciclo.
+        o_dbg_instr_ready  : out   std_logic;
+        -- Pulso: a instrução aceita terminou.
+        o_dbg_instr_done   : out   std_logic;
+        -- Com o_dbg_instr_done: a instrução terminou em exceção.
+        o_dbg_instr_err    : out   std_logic;
+        -- Valor de data0 do Debug Module, lido pelo CSR 0x7B4.
+        i_dbg_data         : in    word_st := (others => '0');
+        -- Valor que o hart escreve no CSR 0x7B4.
+        o_dbg_data         : out   word_st;
+        -- Pulso de escrita do CSR 0x7B4.
+        o_dbg_data_we      : out   std_logic
     );
 end entity core;
 
@@ -242,6 +288,26 @@ architecture rtl of core is
     signal if_instr       : word_st;
     -- Validade da instrução buscada no estágio IF.
     signal if_instr_valid : std_logic;
+
+    -- =========================================================================
+    -- Modo de depuração (Sdext)
+    -- =========================================================================
+    -- Controle de depuração levado ao estágio EX.
+    signal dbg_ctrl       : dbg_ctrl_t;
+    -- O que o estágio EX diz ao controle de depuração.
+    signal dbg_stat       : dbg_stat_t;
+    -- Instrução de entrada de IF/ID: a buscada ou a do Debug Module.
+    signal ifid_in_instr  : word_st;
+    -- Validade da entrada de IF/ID.
+    signal ifid_in_valid  : std_logic;
+    -- Habilitação do PC: a da HDU, parada no modo de depuração.
+    signal fetch_pc_we    : std_logic;
+    -- O hart está no modo de depuração ou entra nele neste ciclo.
+    signal dbg_hide       : std_logic;
+    -- Exceção de EX vista pelo registro de trace, sem as do modo de depuração.
+    signal trace_ex_trap  : std_logic;
+    -- Desvio para um tratador visto pelo registro de trace.
+    signal trace_enter    : std_logic;
 
     -- =========================================================================
     -- Sinais do Registrador IF/ID -> Estágio ID
@@ -431,13 +497,25 @@ architecture rtl of core is
     signal ex_pc_next        : word_st;
     -- O trap tomado em EX é uma interrupção.
     signal trap_irq          : std_logic;
+    -- Causa do trap tomado em EX, para o trace.
+    signal ex_exc_cause      : word_st;
+    -- Valor do trap tomado em EX, para o trace.
+    signal ex_exc_tval       : word_st;
+    -- Modo de privilégio da instrução em EX.
+    signal ex_mode           : trace_mode_st;
+    -- O núcleo toma uma interrupção, no lugar da instrução em EX.
+    signal ex_trace_irq      : std_logic;
+    -- A instrução em ID espera: conferência da PMP depois de uma escrita nela, ou o codificador de trace.
+    signal id_serialize      : std_logic;
+    -- Pulso de interrupção junto dos dados em WB.
+    signal trace_irq         : std_logic;
     -- A instrução em EX gera uma exceção síncrona, tratada em mtvec ou apenas sinalizada (sem Zicsr).
     signal ex_trace_trap     : std_logic;
     -- A instrução em WB gerou uma exceção (pulso de um ciclo, TRACE).
     signal trace_trap        : std_logic;
     -- Primeiro ciclo de uma instrução válida em WB, o da retirada no registro de trace.
     signal trace_retired     : std_logic;
-    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE com dbg_trace em false).
+    -- Dados da instrução em WB levados em paralelo ao pipeline (TRACE_WB_NONE sem RVFI e sem DBG_TRACE).
     signal trace_wb          : trace_wb_t;
     -- Indica desvio condicional ou JAL tomado no estágio EX.
     signal ex_branch_taken   : std_logic;
@@ -557,6 +635,8 @@ architecture rtl of core is
     signal pmp_napot       : pmp_word_array_t;
     -- Alguma entrada ligada está travada.
     signal pmp_locked      : std_logic;
+    -- MML e MMWP de mseccfg (Smepmp), zero sem ISA_SMEPMP.
+    signal pmp_secfg       : pmp_secfg_st;
     -- A PMP nega a busca da instrução em ID: a palavra do PC (bit 0) ou a seguinte (bit 1).
     signal id_fetch_denied : std_logic_vector(1 downto 0);
     -- A mesma negação registrada em ID/EX.
@@ -650,8 +730,13 @@ begin
     any_trap_take <= trap_take or mem_trap_take;
     mis_valid     <= exmem_valid and (not mem_trap_take);
 
+    -- O que acontece no modo de depuração, e a entrada nele, não é visível nas saídas de retirada, trap e trace.
+    dbg_hide      <= dbg_ctrl.mode or dbg_stat.enter;
+    trace_ex_trap <= ex_trace_trap and (not dbg_hide);
+    trace_enter   <= any_trap_take and (not dbg_hide);
+
     o_trap       <= trap_sig;
-    o_trap_take  <= any_trap_take or trap_sig;
+    o_trap_take  <= (any_trap_take or trap_sig) and (not dbg_hide);
     -- Uma instrução do Zcmp retira uma vez, na última micro-operação.
     retire_pulse <= ex_valid_live and pipe_run and (not trap_take) and (not trap_sig) and (not ex_seq(0));
 
@@ -686,7 +771,7 @@ begin
         9      => muldiv_fused,
         others => '0'
     );
-    o_retire   <= retire_pulse;
+    o_retire   <= retire_pulse and (not dbg_ctrl.mode);
 
     -- Pc seguinte pelo fluxo de EX: um trap ou um MRET valem sobre o desvio ou o salto da mesma instrução.
     ex_pc_next <= ex_redirect_pc when (trap_take = '1' or mret_take = '1') else
@@ -695,13 +780,16 @@ begin
                   ex_pc4;
 
     ex_trace_trap <= (trap_take and (not trap_irq)) or trap_sig;
-    trace_retired <= memwb_valid and (not wb_repeat);
+    -- O que roda no modo de depuração chega a WB, mas não sai no RVFI nem na RHTI.
+    trace_retired <= memwb_valid and (not wb_repeat) and (not trace_wb.debug);
 
-    -- Registro de trace: só existe com dbg_trace em true.
-    trace_rs1 <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
-    ex_is_csr <= ex_unit(UNIT_CSR) and ex_valid;
+    -- O caminho dos dados do trace existe com o RVFI (rvfi_trace) ou com o trace do processador (DBG_TRACE).
+    trace_rs1    <= ex_trace_rs1 and (word_st'range => not ex_tbl(0));
+    ex_is_csr    <= ex_unit(UNIT_CSR) and ex_valid;
+    ex_mode      <= TRACE_MODE_MACHINE when priv_m = '1' else TRACE_MODE_USER;
+    ex_trace_irq <= trap_take and trap_irq;
 
-    gen_trace : if dbg_trace generate
+    gen_trace : if rvfi_trace or DBG_TRACE generate
         -- Palavra de instrução levada ao registro de trace.
         signal id_trace_insn : word_st;
     begin
@@ -727,14 +815,43 @@ begin
                 i_ex_ea       => ex_ea,
                 i_ex_wdata    => ex_store_data,
                 i_ex_wmask    => ex_store_byteena,
-                i_ex_retire   => retire_pulse,
-                i_ex_trap     => ex_trace_trap,
-                i_trap_enter  => any_trap_take,
-                i_mem_trap    => mem_trap_take,
+                i_ex_mode     => ex_mode,
+                i_ex_taken    => ex_branch_taken,
+                i_ex_load     => ex_re_dmem,
+                i_ex_store    => ex_we_dmem,
+                i_ex_mem_size => ex_funct3(1 downto 0),
+                i_ex_result   => ex_final_result,
+                i_ex_cause    => ex_exc_cause(4 downto 0),
+                i_ex_tval     => ex_exc_tval,
+                i_ex_irq      => ex_trace_irq and (not dbg_hide),
+                i_mem_cause   => mem_trap_cause(4 downto 0),
+                i_mem_tval    => mem_trap_tval,
+                i_ex_debug    => dbg_hide,
+                i_ex_retire   => retire_pulse and (not dbg_ctrl.mode),
+                i_ex_trap     => trace_ex_trap,
+                i_trap_enter  => trace_enter,
+                i_mem_trap    => mem_trap_take and (not dbg_ctrl.mode),
                 i_trap_vector => ex_redirect_pc,
                 o_wb          => trace_wb,
-                o_trap        => trace_trap
+                o_trap        => trace_trap,
+                o_irq         => trace_irq
             );
+
+    end generate gen_trace;
+
+    gen_no_trace : if not (rvfi_trace or DBG_TRACE) generate
+    begin
+
+        trace_wb   <= TRACE_WB_NONE;
+        trace_trap <= '0';
+        trace_irq  <= '0';
+
+    end generate gen_no_trace;
+
+    gen_rvfi : if rvfi_trace generate
+        -- Registro da instrução ou micro-operação, antes da junção do par.
+        signal retire_record : trace_t;
+    begin
 
         inst_trace_retire : entity work.trace_retire
             port map (
@@ -744,19 +861,56 @@ begin
                 i_rd_we   => wb_we,
                 i_rd_idx  => wb_rd,
                 i_rd_data => wb_data,
-                o_trace   => o_trace
+                o_trace   => retire_record
             );
 
-    end generate gen_trace;
+        gen_pair : if ISA_ZILSD generate
 
-    gen_no_trace : if not dbg_trace generate
-    begin
+            inst_trace_pair : entity work.trace_pair
+                port map (
+                    i_clk     => i_clk,
+                    i_rst     => i_rst,
+                    i_wb      => trace_wb,
+                    i_retired => trace_retired,
+                    i_trap    => trace_trap,
+                    i_irq     => trace_irq,
+                    i_rd_data => wb_data,
+                    i_trace   => retire_record,
+                    o_trace   => o_trace
+                );
 
-        trace_wb   <= TRACE_WB_NONE;
-        trace_trap <= '0';
-        o_trace    <= TRACE_NONE;
+        else generate
+            o_trace <= retire_record;
+        end generate gen_pair;
 
-    end generate gen_no_trace;
+    end generate gen_rvfi;
+
+    gen_no_rvfi : if not rvfi_trace generate
+        o_trace <= TRACE_NONE;
+    end generate gen_no_rvfi;
+
+    gen_rhti : if DBG_TRACE generate
+
+        inst_rhti_unit : entity work.rhti_unit
+            port map (
+                i_clk     => i_clk,
+                i_rst     => i_rst,
+                i_wb      => trace_wb,
+                i_retired => trace_retired,
+                i_trap    => trace_trap,
+                i_irq     => trace_irq,
+                i_rd_data => wb_data,
+                i_time    => i_mtime,
+                o_instr   => o_rhti,
+                o_data    => o_rhti_data
+            );
+
+    end generate gen_rhti;
+
+    gen_no_rhti : if not DBG_TRACE generate
+        o_rhti      <= RHTI_INSTR_NONE;
+        o_rhti_data <= RHTI_DATA_NONE;
+    end generate gen_no_rhti;
 
     -- O desvio é resolvido em EX e aplicado no ciclo seguinte: o comparador termina num registrador, e o descarte do
     -- pipeline e a carga do PC partem dele (um ciclo a mais por desvio ou salto tomado).
@@ -785,6 +939,8 @@ begin
     -- quando as dependências entre as extensões ou o mapa de memória são inválidos, e a nota informa a ISA.
     -- ---------------------------------------------------------------------------
 
+    id_serialize <= pmp_serialize or (i_trace_stall and to_sl(DBG_TRACE));
+
     gen_report : if check_config generate
     begin
         assert false
@@ -807,6 +963,92 @@ begin
     fwd_mem_ok <= exmem_we_reg and exmem_valid;
 
     -- =========================================================================
+    -- Modo de depuração (Sdext)
+    -- =========================================================================
+    -- No modo de depuração o PC fica parado e IF/ID recebe as instruções do Debug Module, uma por vez. A parada e o
+    -- EBREAK são decididos em EX, e a retomada reinicia a busca em dpc pelo caminho do MRET.
+    gen_sdext : if ISA_SDEXT generate
+        -- Instrução do Debug Module depois do filtro.
+        signal filtered   : std_logic_vector(31 downto 0);
+        -- A instrução oferecida é DRET.
+        signal is_dret    : std_logic;
+        -- A instrução oferecida é EBREAK.
+        signal is_ebreak  : std_logic;
+        -- Carrega a instrução do Debug Module em IF/ID.
+        signal inject     : std_logic;
+    begin
+
+        inst_debug_instr_filter : entity work.debug_instr_filter
+            port map (
+                i_instr  => i_dbg_instr,
+                o_instr  => filtered,
+                o_dret   => is_dret,
+                o_ebreak => is_ebreak
+            );
+
+        inst_debug_ctrl : entity work.debug_ctrl
+            port map (
+                i_clk          => i_clk,
+                i_rst          => i_rst,
+                i_haltreq      => i_dbg_haltreq,
+                i_resumereq    => i_dbg_resumereq,
+                i_resethaltreq => i_dbg_resethaltreq,
+                i_ackhavereset => i_dbg_ackhavereset,
+                i_instr_valid  => i_dbg_instr_valid,
+                i_dret         => is_dret,
+                i_ebreak       => is_ebreak,
+                i_ifid_ready   => ifid_write_en and (not flush_if_id),
+                i_ex_leave     => ex_valid_live and pipe_run,
+                i_mem_leave    => base_run,
+                i_enter        => dbg_stat.enter,
+                i_exc          => dbg_stat.exc,
+                i_step         => dbg_stat.step,
+                i_step_done    => retire_pulse or any_trap_take,
+                o_mode         => dbg_ctrl.mode,
+                o_halt         => dbg_ctrl.halt,
+                o_cause        => dbg_ctrl.cause,
+                o_halt_first   => dbg_ctrl.halt_first,
+                o_irq_block    => dbg_ctrl.irq_block,
+                o_resume       => dbg_ctrl.resume,
+                o_halted       => o_dbg_halted,
+                o_running      => o_dbg_running,
+                o_resumeack    => o_dbg_resumeack,
+                o_havereset    => o_dbg_havereset,
+                o_instr_ready  => o_dbg_instr_ready,
+                o_instr_done   => o_dbg_instr_done,
+                o_instr_err    => o_dbg_instr_err,
+                o_inject       => inject
+            );
+
+        dbg_ctrl.data <= i_dbg_data;
+        o_dbg_data    <= dbg_stat.data;
+        o_dbg_data_we <= dbg_stat.data_we;
+
+        fetch_pc_we   <= id_pc_we and (not dbg_ctrl.mode);
+        ifid_in_valid <= inject when dbg_ctrl.mode = '1' else if_instr_valid;
+        ifid_in_instr <= if_instr when dbg_ctrl.mode = '0' else
+                         filtered when inject = '1' else
+                         (others => '0');
+
+    end generate gen_sdext;
+
+    gen_no_sdext : if not ISA_SDEXT generate
+        dbg_ctrl          <= DBG_CTRL_NONE;
+        fetch_pc_we       <= id_pc_we;
+        ifid_in_valid     <= if_instr_valid;
+        ifid_in_instr     <= if_instr;
+        o_dbg_halted      <= '0';
+        o_dbg_running     <= '0';
+        o_dbg_resumeack   <= '0';
+        o_dbg_havereset   <= '0';
+        o_dbg_instr_ready <= '0';
+        o_dbg_instr_done  <= '0';
+        o_dbg_instr_err   <= '0';
+        o_dbg_data        <= (others => '0');
+        o_dbg_data_we     <= '0';
+    end generate gen_no_sdext;
+
+    -- =========================================================================
     -- 1. Estágio IF (Instruction Fetch) + Registrador IF/ID
     -- =========================================================================
     inst_stage_if : entity work.stage_if
@@ -816,7 +1058,7 @@ begin
         port map (
             i_clk              => i_clk,
             i_rst              => i_rst,
-            i_hdu_pc_we        => id_pc_we,
+            i_hdu_pc_we        => fetch_pc_we,
             i_pipe_run         => pipe_run,
             i_ex_branch_taken  => redirect_q,
             i_ex_jalr_taken    => '0',
@@ -856,10 +1098,10 @@ begin
             i_rst   => i_rst,
             i_en    => ifid_write_en,
             i_flush => flush_if_id,
-            i_valid => if_instr_valid,
+            i_valid => ifid_in_valid,
             i_pc    => if_pc,
             i_pc4   => if_pc4,
-            i_inst  => if_instr,
+            i_inst  => ifid_in_instr,
             o_valid => ifid_valid,
             o_pc    => ifid_pc,
             o_pc4   => ifid_pc4,
@@ -887,7 +1129,7 @@ begin
             i_ex_we_reg    => fwd_ex_ok,
             i_ex_ld        => ex_ld,
             i_pipe_stall   => pipe_stall,
-            i_serialize    => pmp_serialize,
+            i_serialize    => id_serialize,
             o_pc_we        => id_pc_we,
             o_ifid_we      => ifid_write_en,
             o_idex_valid   => id_valid_out,
@@ -1016,6 +1258,7 @@ begin
             o_pmp_paddr       => pmp_paddr,
             o_pmp_napot       => pmp_napot,
             o_pmp_locked      => pmp_locked,
+            o_pmp_secfg       => pmp_secfg,
             i_hpm_events      => hpm_events,
             i_irq_software    => i_irq_software,
             i_mtime           => i_mtime,
@@ -1071,6 +1314,8 @@ begin
             o_redirect_pc     => ex_redirect_pc,
             o_trap_take       => trap_take,
             o_trap_irq        => trap_irq,
+            o_exc_cause       => ex_exc_cause,
+            o_exc_tval        => ex_exc_tval,
             o_trap_sig        => trap_sig,
             o_trap_sig_cause  => o_trap_cause,
             o_trap_sig_pc     => o_trap_pc,
@@ -1081,7 +1326,9 @@ begin
             o_unit_drain      => ex_unit_drain,
             o_unit_flush      => ex_unit_flush,
             o_muldiv_fused    => muldiv_fused,
-            o_jvt             => csr_jvt
+            o_jvt             => csr_jvt,
+            i_dbg             => dbg_ctrl,
+            o_dbg             => dbg_stat
         );
 
     inst_reg_ex_mem : entity work.reg_ex_mem
@@ -1237,6 +1484,7 @@ begin
                 i_paddr  => pmp_paddr,
                 i_napot  => pmp_napot,
                 i_priv_m => priv_m,
+                i_secfg  => pmp_secfg,
                 o_denied => id_fetch_denied
             );
 
@@ -1254,6 +1502,7 @@ begin
                     i_read    => '0',
                     i_write   => '0',
                     i_exec    => '1',
+                    i_secfg   => pmp_secfg,
                     o_allowed => tbl_allowed
                 );
 
@@ -1274,12 +1523,14 @@ begin
                 i_read    => exmem_re_dmem,
                 i_write   => exmem_we_dmem and (not exmem_re_dmem),
                 i_exec    => '0',
+                i_secfg   => pmp_secfg,
                 o_allowed => pmp_data_ok
             );
 
-        -- pmpcfg e pmpaddr ocupam 0x3A0 a 0x3EF.
+        -- pmpcfg e pmpaddr ocupam 0x3A0 a 0x3EF; o mseccfg da Smepmp também muda o que a busca pode executar.
         pmp_serialize   <= '1' when (ex_valid = '1' and ex_unit(UNIT_CSR) = '1' and
-                                        ex_imm(11 downto 7) = "00111") else
+                                        (ex_imm(11 downto 7) = "00111" or
+                                            (ISA_SMEPMP and ex_imm(11 downto 0) = ADDR_MSECCFG))) else
                            '0';
 
         -- O modo e as travas só mudam por um trap, um MRET ou uma escrita de CSR, que chegam a MEM depois de dois

@@ -148,7 +148,7 @@ begin
             rec.insn     := i_wb.insn;
             rec.trap     := i_trap;
             rec.intr     := i_wb.intr;
-            rec.mode     := TRACE_MODE_MACHINE;
+            rec.mode     := i_wb.mode;
             rec.ixl      := TRACE_IXL_32;
             rec.pc_rdata := i_wb.pc_rdata;
             rec.pc_wdata := i_wb.pc_next;
@@ -163,40 +163,40 @@ begin
             end if;
 
             if reads_rs2 = '1' then
-                rec.rs2_addr  := i_wb.rs2_addr;
-                rec.rs2_rdata := i_wb.rs2_rdata;
+                rec.rs2_addr                    := i_wb.rs2_addr;
+                rec.rs2_rdata(XLEN - 1 downto 0) := i_wb.rs2_rdata;
             end if;
 
             if writes_rd = '1' then
                 rec.rd_addr(reg_st'range) := i_rd_idx;
-                rec.rd_wdata              := i_rd_data;
+                rec.rd_wdata(XLEN - 1 downto 0) := i_rd_data;
             end if;
 
             if is_load = '1' then
-                rec.mem_addr  := i_wb.mem_addr;
-                rec.mem_rmask := lane_mask;
-                rec.mem_rdata := load_lanes;
+                rec.mem_addr                                := i_wb.mem_addr;
+                rec.mem_rmask(byte_mask_st'length - 1 downto 0) := lane_mask;
+                rec.mem_rdata(XLEN - 1 downto 0)            := load_lanes;
 
                 if crosses = '1' then
-                    rec.mem_rmask := size_mask;
-                    rec.mem_rdata := load_value;
+                    rec.mem_rmask(byte_mask_st'length - 1 downto 0) := size_mask;
+                    rec.mem_rdata(XLEN - 1 downto 0)            := load_value;
                 end if;
             end if;
 
             if is_store = '1' then
-                rec.mem_addr  := i_wb.mem_addr;
-                rec.mem_wmask := i_wb.mem_wmask;
-                rec.mem_wdata := i_wb.mem_wdata;
+                rec.mem_addr                                := i_wb.mem_addr;
+                rec.mem_wmask(byte_mask_st'length - 1 downto 0) := i_wb.mem_wmask;
+                rec.mem_wdata(XLEN - 1 downto 0)            := i_wb.mem_wdata;
 
                 -- O store_manager só dá a palavra alinhada de um acesso que cabe nela.
                 if crosses = '1' then
-                    rec.mem_wmask := size_mask;
-                    rec.mem_wdata := i_wb.rs2_rdata and size_bits;
+                    rec.mem_wmask(byte_mask_st'length - 1 downto 0) := size_mask;
+                    rec.mem_wdata(XLEN - 1 downto 0)            := i_wb.rs2_rdata and size_bits;
                 end if;
             end if;
         end if;
 
-        -- Uma instrução do Zcmp retira uma vez, na última micro-operação.
+        -- Uma instrução do Zcmp ou da Zilsd retira uma vez, na última micro-operação (o trace_pair junta o par).
         if i_wb.skip = '1' and i_trap = '0' then
             rec := TRACE_NONE;
         end if;

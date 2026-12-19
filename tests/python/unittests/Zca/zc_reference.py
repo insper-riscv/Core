@@ -27,12 +27,15 @@ class Extensions:
         Zmmul presente (c.mul).
     zbb : bool
         Zbb presente (c.sext.b, c.zext.h, c.sext.h).
+    zclsd : bool
+        Zclsd presente (c.ld, c.sd, c.ldsp, c.sdsp).
     """
 
     zcb: bool = False
     zcmop: bool = False
     mul: bool = False
     zbb: bool = False
+    zclsd: bool = False
 
 
 def _bits(value: int, high: int, low: int) -> int:
@@ -311,9 +314,33 @@ def _quadrant0(c: int, ext: Extensions) -> int:
         return enc_i(word, rs1, 2, reg, LOAD)
     if funct3 == 6:
         return enc_s(word, reg, rs1, 2)
+    return _optional0(c, ext)
+
+
+def _optional0(c: int, ext: Extensions) -> int:
+    """Expanda as formas do quadrante 0 que dependem de uma extensão.
+
+    Parameters
+    ----------
+    c : int
+        Instrução de 16 bits.
+    ext : Extensions
+        Extensões ligadas.
+
+    Returns
+    -------
+    int
+        Instrução de 32 bits ou ``ILLEGAL``.
+    """
+    funct3, rs1, reg = c >> 13, 8 + _bits(c, 9, 7), 8 + _bits(c, 4, 2)
     if funct3 == 4 and ext.zcb:
         return _zcb_memory(c)
-    return ILLEGAL
+    if funct3 not in (3, 7) or not ext.zclsd:
+        return ILLEGAL
+    imm = _scatter(c, {12: 5, 11: 4, 10: 3, 6: 7, 5: 6})
+    if funct3 == 3:
+        return enc_i(imm, rs1, 3, reg, LOAD)
+    return enc_s(imm, reg, rs1, 3)
 
 
 def _unary(c: int, rd: int, ext: Extensions) -> int:
@@ -458,13 +485,39 @@ def _jump_register(c: int) -> int:
     return EBREAK if high else ILLEGAL
 
 
-def _quadrant2(c: int) -> int:
+def _pair_stack(c: int, funct3: int, rd: int) -> int:
+    """Expanda ``c.ldsp`` e ``c.sdsp``.
+
+    Parameters
+    ----------
+    c : int
+        Instrução de 16 bits.
+    funct3 : int
+        Campo funct3: 3 para o load e 7 para o store.
+    rd : int
+        Campo rd.
+
+    Returns
+    -------
+    int
+        Instrução de 32 bits ou ``ILLEGAL``.
+    """
+    if funct3 == 3:
+        imm = _scatter(c, {12: 5, 6: 4, 5: 3, 4: 8, 3: 7, 2: 6})
+        return enc_i(imm, SP, 3, rd, LOAD) if rd else ILLEGAL
+    imm = _scatter(c, {12: 5, 11: 4, 10: 3, 9: 8, 8: 7, 7: 6})
+    return enc_s(imm, _bits(c, 6, 2), SP, 3)
+
+
+def _quadrant2(c: int, ext: Extensions) -> int:
     """Expanda o quadrante 2.
 
     Parameters
     ----------
     c : int
         Instrução de 16 bits.
+    ext : Extensions
+        Extensões ligadas.
 
     Returns
     -------
@@ -472,6 +525,8 @@ def _quadrant2(c: int) -> int:
         Instrução de 32 bits ou ``ILLEGAL``.
     """
     funct3, rd = c >> 13, _bits(c, 11, 7)
+    if funct3 in (3, 7) and ext.zclsd:
+        return _pair_stack(c, funct3, rd)
     if funct3 == 0:
         return (
             ILLEGAL
@@ -511,4 +566,4 @@ def expand(word: int, ext: Extensions) -> int:
         return _quadrant0(half, ext)
     if word & 3 == 1:
         return _quadrant1(half, ext)
-    return _quadrant2(half)
+    return _quadrant2(half, ext)

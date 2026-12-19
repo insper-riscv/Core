@@ -1,9 +1,10 @@
 """Testes do modulo.
 
-Com o generic dbg_trace em true, o núcleo entrega em o_trace um registro
-RVFI por instrução retirada ou com exceção. Um programa dirigido confere
-os campos de cada classe de instrução, e a varredura de interrupções dos
-testes de CSR confere a sequência inteira em muitos instantes.
+Com o generic rvfi_trace em true, o núcleo entrega em o_trace um
+registro RVFI por instrução retirada ou com exceção. Um programa
+dirigido confere os campos de cada classe de instrução, e a varredura de
+interrupções dos testes de CSR confere a sequência inteira em muitos
+instantes.
 """
 
 import cocotb

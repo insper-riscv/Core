@@ -5,13 +5,18 @@
 -- valores dos registradores fonte, o pc seguinte pelo fluxo de EX, o endereço efetivo e o dado de store.
 -- Tem um estágio por registrador de barreira (ID/EX, EX/MEM e MEM/WB) e usa as mesmas habilitações deles, então
 -- o dado em o_wb é o da instrução que o registrador MEM/WB guarda. A validade da instrução não passa aqui:
--- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade só com dbg_trace em true.
+-- ela é a do próprio pipeline (memwb_valid). O núcleo instancia esta entidade com rvfi_trace ou DBG_TRACE.
 --
--- Duas marcas acompanham os dados, porque o pipeline não as guarda:
+-- Três marcas acompanham os dados, porque o pipeline não as guarda:
 --   1. trap: a instrução gerou uma exceção e foi descartada antes de chegar a WB. o_trap vale um único ciclo, o
 --      ciclo em que os dados dela estão em o_wb. A exceção de EX viaja com os dados por EX/MEM e MEM/WB; a de MEM
 --      descarta o registrador MEM/WB mesmo com o pipeline parado, então os dados dela vão para WB na hora.
 --   2. intr: um trap tomado arma a marca, e a próxima instrução que sai de EX (retirada ou com exceção) a leva.
+--   3. irq: uma interrupção descarta a instrução de EX, e a marca vai no lugar dela até WB; o_irq vale um único
+--      ciclo, depois de todas as instruções mais antigas.
+--
+-- A marca debug segue o mesmo caminho, também nas bolhas, e chega a WB alinhada com as instruções: as mais antigas
+-- que a entrada no modo de depuração ainda saem, e o que roda dentro dele fica marcado.
 -- =============================================================================
 
 library ieee;
@@ -53,6 +58,30 @@ entity trace_pipe is
         i_ex_wdata    : in    word_st;
         -- Máscara de bytes de store, na instrução em EX.
         i_ex_wmask    : in    byte_mask_st;
+        -- Modo de privilégio da instrução em EX.
+        i_ex_mode     : in    trace_mode_st := TRACE_MODE_MACHINE;
+        -- O desvio ou o salto da instrução em EX é tomado.
+        i_ex_taken    : in    std_logic := '0';
+        -- A instrução em EX lê a memória de dados.
+        i_ex_load     : in    std_logic := '0';
+        -- A instrução em EX escreve a memória de dados.
+        i_ex_store    : in    std_logic := '0';
+        -- Os dois bits baixos do funct3 da instrução em EX.
+        i_ex_mem_size : in    byte_offset_st := (others => '0');
+        -- Resultado de EX.
+        i_ex_result   : in    word_st := (others => '0');
+        -- Causa do trap tomado neste ciclo em EX (exceção ou interrupção).
+        i_ex_cause    : in    trace_cause_st := (others => '0');
+        -- Valor da exceção de EX.
+        i_ex_tval     : in    word_st := (others => '0');
+        -- Pulso: o núcleo toma uma interrupção neste ciclo, no lugar da instrução em EX.
+        i_ex_irq      : in    std_logic := '0';
+        -- Causa da exceção de MEM.
+        i_mem_cause   : in    trace_cause_st := (others => '0');
+        -- Valor da exceção de MEM.
+        i_mem_tval    : in    word_st := (others => '0');
+        -- O hart está no modo de depuração, ou entra nele, neste ciclo de EX.
+        i_ex_debug    : in    std_logic := '0';
         -- Pulso: a instrução em EX é retirada neste ciclo.
         i_ex_retire   : in    std_logic;
         -- Pulso: a instrução em EX gera uma exceção síncrona neste ciclo (uma interrupção não conta).
@@ -66,7 +95,9 @@ entity trace_pipe is
         -- Dados da instrução que está em WB.
         o_wb          : out   trace_wb_t;
         -- Pulso de um ciclo: os dados em o_wb são de uma instrução que gerou uma exceção.
-        o_trap        : out   std_logic
+        o_trap        : out   std_logic;
+        -- Pulso de um ciclo: uma interrupção foi tomada; o_wb traz o pc, o modo e a causa dela.
+        o_irq         : out   std_logic
     );
 end entity trace_pipe;
 
@@ -84,6 +115,10 @@ architecture rtl of trace_pipe is
     signal mem_trap_q : std_logic := '0';
     -- Pulso de exceção junto dos dados em WB.
     signal wb_trap_q  : std_logic := '0';
+    -- A instrução em MEM é o lugar de uma interrupção.
+    signal mem_irq_q  : std_logic := '0';
+    -- Pulso de interrupção junto dos dados em WB.
+    signal wb_irq_q   : std_logic := '0';
 
 begin
 
@@ -133,11 +168,23 @@ begin
                 mem_q.mem_wdata <= i_ex_wdata;
                 mem_q.mem_wmask <= i_ex_wmask;
                 mem_q.intr      <= intr_q;
+                mem_q.mode      <= i_ex_mode;
+                mem_q.taken     <= i_ex_taken;
+                mem_q.is_load   <= i_ex_load;
+                mem_q.is_store  <= i_ex_store;
+                mem_q.mem_size  <= i_ex_mem_size;
+                mem_q.result    <= i_ex_result;
+                mem_q.cause     <= i_ex_cause;
+                mem_q.tval      <= i_ex_tval;
+                mem_q.debug     <= i_ex_debug;
             end if;
             if i_rst = '1' then
+                mem_q.debug <= '0';
                 mem_trap_q <= '0';
+                mem_irq_q  <= '0';
             elsif i_exmem_en = '1' then
                 mem_trap_q <= i_ex_trap;
+                mem_irq_q  <= i_ex_irq;
             end if;
         end if;
 
@@ -153,12 +200,17 @@ begin
                 wb_q <= mem_q;
                 if i_mem_trap = '1' then
                     wb_q.pc_next <= i_trap_vector;
+                    wb_q.cause   <= i_mem_cause;
+                    wb_q.tval    <= i_mem_tval;
                 end if;
             end if;
             if i_rst = '1' then
+                wb_q.debug <= '0';
                 wb_trap_q <= '0';
+                wb_irq_q  <= '0';
             else
                 wb_trap_q <= i_mem_trap or (mem_trap_q and i_exmem_en);
+                wb_irq_q  <= mem_irq_q and i_exmem_en;
             end if;
         end if;
 
@@ -166,5 +218,6 @@ begin
 
     o_wb   <= wb_q;
     o_trap <= wb_trap_q;
+    o_irq  <= wb_irq_q;
 
 end architecture rtl;

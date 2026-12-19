@@ -22,6 +22,7 @@
 --          2         | Instrução ilegal (qualquer encoding     | 0x00000000
 --                    | inexistente, SYSTEM ou CSR inválido)    |
 --          3         | Breakpoint (EBREAK)                     | 0x00000000
+--          3         | Breakpoint de um gatilho (Sdtrig)       | PC, endereço ou 0
 --          4         | Endereço de Load desalinhado que o      | i_ea
 --                    | hardware não executa                    |
 --          6         | Endereço de Store desalinhado que o     | i_ea
@@ -100,6 +101,16 @@ entity trap_unit is
         i_csr_illegal    : in    std_logic;
         -- Instrução inexistente apontada pela decodificação no estágio ID ('1' = ilegal).
         i_illegal        : in    std_logic := '0';
+        -- Um gatilho dispara antes da instrução (execução ou disparo pendente), acima das exceções dela.
+        i_trig_exec      : in    std_logic    := '0';
+        -- Um gatilho dispara no endereço do load ou store, acima do desalinhamento e da falha de acesso.
+        i_trig_data      : in    std_logic    := '0';
+        -- mtval do disparo de execução.
+        i_trig_exec_tval : in    word_st      := (others => '0');
+        -- mtval do disparo de dado.
+        i_trig_data_tval : in    word_st      := (others => '0');
+        -- A tomada comandada por o_take é a de um gatilho.
+        o_trig           : out   std_logic;
         -- Há interrupção a tomar: pendente, habilitada em mie e com mstatus.MIE em '1' (do csr_file).
         i_irq_take       : in    std_logic := '0';
         -- Código de mcause da interrupção a tomar (bit 31 em '1').
@@ -196,6 +207,8 @@ architecture rtl of trap_unit is
     signal has_exc_nocf : std_logic;
     -- Indica decodificação da instrução FENCE.I, que redireciona o pipeline e por isso não é abortada.
     signal is_fencei : std_logic;
+    -- O disparo de dado é a exceção da instrução: nenhuma de prioridade maior.
+    signal data_trig : std_logic;
     -- Indica que a interrupção a tomar é tomada neste ciclo: a instrução em EX é válida, avança e não é FENCE.I.
     signal irq_go    : std_logic;
 
@@ -294,9 +307,11 @@ begin
                              i_illegal = '0') else
                 '0';
 
-    has_exc <= fetch_fault or cf_misal or any_illegal or is_ebreak or
+    data_trig <= i_trig_data and (not (i_trig_exec or fetch_fault or any_illegal or cf_misal or is_ebreak or is_ecall));
+
+    has_exc <= i_trig_exec or i_trig_data or fetch_fault or cf_misal or any_illegal or is_ebreak or
                ld_misal or st_misal or st_fault or is_ecall;
-    has_exc_nocf <= fetch_fault or any_illegal or is_ebreak or ld_misal or st_misal or st_fault or is_ecall;
+    has_exc_nocf <= i_trig_exec or i_trig_data or fetch_fault or any_illegal or is_ebreak or ld_misal or st_misal or st_fault or is_ecall;
 
     gen_fencei_decode : if not predecoded generate
         is_fencei <= '1' when (i_opcode = OPCODE_MISC_MEM and i_funct3 = FUNCT3_FENCE_I) else '0';
@@ -316,12 +331,14 @@ begin
     o_mnret_take <= is_mnret and i_priv_m and i_ex_valid and i_run and (not int_go);
     o_irq        <= int_go;
     o_nmi        <= nmi_go;
+    o_trig       <= (i_trig_exec or data_trig) and i_ex_valid and i_run and (not int_go);
 
     o_cause <= i_irq_cause when int_go = '1' else
+               CAUSE_BREAKPOINT when i_trig_exec = '1' else
                CAUSE_FETCH_FAULT when fetch_fault = '1' else
                CAUSE_ILLEGAL_INSTR when any_illegal = '1' else
                CAUSE_MISALIGNED_PC when cf_misal = '1' else
-               CAUSE_BREAKPOINT when is_ebreak = '1' else
+               CAUSE_BREAKPOINT when (is_ebreak = '1' or data_trig = '1') else
                CAUSE_MISALIGNED_LD when ld_misal = '1' else
                CAUSE_MISALIGNED_ST when st_misal = '1' else
                CAUSE_STORE_FAULT when st_fault = '1' else
@@ -329,6 +346,8 @@ begin
                CAUSE_MACHINE_ECALL;
 
     o_tval <= (others => '0') when int_go = '1' else
+              i_trig_exec_tval when i_trig_exec = '1' else
+              i_trig_data_tval when data_trig = '1' else
               i_pc when fetch_fault = '1' else
               i_cf_target when cf_misal = '1' else
               i_ea when ((ld_misal = '1' or st_misal = '1' or st_fault = '1') and

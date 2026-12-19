@@ -1,6 +1,6 @@
 """Testes do modulo.
 
-Com o generic dbg_trace em true, o núcleo leva os dados de cada
+Com o generic rvfi_trace em true, o núcleo leva os dados de cada
 instrução (palavra, pc, índices e valores dos fontes depois do
 adiantamento, pc seguinte, endereço efetivo e dado de store) até o
 estágio WB, no sinal trace_wb, junto da validade do pipeline

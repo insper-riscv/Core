@@ -12,6 +12,9 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Signals between stages | [PIPELINE_ARCHITECTURE_GUIDE.md](pipeline/PIPELINE_ARCHITECTURE_GUIDE.md) |
 | Memory of another width | [MEMORY_WIDTH.md](pipeline/MEMORY_WIDTH.md) |
 | Instruction record (RVFI) | [TRACE.md](pipeline/TRACE.md) |
+| Signals for the trace encoder (RHTI) | [RHTI.md](pipeline/RHTI.md) |
+| Trace encoder (E-Trace) | [ETRACE.md](pipeline/ETRACE.md) |
+| Trace encoder (N-Trace) | [NTRACE.md](pipeline/NTRACE.md) |
 
 ## 2. Contracts
 
@@ -52,11 +55,16 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zcmp | [requirements](ISA/Zcmp/instructions.md) | [implementation](ISA/Zcmp/description.md) |  |
 | Zcmt | [requirements](ISA/Zcmt/instructions.md) | [implementation](ISA/Zcmt/description.md) | [boot](ISA/Zcmt/boot.md) |
 | Zce | [requirements](ISA/Zce/instructions.md) | [implementation](ISA/Zce/description.md) |  |
+| Zilsd | [requirements](ISA/Zilsd/instructions.md) | [implementation](ISA/Zilsd/description.md) |  |
+| Zclsd | [requirements](ISA/Zclsd/instructions.md) | [implementation](ISA/Zclsd/description.md) |  |
 | Zihintntl | [requirements](ISA/Zihintntl/instructions.md) | [implementation](ISA/Zihintntl/description.md) |  |
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |
 | U | [requirements](ISA/U/instructions.md) | [implementation](ISA/U/description.md) |  |
 | Smpmp | [requirements](ISA/Smpmp/instructions.md) | [implementation](ISA/Smpmp/description.md) |  |
+| Smepmp | [requirements](ISA/Smepmp/instructions.md) | [implementation](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requirements](ISA/Smrnmi/instructions.md) | [implementation](ISA/Smrnmi/description.md) |  |
+| Sdext | [requirements](ISA/Sdext/instructions.md) | [implementation](ISA/Sdext/description.md) |  |
+| Sdtrig | [requirements](ISA/Sdtrig/instructions.md) | [implementation](ISA/Sdtrig/description.md) |  |
 
 ## 4. Verification and profiles
 

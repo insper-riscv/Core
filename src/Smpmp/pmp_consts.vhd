@@ -25,6 +25,16 @@ package pmp_consts is
     -- Posição do bit L de um campo pmpcfg.
     constant PMP_BIT_L : natural := 7;
 
+    -- Posição de MML em mseccfg (Smepmp).
+    constant PMP_SEC_MML  : natural := 0;
+    -- Posição de MMWP em mseccfg.
+    constant PMP_SEC_MMWP : natural := 1;
+    -- Posição de RLB em mseccfg.
+    constant PMP_SEC_RLB  : natural := 2;
+
+    -- Os bits de mseccfg que mudam a conferência de um acesso: MML e MMWP.
+    subtype pmp_secfg_st is std_logic_vector(PMP_SEC_MMWP downto PMP_SEC_MML);
+
     -- Codificação do campo A.
     subtype pmp_mode_st is std_logic_vector(1 downto 0);
 

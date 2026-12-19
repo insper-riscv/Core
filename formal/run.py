@@ -67,6 +67,7 @@ from netlist import (
     HUB_SOURCES,
     IRQ_PROBES,
     ROOT,
+    SMEPMP_PROBES,
     SRC,
     Outcome,
     Proof,
@@ -75,6 +76,7 @@ from netlist import (
 )
 from privilege import privilege_proofs
 from retire_trace import trace_proofs
+from sdext import sdext_proofs
 
 OUT = ROOT / "build/formal"
 FORMAL = ROOT / "formal"
@@ -594,6 +596,8 @@ class Formal:
             probes = BANK_PROBES if bank_proof else IRQ_PROBES
             if spec.props.name == "priv_props.sv":
                 probes = ("pr_counteren=dut.counteren_q",)
+            if spec.props.name == "pmp_smepmp_bank_props.sv":
+                probes = SMEPMP_PROBES
         proof = Proof(
             f"{tag}.v",
             spec.props,
@@ -887,6 +891,47 @@ def stage_mem_proofs(formal: Formal) -> None:
             "mem_err_off_safety",
         ),
     )
+
+
+def narrow_address_proofs(formal: Formal) -> None:
+    """Provas do stage_mem com endereço físico de 14 bits."""
+    print("stage_mem with a 14-bit physical address")
+    props = FORMAL / "narrow_addr_props.sv"
+    variants = (
+        ("narrow_faults", "mem_nf", "", "faults above the space"),
+        ("narrow", "mem_nn", "-DNO_FAULTS", "no fault above the space"),
+    )
+    for variant, name, defines, label in variants:
+        formal.prove_unit(
+            Unit(
+                SRC / "core/stage_mem.vhd",
+                "stage_mem",
+                name,
+                ("-gflags_registered=true",),
+                config=formal.config_variant(variant),
+                extra=(SRC / "Zicsr/trap_unit.vhd",),
+            ),
+            (
+                f"an address above ADDR_BITS reaches no memory, {label}"
+                " (induction)",
+                "PASS",
+                Proof(
+                    f"{name}.v", props, "prove", 2, defines, f"{name}_safety"
+                ),
+            ),
+            (
+                f"cover: stage_mem {variant}",
+                "PASS",
+                Proof(
+                    f"{name}.v",
+                    props,
+                    "cover",
+                    2,
+                    f"-DCOVER {defines}".strip(),
+                    f"{name}_cover",
+                ),
+            ),
+        )
 
 
 def decoder_proofs(formal: Formal) -> None:
@@ -1404,6 +1449,7 @@ def run(formal: Formal) -> None:
     trap_unit_proofs(formal)
     privilege_proofs(formal)
     stage_mem_proofs(formal)
+    narrow_address_proofs(formal)
     decoder_proofs(formal)
     counter_proofs(formal)
     csr_irq_proofs(formal)
@@ -1415,6 +1461,7 @@ def run(formal: Formal) -> None:
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)
+    sdext_proofs(formal)
     table_jump_proofs(formal)
     table_jump_proofs(formal)
     for spec in load_mutants():

@@ -33,10 +33,22 @@ tree:
       fetch_aligner: [formal/fetch_aligner_props.sv]
       pmp_fetch: [formal/fetch_guard_props.sv]
       fetch_access: [formal/fetch_guard_props.sv]
+      debug_ctrl: [formal/debug_ctrl_props.sv]
+      csr_debug_bank: [formal/csr_debug_bank_props.sv]
+      debug_instr_filter: [formal/debug_instr_filter_props.sv]
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
-    exceptions: {}
+    exceptions:
+      trigger_unit: its port is an array of records that the GHDL VPI does not expose; CoreSdtrig covers it
+      trace_pair: exercitado de ponta a ponta por CoreTraceIntegration
+      etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      ntrace_control: exercitado de ponta a ponta por CoreNTrace, que decodifica o que ele produz
+      ntrace_packer: exercitado de ponta a ponta por CoreNTrace
+      etrace_data: exercitado de ponta a ponta por CoreETraceData, que decodifica o que ele produz
+      trace_arbiter: exercitado de ponta a ponta por CoreETraceData
+      etrace_payload: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      trace_encoder: exercitado de ponta a ponta por CoreETrace
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce, Sdext, Zilsd, Zclsd, Smepmp, Sdtrig]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -94,8 +106,11 @@ provides:
       - src/Zihintpause/zihintpause_consts.vhd
       - src/M/dadda_pkg.vhd
       - src/Zca/zca_consts.vhd
-      - src/Zicsr/pmp_consts.vhd
+      - src/Zilsd/zilsd_consts.vhd
+      - src/Smpmp/pmp_consts.vhd
       - src/Zcmt/zcmt_consts.vhd
+      - src/Sdext/sdext_pkg.vhd
+      - src/Sdtrig/sdtrig_pkg.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -122,15 +137,15 @@ provides:
     sources:
       - src/M/m_decode.vhd
       - src/M/booth_multiplier_rv32.vhd
+      - src/M/mul_pipe_ctrl.vhd
       - src/M/dsp_multiplier_rv32.vhd
       - src/M/muldiv_fusion.vhd
-      - src/M/multdiv.vhd
       - src/M/dadda_level.vhd
       - src/M/dots_cut.vhd
       - src/M/iterative_divider.vhd
-      - src/M/mul_pipe_ctrl.vhd
       - src/M/partial_products.vhd
       - src/M/tree_multiplier.vhd
+      - src/M/multdiv.vhd
   Zicclsm:
     requires: [constants, Common-Components/registers]
     sources:
@@ -146,18 +161,13 @@ provides:
       - src/Zihpm/hpm_counter_bank.vhd
       - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
-    requires: [constants, Zicntr, Zihpm, Zcmt, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
+    requires: [constants, Zicntr, Zihpm, Zcmt, Sdext, Sdtrig, Smrnmi, U, Smpmp, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
       - src/Zicsr/csr_mmode_bank.vhd
       - src/Zicsr/csr_inhibit_bank.vhd
       - src/Zicsr/csr_file.vhd
       - src/Zicsr/trap_unit.vhd
-      - src/Zicsr/csr_pmp_bank.vhd
-      - src/Zicsr/csr_rnmi_bank.vhd
-      - src/Zicsr/csr_umode_bank.vhd
-      - src/Zicsr/pmp_check.vhd
-      - src/Zicsr/pmp_fetch.vhd
   Zicond:
     requires: [constants]
     sources:
@@ -184,8 +194,12 @@ provides:
     requires: [constants, Common-Components/adder]
     sources:
       - src/Zca/fetch_aligner.vhd
-      - src/Zca/zc_decompressor.vhd
       - src/Zca/zca_encode.vhd
+      - src/Zca/zc_decompressor.vhd
+  Zilsd:
+    requires: [constants, Common-Components/adder]
+    sources:
+      - src/Zilsd/zilsd_sequencer.vhd
   Zcmp:
     requires: [constants, Zca]
     sources:
@@ -225,14 +239,64 @@ provides:
     sources:
       - src/Zcmt/csr_jvt_bank.vhd
       - src/Zcmt/zcmt_sequencer.vhd
+  Smrnmi:
+    requires: [constants, Common-Components/registers]
+    sources:
+      - src/Smrnmi/csr_rnmi_bank.vhd
+  Smepmp:
+    requires: [constants]
+    sources:
+      - src/Smepmp/pmp_mml.vhd
+      - src/Smepmp/csr_mseccfg_bank.vhd
+  Smpmp:
+    requires: [constants, Smepmp, Common-Components/registers]
+    sources:
+      - src/Smpmp/csr_pmp_bank.vhd
+      - src/Smpmp/pmp_check.vhd
+      - src/Smpmp/pmp_fetch.vhd
+  U:
+    requires: [constants, Common-Components/registers]
+    sources:
+      - src/U/csr_umode_bank.vhd
+  Sdext:
+    requires: [constants]
+    sources:
+      - src/Sdext/csr_debug_bank.vhd
+      - src/Sdext/debug_ctrl.vhd
+      - src/Sdext/debug_instr_filter.vhd
+  Sdtrig:
+    requires: [constants]
+    sources:
+      - src/Sdtrig/csr_trigger_bank.vhd
+      - src/Sdtrig/trigger_unit.vhd
   trace:
-    requires: [constants, Common-Components/config]
+    requires: [constants, Common-Components/config, Common-Components/rhti, Common-Components/trace_stream, Common-Components/trace_control]
     sources:
       - src/trace/trace_pkg.vhd
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
+      - src/trace/trace_pair.vhd
+      - src/trace/rhti_itype.vhd
+      - src/trace/rhti_unit.vhd
+      - src/trace/etrace_pkg.vhd
+      - src/trace/trace_encoder_pkg.vhd
+      - src/trace/trace_registers.vhd
+      - src/trace/trace_filter.vhd
+      - src/trace/trace_return_stack.vhd
+      - src/trace/trace_branch_predictor.vhd
+      - src/trace/trace_jump_cache.vhd
+      - src/trace/etrace_control.vhd
+      - src/trace/etrace_payload.vhd
+      - src/trace/etrace_packer.vhd
+      - src/trace/trace_queue.vhd
+      - src/trace/etrace_data.vhd
+      - src/trace/ntrace_pkg.vhd
+      - src/trace/ntrace_packer.vhd
+      - src/trace/ntrace_control.vhd
+      - src/trace/trace_arbiter.vhd
+      - src/trace/trace_encoder.vhd
   core:
-    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
+    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp, Zilsd]
     sources:
       - src/core/stage_if.vhd
       - src/core/decode_hub.vhd
