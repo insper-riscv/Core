@@ -113,3 +113,12 @@ zbkb: ISA_ZICSR=true ISA_ZBKB=true
 zbkc: ISA_ZICSR=true ISA_ZBKC=true
 # Com Zca, PMP de 16 entradas e falhas de acesso, para a busca das duas palavras.
 fetch_guard: ISA_ZICSR=true ISA_ZCA=true PRIV_PMP_ENTRIES=16 PRIV_ACCESS_FAULTS=true
+
+# Trace do processador ligado, com a interface de dados, para os testes da RHTI.
+rhti: ISA_ZICSR=true ISA_ZICNTR=true ISA_U=true DBG_TRACE=true DBG_TRACE_DATA=true
+# O mesmo com interrupts e M.
+rhti_m_irq_zicsr: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_DATA=true
+# O mesmo com Zca, Zcb e Zcmp.
+rhti_m_zicsr_zca_zcb_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true DBG_TRACE=true DBG_TRACE_DATA=true
+# Codificador E-Trace com todos os modos opcionais no hardware.
+etrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3 DBG_TRACE_BPRED_BITS=4 DBG_TRACE_JTC_BITS=4

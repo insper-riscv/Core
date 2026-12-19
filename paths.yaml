@@ -34,7 +34,10 @@ tree:
       pmp_fetch: [formal/fetch_guard_props.sv]
       fetch_access: [formal/fetch_guard_props.sv]
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
-    exceptions: {}
+    exceptions:
+      etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      etrace_payload: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      trace_encoder: exercitado de ponta a ponta por CoreETrace
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
   identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce]
 references:
@@ -226,11 +229,25 @@ provides:
       - src/Zcmt/csr_jvt_bank.vhd
       - src/Zcmt/zcmt_sequencer.vhd
   trace:
-    requires: [constants, Common-Components/config]
+    requires: [constants, Common-Components/config, Common-Components/rhti, Common-Components/trace_stream, Common-Components/trace_control]
     sources:
       - src/trace/trace_pkg.vhd
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
+      - src/trace/rhti_itype.vhd
+      - src/trace/rhti_unit.vhd
+      - src/trace/etrace_pkg.vhd
+      - src/trace/trace_encoder_pkg.vhd
+      - src/trace/trace_registers.vhd
+      - src/trace/trace_filter.vhd
+      - src/trace/trace_return_stack.vhd
+      - src/trace/trace_branch_predictor.vhd
+      - src/trace/trace_jump_cache.vhd
+      - src/trace/etrace_control.vhd
+      - src/trace/etrace_payload.vhd
+      - src/trace/etrace_packer.vhd
+      - src/trace/trace_queue.vhd
+      - src/trace/trace_encoder.vhd
   core:
     requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
     sources:

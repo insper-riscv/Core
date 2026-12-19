@@ -98,7 +98,10 @@ class TraceRecorder:
         self.dut = dut
         self.records: list[Record] = []
         names = ("o_retire", "mem_trap_take", "ex_trace_trap")
-        self.counts: dict[str, int] = dict.fromkeys(names, 0)
+        # Um topo que embrulha o núcleo não expõe os sinais internos.
+        self.counts: dict[str, int] = dict.fromkeys(
+            (name for name in names if hasattr(dut, name)), 0
+        )
         self.task = cocotb.start_soon(self._sample())
 
     async def _sample(self) -> None:

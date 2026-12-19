@@ -17,15 +17,20 @@ package trace_pkg is
 
     -- Palavra da instrução retirada (campo insn do RVFI), sempre de 32 bits.
     subtype trace_insn_st is std_logic_vector(31 downto 0);
-    -- Modo de privilégio (campo mode do RVFI): 3 é o modo máquina, o único do núcleo.
+    -- Modo de privilégio (campo mode do RVFI): 3 é o modo máquina e 0 o modo usuário.
     subtype trace_mode_st is std_logic_vector(1 downto 0);
     -- Largura do registrador de usuário (campo ixl do RVFI): 1 é XLEN de 32 bits.
     subtype trace_ixl_st is std_logic_vector(1 downto 0);
 
     -- Valor do campo mode: modo máquina.
     constant TRACE_MODE_MACHINE : trace_mode_st := "11";
+    -- Valor do campo mode: modo usuário.
+    constant TRACE_MODE_USER : trace_mode_st := "00";
     -- Valor do campo ixl: XLEN de 32 bits.
     constant TRACE_IXL_32 : trace_ixl_st := "01";
+
+    -- Código de causa de um trap, sem o bit de interrupção do mcause.
+    subtype trace_cause_st is std_logic_vector(4 downto 0);
 
     -- Uma instrução retirada, com os campos e a ordem do RVFI.
     type trace_t is record
@@ -123,6 +128,22 @@ package trace_pkg is
         intr      : std_logic;
         -- A instrução é uma micro-operação do Zcmp que não é a última: não gera registro de retirada.
         skip      : std_logic;
+        -- Modo de privilégio em que a instrução foi executada.
+        mode      : trace_mode_st;
+        -- O desvio condicional ou o salto com o destino no binário foi tomado em EX.
+        taken     : std_logic;
+        -- A instrução, ou a micro-operação, lê a memória de dados.
+        is_load   : std_logic;
+        -- A instrução, ou a micro-operação, escreve a memória de dados.
+        is_store  : std_logic;
+        -- Os dois bits baixos do funct3, o tamanho do acesso: byte, meia palavra ou palavra.
+        mem_size  : byte_offset_st;
+        -- Resultado de EX; numa instrução CSR, o valor lido do CSR.
+        result    : word_st;
+        -- Código de causa do trap, válido na exceção e na interrupção.
+        cause     : trace_cause_st;
+        -- Valor do trap (mtval), válido na exceção.
+        tval      : word_st;
     end record trace_wb_t;
 
     -- Dados em zero: o valor de trace_wb_t sem instrução e o da saída do núcleo com dbg_trace em false.
@@ -138,7 +159,15 @@ package trace_pkg is
         mem_wdata => (others => '0'),
         mem_wmask => (others => '0'),
         intr      => '0',
-        skip      => '0'
+        skip      => '0',
+        mode      => (others => '0'),
+        taken     => '0',
+        is_load   => '0',
+        is_store  => '0',
+        mem_size  => (others => '0'),
+        result    => (others => '0'),
+        cause     => (others => '0'),
+        tval      => (others => '0')
     );
 
 end package trace_pkg;
