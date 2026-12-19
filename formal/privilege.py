@@ -5,7 +5,7 @@ from typing import Protocol
 from netlist import ROOT, SRC, Proof, Unit
 
 FORMAL = ROOT / "formal"
-FETCH_SOURCES = (SRC / "Zicsr/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
+FETCH_SOURCES = (SRC / "Smpmp/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
 FETCH_GENERICS = (
     "-gisa_zca=true",
     "-gpriv_pmp_entries=16",
@@ -50,14 +50,14 @@ def privilege_proofs(formal: Prover) -> None:
     print("user mode, PMP and Smrnmi")
     units = (
         (
-            "pmp_check",
+            "Smpmp/pmp_check",
             "pmpc",
             ("-gpriv_pmp_entries=16",),
             "pmp_check",
             "the lowest matching PMP entry decides, as the reference model",
         ),
         (
-            "csr_pmp_bank",
+            "Smpmp/csr_pmp_bank",
             "pmpb",
             ("-gpriv_pmp_entries=16",),
             "pmp_bank",
@@ -65,22 +65,23 @@ def privilege_proofs(formal: Prover) -> None:
             " follows pmpaddr",
         ),
         (
-            "csr_umode_bank",
+            "U/csr_umode_bank",
             "umode",
             ("-gisa_u=true", "-gisa_zicntr=true"),
             "priv",
             "privilege mode, MPP, MPRV and the CSRs denied to U mode",
         ),
         (
-            "csr_rnmi_bank",
+            "Smrnmi/csr_rnmi_bank",
             "rnmi",
             ("-gisa_smrnmi=true", "-gisa_u=true"),
             "rnmi",
             "NMIE is set-only and an NMI saves the state",
         ),
     )
-    for entity, name, generics, props, label in units:
-        source = SRC / f"Zicsr/{entity}.vhd"
+    for unit, name, generics, props, label in units:
+        source = SRC / f"{unit}.vhd"
+        entity = source.stem
         path = FORMAL / f"{props}_props.sv"
         depth = 3 if entity == "pmp_check" else 4
         probes: tuple[str, ...] = ()
