@@ -58,6 +58,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Zihintpause | [requirements](ISA/Zihintpause/instructions.md) | [implementation](ISA/Zihintpause/description.md) |  |
 | U | [requirements](ISA/U/instructions.md) | [implementation](ISA/U/description.md) |  |
 | Smpmp | [requirements](ISA/Smpmp/instructions.md) | [implementation](ISA/Smpmp/description.md) |  |
+| Smepmp | [requirements](ISA/Smepmp/instructions.md) | [implementation](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requirements](ISA/Smrnmi/instructions.md) | [implementation](ISA/Smrnmi/description.md) |  |
 
 ## 4. Verification and profiles

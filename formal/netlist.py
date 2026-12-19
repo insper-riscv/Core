@@ -55,7 +55,9 @@ NETLIST_SOURCES = (
     SRC / "Zicsr/csr_inhibit_bank.vhd",
     SRC / "Smpmp/pmp_consts.vhd",
     SRC / "U/csr_umode_bank.vhd",
+    SRC / "Smepmp/csr_mseccfg_bank.vhd",
     SRC / "Smpmp/csr_pmp_bank.vhd",
+    SRC / "Smepmp/pmp_mml.vhd",
     SRC / "Smpmp/pmp_check.vhd",
     SRC / "Smrnmi/csr_rnmi_bank.vhd",
     SRC / "Zicsr/csr_mmode_bank.vhd",
@@ -123,6 +125,8 @@ IRQ_PROBES = (
     "pr_mode=dut.inst_mmode_bank.mtvec_mode",
     "pr_mtvec=dut.inst_mmode_bank.mtvec_reg",
 )
+# Sonda do RLB do banco do mseccfg, dentro do csr_pmp_bank.
+SMEPMP_PROBES = ("pr_rlb=dut.gen_pmp_inst_mseccfg_bank.rlb_q",)
 # Sonda do vetor que diz qual banco de CSRs reconhece o endereço.
 BANK_PROBES = ("pr_claims=dut.bank_claims",)
 

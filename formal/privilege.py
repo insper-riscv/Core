@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from netlist import ROOT, SRC, Proof, Unit
+from netlist import ROOT, SMEPMP_PROBES, SRC, Proof, Unit
 
 FORMAL = ROOT / "formal"
 FETCH_SOURCES = (SRC / "Smpmp/pmp_fetch.vhd", SRC / "core/fetch_access.vhd")
@@ -43,6 +43,61 @@ def fetch_guard_proofs(formal: Prover) -> None:
             Proof("fguard.v", props, "cover", 2, "-DCOVER", "fguard_cover"),
         ),
     )
+
+
+def smepmp_proofs(formal: Prover) -> None:
+    """Provas do verificador e do banco da PMP com a Smepmp."""
+    units = (
+        (
+            "Smpmp/pmp_check",
+            "pmpsc",
+            "pmp_smepmp_check",
+            "pmp_check with mseccfg follows the truth table of the manual",
+            2,
+            (),
+        ),
+        (
+            "Smpmp/csr_pmp_bank",
+            "pmpsb",
+            "pmp_smepmp_bank",
+            "mseccfg is sticky and Smepmp keeps the locked rules",
+            4,
+            SMEPMP_PROBES,
+        ),
+    )
+    for unit, name, props, label, depth, probes in units:
+        source = SRC / f"{unit}.vhd"
+        path = FORMAL / f"{props}_props.sv"
+        generics = ("-gpriv_pmp_entries=16", "-gisa_smepmp=true")
+        formal.prove_unit(
+            Unit(source, source.stem, name, generics, replaces=source),
+            (
+                f"{label} (induction)",
+                "PASS",
+                Proof(
+                    f"{name}.v",
+                    path,
+                    "prove",
+                    depth,
+                    "",
+                    f"{name}_safety",
+                    probes,
+                ),
+            ),
+            (
+                f"cover: {source.stem} with Smepmp",
+                "PASS",
+                Proof(
+                    f"{name}.v",
+                    path,
+                    "cover",
+                    8,
+                    "-DCOVER",
+                    f"{name}_cover",
+                    probes,
+                ),
+            ),
+        )
 
 
 def privilege_proofs(formal: Prover) -> None:
@@ -117,6 +172,7 @@ def privilege_proofs(formal: Prover) -> None:
             ),
         )
     fetch_guard_proofs(formal)
+    smepmp_proofs(formal)
     trap = SRC / "Zicsr/trap_unit.vhd"
     props = FORMAL / "trap_priv_props.sv"
     formal.prove_unit(

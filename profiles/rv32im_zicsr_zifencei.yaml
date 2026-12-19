@@ -96,6 +96,7 @@ sources:
   - src/Zicntr/csr_counter_bank.vhd
   - src/Zihpm/csr_hpm_bank.vhd
   - src/Smpmp/pmp_consts.vhd
+  - src/Smepmp/csr_mseccfg_bank.vhd
   - src/Smpmp/csr_pmp_bank.vhd
   - src/Smrnmi/csr_rnmi_bank.vhd
   - src/U/csr_umode_bank.vhd
@@ -130,6 +131,7 @@ sources:
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd
   - src/core/stage_wb.vhd
+  - src/Smepmp/pmp_mml.vhd
   - src/Smpmp/pmp_check.vhd
   - src/Smpmp/pmp_fetch.vhd
   - src/core/core.vhd

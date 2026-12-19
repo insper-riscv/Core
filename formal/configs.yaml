@@ -117,3 +117,5 @@ fetch_guard: ISA_ZICSR=true ISA_ZCA=true PRIV_PMP_ENTRIES=16 PRIV_ACCESS_FAULTS=
 # Com zicsr, M, Zilsd e Zclsd, e o mesmo com as falhas de acesso.
 zilsd: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZILSD=true ISA_ZCA=true ISA_ZCLSD=true
 zilsd_faults: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZILSD=true ISA_ZCA=true ISA_ZCLSD=true PRIV_ACCESS_FAULTS=true
+# PMP de 16 entradas com a Smepmp.
+smepmp: ISA_ZICSR=true PRIV_PMP_ENTRIES=16 ISA_SMEPMP=true

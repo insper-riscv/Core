@@ -27,7 +27,7 @@ Uma **extensão** acrescenta instruções ou recursos à base da ISA. Um **CSR**
 | Manipulação de bits | Zba, Zbb e Zbs (a extensão B), Zbc, Zbkb, Zbkc e Zbkx |
 | Dicas | Zihintntl e Zihintpause |
 | Instruções de 16 bits | Zca (a extensão C), Zcb, Zcmop e Zcmp |
-| Recursos privilegiados | Interrupções de software, de timer e externa, falha de acesso a endereço fora do mapa, proteção de memória física (Smpmp) e interrupção não mascarável (Smrnmi) |
+| Recursos privilegiados | Interrupções de software, de timer e externa, falha de acesso a endereço fora do mapa, proteção de memória física (Smpmp e Smepmp) e interrupção não mascarável (Smrnmi) |
 
 ## 2. Pipeline
 

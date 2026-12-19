@@ -51,6 +51,8 @@ class Config:
         Liga a Zca no núcleo, no montador e no Spike.
     pairs : bool
         Liga a Zilsd e a Zclsd, com a Zca.
+    smepmp : bool
+        Liga a Smepmp no núcleo e no Spike.
     """
 
     name: str
@@ -62,6 +64,7 @@ class Config:
     fetch: str = ""
     compressed: bool = False
     pairs: bool = False
+    smepmp: bool = False
 
     @property
     def march(self) -> str:
@@ -95,6 +98,7 @@ CONFIGS = (
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
     Config("pairs", 16, False, "pairs.S", compressed=True, pairs=True),
+    Config("smepmp", 64, False, "smepmp.S", smepmp=True),
 )
 
 
@@ -172,6 +176,8 @@ def build_reference(config: Config, out: Path) -> None:
     isa = f"{config.march}_zicsr_zicntr_zicclsm{config.pair_extensions}"
     if config.smrnmi:
         isa += "_smrnmi"
+    if config.smepmp:
+        isa += "_smepmp"
     spike = shutil.which("spike")
     if spike is None:
         raise RuntimeError("spike not found")
@@ -207,6 +213,7 @@ def core_sets(config: Config) -> str:
     switches = (
         (config.smrnmi, "ISA_SMRNMI=true"),
         (config.pairs, "ISA_ZILSD=true ISA_ZCLSD=true"),
+        (config.smepmp, "ISA_SMEPMP=true"),
         (config.compressed, "ISA_ZCA=true"),
         (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
     )

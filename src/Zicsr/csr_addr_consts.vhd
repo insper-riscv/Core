@@ -49,6 +49,10 @@ package csr_addr_consts is
     constant RANGE_PMPCFG       : std_logic_vector(7 downto 0)  := x"3A";
     -- Primeiro endereço de pmpaddr0; os 64 vão até 0x3EF.
     constant ADDR_PMPADDR0      : std_logic_vector(11 downto 0) := x"3B0";
+    -- mseccfg (Smepmp).
+    constant ADDR_MSECCFG       : std_logic_vector(11 downto 0) := x"747";
+    -- mseccfgh (Smepmp, RV32).
+    constant ADDR_MSECCFGH      : std_logic_vector(11 downto 0) := x"757";
     -- Endereço do CSR mstatush (Machine Status Register Upper 32 bits).
     constant ADDR_MSTATUSH      : std_logic_vector(11 downto 0) := x"310";
     -- Endereço do CSR mcountinhibit (inibe a soma de mcycle, minstret e dos contadores de eventos).

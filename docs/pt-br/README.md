@@ -58,6 +58,7 @@
 | Zihintpause | [requisitos](ISA/Zihintpause/instructions.md) | [implementação](ISA/Zihintpause/description.md) |  |
 | U | [requisitos](ISA/U/instructions.md) | [implementação](ISA/U/description.md) |  |
 | Smpmp | [requisitos](ISA/Smpmp/instructions.md) | [implementação](ISA/Smpmp/description.md) |  |
+| Smepmp | [requisitos](ISA/Smepmp/instructions.md) | [implementação](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requisitos](ISA/Smrnmi/instructions.md) | [implementação](ISA/Smrnmi/description.md) |  |
 
 ## 4. Verificação e perfis

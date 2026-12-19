@@ -76,6 +76,7 @@ async def test_random_entries_match_the_model(dut: Dut) -> None:
         word = random.randrange(64)
         priv_m = random.randrange(2)
         access = (R, W, X)[random.randrange(3)]
+        dut.i_secfg.value = 0
         dut.i_addr.value = word * 4 + random.randrange(4)
         _drive(dut.i_cfg, [c for c, _ in entries])
         _drive(dut.i_paddr, [a for _, a in entries])

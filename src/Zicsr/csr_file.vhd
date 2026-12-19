@@ -191,8 +191,10 @@ entity csr_file is
         o_pmp_paddr      : out   pmp_word_array_t;
         -- Máscaras NAPOT das entradas de PMP.
         o_pmp_napot      : out   pmp_word_array_t;
-        -- Alguma entrada de PMP ligada está travada (vale também no modo M).
+        -- Alguma entrada de PMP ligada está travada, ou mseccfg restringe o modo M: o modo M também é conferido.
         o_pmp_locked     : out   std_logic;
+        -- MML e MMWP de mseccfg (Smepmp).
+        o_pmp_secfg      : out   pmp_secfg_st;
         -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
         o_jvt            : out   word_st
     );
@@ -521,7 +523,8 @@ begin
             o_cfg    => o_pmp_cfg,
             o_paddr  => o_pmp_paddr,
             o_napot  => o_pmp_napot,
-            o_locked => o_pmp_locked
+            o_locked => o_pmp_locked,
+            o_secfg  => o_pmp_secfg
         );
 
     inst_rnmi_bank : entity work.csr_rnmi_bank
