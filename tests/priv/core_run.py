@@ -3,7 +3,9 @@
 Módulo cocotb chamado por tests/priv/run.py, que passa pelo ambiente a
 imagem do programa (``PRIV_IMAGE``, palavras de 32 bits a partir
 do endereço 0), a assinatura de referência (``PRIV_SIGNATURE``, do
-Spike ou da seção .expected) e a de saída (``PRIV_OUTPUT``).
+Spike ou da seção .expected) e a de saída (``PRIV_OUTPUT``). Com o
+Spike de referência, o log de commits dele (``PRIV_COMMITS``) também é
+comparado com o que o núcleo retira (RVFI).
 """
 
 import os
@@ -12,6 +14,7 @@ from pathlib import Path
 
 import cocotb
 
+from tests.priv.retired import Recorder, check_retired
 from tests.python.unittests.checks import Prng, check_true
 from tests.python.unittests.cores.harness import run_program
 from tests.python.unittests.dut import Dut
@@ -86,6 +89,15 @@ async def test_signature_matches_spike(dut: Dut) -> None:
     for port in ("i_nmi", "i_irq_timer", "i_irq_software", "i_irq_external"):
         getattr(dut, port).value = 0
     driver = Lines()
+    # o log de commits existe quando a referência é o Spike
+    log = os.environ.get("PRIV_COMMITS", "")
+    recorder = Recorder()
+
+    def monitor(dut: Dut) -> None:
+        driver(dut)
+        if log:
+            recorder.sample(dut)
+
     try:
         memory = await run_program(
             dut,
@@ -93,7 +105,7 @@ async def test_signature_matches_spike(dut: Dut) -> None:
             max_cycles=60000,
             imem_data=image,
             boot_fetch=True,
-            monitor=driver,
+            monitor=monitor,
             drain=40,
         )
     except AssertionError:
@@ -104,6 +116,8 @@ async def test_signature_matches_spike(dut: Dut) -> None:
         Path(os.environ["PRIV_OUTPUT"]).write_text(text, "utf-8")
         raise
     _compare(memory, driver.fetched)
+    if log:
+        check_retired(recorder, Path(log))
 
 
 def _compare(memory: dict[int, int], fetched: set[int]) -> None:

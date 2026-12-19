@@ -226,11 +226,13 @@ provides:
       - src/Zcmt/csr_jvt_bank.vhd
       - src/Zcmt/zcmt_sequencer.vhd
   trace:
-    requires: [constants, Common-Components/config]
+    requires: [constants, Common-Components/config, Common-Components/rhti]
     sources:
       - src/trace/trace_pkg.vhd
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
+      - src/trace/rhti_itype.vhd
+      - src/trace/rhti_unit.vhd
   core:
     requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
     sources:
