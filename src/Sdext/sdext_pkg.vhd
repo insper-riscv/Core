@@ -33,6 +33,8 @@ package sdext_pkg is
     constant DBG_CAUSE_NONE      : std_logic_vector(DBG_CAUSE_BITS - 1 downto 0) := "000";
     -- Um EBREAK com dcsr.ebreakm ou dcsr.ebreaku.
     constant DBG_CAUSE_EBREAK    : std_logic_vector(DBG_CAUSE_BITS - 1 downto 0) := "001";
+    -- Um gatilho (Sdtrig) com a ação de entrar no modo de depuração.
+    constant DBG_CAUSE_TRIGGER   : std_logic_vector(DBG_CAUSE_BITS - 1 downto 0) := "010";
     -- Pedido de parada do Debug Module (haltreq).
     constant DBG_CAUSE_HALTREQ   : std_logic_vector(DBG_CAUSE_BITS - 1 downto 0) := "011";
     -- Uma instrução executada com dcsr.step.

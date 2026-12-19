@@ -103,6 +103,8 @@ sources:
   - src/Zcmt/csr_jvt_bank.vhd
   - src/Sdext/sdext_pkg.vhd
   - src/Sdext/csr_debug_bank.vhd
+  - src/Sdtrig/sdtrig_pkg.vhd
+  - src/Sdtrig/csr_trigger_bank.vhd
   - src/Zicsr/csr_file.vhd
   - src/Zicsr/trap_unit.vhd
   - src/Zifencei/fencei_unit.vhd
@@ -127,6 +129,7 @@ sources:
   - src/core/bitmanip_units.vhd
   - src/core/bitmanip_ex.vhd
   - src/core/fetch_access.vhd
+  - src/Sdtrig/trigger_unit.vhd
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd
   - src/core/stage_wb.vhd
