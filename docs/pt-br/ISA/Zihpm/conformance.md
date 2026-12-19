@@ -23,7 +23,7 @@ Este documento confronta cada exigência do Zihpm, em [instructions.md](instruct
 
 | Exigência | Situação | Como o Core cumpre | Evidência |
 | :--- | :--- | :--- | :--- |
-| `mhpmcounter3` a `mhpmcounter31` (`0xB03` a `0xB1F`) são 29 contadores de 64 bits WARL, e o endereço existe ainda que o contador seja fixo em zero | Conforme | 29 endereços sempre presentes com `ISA_ZIHPM`; os `hpm_counters` primeiros contam e os demais leem zero | Prova `csrh29_safety`, teste `CsrFileZihpmFull` |
+| `mhpmcounter3` a `mhpmcounter31` (`0xB03` a `0xB1F`) são 29 contadores de 64 bits WARL, e o endereço existe ainda que o contador seja fixo em zero | Conforme | 29 endereços sempre presentes com `ISA_ZICSR`; com `ISA_ZIHPM` os `hpm_counters` primeiros contam e os demais leem zero | Prova `csrh29_safety`, teste `CsrFileZihpmFull` |
 | `mhpmcounter3h` a `mhpmcounter31h` (`0xB83` a `0xB9F`) são as metades altas no RV32 | Conforme | Os mesmos 29 índices e os mesmos contadores reais | Prova `csrh29_safety` |
 | `mhpmevent3` a `mhpmevent31` (`0x323` a `0x33F`) são seletores WARL, e o evento 0 significa nenhum | Conforme | Código de 4 bits, os bits superiores leem zero e o índice sem contador lê zero | Teste `HpmCounterBankAll64`, prova `csrh_safety` |
 | `hpmcounterN` e `hpmcounterNh` espelham os contadores de máquina em leitura | Conforme | A faixa de espelho usa a mesma seleção de leitura, e a escrita é ilegal em qualquer índice | Teste `CsrFileZihpmFull`, mutante `hpm_mirror_writable` |

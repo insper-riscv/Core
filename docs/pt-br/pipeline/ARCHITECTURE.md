@@ -132,7 +132,7 @@ Quando `ISA_ZIFENCEI = true`, a unidade `fencei_unit` no estágio EX detecta a i
 
 A descrição completa dos contadores está em [ISA/Zicntr](../ISA/Zicntr/description.md) e, para o Zihpm, em [ISA/Zihpm](../ISA/Zihpm/description.md).
 
-Quando `ISA_ZICNTR = true` (que implica `ISA_ZICSR`), o `csr_file` instancia três contadores de 64 bits, cada um com duas metades de 32 bits e carry registrado entre elas. A leitura soma o carry pendente à metade alta, de modo que `csrr` de `cycleh` logo depois de um estouro da metade baixa já vê o valor correto.
+Com `ISA_ZICSR` o `csr_file` tem os contadores `mcycle` e `minstret`, e com `ISA_ZICNTR` também o `time`. São contadores de 64 bits, cada um com duas metades de 32 bits e carry registrado entre elas. A leitura soma o carry pendente à metade alta, de modo que `csrr` de `cycleh` logo depois de um estouro da metade baixa já vê o valor correto.
 
 | Contador | Incrementa | Endereços (baixa/alta) | Espelho somente leitura |
 | :--- | :--- | :--- | :--- |
@@ -140,7 +140,7 @@ Quando `ISA_ZICNTR = true` (que implica `ISA_ZICSR`), o `csr_file` instancia tr�
 | `minstret` | A cada pulso `i_retire`: instrução válida em EX, pipeline andando, sem exceção | `0xB02` / `0xB82` | `instret`: `0xC02` / `0xC82` |
 | `time` | A cada `tick_cycles` ciclos (50 dá 1 MHz a 50 MHz), por um divisor de tick; com o generic `time_external`, espelha o `mtime` da porta `i_mtime` | somente leitura | `time`: `0xC01` / `0xC81` |
 
-`mcycle` e `minstret` aceitam escrita em cada metade; uma escrita vence o incremento do próprio ciclo. Escrever em `cycle`, `time` ou `instret` é acesso ilegal (`mcause = 2`). Sem `ISA_ZICNTR` todos esses endereços são desconhecidos e acessá-los é ilegal.
+`mcycle` e `minstret` aceitam escrita em cada metade; uma escrita vence o incremento do próprio ciclo. Escrever em `cycle`, `time` ou `instret` é acesso ilegal (`mcause = 2`). Sem `ISA_ZICNTR`, `mcycle` e `minstret` continuam existindo, como a especificação privilegiada exige, e `cycle`, `time` e `instret` são desconhecidos.
 
 ---
 

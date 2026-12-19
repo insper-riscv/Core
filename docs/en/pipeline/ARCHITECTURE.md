@@ -132,7 +132,7 @@ When `ISA_ZIFENCEI = true`, the `fencei_unit` in the EX stage detects the `FENCE
 
 The full description of the counters is in [ISA/Zicntr](../ISA/Zicntr/description.md) and, for Zihpm, in [ISA/Zihpm](../ISA/Zihpm/description.md).
 
-When `ISA_ZICNTR = true` (which implies `ISA_ZICSR`), `csr_file` instantiates three 64-bit counters, each made of two 32-bit halves with a registered carry between them. A read adds the pending carry to the high half, so a `csrr` of `cycleh` right after the low half wraps already sees the correct value.
+With `ISA_ZICSR`, `csr_file` has the `mcycle` and `minstret` counters, and with `ISA_ZICNTR` also `time`. They are 64-bit counters, each made of two 32-bit halves with a registered carry between them. A read adds the pending carry to the high half, so a `csrr` of `cycleh` right after the low half wraps already sees the correct value.
 
 | Counter | Increments | Addresses (low/high) | Read-only mirror |
 | :--- | :--- | :--- | :--- |
@@ -140,7 +140,7 @@ When `ISA_ZICNTR = true` (which implies `ISA_ZICSR`), `csr_file` instantiates th
 | `minstret` | Every `i_retire` pulse: a valid instruction in EX, pipeline running, no exception | `0xB02` / `0xB82` | `instret`: `0xC02` / `0xC82` |
 | `time` | Every `tick_cycles` cycles (50 gives 1 MHz at 50 MHz), through a tick divider; with the `time_external` generic, mirrors the `mtime` of port `i_mtime` | read-only | `time`: `0xC01` / `0xC81` |
 
-`mcycle` and `minstret` accept a write to each half; a write wins over the increment of its own cycle. Writing `cycle`, `time` or `instret` is an illegal access (`mcause = 2`). Without `ISA_ZICNTR` all these addresses are unknown and accessing them is illegal.
+`mcycle` and `minstret` accept a write to each half; a write wins over the increment of its own cycle. Writing `cycle`, `time` or `instret` is an illegal access (`mcause = 2`). Without `ISA_ZICNTR`, `mcycle` and `minstret` still exist, as the privileged specification requires, and `cycle`, `time` and `instret` are unknown.
 
 ---
 

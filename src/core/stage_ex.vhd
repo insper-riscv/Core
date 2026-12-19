@@ -72,7 +72,7 @@ entity stage_ex is
         i_pipe_run        : in    std_logic;
         -- Bit de validade da instrução no estágio EX.
         i_valid           : in    std_logic;
-        -- Pulso de um ciclo: uma instrução foi retirada em EX (incrementa minstret com Zicntr).
+        -- Pulso de um ciclo: uma instrução foi retirada em EX (incrementa minstret).
         i_retire          : in    std_logic                     := '0';
         -- Endereço PC da instrução no estágio EX.
         i_pc              : in    word_st;

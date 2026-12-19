@@ -23,7 +23,7 @@ This document checks each Zihpm requirement, in [instructions.md](instructions.m
 
 | Requirement | Status | How the Core meets it | Evidence |
 | :--- | :--- | :--- | :--- |
-| `mhpmcounter3` to `mhpmcounter31` (`0xB03` to `0xB1F`) are 29 WARL counters of 64 bits, and the address exists even if the counter is fixed at zero | Conformant | 29 addresses always present with `ISA_ZIHPM`; the first `hpm_counters` count and the others read zero | Proof `csrh29_safety`, test `CsrFileZihpmFull` |
+| `mhpmcounter3` to `mhpmcounter31` (`0xB03` to `0xB1F`) are 29 WARL counters of 64 bits, and the address exists even if the counter is fixed at zero | Conformant | 29 addresses always present with `ISA_ZICSR`; with `ISA_ZIHPM` the first `hpm_counters` count and the others read zero | Proof `csrh29_safety`, test `CsrFileZihpmFull` |
 | `mhpmcounter3h` to `mhpmcounter31h` (`0xB83` to `0xB9F`) are the upper halves on RV32 | Conformant | The same 29 indices and the same real counters | Proof `csrh29_safety` |
 | `mhpmevent3` to `mhpmevent31` (`0x323` to `0x33F`) are WARL selectors, and event 0 means none | Conformant | 4-bit code, the upper bits read zero and an index without a counter reads zero | Test `HpmCounterBankAll64`, proof `csrh_safety` |
 | `hpmcounterN` and `hpmcounterNh` mirror the machine counters on reads | Conformant | The mirror range uses the same read selection, and a write is illegal at any index | Test `CsrFileZihpmFull`, mutant `hpm_mirror_writable` |
