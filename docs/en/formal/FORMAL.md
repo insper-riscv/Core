@@ -17,7 +17,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `csr_file` with `time_external` | `csr_time_props.sv` | BMC, cover |
 | `multdiv` | `muldiv_props.sv` | BMC, cover, in a 4-bit width, for each multiplication circuit and divider radix |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
-| `csr_file` with Zicntr | `csr_cntr_props.sv` | BMC, cover |
+| `csr_file` with and without Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` with Zihpm | `csr_hpm_props.sv` | BMC, cover, with 29, 5, 4, 3 and 2 real counters and widths from 0 to 64 bits |
 | `csr_file` with Sscofpmf | `csr_ofp_props.sv` | BMC, cover, with `OF`, `MINH`, `LCOFIP`, `LCOFIE` and the timer priority over the overflow, on a symbolic index |
 | `zicond_unit` | `zicond_props.sv` | induction, cover |

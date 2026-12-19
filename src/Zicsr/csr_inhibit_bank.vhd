@@ -1,9 +1,9 @@
 -- ============================================================================
 -- Banco do CSR mcountinhibit (0x320)
 -- ============================================================================
--- Existe com Zicntr ou Zihpm. Os bits 0 (mcycle) e 2 (minstret) moram aqui e só
--- existem com Zicntr; os bits de 3 em diante são dos contadores de eventos e
--- moram no banco do Zihpm, que este banco seleciona por o_known.
+-- Os bits 0 (mcycle) e 2 (minstret) moram aqui; os bits de 3 em diante são dos
+-- contadores de eventos e moram no banco do Zihpm, que este banco seleciona por
+-- o_known. Sem ISA_ZIHPM eles leem zero.
 -- ============================================================================
 
 library ieee;
@@ -49,16 +49,8 @@ architecture rtl of csr_inhibit_bank is
     -- Próximo valor dos bits 2 a 0 de mcountinhibit: o escrito, só nos bits que aceitam escrita.
     signal inhibit_nxt     : std_logic_vector(2 downto 0);
 
-    function inhibit_mask return std_logic_vector is
-    begin
-
-        if ISA_ZICNTR then
-            return "101";
-        end if;
-
-        return "000";
-
-    end function inhibit_mask;
+    -- Bits que aceitam escrita: CY (mcycle) e IR (minstret); o bit 1 (TM) vale sempre zero.
+    constant INHIBIT_MASK : std_logic_vector(2 downto 0) := "101";
 
 begin
 
@@ -69,28 +61,19 @@ begin
     o_rdata(2 downto 0)          <= inhibit_reg and (2 downto 0 => is_inhibit_addr);
     o_rdata((XLEN - 1) downto 3) <= (others => '0');
 
-    gen_inhibit : if ISA_ZICNTR generate
-        inhibit_we  <= i_we and is_inhibit_addr;
-        inhibit_nxt <= new_value(2 downto 0) and inhibit_mask;
+    inhibit_we  <= i_we and is_inhibit_addr;
+    inhibit_nxt <= new_value(2 downto 0) and INHIBIT_MASK;
 
-        inst_inhibit_reg : entity work.generic_register
-            generic map (
-                data_width => inhibit_reg'length
-            )
-            port map (
-                i_clk    => i_clk,
-                i_rst    => i_rst,
-                i_enable => inhibit_we,
-                i_d      => inhibit_nxt,
-                o_d      => inhibit_reg
-            );
-
-    end generate gen_inhibit;
-
-    gen_no_inhibit : if not ISA_ZICNTR generate
-        inhibit_we  <= '0';
-        inhibit_nxt <= (others => '0');
-        inhibit_reg <= (others => '0');
-    end generate gen_no_inhibit;
+    inst_inhibit_reg : entity work.generic_register
+        generic map (
+            data_width => inhibit_reg'length
+        )
+        port map (
+            i_clk    => i_clk,
+            i_rst    => i_rst,
+            i_enable => inhibit_we,
+            i_d      => inhibit_nxt,
+            o_d      => inhibit_reg
+        );
 
 end architecture rtl;

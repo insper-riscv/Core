@@ -6,6 +6,10 @@
 -- interrupções de máquina. Com ISA_SSCOFPMF, o bit 13 de mip (LCOFIP) e de mie
 -- (LCOFIE) e a interrupção de estouro de contador.
 --
+-- Sem ISA_ZIHPM, os endereços de mhpmcounter3 a 31, das metades altas e de
+-- mhpmevent3 a 31 são deste banco: a especificação os exige, e eles leem zero e
+-- ignoram a escrita.
+--
 -- o_known diz que o endereço é deste banco, e o_rdata é o valor lido (zero nos
 -- endereços de outro banco). A escrita chega pronta: o valor em i_wdata e a
 -- efetivação em i_we.
@@ -189,6 +193,10 @@ architecture rtl of csr_mmode_bank is
     signal mtval_we       : std_logic;
     -- Próximo valor para escrita em mtval.
     signal mtval_nxt      : word_st;
+    -- O endereço é de um contador de eventos ou seletor que este hart só tem como zero (sem ISA_ZIHPM).
+    signal hpm_zero_addr  : std_logic;
+    -- O endereço é de um dos CSRs que este banco guarda ou tem como valor fixo.
+    signal base_known     : std_logic;
 
 begin
 
@@ -212,7 +220,12 @@ begin
         mip_value when ADDR_MIP,
         (others => '0') when others;
 
-    with i_addr select o_known <=
+    hpm_zero_addr <= to_sl(not ISA_ZIHPM and unsigned(i_addr(4 downto 0)) >= HPM_FIRST_INDEX and
+                           (i_addr(11 downto 5) = RANGE_MHPMEVENT or i_addr(11 downto 5) = RANGE_MHPMCOUNTER or
+                               i_addr(11 downto 5) = RANGE_MHPMCOUNTERH));
+    o_known       <= base_known or hpm_zero_addr;
+
+    with i_addr select base_known <=
         '1' when ADDR_MSTATUS | ADDR_MISA | ADDR_MIE | ADDR_MTVEC | ADDR_MSTATUSH |
         ADDR_MSCRATCH | ADDR_MEPC | ADDR_MCAUSE | ADDR_MTVAL | ADDR_MIP |
         ADDR_MVENDORID | ADDR_MARCHID | ADDR_MIMPID | ADDR_MHARTID | ADDR_MCONFIGPTR,

@@ -1,4 +1,4 @@
-// Properties of csr_file with Zicntr, checked on the Verilog netlist that GHDL synthesizes from the VHDL.
+// Properties of the basic counters of csr_file, with and without Zicntr (NO_ZICNTR), checked on the Verilog netlist that GHDL synthesizes from the VHDL.
 // Two 64-bit models keep the ideal values of mcycle and minstret. A retirement is added to minstret one
 // cycle after it happens, or later while the hold input keeps it pending, unless the cancel input of that cycle
 // removes it, and a read already shows it. Whatever the CSR instructions do,
@@ -6,6 +6,9 @@
 // (minstret and instret) is the model's value; a write lands in the half it addresses and wins over
 // the increment of its own cycle; the read-only mirrors and time reject every write. Bits 0 and 2 of
 // mcountinhibit (0x320) stop mcycle and minstret, and the register reads back what was written to them.
+// Without Zicntr mcycle, minstret and mcountinhibit behave the same and the addresses from 0xC00 to 0xC82
+// are illegal. In both cases there is no Zihpm here: mhpmcounterN, mhpmcounterNh and mhpmeventN (N from 3
+// to 31) are legal and read zero, and hpmcounterN, hpmcounterNh and mhpmeventNh are illegal.
 module props (input clk);
   (* anyseq *) wire reset, commit, src_zero, trap_take, mret_take, retire, retire_cancel, retire_hold;
   (* anyseq *) wire [11:0] addr;
@@ -27,11 +30,24 @@ module props (input clk);
                     CYCLE = 12'hC00, CYCLEH = 12'hC80, TIME = 12'hC01, TIMEH = 12'hC81,
                     INSTRET = 12'hC02, INSTRETH = 12'hC82;
 
-  wire is_cycle_lo   = addr == MCYCLE   || addr == CYCLE;
-  wire is_cycle_hi   = addr == MCYCLEH  || addr == CYCLEH;
-  wire is_instret_lo = addr == MINSTRET || addr == INSTRET;
-  wire is_instret_hi = addr == MINSTRETH || addr == INSTRETH;
-  wire is_time       = addr == TIME || addr == TIMEH;
+`ifdef NO_ZICNTR
+  localparam ZICNTR = 1'b0;
+`else
+  localparam ZICNTR = 1'b1;
+`endif
+  wire is_cycle_lo   = addr == MCYCLE   || (ZICNTR && addr == CYCLE);
+  wire is_cycle_hi   = addr == MCYCLEH  || (ZICNTR && addr == CYCLEH);
+  wire is_instret_lo = addr == MINSTRET || (ZICNTR && addr == INSTRET);
+  wire is_instret_hi = addr == MINSTRETH || (ZICNTR && addr == INSTRETH);
+  wire is_time       = ZICNTR && (addr == TIME || addr == TIMEH);
+  wire is_shadow     = addr == CYCLE || addr == CYCLEH || addr == INSTRET || addr == INSTRETH ||
+                       addr == TIME || addr == TIMEH;
+
+  // The ranges of the event counters: index 3 to 31 of mhpmeventN, mhpmcounterN and mhpmcounterNh in machine
+  // mode, and of hpmcounterN, hpmcounterNh and mhpmeventNh, which need Zihpm or Sscofpmf.
+  wire hpm_idx    = addr[4:0] >= 5'd3;
+  wire is_hpm_m   = hpm_idx && (addr[11:5] == 7'h19 || addr[11:5] == 7'h58 || addr[11:5] == 7'h5C);
+  wire is_hpm_out = hpm_idx && (addr[11:5] == 7'h60 || addr[11:5] == 7'h64 || addr[11:5] == 7'h39);
   wire is_inhibit    = addr == 12'h320;
   wire is_counter    = is_inhibit || is_cycle_lo || is_cycle_hi || is_instret_lo || is_instret_hi || is_time;
 
@@ -79,6 +95,9 @@ module props (input clk);
     // 1. Every counter address is a legal read; a write to a read-only mirror or to time is illegal.
     if (is_counter && addr[11:10] == 2'b11 && has_effect) assert (illegal);
     if (is_counter && !(addr[11:10] == 2'b11 && has_effect)) assert (!illegal);
+    if (!ZICNTR && is_shadow) assert (illegal);
+    if (is_hpm_m) assert (!illegal && rdata == 32'h0);
+    if (is_hpm_out) assert (illegal);
     // 2. The value read is the ideal 64-bit value of the half the address selects.
     if (is_inhibit)    assert (rdata == {29'b0, m_inh2, 1'b0, m_inh0});
     if (is_cycle_lo)   assert (rdata == m_cycle[31:0]);
@@ -95,6 +114,7 @@ module props (input clk);
     cover (m_pending && retire_cancel);
     cover (m_pending && retire_hold && !retire_cancel);
     cover (m_pending && retire_hold && retire_cancel);
+    cover (is_hpm_m && write);
   end
 `endif
 endmodule

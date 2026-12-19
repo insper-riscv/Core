@@ -27,8 +27,8 @@ Cada extensão traz o seu banco de CSRs na própria pasta, e o `csr_file` instan
 | Banco | CSRs | Presente quando |
 | :--- | :--- | :--- |
 | `src/Zicsr/csr_mmode_bank.vhd` | Os do modo máquina, com as interrupções e, com o Sscofpmf, o bit 13 de `mip` e de `mie` | `ISA_ZICSR` |
-| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` e os espelhos somente leitura | `ISA_ZICNTR` |
-| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` ou `ISA_ZIHPM` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret` e, com o Zicntr, `time` e os espelhos somente leitura | `ISA_ZICSR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICSR` |
 | `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, as metades altas, os espelhos e `mhpmeventKh` | `ISA_ZIHPM` |
 | `src/Smpmp/csr_pmp_bank.vhd` | `pmpcfg` e `pmpaddr` | `PRIV_PMP_ENTRIES` maior que 0 |
 | `src/Smrnmi/csr_rnmi_bank.vhd` | `mnscratch`, `mnepc`, `mncause` e `mnstatus` | `ISA_SMRNMI` |
@@ -112,7 +112,7 @@ Todos os CSRs valem zero após o reset, exceto `misa` e a parte fixa de `mstatus
 | `0xF14` | `mhartid` | L | [2.1.1.5](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-5-hart-id-mhartid-register) | Zero | Escrita efetiva é ilegal |
 | `0xF15` | `mconfigptr` | L | [2.1.1.17](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-17-machine-configuration-pointer-mconfigptr-register) | Zero | Escrita efetiva é ilegal |
 
-Os endereços dos contadores (`mcountinhibit`, `mhpmeventN`, `mcycle`, `minstret`, `mhpmcounterN`, `cycle`, `time`, `instret` e as metades altas) também vêm da tabela do manual privilegiado, e só existem quando o perfil inclui `Zicntr` ou `Zihpm`, descritos em [Zicntr](../Zicntr/description.md) e [Zihpm](../Zihpm/description.md). Sem eles, esses endereços não são conhecidos e o acesso é ilegal. Qualquer outro endereço também não é conhecido. Sem `PRIV_M_INTERRUPTS`, `mie` e `mip` leem zero e ignoram escritas.
+Os endereços dos contadores também vêm da tabela do manual privilegiado. Em todo perfil com `Zicsr` são conhecidos `mcountinhibit`, `mcycle`, `minstret`, `mhpmeventN`, `mhpmcounterN` e as metades altas dos contadores; sem [Zihpm](../Zihpm/description.md) os de índice 3 a 31 leem zero e ignoram a escrita, no `csr_mmode_bank`. Os espelhos `cycle`, `time` e `instret` pedem o [Zicntr](../Zicntr/description.md), e os `hpmcounterN` pedem o Zihpm. Qualquer outro endereço também não é conhecido. Sem `PRIV_M_INTERRUPTS`, `mie` e `mip` leem zero e ignoram escritas.
 
 ### 5.1. Interrupções de Máquina
 

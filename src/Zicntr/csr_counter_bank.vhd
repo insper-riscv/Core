@@ -1,11 +1,13 @@
 -- ============================================================================
--- Banco de CSRs dos contadores (Zicntr)
+-- Banco de CSRs dos contadores básicos (mcycle, minstret e Zicntr)
 -- ============================================================================
--- mcycle, minstret e time de 64 bits, com as metades em 0xB00 a 0xB82 e os
--- espelhos somente leitura em 0xC00 a 0xC82. mcycle soma 1 a cada ciclo,
--- minstret soma 1 a cada instrução retirada e time soma 1 a cada tick_cycles
--- ciclos, ou espelha o mtime da plataforma (time_external). mcountinhibit, que
--- este banco só lê (i_inhibit), para mcycle (bit 0) e minstret (bit 2).
+-- mcycle e minstret de 64 bits, com as metades em 0xB00 a 0xB82, são CSRs de
+-- modo máquina que a especificação privilegiada exige com ou sem Zicntr. Com
+-- ISA_ZICNTR o banco acrescenta os espelhos somente leitura cycle e instret e o
+-- time, em 0xC00 a 0xC82. mcycle soma 1 a cada ciclo, minstret soma 1 a cada
+-- instrução retirada e time soma 1 a cada tick_cycles ciclos, ou espelha o
+-- mtime da plataforma (time_external). mcountinhibit, que este banco só lê
+-- (i_inhibit), para mcycle (bit 0) e minstret (bit 2).
 --
 -- o_known diz que o endereço é deste banco, e o_rdata é o valor lido (zero nos
 -- outros endereços).
@@ -96,6 +98,18 @@ architecture rtl of csr_counter_bank is
     signal minstret_we_hi : std_logic;
     -- Soma de mcycle neste ciclo: sempre, salvo inibição.
     signal mcycle_inc      : std_logic;
+    -- O endereço é o de mcycle ou, com Zicntr, o de cycle.
+    signal sel_cycle_lo    : std_logic;
+    -- O endereço é o de mcycleh ou, com Zicntr, o de cycleh.
+    signal sel_cycle_hi    : std_logic;
+    -- O endereço é o de minstret ou, com Zicntr, o de instret.
+    signal sel_instret_lo  : std_logic;
+    -- O endereço é o de minstreth ou, com Zicntr, o de instreth.
+    signal sel_instret_hi  : std_logic;
+    -- O endereço é o de time (só com Zicntr).
+    signal sel_time_lo     : std_logic;
+    -- O endereço é o de timeh (só com Zicntr).
+    signal sel_time_hi     : std_logic;
 
 begin
 
@@ -110,19 +124,21 @@ begin
     minstret_we_lo <= i_we and to_sl(i_addr = ADDR_MINSTRET);
     minstret_we_hi <= i_we and to_sl(i_addr = ADDR_MINSTRETH);
 
-    o_known <= '1' when (i_addr = ADDR_MCYCLE or i_addr = ADDR_MCYCLEH or
-                            i_addr = ADDR_MINSTRET or i_addr = ADDR_MINSTRETH or
-                            i_addr = ADDR_CYCLE or i_addr = ADDR_CYCLEH or
-                            i_addr = ADDR_TIME or i_addr = ADDR_TIMEH or
-                            i_addr = ADDR_INSTRET or i_addr = ADDR_INSTRETH) else
-                    '0';
+    sel_cycle_lo   <= to_sl(i_addr = ADDR_MCYCLE or (ISA_ZICNTR and i_addr = ADDR_CYCLE));
+    sel_cycle_hi   <= to_sl(i_addr = ADDR_MCYCLEH or (ISA_ZICNTR and i_addr = ADDR_CYCLEH));
+    sel_instret_lo <= to_sl(i_addr = ADDR_MINSTRET or (ISA_ZICNTR and i_addr = ADDR_INSTRET));
+    sel_instret_hi <= to_sl(i_addr = ADDR_MINSTRETH or (ISA_ZICNTR and i_addr = ADDR_INSTRETH));
+    sel_time_lo    <= to_sl(ISA_ZICNTR and i_addr = ADDR_TIME);
+    sel_time_hi    <= to_sl(ISA_ZICNTR and i_addr = ADDR_TIMEH);
 
-    cntr_value <= mcycle_lo when (i_addr = ADDR_MCYCLE or i_addr = ADDR_CYCLE) else
-                  mcycle_hi when (i_addr = ADDR_MCYCLEH or i_addr = ADDR_CYCLEH) else
-                  minstret_rd_lo when (i_addr = ADDR_MINSTRET or i_addr = ADDR_INSTRET) else
-                  minstret_rd_hi when (i_addr = ADDR_MINSTRETH or i_addr = ADDR_INSTRETH) else
-                  time_lo when i_addr = ADDR_TIME else
-                  time_hi when i_addr = ADDR_TIMEH else
+    o_known <= sel_cycle_lo or sel_cycle_hi or sel_instret_lo or sel_instret_hi or sel_time_lo or sel_time_hi;
+
+    cntr_value <= mcycle_lo when sel_cycle_lo = '1' else
+                  mcycle_hi when sel_cycle_hi = '1' else
+                  minstret_rd_lo when sel_instret_lo = '1' else
+                  minstret_rd_hi when sel_instret_hi = '1' else
+                  time_lo when sel_time_lo = '1' else
+                  time_hi when sel_time_hi = '1' else
                   (others => '0');
 
     -- mcycle soma 1 a cada ciclo de clock do core, inclusive nos ciclos de parada.
@@ -175,7 +191,7 @@ begin
             o_hi    => minstret_hi
         );
 
-    gen_time_own : if not time_external generate
+    gen_time_own : if ISA_ZICNTR and not time_external generate
         -- Divisor que gera o tick do contador time.
         inst_time_tick : entity work.tick_divider
             generic map (
@@ -204,10 +220,16 @@ begin
 
     -- O time é o sombreamento somente leitura do mtime da plataforma (seção 3.2.1 do volume privilegiado).
 
-    gen_time_platform : if time_external generate
+    gen_time_platform : if ISA_ZICNTR and time_external generate
         time_tick <= '0';
         time_lo   <= i_mtime(word_st'range);
         time_hi   <= i_mtime(63 downto 32);
     end generate gen_time_platform;
+
+    gen_no_time : if not ISA_ZICNTR generate
+        time_tick <= '0';
+        time_lo   <= (others => '0');
+        time_hi   <= (others => '0');
+    end generate gen_no_time;
 
 end architecture rtl;

@@ -27,8 +27,8 @@ Each extension brings its CSR bank in its own folder, and `csr_file` instantiate
 | Bank | CSRs | Present when |
 | :--- | :--- | :--- |
 | `src/Zicsr/csr_mmode_bank.vhd` | The machine mode ones, with the interrupts and, with Sscofpmf, bit 13 of `mip` and `mie` | `ISA_ZICSR` |
-| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` and the read-only mirrors | `ISA_ZICNTR` |
-| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` or `ISA_ZIHPM` |
+| `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret` and, with Zicntr, `time` and the read-only mirrors | `ISA_ZICSR` |
+| `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICSR` |
 | `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, the high halves, the mirrors and `mhpmeventKh` | `ISA_ZIHPM` |
 | `src/Smpmp/csr_pmp_bank.vhd` | `pmpcfg` and `pmpaddr` | `PRIV_PMP_ENTRIES` greater than 0 |
 | `src/Smrnmi/csr_rnmi_bank.vhd` | `mnscratch`, `mnepc`, `mncause` and `mnstatus` | `ISA_SMRNMI` |
@@ -112,7 +112,7 @@ All CSRs are zero after reset, except `misa` and the fixed part of `mstatus`, wh
 | `0xF14` | `mhartid` | R | [2.1.1.5](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-5-hart-id-mhartid-register) | Zero | Effective write is illegal |
 | `0xF15` | `mconfigptr` | R | [2.1.1.17](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-17-machine-configuration-pointer-mconfigptr-register) | Zero | Effective write is illegal |
 
-The counter addresses (`mcountinhibit`, `mhpmeventN`, `mcycle`, `minstret`, `mhpmcounterN`, `cycle`, `time`, `instret` and the high halves) also come from the table of the privileged manual, and exist only when the profile includes `Zicntr` or `Zihpm`, described in [Zicntr](../Zicntr/description.md) and [Zihpm](../Zihpm/description.md). Without them, those addresses are not known and the access is illegal. Any other address is also not known. Without `PRIV_M_INTERRUPTS`, `mie` and `mip` read zero and ignore writes.
+The counter addresses also come from the table of the privileged manual. Every profile with `Zicsr` knows `mcountinhibit`, `mcycle`, `minstret`, `mhpmeventN`, `mhpmcounterN` and the high halves of the counters; without [Zihpm](../Zihpm/description.md) the ones of index 3 to 31 read zero and ignore writes, in `csr_mmode_bank`. The mirrors `cycle`, `time` and `instret` need [Zicntr](../Zicntr/description.md), and the `hpmcounterN` ones need Zihpm. Any other address is also not known. Without `PRIV_M_INTERRUPTS`, `mie` and `mip` read zero and ignore writes.
 
 ### 5.1. Machine Interrupts
 

@@ -35,12 +35,12 @@
 --     zero (os modos 2 e 3 são reservados). No modo vetorado a BASE tem alinhamento de 64
 --     bytes (os bits 5 a 2 leem zero), para que BASE + 4 x causa seja um OR de bits.
 --     o_mtvec entrega a BASE (bits 1 e 0 em zero) e o_mtvec_vectored o MODE.
---   - Com ISA_ZICNTR = true, os contadores mcycle, minstret e time de 64 bits
---     (metades baixa e alta) respondem em 0xB00 a 0xB82 e 0xC00 a 0xC82. mcycle
---     soma 1 a cada ciclo, minstret soma 1 a cada pulso de i_retire e time soma 1
---     a cada tick_cycles ciclos. mcycle e minstret aceitam escrita; cycle, time e
---     instret (0xC00 a 0xC82) são somente leitura. Sem ISA_ZICNTR esses endereços
---     são inexistentes.
+--   - Os contadores mcycle e minstret de 64 bits (metades baixa e alta) respondem
+--     em 0xB00 a 0xB82 em todo perfil com Zicsr e aceitam escrita. mcycle soma 1
+--     a cada ciclo e minstret soma 1 a cada pulso de i_retire. Com ISA_ZICNTR os
+--     espelhos somente leitura cycle, instret e o time (que soma 1 a cada
+--     tick_cycles ciclos) respondem em 0xC00 a 0xC82; sem ISA_ZICNTR esses
+--     endereços são inexistentes.
 --   - Com ISA_ZIHPM = true, a extensão Zihpm define os 29 contadores de eventos de
 --     índice 3 a 31: mhpmcounterK em 0xB00 + K, a metade alta em 0xB80 + K, os
 --     espelhos somente leitura em 0xC00 + K e 0xC80 + K e o seletor de evento
@@ -49,8 +49,9 @@
 --     (índices 3 a 2 + hpm_counters) têm contador de hpm_width bits, que soma 1 a cada
 --     ciclo em que o evento escolhido vale '1' em i_events, e os demais leem zero e
 --     ignoram a escrita, sem exceção. Os endereços do banco são decodificados pelos
---     7 bits altos (a faixa) e pelos 5 bits baixos (o índice). Sem ISA_ZIHPM esses
---     endereços são inexistentes.
+--     7 bits altos (a faixa) e pelos 5 bits baixos (o índice). Sem ISA_ZIHPM os
+--     endereços de máquina (mhpmcounterK, mhpmcounterKh e mhpmeventK) continuam
+--     existindo, leem zero e ignoram a escrita, e os espelhos são inexistentes.
 --   - Com ISA_SSCOFPMF = true (e ISA_ZIHPM e PRIV_M_INTERRUPTS), a extensão Sscofpmf acrescenta os seletores
 --     mhpmeventNh (0x720 + N) com os bits OF (31) e MINH (30) de cada contador de eventos, a interrupção de
 --     estouro de contador (LCOFI, causa 13) e os bits 13 de mip (LCOFIP, de leitura e escrita) e de mie (LCOFIE).
@@ -62,7 +63,7 @@
 --     PRIV_PMP_ENTRIES maior que zero o csr_pmp_bank guarda pmpcfg e pmpaddr, e com ISA_SMRNMI o csr_rnmi_bank guarda
 --     os CSRs da Smrnmi: a interrupção não mascarável (i_nmi_take) e o MNRET (i_mnret_take) não tocam em mstatus, e
 --     com mnstatus.NMIE em '0' nenhuma interrupção é tomada.
---   - O registrador mcountinhibit (0x320) existe com ISA_ZICNTR ou ISA_ZIHPM: o bit 0
+--   - O registrador mcountinhibit (0x320) existe em todo perfil com Zicsr: o bit 0
 --     inibe mcycle, o bit 2 inibe minstret e os bits de 3 a 2 + hpm_counters inibem os
 --     contadores de eventos; os demais bits leem zero e ignoram a escrita (o time não
 --     é inibível). Um contador inibido mantém o valor e continua legível e gravável.
@@ -435,52 +436,37 @@ begin
             o_irq_cause      => o_irq_cause
         );
 
-    gen_zicntr : if ISA_ZICNTR generate
+    inst_counter_bank : entity work.csr_counter_bank
+        generic map (
+            tick_cycles   => tick_cycles,
+            time_external => time_external
+        )
+        port map (
+            i_clk           => i_clk,
+            i_rst           => i_rst,
+            i_addr          => i_addr,
+            i_wdata         => new_value,
+            i_we            => cntr_we,
+            i_inhibit       => inhibit_reg,
+            i_retire        => i_retire,
+            i_retire_cancel => i_retire_cancel,
+            i_retire_hold   => i_retire_hold,
+            i_mtime         => i_mtime,
+            o_known         => bank_claims(1),
+            o_rdata         => cntr_value
+        );
 
-        inst_counter_bank : entity work.csr_counter_bank
-            generic map (
-                tick_cycles   => tick_cycles,
-                time_external => time_external
-            )
-            port map (
-                i_clk           => i_clk,
-                i_rst           => i_rst,
-                i_addr          => i_addr,
-                i_wdata         => new_value,
-                i_we            => cntr_we,
-                i_inhibit       => inhibit_reg,
-                i_retire        => i_retire,
-                i_retire_cancel => i_retire_cancel,
-                i_retire_hold   => i_retire_hold,
-                i_mtime         => i_mtime,
-                o_known         => bank_claims(1),
-                o_rdata         => cntr_value
-            );
-
-    else generate
-        bank_claims(1) <= '0';
-        cntr_value     <= (others => '0');
-    end generate gen_zicntr;
-
-    gen_mcountinhibit : if ISA_ZICNTR or ISA_ZIHPM generate
-
-        inst_inhibit_bank : entity work.csr_inhibit_bank
-            port map (
-                i_clk     => i_clk,
-                i_rst     => i_rst,
-                i_addr    => i_addr,
-                i_wdata   => new_value,
-                i_we      => cntr_we,
-                o_known   => inhibit_known,
-                o_inhibit => inhibit_reg,
-                o_rdata   => inhibit_word
-            );
-
-    else generate
-        inhibit_known <= '0';
-        inhibit_reg   <= (others => '0');
-        inhibit_word  <= (others => '0');
-    end generate gen_mcountinhibit;
+    inst_inhibit_bank : entity work.csr_inhibit_bank
+        port map (
+            i_clk     => i_clk,
+            i_rst     => i_rst,
+            i_addr    => i_addr,
+            i_wdata   => new_value,
+            i_we      => cntr_we,
+            o_known   => inhibit_known,
+            o_inhibit => inhibit_reg,
+            o_rdata   => inhibit_word
+        );
 
     bank_claims(2) <= inhibit_known;
 

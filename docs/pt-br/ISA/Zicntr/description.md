@@ -1,6 +1,6 @@
 # Zicntr no Core
 
-Este documento descreve como o Core implementa os contadores básicos `cycle`, `time` e `instret`, e o bloco contador de 64 bits que o Zihpm também usa. O que o manual exige está em [instructions.md](instructions.md), os contadores de desempenho estão em [Zihpm](../Zihpm/description.md), e o banco de CSRs que os hospeda (leitura, escrita atômica, ilegalidade) está em [Zicsr](../Zicsr/description.md).
+Este documento descreve como o Core implementa os contadores básicos `cycle`, `time` e `instret`, os CSRs de máquina `mcycle` e `minstret` que eles espelham, e o bloco contador de 64 bits que o Zihpm também usa. O que o manual exige está em [instructions.md](instructions.md), os contadores de desempenho estão em [Zihpm](../Zihpm/description.md), e o banco de CSRs que os hospeda (leitura, escrita atômica, ilegalidade) está em [Zicsr](../Zicsr/description.md).
 
 ## 1. Referência
 
@@ -14,7 +14,7 @@ Este documento descreve como o Core implementa os contadores básicos `cycle`, `
 
 | Parâmetro | Onde é definido | Padrão | Efeito |
 | :--- | :--- | :--- | :--- |
-| `ISA_ZICNTR` | constante do `config_pkg` | `false` | Instancia `mcycle`, `minstret` e `time` com seus espelhos, e o registrador `mcountinhibit`; exige `ISA_ZICSR` |
+| `ISA_ZICNTR` | constante do `config_pkg` | `false` | Acrescenta o `time` e os espelhos somente leitura `cycle` e `instret`; exige `ISA_ZICSR` |
 | `tick_cycles` | generic do `core` | 50 | Ciclos de clock por tick do `time` (50 dá 1 MHz a 50 MHz) |
 | `time_external` | generic do `core` | `false` | O `time` espelha o `mtime` da porta `i_mtime` (o CLINT) no lugar do contador próprio |
 
@@ -48,7 +48,7 @@ Há 3 contadores de 64 bits. O Core não implementa `mcounteren`, e o acesso a e
 | `minstret` | `0xB02` | `0xB82` | `instret` em `0xC02` e `0xC82` | A cada instrução retirada, um ciclo depois da retirada, salvo inibição ou cancelamento | Sim, em cada metade |
 | `time` | `0xC01` | `0xC81` | Só existe a forma de leitura | A cada tick do divisor, sem inibição | Não |
 
-Os endereços `0xB01` e `0xB81` não existem, e o `time` não tem forma de máquina. Escrever efetivamente em `cycle`, `instret` ou `time` é acesso ilegal (`mcause = 2`). Sem `ISA_ZICNTR` os endereços de contador são inexistentes e o acesso é ilegal.
+Os endereços `0xB01` e `0xB81` não existem, e o `time` não tem forma de máquina. Escrever efetivamente em `cycle`, `instret` ou `time` é acesso ilegal (`mcause = 2`). Sem `ISA_ZICNTR` só `mcycle` e `minstret` existem.
 
 ### 4.2. Retirada de instruções
 
@@ -71,26 +71,32 @@ Sem `time_external`, o `time` deriva do clock do próprio Core, e a resolução 
 
 ## 5. `mcountinhibit`
 
-O registrador `mcountinhibit` fica em `0x320`. Seus bits que aceitam escrita dependem do que o perfil inclui, e os demais leem zero e ignoram escrita. O registrador existe quando há `ISA_ZICNTR` ou `ISA_ZIHPM`, e os bits de contadores de eventos estão em [Zihpm](../Zihpm/description.md).
+O registrador `mcountinhibit` fica em `0x320` e existe em todo perfil com `ISA_ZICSR`. Os bits da tabela abaixo aceitam escrita, os de contadores de eventos estão em [Zihpm](../Zihpm/description.md), e os demais leem zero e ignoram escrita.
 
-| Bit | Inibe | Existe quando |
-| :--- | :--- | :--- |
-| 0 | `mcycle` | `ISA_ZICNTR` |
-| 1 | Nada (o `time` não é inibível) | Nunca |
-| 2 | `minstret` | `ISA_ZICNTR` |
+| Bit | Inibe |
+| :--- | :--- |
+| 0 | `mcycle` |
+| 1 | Nada (o `time` não é inibível) |
+| 2 | `minstret` |
 
 Um contador inibido mantém o valor e continua legível e gravável. A inibição de `minstret` também suspende a soma da retirada pendente que a leitura mostra.
 
-## 6. Endereço inexistente
+## 6. Perfil sem `ISA_ZICNTR`
 
-Sem `ISA_ZICNTR` os endereços de `mcycle`, `minstret`, `time`, seus espelhos e `mcountinhibit` (quando não há contador de eventos) são inexistentes. Ler ou escrever neles sinaliza acesso CSR ilegal, que o Core trata como exceção de instrução ilegal (`mcause = 2`). Não há valor constante de retorno. O mesmo vale para a escrita efetiva em `cycle`, `instret` e `time`.
+A especificação privilegiada exige `mcycle` e `minstret` no modo M, contando em 64 bits, com ou sem o Zicntr ([seção 2.1.1.10](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-10-hardware-performance-monitor)). Sem a extensão, o que muda é a parte não privilegiada.
+
+| CSR | Sem `ISA_ZICNTR` |
+| :--- | :--- |
+| `mcycle`, `minstret` e as metades altas | Contam e aceitam escrita |
+| `mcountinhibit` | Bits 0 e 2 graváveis |
+| `cycle`, `time`, `instret` e as metades altas | Inexistentes, e o acesso é ilegal (`mcause = 2`) |
 
 ## 7. Verificação formal
 
 | Prova | Arquivo | O que garante |
 | :--- | :--- | :--- |
 | `counter64` | `formal/counter64_props.sv` do Common-Components | O par de metades é sempre o valor ideal de 64 bits, a escrita vence o incremento, o vai-um nunca se perde e o valor não decresce sem escrita (indução, cover) |
-| `csr_file` com Zicntr | `formal/csr_cntr_props.sv` | Valores lidos de `mcycle`, `minstret` e espelhos, escrita por metade, espelhos e `time` somente leitura, bits 0 e 2 de `mcountinhibit` e cancelamento de retirada (BMC de 6 ciclos, cover) |
+| `csr_file` com e sem Zicntr | `formal/csr_cntr_props.sv` | Contadores de eventos fixos em zero sem o Zihpm, espelhos ilegais sem o Zicntr, valores lidos de `mcycle`, `minstret` e espelhos, escrita por metade, espelhos e `time` somente leitura, bits 0 e 2 de `mcountinhibit` e cancelamento de retirada (BMC de 6 ciclos, cover) |
 
 O procedimento das provas está em [FORMAL.md](../../formal/FORMAL.md).
 

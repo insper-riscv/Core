@@ -1,6 +1,7 @@
 // Properties of csr_file with Zihpm, checked on the Verilog netlist that GHDL synthesizes from the VHDL.
 // NHPM is the number of real event counters (hpm_counters), WIDTH their width in bits (hpm_width) and
-// ISA_ZICNTR says whether mcycle and minstret exist (they own bits 0 and 2 of mcountinhibit).
+// ISA_ZICNTR says whether the shadows cycle, instret and time exist. mcycle and minstret always exist and own
+// bits 0 and 2 of mcountinhibit.
 //
 // The 29 counters share one structure, so a symbolic index k (any index from 3 to 31, fixed for the whole
 // run) stands for all of them: a model keeps the counter k, its event code and its inhibit bit. A counter
@@ -12,7 +13,7 @@
 //  2. the addresses the privileged chapter does not define (0x321, 0x322, 0xB01 and 0xB81) are illegal;
 //  3. an index at or past NHPM reads zero in the four registers and in the inhibit bit, and ignores writes;
 //  4. what is read at the address of counter k is the model's value, in the machine range and in the mirror;
-//  5. the inhibit bits past NHPM, bit 1 and, without Zicntr, bits 0 and 2 read zero;
+//  5. the inhibit bits past NHPM and bit 1 read zero;
 //  6. the ranges do not overlap other addresses: an address outside the five ranges (at index 3 or more)
 //     that is not another CSR of the core is illegal.
 module props (input clk);
@@ -45,12 +46,6 @@ module props (input clk);
   localparam [31:0] HI_MASK = W <= 32 ? 32'h0 : (32'hFFFFFFFF >> (64 - W));
   // A counter with width 0 is not real.
   localparam REAL = W == 0 ? 0 : N;
-`ifdef ISA_ZICNTR
-  localparam [31:0] CNTR_BITS = 32'h5;
-`else
-  localparam [31:0] CNTR_BITS = 32'h0;
-`endif
-
   wire [6:0] range = addr[11:5];
   wire [4:0] idx = addr[4:0];
   wire in_event   = range == 7'h19;
@@ -64,13 +59,13 @@ module props (input clk);
   wire has_effect = op[1:0] == 2'b01 || !src_zero;
   wire real_idx = idx >= 5'd3 && (idx - 5'd3) < REAL;
 
-  // The CSRs of the core that are not event counters: Zicsr, the identification registers, mcountinhibit
-  // and, with Zicntr, the six counters and their halves.
+  // The CSRs of the core that are not event counters: Zicsr, the identification registers, mcountinhibit,
+  // mcycle and minstret and, with Zicntr, their shadows and time.
   wire defined_other = addr == 12'h300 || addr == 12'h301 || addr == 12'h304 || addr == 12'h305 || addr == 12'h310 ||
-                       (addr >= 12'h340 && addr <= 12'h344) || (addr >= 12'hF11 && addr <= 12'hF15) || addr == 12'h320
+                       (addr >= 12'h340 && addr <= 12'h344) || (addr >= 12'hF11 && addr <= 12'hF15) || addr == 12'h320 ||
+                       addr == 12'hB00 || addr == 12'hB02 || addr == 12'hB80 || addr == 12'hB82
 `ifdef ISA_ZICNTR
-                       || addr == 12'hB00 || addr == 12'hB02 || addr == 12'hB80 || addr == 12'hB82 ||
-                       addr == 12'hC00 || addr == 12'hC01 || addr == 12'hC02 ||
+                       || addr == 12'hC00 || addr == 12'hC01 || addr == 12'hC02 ||
                        addr == 12'hC80 || addr == 12'hC81 || addr == 12'hC82
 `endif
                        ;
@@ -122,8 +117,8 @@ module props (input clk);
       end
       if (write && is_inhibit) begin
         if (k_real) m_inh <= new_value[k];
-        m_inh0 <= new_value[0] && (CNTR_BITS[0]);
-        m_inh2 <= new_value[2] && (CNTR_BITS[2]);
+        m_inh0 <= new_value[0];
+        m_inh2 <= new_value[2];
       end
     end
   end

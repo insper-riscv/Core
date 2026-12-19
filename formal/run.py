@@ -1057,7 +1057,7 @@ def decode_proofs(
 
 
 def counter_proofs(formal: Formal) -> None:
-    """Provas do csr_file com Zicntr e com Zihpm."""
+    """Provas do csr_file com e sem Zicntr, e com Zihpm."""
     csr = SRC / "Zicsr/csr_file.vhd"
     print("csr_file with Zicntr")
     cntr = FORMAL / "csr_cntr_props.sv"
@@ -1078,6 +1078,29 @@ def counter_proofs(formal: Formal) -> None:
             " reachable",
             "PASS",
             Proof("csrc.v", cntr, "cover", 12, "-DCOVER", "csrc_cover"),
+        ),
+    )
+    print("csr_file without Zicntr")
+    formal.prove_unit(
+        Unit(csr, "csr_file", "csrn"),
+        (
+            "without Zicntr mcycle/minstret still count, the shadows are"
+            " illegal and the event counters read zero (bounded, 6 cycles)",
+            "PASS",
+            Proof("csrn.v", cntr, "bmc", 6, "-DNO_ZICNTR", "csrn_safety"),
+        ),
+        (
+            "cover: a write at the carry point and a write to an event"
+            " counter are reachable without Zicntr",
+            "PASS",
+            Proof(
+                "csrn.v",
+                cntr,
+                "cover",
+                12,
+                "-DNO_ZICNTR -DCOVER",
+                "csrn_cover",
+            ),
         ),
     )
     hpm_proofs(formal, csr)
