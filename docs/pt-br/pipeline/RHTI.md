@@ -77,7 +77,8 @@ O dado de um load ou store sai no ciclo da retirada. Os acessos de uma instruç�
 
 | Onde | O que confere |
 | :--- | :--- |
-| Testes do núcleo com `CHECK_RHTI` | Cada evento contra o registro RVFI do mesmo ciclo, com o tipo refeito da codificação |
+| Todo teste do núcleo, menos o `trace_off` | O `runner.py` liga `DBG_TRACE`, o RVFI e `CHECK_RHTI`: cada evento contra o registro RVFI do mesmo ciclo, com o tipo refeito da codificação |
+| `CoreRhtiUser` | O modo usuário com instruções comprimidas |
 | Testes por entidade | A classificação de cada tipo de instrução |
 | `CoreTraceIntegration` | Os pares, o modo de depuração e os dois tipos de disparo da `Sdtrig` |
 

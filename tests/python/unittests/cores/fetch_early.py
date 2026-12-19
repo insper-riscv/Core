@@ -28,6 +28,7 @@ from tests.python.unittests.cores.fetch_stall import (
     check,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rhti import monitor_if_enabled
 
 SDRAM_BASE = 0x40000000
 DONE_ADDR = 0x807C
@@ -115,6 +116,7 @@ async def run(
     for name in INPUTS:
         getattr(dut, f"i_{name}").value = 0
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
+    finish_rhti = monitor_if_enabled(dut)
     for _ in range(3):
         await RisingEdge(dut.i_clk)
     dut.i_rst.value = 0
@@ -129,6 +131,7 @@ async def run(
         model.serve_dmem(dut)
         if model.dmem.get(DONE_ADDR) == 1:
             break
+    finish_rhti()
     return model.dmem, model.fetches, model.waited_cycles, cycles
 
 

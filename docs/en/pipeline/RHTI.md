@@ -77,7 +77,8 @@ The data of a load or store comes out in the cycle of the retirement. The access
 
 | Where | What it checks |
 | :--- | :--- |
-| Core tests with `CHECK_RHTI` | Each event against the RVFI record of the same cycle, with the type rebuilt from the encoding |
+| Every core test but `trace_off` | `runner.py` turns on `DBG_TRACE`, the RVFI and `CHECK_RHTI`: each event against the RVFI record of the same cycle, with the type rebuilt from the encoding |
+| `CoreRhtiUser` | User mode with compressed instructions |
 | Per-entity tests | The classification of each instruction type |
 | `CoreTraceIntegration` | The pairs, Debug Mode and both kinds of `Sdtrig` firing |
 

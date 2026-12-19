@@ -35,7 +35,9 @@ Este documento define o que o codificador de trace entrega com `DBG_TRACE_FORMAT
 
 ## 4. Verificação
 
-`CoreNTrace` compara o caminho decodificado pelo `riscv-tools` com o RVFI em `BTM` e `HTM`, com cada otimização, traps e interrupções.
+`CoreNTrace` compara o caminho decodificado pelo `riscv-tools` com o RVFI em `BTM` e `HTM`, com cada otimização, traps e interrupções. `CoreNTraceCounter` e `CoreNTracePartial` repetem os laços com os outros dois tipos de retorno implícito, o segundo com a pilha de 32 níveis. `CoreNTraceUser` cobre o modo usuário com instruções comprimidas, e `CoreNTraceFeatures` a perda, o recomeço e o filtro por faixa de endereços.
+
+Sem a parada do hart, uma mensagem que não cabe na fila se perde. A mensagem `Error` sai quando houver lugar, e o trace recomeça com um `ProgTraceSync` a partir da instrução que chega depois.
 
 ---
 

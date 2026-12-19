@@ -35,7 +35,9 @@ This document defines what the trace encoder delivers with `DBG_TRACE_FORMAT = N
 
 ## 4. Verification
 
-`CoreNTrace` compares the path decoded by `riscv-tools` with the RVFI in `BTM` and `HTM`, with each optimization, traps and interrupts.
+`CoreNTrace` compares the path decoded by `riscv-tools` with the RVFI in `BTM` and `HTM`, with each optimization, traps and interrupts. `CoreNTraceCounter` and `CoreNTracePartial` repeat the loops with the other two kinds of implicit return, the second one with the 32 level stack. `CoreNTraceUser` covers user mode with compressed instructions, and `CoreNTraceFeatures` the loss, the restart and the address range filter.
+
+Without stalling the hart, a message that does not fit in the queue is lost. The `Error` message comes out when there is room, and the trace restarts with a `ProgTraceSync` from the instruction that arrives after it.
 
 ---
 

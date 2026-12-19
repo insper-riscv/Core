@@ -40,7 +40,7 @@ With `trTeActive` at zero the component is held in reset. The modes only change 
 | 4 | Branch predictor | `DBG_TRACE_BPRED_BITS` other than 0 |
 | 5 | Jump target cache | `DBG_TRACE_JTC_BITS` other than 0 |
 
-In the `PARTIAL` mode the stack keeps the 16 low bits of the return address.
+In the `PARTIAL` mode the stack keeps the 16 low bits of the return address. In the `COUNTER` mode it keeps no address at all, and every return with a count other than zero is inferred, which assumes a well behaved program.
 
 ## 4. Start, End and Loss
 
@@ -48,6 +48,8 @@ In the `PARTIAL` mode the stack keeps the 16 low bits of the return address.
 2. When it is turned off, the last qualified instruction is reported, and a support packet ends the trace.
 3. With `trTeInstStallEna` the encoder stalls the hart before the queue fills up.
 4. Without the stall, a packet that does not fit is lost. A support packet reports the loss, and the trace restarts with a synchronization.
+
+The format 3 packets carry the timestamp with `DBG_TRACE_TIME_BITS` and the context with `DBG_TRACE_CONTEXT_BITS`. The core has no context source, so the field is zero.
 
 ## 5. Decoding
 
@@ -63,14 +65,16 @@ With `DBG_TRACE_DATA`, the port `i_rhti_data` receives `o_rhti_data`, and `trTeD
 | `Zcmp` load and store | 1 | Same as load and store |
 | CSR | 2 | Number, value read and operand |
 
-The envelope gains the one-bit `type` field, 0 for instructions and 1 for data, which the decoder receives as `type-bits=1`. The two streams are merged packet by packet, with the instruction stream first. An access that does not fit in the queue is lost, and the next address of each size goes in full again. With `trTeDataStallEna` the encoder stalls the hart before that happens.
+The envelope gains the one-bit `type` field, 0 for instructions and 1 for data, which the decoder receives as `type-bits=1`. The two streams are merged packet by packet, with the instruction stream first. An access that does not fit in the queue is lost. Once the data queue drains, a support packet with `dloss` reports the loss, and the following addresses and values go in full again. With `trTeDataStallEna` the encoder stalls the hart before that happens.
 
 ## 7. Verification
 
 | Where | What it checks |
 | :--- | :--- |
-| `CoreETrace` | The decoded path against the RVFI in every mode, with traps, interrupts and a slow sink |
-| `CoreETraceData` | The decoded accesses against the RVFI, with full and differential addresses |
+| `CoreETrace`, `CoreETraceCounter`, `CoreETracePartial` | The decoded path against the RVFI in every mode, with traps, interrupts and a slow sink, in the three kinds of implicit return |
+| `CoreETraceUser` | The path in user mode with compressed instructions |
+| `CoreETraceFeatures` | Loss and resynchronization, the address range filter, time and context |
+| `CoreETraceData`, `CoreETraceDataZcmp` | Address, size and value of each access, the `Zcmp` ones included, the address only, value only and data only options, and the reported data loss |
 | Per-entity tests | Stack, predictor, cache, envelope, queue, filter and registers |
 
 ---

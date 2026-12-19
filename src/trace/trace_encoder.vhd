@@ -115,6 +115,8 @@ architecture rtl of trace_encoder is
     signal stop_pending_q : std_logic := '0';
     -- Sinal lost_pending_q do grupo acima.
     signal lost_pending_q : std_logic := '0';
+    -- Um acesso a dados foi perdido e o apoio que informa isso ainda não saiu.
+    signal data_lost_q : std_logic := '0';
     -- qual_status do fim.
     signal status_q : std_logic_vector(1 downto 0) := TE_QUAL_ENDED_REPORTED;
     -- O codificador perdeu pacotes e espera o apoio sair.
@@ -151,7 +153,9 @@ begin
 
     qualified <= tracing and filtered and to_sl(i_rhti.trcstate = RHTI_TRCSTATE_ON) and not held;
     stopping  <= to_sl(i_rhti.trcstate /= RHTI_TRCSTATE_ON) or not tracing;
-    held      <= lost_pending_q or lost;
+    -- Na N-Trace a mensagem sai no mesmo ciclo do evento, e a perda não pode desqualificar o evento que a causa: o
+    -- laço combinacional não teria valor estável. O algoritmo se reinicia na borda por i_lost.
+    held      <= lost_pending_q or (lost and to_sl(DBG_TRACE_FORMAT = ETRACE));
 
     inst_registers : entity work.trace_registers
         port map (
@@ -212,10 +216,17 @@ begin
 
             rec := TE_REQUEST_NONE;
 
-            if lost_pending_q = '1' then
-                rec.kind    := TE_SUPPORT;
-                rec.status  := TE_QUAL_LOST;
-                rec.enabled := tracing;
+            -- O apoio de uma perda espera a fila de dados esvaziar: o decodificador esquece os endereços e valores
+            -- anteriores ao lê-lo, então os pacotes de antes da perda saem na frente dele.
+            if lost_pending_q = '1' or data_lost_q = '1' then
+                if data_empty = '1' then
+                    rec.kind      := TE_SUPPORT;
+                    rec.enabled   := tracing;
+                    rec.data_lost := data_lost_q;
+                    if lost_pending_q = '1' then
+                        rec.status := TE_QUAL_LOST;
+                    end if;
+                end if;
             elsif start_pending_q = '1' then
                 rec.kind    := TE_SUPPORT;
                 rec.enabled := '1';
@@ -364,10 +375,11 @@ begin
     begin
 
         wanted       <= i_rhti_data.dretire and config.data_tracing and config.enable and data_filtered and
-                        to_sl(i_rhti.trcstate = RHTI_TRCSTATE_ON) and not held;
+                        to_sl(i_rhti.trcstate = RHTI_TRCSTATE_ON) and not (held or data_lost_q);
         data_push    <= wanted and to_sl(data_free /= 0);
         data_dropped <= wanted and to_sl(data_free = 0);
-        restart      <= reset or not config.data_tracing or data_dropped or start_pending_q;
+        restart      <= reset or not config.data_tracing or data_dropped or start_pending_q or lost_pending_q or
+                        data_lost_q;
 
         inst_data : entity work.etrace_data
             port map (
@@ -431,7 +443,7 @@ begin
 
     o_stall <= (config.stall and tracing and to_sl(free <= STALL_MARGIN)) or data_stall;
     empty   <= pipe_empty and data_empty and not stream.valid and
-               not (start_pending_q or stop_pending_q or lost_pending_q);
+               not (start_pending_q or stop_pending_q or lost_pending_q or data_lost_q);
 
     proc_support_state : process (i_clk) is
     begin
@@ -442,14 +454,18 @@ begin
                 start_pending_q <= '0';
                 stop_pending_q  <= '0';
                 lost_pending_q  <= '0';
+                data_lost_q     <= '0';
             else
                 tracing_q <= tracing;
 
                 -- O apoio sai quando há lugar e o algoritmo não usa a fila neste ciclo.
                 if request.kind = TE_NOTHING and support.kind = TE_SUPPORT and free /= 0 then
+                    data_lost_q <= '0';
                     if lost_pending_q = '1' then
                         lost_pending_q  <= '0';
                         start_pending_q <= '0';
+                    elsif data_lost_q = '1' then
+                        null;
                     elsif start_pending_q = '1' then
                         start_pending_q <= '0';
                     else
@@ -470,6 +486,10 @@ begin
 
                 if lost = '1' then
                     lost_pending_q <= '1';
+                end if;
+
+                if data_dropped = '1' then
+                    data_lost_q <= '1';
                 end if;
 
                 -- A N-Trace não tem pacote de apoio.

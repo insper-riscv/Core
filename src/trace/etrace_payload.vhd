@@ -37,6 +37,8 @@ architecture rtl of etrace_payload is
 
     -- Bits do carimbo de tempo nos formatos 3.
     constant TIME_W : natural := DBG_TRACE_TIME_BITS;
+    -- Bits do contexto nos formatos 3.
+    constant CONTEXT_W : natural := DBG_TRACE_CONTEXT_BITS;
     -- Bits do campo irets: só existe quando o hardware tem retorno implícito.
     constant IRETS_W : natural := pick(DBG_TRACE_RETURN_MODE = NONE, 0, TE_IRETS_BITS);
     -- Bits do subformato do formato 0: só existe com as duas extensões.
@@ -76,8 +78,8 @@ begin
         variable irreport : std_logic;
         -- irreport e irets do formato 0 de índice, que parte do último bit do mapa.
         variable index_tail : std_logic_vector(IRETS_W downto 0);
-        -- Carimbo de tempo, privilégio e branch dos formatos 3, depois do subformato.
-        variable header : std_logic_vector(TIME_W + 2 downto 0);
+        -- Contexto, carimbo de tempo, privilégio e branch dos formatos 3, depois do subformato.
+        variable header : std_logic_vector(CONTEXT_W + TIME_W + 2 downto 0);
         -- Largura do mapa conforme o número de desvios.
         variable branches : std_logic_vector(4 downto 0);
         -- Bit anterior ao irreport no formato 0 de índice.
@@ -100,7 +102,8 @@ begin
             end if;
         end loop;
 
-        header := i_request.timestamp(TIME_W - 1 downto 0) & i_request.priv & i_request.branch;
+        header := i_request.context_id(CONTEXT_W - 1 downto 0) & i_request.timestamp(TIME_W - 1 downto 0) &
+                  i_request.priv & i_request.branch;
         branches := std_logic_vector(to_unsigned(i_request.branches, 5));
         packet <= (others => '0');
 
@@ -198,7 +201,7 @@ begin
             when TE_SUPPORT =>
                 -- full_data, full_daddress, nodata, noaddr, mmacas_ext, dloss, denable, tamanhos, modos, qual_status,
                 -- encoder_mode, ienable, subformato e formato.
-                packet <= extend(i_data_mode(4 downto 1) & "1" & "0" & i_data_mode(0) &
+                packet <= extend(i_data_mode(4 downto 1) & "1" & i_request.data_lost & i_data_mode(0) &
                                      std_logic_vector(to_unsigned(DBG_TRACE_JTC_BITS, 3)) &
                                      std_logic_vector(to_unsigned(DBG_TRACE_BPRED_BITS, 3)) &
                                      std_logic_vector(to_unsigned(COUNTER_EXP, 4)) &

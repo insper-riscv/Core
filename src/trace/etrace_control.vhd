@@ -234,8 +234,10 @@ begin
     curr_taken   <= to_sl(curr_q.rhti.itype = RHTI_ITYPE_TAKEN_BRANCH);
     curr_address <= curr_q.rhti.iaddr(XLEN - 1 downto RHTI_IADDR_LSB);
 
-    mispredicted <= HAS_RETURN and i_modes.implicit_return = '1' and prev_q.rhti.itype = RHTI_ITYPE_RETURN and
-                    target_valid_q = '1' and curr_address(ENTRY_BITS - 1 downto 0) /= target_q(ENTRY_BITS - 1 downto 0);
+    -- Só com contador não há endereço a comparar, e todo retorno inferido vale: o modo supõe um programa bem
+    -- comportado.
+    mispredicted <= HAS_RETURN and DBG_TRACE_RETURN_MODE /= COUNTER and i_modes.implicit_return = '1' and
+                    prev_q.rhti.itype = RHTI_ITYPE_RETURN and target_valid_q = '1' and curr_address(ENTRY_BITS - 1 downto 0) /= target_q(ENTRY_BITS - 1 downto 0);
 
     prev_updiscon <= prev_q.valid = '1' and prev_q.rhti.iretire = '1' and is_uninferable(prev_q.rhti.itype) and
                      not (sequential_q = '1') and
@@ -342,6 +344,7 @@ begin
 
             pkt.priv      := curr_q.rhti.priv;
             pkt.timestamp := curr_q.rhti.timestamp;
+            pkt.context_id := curr_q.rhti.ctx;
             pkt.branch    := not (curr_taken and to_sl(curr_branch));
             next_syncs    := next_q.valid = '1' and
                              (next_q.rhti.priv /= curr_q.rhti.priv or
@@ -536,9 +539,6 @@ begin
 
                     if curr_q.rhti.iretire = '1' then
                         target_valid_q <= stack_pop;
-                        if DBG_TRACE_RETURN_MODE = COUNTER then
-                            target_valid_q <= '0';
-                        end if;
                         target_q       <= std_logic_vector(resize(unsigned(stack_top), TE_ADDR_WIDTH));
                         sequential_q   <= curr_q.rhti.sijump and i_modes.sequential_jump and prev_retired_q and
                                           not to_sl(synchronizes);

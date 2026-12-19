@@ -157,6 +157,8 @@ class SessionOptions(TypedDict, total=False):
     ready: Callable[[int], bool]
     data: int
     mode: int
+    writes: tuple[tuple[int, int], ...]
+    instructions: bool
 
 
 class TraceSession:
@@ -170,8 +172,10 @@ class TraceSession:
         ``trTeInstFeatures``.
     **options
         ``control`` (bits a mais de ``trTeControl``), ``ready`` (se o
-        destino aceita no ciclo), ``data`` (``trTeDataControl``) e
-        ``mode`` (``trTeInstMode``, já na posição dele).
+        destino aceita no ciclo), ``data`` (``trTeDataControl``),
+        ``mode`` (``trTeInstMode``, já na posição dele) e ``writes``
+        (pares de registrador e valor escritos antes de ligar o trace) e
+        ``instructions`` (falso deixa o trace de instruções desligado).
     """
 
     def __init__(
@@ -187,13 +191,15 @@ class TraceSession:
         self._cycle = 0
         mode = options.get("mode", HISTORY_MODE)
         base = ACTIVE | mode | options.get("control", SYNC_16)
+        tracing = TRACING if options.get("instructions", True) else 0
         self._writes = [
             (TE_CONTROL, ACTIVE),
             (TE_FEATURES, features),
             (TE_DATA_CONTROL, options.get("data", 0)),
+            *options.get("writes", ()),
             (TE_CONTROL, base),
             (TE_CONTROL, base | ENABLE),
-            (TE_CONTROL, base | ENABLE | TRACING),
+            (TE_CONTROL, base | ENABLE | tracing),
         ]
         self._stop = base
         self._stop_in = -1

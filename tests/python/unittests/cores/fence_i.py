@@ -29,6 +29,7 @@ from tests.python.unittests.cores.sdram_stall import (
     bytes_merge,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rhti import monitor_if_enabled
 
 FENCE_I = 0x0000100F
 NOP = 0x00000013
@@ -304,6 +305,7 @@ async def run(
     dut.i_ext_ready.value = 1
     dut.i_dc_done.value = 0
     cocotb.start_soon(Clock(dut.i_clk, 10, unit="ns").start())
+    finish_rhti = monitor_if_enabled(dut)
     for _ in range(3):
         await RisingEdge(dut.i_clk)
     dut.i_rst.value = 0
@@ -318,6 +320,7 @@ async def run(
         model.serve_memory(dut)
         if model.dmem.get(DONE_FLAG) == 1:
             break
+    finish_rhti()
     return model.dmem, (model.inval_pulses, model.flushes)
 
 
