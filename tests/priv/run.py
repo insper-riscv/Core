@@ -156,6 +156,8 @@ def build_reference(config: Config, out: Path) -> None:
             "--priv=mu",
             "--disable-dtb",
             "--wfi-as-nop",
+            "--log-commits",
+            f"--log={out / 'commits.log'}",
             f"--pmpregions={config.pmp}",
             "-m0x0:0x20000",
             f"+signature={out / 'reference.sig'}",
@@ -163,6 +165,28 @@ def build_reference(config: Config, out: Path) -> None:
             str(elf),
         ]
     )
+
+
+def core_sets(config: Config) -> str:
+    """Constantes do config_pkg da configuração.
+
+    Parameters
+    ----------
+    config : Config
+        Configuração.
+
+    Returns
+    -------
+    str
+        Lista ``CONSTANTE=valor`` separada por espaço.
+    """
+    switches = (
+        (config.smrnmi, "ISA_SMRNMI=true"),
+        (config.compressed, "ISA_ZCA=true"),
+        (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
+    )
+    extra = [constant for wanted, constant in switches if wanted]
+    return " ".join([BASE_SETS, f"PRIV_PMP_ENTRIES={config.pmp}", *extra])
 
 
 def run_core(config: Config, out: Path) -> bool:
@@ -180,13 +204,7 @@ def run_core(config: Config, out: Path) -> bool:
     bool
         Verdadeiro se a assinatura é igual à do Spike.
     """
-    sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
-    if config.smrnmi:
-        sets += " ISA_SMRNMI=true"
-    if config.compressed:
-        sets += " ISA_ZCA=true"
-    if config.irq or config.fetch:
-        sets += " PRIV_M_INTERRUPTS=true"
+    sets = core_sets(config)
     package = out / "config_pkg.vhd"
     run(["bash", "formal/config_variant.sh", "--set", sets, str(package)])
     listed = (ROOT / "profiles/rv32im_zicsr.yaml").read_text("utf-8")
@@ -201,6 +219,7 @@ def run_core(config: Config, out: Path) -> bool:
         hdl_toplevel="core",
         build_dir=out / "sim",
         build_args=["--std=08"],
+        parameters={"rvfi_trace": True} if config.spike else {},
         always=True,
     )
     results = runner.test(
@@ -208,11 +227,13 @@ def run_core(config: Config, out: Path) -> bool:
         test_module="tests.priv.core_run",
         build_dir=out / "sim",
         test_args=["--std=08"],
+        parameters={"rvfi_trace": True} if config.spike else {},
         extra_env={
             "PRIV_IMAGE": str(out / "priv.elf.bin"),
             "PRIV_SIGNATURE": str(out / "reference.sig"),
             "PRIV_OUTPUT": str(out / "core.sig"),
             "PRIV_FETCH": config.fetch,
+            "PRIV_COMMITS": (str(out / "commits.log") if config.spike else ""),
         },
     )
     return get_results(results)[1] == 0
