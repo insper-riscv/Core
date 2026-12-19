@@ -173,13 +173,14 @@ async def _run(
         await RisingEdge(dut.i_clk)
 
 
-async def _start(dut: Dut) -> None:
+async def start(dut: Dut) -> None:
     """Rode o clock e aplique o reset.
 
     Parameters
     ----------
     dut : Dut
-        Topo ``zcmp_sequencer``.
+        ``zcmp_sequencer`` ou o sequenciador do Zilsd, que tem as
+        mesmas entradas.
     """
     signal(dut, "i_instr").value = 0
     signal(dut, "i_valid").value = 0
@@ -202,7 +203,7 @@ async def stack_instructions(dut: Dut) -> None:
     dut : Dut
         Topo ``zcmp_sequencer``.
     """
-    await _start(dut)
+    await start(dut)
     for kind in KINDS:
         for rlist in range(FIRST_RLIST, MAX_RLIST + 1):
             for spimm in range(4):
@@ -219,7 +220,7 @@ async def register_moves(dut: Dut) -> None:
     dut : Dut
         Topo ``zcmp_sequencer``.
     """
-    await _start(dut)
+    await start(dut)
     for first in range(8):
         for second in range(8):
             to_a = [
@@ -244,7 +245,7 @@ async def flush_restarts_the_sequence(dut: Dut) -> None:
     dut : Dut
         Topo ``zcmp_sequencer``.
     """
-    await _start(dut)
+    await start(dut)
     sequence = _stack_sequence("popret", 6, 1)
     encoding = _stack_encoding("popret", 6, 1)
     await _run(dut, encoding, sequence[:3], partial=True)
@@ -264,7 +265,7 @@ async def other_words_are_left_alone(dut: Dut) -> None:
     dut : Dut
         Topo ``zcmp_sequencer``.
     """
-    await _start(dut)
+    await start(dut)
     signal(dut, "i_valid").value = 1
     for word in (0x4501, 0x9002, 0x00000013, ILLEGAL & 0xFFFF, 0xA002):
         signal(dut, "i_instr").value = word

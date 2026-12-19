@@ -22,7 +22,7 @@ Uma **extensão** acrescenta instruções ou recursos à base da ISA. Um **CSR**
 | Multiplicação e divisão | M, ou Zmmul para ter só a multiplicação |
 | CSRs e exceções | Zicsr, no modo máquina e, com U, no modo usuário |
 | Contadores | Zicntr (ciclos, tempo e instruções), Zihpm (eventos) e Sscofpmf (estouro de contador) |
-| Memória | Zicclsm (acesso desalinhado) e Zifencei (`FENCE.I`) |
+| Memória | Zicclsm (acesso desalinhado), Zifencei (`FENCE.I`), Zilsd e Zclsd (pares de load e store) |
 | Condicionais e reservadas | Zicond e Zimop |
 | Manipulação de bits | Zba, Zbb e Zbs (a extensão B), Zbc, Zbkb, Zbkc e Zbkx |
 | Dicas | Zihintntl e Zihintpause |

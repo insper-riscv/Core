@@ -36,7 +36,7 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
-  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce, Sdext]
+  identifier_folders: [I, E, I-E, M, Zmmul, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl, Zihintpause, Sscofpmf, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, ISA, B, Zbkc, U, Smpmp, Smrnmi, Zca, Zcb, Zcmop, Zcmp, Zcmt, Zce, Sdext, Zilsd, Zclsd]
 references:
   - {name: profile rv32im sources, file: profiles/rv32im.yaml, yaml: sources, base: .}
   - {name: profile rv32im_zimop sources, file: profiles/rv32im_zimop.yaml, yaml: sources, base: .}
@@ -94,6 +94,7 @@ provides:
       - src/Zihintpause/zihintpause_consts.vhd
       - src/M/dadda_pkg.vhd
       - src/Zca/zca_consts.vhd
+      - src/Zilsd/zilsd_consts.vhd
       - src/Smpmp/pmp_consts.vhd
       - src/Zcmt/zcmt_consts.vhd
   shared:
@@ -181,6 +182,10 @@ provides:
       - src/Zca/fetch_aligner.vhd
       - src/Zca/zca_encode.vhd
       - src/Zca/zc_decompressor.vhd
+  Zilsd:
+    requires: [constants, Common-Components/adder]
+    sources:
+      - src/Zilsd/zilsd_sequencer.vhd
   Zcmp:
     requires: [constants, Zca]
     sources:
@@ -241,7 +246,7 @@ provides:
       - src/trace/trace_pipe.vhd
       - src/trace/trace_retire.vhd
   core:
-    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp]
+    requires: [constants, shared, I-E, M, Zicclsm, Zicond, Zicsr, Zifencei, Zimop, Zihintntl, Zihintpause, Zba, Zbb, Zbs, Zbkb, Zbc, Zbkx, trace, Common-Components/adder, Common-Components/registers, Common-Components/mux, Zcmp, Zilsd]
     sources:
       - src/core/stage_if.vhd
       - src/core/decode_hub.vhd

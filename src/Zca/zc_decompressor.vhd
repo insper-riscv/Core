@@ -10,7 +10,8 @@
 --
 -- As formas do Zcb que dependem de outra extensão seguem as constantes dela:
 -- c.mul exige Zmmul, c.sext.b, c.zext.h e c.sext.h exigem Zbb. c.mop.n (Zcmop)
--- não escreve registrador e vira addi x0, x0, 0. As dicas (hints) expandem para
+-- não escreve registrador e vira addi x0, x0, 0. c.ld, c.sd, c.ldsp e c.sdsp
+-- (Zclsd) viram ld e sd do Zilsd, e c.ldsp com rd x0 é reservado. As dicas (hints) expandem para
 -- a instrução equivalente, que não tem efeito.
 -- =============================================================================
 
@@ -24,6 +25,7 @@ use work.funct7_consts.all;
 use work.trap_consts.all;
 use work.zca_consts.all;
 use work.zca_encode.all;
+use work.zilsd_consts.all;
 
 entity zc_decompressor is
     generic (
@@ -34,7 +36,9 @@ entity zc_decompressor is
         -- c.mul presente entre as formas do Zcb (exige Zmmul).
         has_mul   : boolean := ISA_ZMMUL;
         -- c.sext.b, c.zext.h e c.sext.h presentes entre as formas do Zcb (exigem Zbb).
-        has_zbb   : boolean := ISA_ZBB
+        has_zbb   : boolean := ISA_ZBB;
+        -- Formas c.ld, c.sd, c.ldsp e c.sdsp (Zclsd) presentes.
+        has_zclsd : boolean := ISA_ZCLSD
     );
     port (
         -- Palavra de instrução vinda da busca: a instrução de 16 bits nos bits [15:0], ou a de 32 bits inteira.
@@ -75,6 +79,12 @@ begin
         variable v_lwsp   : std_logic_vector(11 downto 0);
         -- Deslocamento de c.swsp, sem sinal.
         variable v_swsp   : std_logic_vector(11 downto 0);
+        -- Deslocamento de c.ld e c.sd, sem sinal.
+        variable v_ld     : std_logic_vector(11 downto 0);
+        -- Deslocamento de c.ldsp, sem sinal.
+        variable v_ldsp   : std_logic_vector(11 downto 0);
+        -- Deslocamento de c.sdsp, sem sinal.
+        variable v_sdsp   : std_logic_vector(11 downto 0);
         -- Imediato de c.addi4spn, sem sinal.
         variable v_spn    : std_logic_vector(11 downto 0);
         -- Imediato de c.addi16sp, com sinal.
@@ -100,6 +110,9 @@ begin
         v_lw    := "00000" & c(5) & c(12 downto 10) & c(6) & "00";
         v_lwsp  := "0000" & c(3 downto 2) & c(12) & c(6 downto 4) & "00";
         v_swsp  := "0000" & c(8 downto 7) & c(12 downto 9) & "00";
+        v_ld    := "0000" & c(6 downto 5) & c(12 downto 10) & "000";
+        v_ldsp  := "000" & c(4 downto 2) & c(12) & c(6 downto 5) & "000";
+        v_sdsp  := "000" & c(9 downto 7) & c(12 downto 10) & "000";
         v_spn   := "00" & c(10 downto 7) & c(12 downto 11) & c(5) & c(6) & "00";
         v_sp16  := (11 downto 9 => c(12)) & c(4 downto 3) & c(5) & c(2) & c(6) & "0000";
         v_byte  := "0000000000" & c(5) & c(6);
@@ -129,6 +142,18 @@ begin
                     when C_FUNCT3_110 =>
 
                         v_out := enc_s(v_lw, v_rs2_s, v_rs1_s, FUNCT3_SW);
+
+                    when C_FUNCT3_011 =>
+
+                        if has_zclsd then
+                            v_out := enc_i(v_ld, v_rs1_s, FUNCT3_DOUBLE, v_rs2_s, OPCODE_LOAD);
+                        end if;
+
+                    when C_FUNCT3_111 =>
+
+                        if has_zclsd then
+                            v_out := enc_s(v_ld, v_rs2_s, v_rs1_s, FUNCT3_DOUBLE);
+                        end if;
 
                     when C_FUNCT3_100 =>
 
@@ -299,6 +324,19 @@ begin
                     when C_FUNCT3_110 =>
 
                         v_out := enc_s(v_swsp, v_rs2, C_REG_SP, FUNCT3_SW);
+
+                    when C_FUNCT3_011 =>
+
+                        -- c.ldsp com rd x0 é reservado
+                        if has_zclsd and v_rd /= REG_ZERO then
+                            v_out := enc_i(v_ldsp, C_REG_SP, FUNCT3_DOUBLE, v_rd, OPCODE_LOAD);
+                        end if;
+
+                    when C_FUNCT3_111 =>
+
+                        if has_zclsd then
+                            v_out := enc_s(v_sdsp, v_rs2, C_REG_SP, FUNCT3_DOUBLE);
+                        end if;
 
                     when others =>
 
