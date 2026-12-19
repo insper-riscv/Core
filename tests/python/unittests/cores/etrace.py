@@ -73,12 +73,16 @@ def build_calls() -> Program:
     Program
         O programa.
     """
-    prog = Program()
-    prog.emit(lui(7, DATA_BASE >> 12))
-    prog.emit(addi(2, 7, STACK_TOP))
     function, recursive = 0x200, 0x240
-    prog.emit(addi(8, 0, function))
-    prog.emit(addi(9, 0, LOOPS))
+    prog = Program()
+    # Bases dos dados e da pilha, endereço da função e contador do laço.
+    for word in (
+        lui(7, DATA_BASE >> 12),
+        addi(2, 7, STACK_TOP),
+        addi(8, 0, function),
+        addi(9, 0, LOOPS),
+    ):
+        prog.emit(word)
     loop = len(prog.words)
     prog.emit(jal(1, function - 4 * len(prog.words)))
     prog.emit(jalr(1, 8, 0))
