@@ -11,6 +11,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use work.config_pkg.all;
+use work.utils_pkg.all;
 use work.pipeline_types.all;
 use work.decode_pkg.all;
 use work.fwd_consts.all;
@@ -145,6 +146,9 @@ entity core is
         o_trap_take      : out   std_logic;
         -- Pulso de um ciclo: uma instrução foi retirada em EX (válida, com o pipeline andando e sem exceção).
         o_retire         : out   std_logic;
+        -- Parada pedida pelo codificador de trace (o_stall dele): a instrução em ID espera, e as que já saíram dela
+        -- terminam.
+        i_trace_stall    : in    std_logic := '0';
         -- Registro da instrução retirada, no formato RVFI (trace_pkg): em TRACE_NONE (zero) com rvfi_trace em false.
         o_trace          : out   trace_t;
         -- Interface de instruções da RHTI para o codificador de trace: em RHTI_INSTR_NONE sem DBG_TRACE.
@@ -444,6 +448,8 @@ architecture rtl of core is
     signal ex_mode           : trace_mode_st;
     -- O núcleo toma uma interrupção, no lugar da instrução em EX.
     signal ex_trace_irq      : std_logic;
+    -- A instrução em ID espera: conferência da PMP depois de uma escrita nela, ou o codificador de trace.
+    signal id_serialize      : std_logic;
     -- Pulso de interrupção junto dos dados em WB.
     signal trace_irq         : std_logic;
     -- A instrução em EX gera uma exceção síncrona, tratada em mtvec ou apenas sinalizada (sem Zicsr).
@@ -845,6 +851,8 @@ begin
     -- quando as dependências entre as extensões ou o mapa de memória são inválidos, e a nota informa a ISA.
     -- ---------------------------------------------------------------------------
 
+    id_serialize <= pmp_serialize or (i_trace_stall and to_sl(DBG_TRACE));
+
     gen_report : if check_config generate
     begin
         assert false
@@ -947,7 +955,7 @@ begin
             i_ex_we_reg    => fwd_ex_ok,
             i_ex_ld        => ex_ld,
             i_pipe_stall   => pipe_stall,
-            i_serialize    => pmp_serialize,
+            i_serialize    => id_serialize,
             o_pc_we        => id_pc_we,
             o_ifid_we      => ifid_write_en,
             o_idex_valid   => id_valid_out,
