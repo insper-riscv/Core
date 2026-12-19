@@ -95,6 +95,8 @@ package trace_encoder_pkg is
         stall : std_logic;
         -- Omitir o identificador da fonte.
         inhibit_source : std_logic;
+        -- Informar o contexto e o privilégio (Ownership da N-Trace).
+        ownership : std_logic;
         -- Largura do identificador da fonte é 8 bits, e o identificador.
         source_on : std_logic;
         source    : std_logic_vector(7 downto 0);

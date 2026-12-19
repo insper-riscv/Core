@@ -36,6 +36,8 @@ tree:
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions:
       etrace_control: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
+      ntrace_control: exercitado de ponta a ponta por CoreNTrace, que decodifica o que ele produz
+      ntrace_packer: exercitado de ponta a ponta por CoreNTrace
       etrace_data: exercitado de ponta a ponta por CoreETraceData, que decodifica o que ele produz
       trace_arbiter: exercitado de ponta a ponta por CoreETraceData
       etrace_payload: exercitado de ponta a ponta por CoreETrace, que decodifica o que ele produz
@@ -250,6 +252,9 @@ provides:
       - src/trace/etrace_packer.vhd
       - src/trace/trace_queue.vhd
       - src/trace/etrace_data.vhd
+      - src/trace/ntrace_pkg.vhd
+      - src/trace/ntrace_packer.vhd
+      - src/trace/ntrace_control.vhd
       - src/trace/trace_arbiter.vhd
       - src/trace/trace_encoder.vhd
   core:

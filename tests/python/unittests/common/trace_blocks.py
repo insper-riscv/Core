@@ -56,6 +56,11 @@ async def test_return_stack(dut: Dut) -> None:
     await _pulse(stack, i_clear=1, i_push=1, i_address=7)
     await _pulse(stack, i_pop=1)
     check_equal(read(stack, "o_valid"), (0,), "só o empilhado no clear")
+    await _pulse(stack, i_push=1, i_address=3)
+    await _pulse(stack, i_push=1, i_pop=1, i_address=4)
+    check_equal(read(stack, "o_top"), (4,), "a troca põe o novo no topo")
+    await _pulse(stack, i_pop=1)
+    check_equal(read(stack, "o_valid"), (0,), "a troca não cresce a pilha")
 
 
 @cocotb.test()

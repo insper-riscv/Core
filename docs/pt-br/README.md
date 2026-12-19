@@ -14,6 +14,7 @@
 | Registro de instruções (RVFI) | [TRACE.md](pipeline/TRACE.md) |
 | Sinais para o codificador de trace (RHTI) | [RHTI.md](pipeline/RHTI.md) |
 | Codificador de trace (E-Trace) | [ETRACE.md](pipeline/ETRACE.md) |
+| Codificador de trace (N-Trace) | [NTRACE.md](pipeline/NTRACE.md) |
 
 ## 2. Contratos
 

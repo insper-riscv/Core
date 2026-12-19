@@ -98,6 +98,7 @@ architecture rtl of trace_registers is
         triggers         => '0',
         stall            => '0',
         inhibit_source   => '0',
+        ownership        => '0',
         source_on        => '0',
         source           => (others => '0'),
         sync_mode        => "00",
@@ -153,6 +154,7 @@ begin
                 config_q.triggers       <= i_data_in(TR_TE_CONTROL_INST_TRIG_ENABLE_BIT);
                 config_q.stall          <= i_data_in(TR_TE_CONTROL_STALL_ENA_BIT);
                 config_q.inhibit_source <= i_data_in(TR_TE_CONTROL_INHIBIT_SRC_BIT);
+                config_q.ownership        <= implemented(i_data_in(TR_TE_CONTROL_CONTEXT_BIT), IS_NTRACE);
                 config_q.sync_mode      <= i_data_in(TR_TE_CONTROL_SYNC_MODE_MSB downto TR_TE_CONTROL_SYNC_MODE_LSB);
                 config_q.sync_max       <= i_data_in(TR_TE_CONTROL_SYNC_MAX_MSB downto TR_TE_CONTROL_SYNC_MAX_LSB);
                 if i_data_in(TR_TE_CONTROL_STALL_OR_OVERFLOW_BIT) = '1' then
@@ -292,6 +294,7 @@ begin
             data(TR_TE_CONTROL_STALL_OR_OVERFLOW_BIT)                                 := overflow_q;
             data(TR_TE_CONTROL_STALL_ENA_BIT)                                         := config_q.stall;
             data(TR_TE_CONTROL_INHIBIT_SRC_BIT)                                       := config_q.inhibit_source;
+            data(TR_TE_CONTROL_CONTEXT_BIT)                                           := config_q.ownership;
             data(TR_TE_CONTROL_SYNC_MODE_MSB downto TR_TE_CONTROL_SYNC_MODE_LSB)      := config_q.sync_mode;
             data(TR_TE_CONTROL_SYNC_MAX_MSB downto TR_TE_CONTROL_SYNC_MAX_LSB)        := config_q.sync_max;
             if IS_NTRACE then

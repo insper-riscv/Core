@@ -14,6 +14,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Instruction record (RVFI) | [TRACE.md](pipeline/TRACE.md) |
 | Signals for the trace encoder (RHTI) | [RHTI.md](pipeline/RHTI.md) |
 | Trace encoder (E-Trace) | [ETRACE.md](pipeline/ETRACE.md) |
+| Trace encoder (N-Trace) | [NTRACE.md](pipeline/NTRACE.md) |
 
 ## 2. Contracts
 
