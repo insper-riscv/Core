@@ -9,6 +9,7 @@ da placa. A memória de instruções responde no mesmo ciclo (na placa ela
 é clocada antes do núcleo).
 """
 
+import os
 from collections.abc import Callable
 from typing import TypedDict, Unpack
 
@@ -22,6 +23,7 @@ from tests.python.unittests.cores.sdram_stall import (
     bytes_merge,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rhti import RhtiMonitor
 
 DATA_BASE = 0x8000
 DONE_ADDR = DATA_BASE + 0x7FC
@@ -291,6 +293,24 @@ async def _serve(
         await slave.step()
 
 
+def _check_rhti(dut: Dut) -> Callable[[], None]:
+    """Liga a conferência da RHTI contra o RVFI, com ``CHECK_RHTI``.
+
+    Parameters
+    ----------
+    dut : Dut
+        Módulo sob teste.
+
+    Returns
+    -------
+    Callable
+        Encerra a conferência no fim do programa.
+    """
+    if os.environ.get("CHECK_RHTI") != "1":
+        return lambda: None
+    return RhtiMonitor(dut).stop
+
+
 async def run_program(
     dut: Dut,
     program: list[int],
@@ -340,6 +360,7 @@ async def run_program(
         Conteúdo da memória de dados ao final, como {endereço: palavra}.
     """
     imem, memories, slave = _models(dut, program, options)
+    finish_rhti = _check_rhti(dut)
     monitor = options.get("monitor")
     ic_latency = options.get("ic_latency")
     ic_wait = None if ic_latency is None else _IcWait(ic_latency)
@@ -367,4 +388,5 @@ async def run_program(
             break
 
     check_equal(memories.dmem.get(done_addr), 1, "the program did not finish")
+    finish_rhti()
     return memories.dmem

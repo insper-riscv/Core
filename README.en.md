@@ -111,7 +111,7 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `hpm_counters` | `29` | Number of implemented event counters |
 | `hpm_width` | `64` | Width in bits of each event counter |
 | `early_fetch_addr` | `false` | Sends the fetch address one cycle early to the instruction memories |
-| `dbg_trace` | `false` | Publishes each completed instruction on `o_trace`, in the RVFI (RISC-V Formal Interface) format |
+| `rvfi_trace` | `false` | Publishes each completed instruction on `o_trace`, in the RVFI (RISC-V Formal Interface) format |
 
 ## 4. Use it in a design
 

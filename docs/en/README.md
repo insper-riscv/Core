@@ -12,6 +12,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Signals between stages | [PIPELINE_ARCHITECTURE_GUIDE.md](pipeline/PIPELINE_ARCHITECTURE_GUIDE.md) |
 | Memory of another width | [MEMORY_WIDTH.md](pipeline/MEMORY_WIDTH.md) |
 | Instruction record (RVFI) | [TRACE.md](pipeline/TRACE.md) |
+| Signals for the trace encoder (RHTI) | [RHTI.md](pipeline/RHTI.md) |
 
 ## 2. Contracts
 

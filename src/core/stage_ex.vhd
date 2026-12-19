@@ -163,6 +163,10 @@ entity stage_ex is
         o_trap_take       : out   std_logic;
         -- O trap tomado neste ciclo é uma interrupção, e a instrução em EX não gerou exceção (para o trace).
         o_trap_irq        : out   std_logic;
+        -- Causa da exceção ou da interrupção tomada neste ciclo, no formato do mcause (para o trace).
+        o_exc_cause       : out   word_st;
+        -- Valor da exceção tomada neste ciclo, no formato do mtval (para o trace).
+        o_exc_tval        : out   word_st;
         -- Pulso que sinaliza uma exceção detectada em EX sem Zicsr (o core não tem CSRs para registrá-la).
         o_trap_sig        : out   std_logic;
         -- Código de causa da exceção sinalizada, no formato do mcause (zero com Zicsr).
@@ -982,6 +986,9 @@ begin
 
     o_trap_take      <= trap_take_int;
     o_trap_irq       <= trap_is_irq;
+    -- Sem Zicsr a causa e o valor são os do detector que só sinaliza.
+    o_exc_cause      <= trap_cause when ISA_ZICSR else sig_cause;
+    o_exc_tval       <= trap_tval when ISA_ZICSR else sig_tval;
     o_trap_sig       <= sig_take;
     o_trap_sig_cause <= sig_cause when sig_take = '1' else (others => '0');
     o_trap_sig_pc    <= i_pc when sig_take = '1' else (others => '0');

@@ -82,6 +82,7 @@ def run_cocotb_test(
     sources: list[str],
     test_module: str,
     parameters: dict[str, bool | int | str] | None = None,
+    env: dict[str, str] | None = None,
     **simulator_args: list[str],
 ) -> None:
     """Compila uma entidade de topo e roda um módulo cocotb nela.
@@ -99,6 +100,8 @@ def run_cocotb_test(
         Nome do módulo cocotb a rodar.
     parameters : dict or None
         Generics da entidade de topo.
+    env : dict or None
+        Variáveis de ambiente dos testes cocotb.
     **simulator_args : list
         Argumentos build_args e test_args do simulador.
 
@@ -118,17 +121,15 @@ def run_cocotb_test(
 
     runner = get_runner(os.getenv("SIM", "ghdl"))
     build_dir = _build_dir(tests_root, test_module, toplevel)
-    resolved = {
-        key: _resolve_parameter(value, repo_root)
-        for key, value in (parameters or {}).items()
-    }
-
     runner.build(
         vhdl_sources=[repo_root / src for src in sources],
         hdl_toplevel=toplevel,
         always=True,
         build_dir=build_dir,
-        parameters=resolved,
+        parameters={
+            key: _resolve_parameter(value, repo_root)
+            for key, value in (parameters or {}).items()
+        },
         build_args=simulator_args.get("build_args") or [],
     )
 
@@ -139,6 +140,7 @@ def run_cocotb_test(
         test_module=test_module,
         build_dir=build_dir,
         plusargs=[f"--wave={wave_file}"],
+        extra_env=env or {},
         test_args=simulator_args.get("test_args") or [],
     )
 

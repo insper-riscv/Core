@@ -7,6 +7,7 @@ module props (input clk);
   (* anyseq *) wire [31:0] insn, pc_rdata, pc_next, rs1_val, rs2_val, addr, store_data, rd_data;
   (* anyseq *) wire [4:0] rs1, rs2, rd;
   (* anyseq *) wire [3:0] store_mask;
+  (* anyseq *) wire [1:0] mode;
   (* anyseq *) wire intr, retired, trap, rd_we;
   wire t_valid, t_trap, t_halt, t_intr;
   wire [1:0] t_mode, t_ixl;
@@ -18,7 +19,8 @@ module props (input clk);
     .\i_wb[insn] (insn), .\i_wb[pc_rdata] (pc_rdata), .\i_wb[pc_next] (pc_next),
     .\i_wb[rs1_addr] (rs1), .\i_wb[rs2_addr] (rs2), .\i_wb[rs1_rdata] (rs1_val), .\i_wb[rs2_rdata] (rs2_val),
     .\i_wb[mem_addr] (addr), .\i_wb[mem_wdata] (store_data), .\i_wb[mem_wmask] (store_mask),
-    .\i_wb[intr] (intr), .\i_wb[skip] (1'b0), .i_retired(retired), .i_trap(trap), .i_rd_we(rd_we), .i_rd_idx(rd), .i_rd_data(rd_data),
+    .\i_wb[intr] (intr), .\i_wb[skip] (1'b0), .\i_wb[mode] (mode),
+    .i_retired(retired), .i_trap(trap), .i_rd_we(rd_we), .i_rd_idx(rd), .i_rd_data(rd_data),
     .\o_trace[valid] (t_valid), .\o_trace[insn] (t_insn), .\o_trace[trap] (t_trap), .\o_trace[halt] (t_halt),
     .\o_trace[intr] (t_intr), .\o_trace[mode] (t_mode), .\o_trace[ixl] (t_ixl), .\o_trace[rs1_addr] (t_rs1),
     .\o_trace[rs2_addr] (t_rs2), .\o_trace[rs1_rdata] (t_rs1_val), .\o_trace[rs2_rdata] (t_rs2_val),
@@ -53,7 +55,7 @@ module props (input clk);
                t_addr, t_rmask, t_wmask, t_rdata, t_wdata} == 0);
     // 3. With an instruction, the word, the flow and the mode are the ones given.
     if (retired || trap)
-      assert (t_insn == insn && t_pc == pc_rdata && t_pc_next == pc_next && t_intr == intr && t_mode == 2'b11 &&
+      assert (t_insn == insn && t_pc == pc_rdata && t_pc_next == pc_next && t_intr == intr && t_mode == mode &&
               t_ixl == 2'b01);
     // 4. A trap carries no register and no memory field.
     if (trap) assert ({t_rs1, t_rs2, t_rs1_val, t_rs2_val, t_rd, t_rd_val, t_addr, t_rmask, t_wmask, t_rdata,
