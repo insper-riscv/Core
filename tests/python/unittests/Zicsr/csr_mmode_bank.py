@@ -24,6 +24,12 @@ OWN = (
     0xF13,
     0xF14,
     0xF15,
+    # Sem Zihpm: mhpmevent, mhpmcounter e mhpmcounterh de índice 3 a 31.
+    *(
+        base + index
+        for base in (0x320, 0xB00, 0xB80)
+        for index in range(3, 32)
+    ),
 )
 
 

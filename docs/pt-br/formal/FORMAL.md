@@ -17,7 +17,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `csr_file` com `time_external` | `csr_time_props.sv` | BMC, cover |
 | `multdiv` | `muldiv_props.sv` | BMC, cover, em largura de 4 bits, para cada circuito de multiplicação e radix do divisor |
 | `muldiv_fusion` | `muldiv_fusion_props.sv` | BMC, cover |
-| `csr_file` com Zicntr | `csr_cntr_props.sv` | BMC, cover |
+| `csr_file` com e sem Zicntr | `csr_cntr_props.sv` | BMC, cover |
 | `csr_file` com Zihpm | `csr_hpm_props.sv` | BMC, cover, com 29, 5, 4, 3 e 2 contadores reais e larguras de 0 a 64 bits |
 | `csr_file` com Sscofpmf | `csr_ofp_props.sv` | BMC, cover, com `OF`, `MINH`, `LCOFIP`, `LCOFIE` e a prioridade do timer sobre o estouro, em um índice simbólico |
 | `zicond_unit` | `zicond_props.sv` | indução, cover |

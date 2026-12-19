@@ -13,7 +13,7 @@
 
 ## 2. Equivalence
 
-The addresses of `mcycle`, `mcycleh`, `minstret`, `minstreth` and `mcountinhibit` are always known and read-write when the profile includes Zicntr, so the known-address and read-only tests of the general decoder are constant true at those addresses. For the Zihpm bank, the known address is contained in the bank's own selection, which already requires the range and the present counter; the read-only test is still done outside the bank.
+The addresses of `mcycle`, `mcycleh`, `minstret`, `minstreth` and `mcountinhibit` are always known and read-write in every profile with Zicsr, so the known-address and read-only tests of the general decoder are constant true at those addresses. For the Zihpm bank, the known address is contained in the bank's own selection, which already requires the range and the present counter; the read-only test is still done outside the bank.
 
 $$
 we_{cntr} = commit \cdot \overline{trap} \cdot \overline{mret} \cdot write\_effect \cdot (addr = A_{cntr})

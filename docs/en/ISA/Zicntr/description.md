@@ -1,6 +1,6 @@
 # Zicntr in the Core
 
-This document describes how the Core implements the base counters `cycle`, `time` and `instret`, and the 64-bit counter block that Zihpm also uses. What the manual requires is in [instructions.md](instructions.md), the performance counters are in [Zihpm](../Zihpm/description.md), and the CSR file that hosts them (read, atomic write, illegality) is in [Zicsr](../Zicsr/description.md).
+This document describes how the Core implements the base counters `cycle`, `time` and `instret`, the machine CSRs `mcycle` and `minstret` that they mirror, and the 64-bit counter block that Zihpm also uses. What the manual requires is in [instructions.md](instructions.md), the performance counters are in [Zihpm](../Zihpm/description.md), and the CSR file that hosts them (read, atomic write, illegality) is in [Zicsr](../Zicsr/description.md).
 
 ## 1. Reference
 
@@ -14,7 +14,7 @@ This document describes how the Core implements the base counters `cycle`, `time
 
 | Parameter | Where it is defined | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `ISA_ZICNTR` | `config_pkg` constant | `false` | Instantiates `mcycle`, `minstret` and `time` with their mirrors, and the `mcountinhibit` register; requires `ISA_ZICSR` |
+| `ISA_ZICNTR` | `config_pkg` constant | `false` | Adds `time` and the read-only mirrors `cycle` and `instret`; requires `ISA_ZICSR` |
 | `tick_cycles` | `core` generic | 50 | Clock cycles per `time` tick (50 gives 1 MHz at 50 MHz) |
 | `time_external` | `core` generic | `false` | `time` mirrors the `mtime` of the `i_mtime` port (the CLINT) in place of the own counter |
 
@@ -48,7 +48,7 @@ There are 3 counters of 64 bits. The Core does not implement `mcounteren`, and a
 | `minstret` | `0xB02` | `0xB82` | `instret` at `0xC02` and `0xC82` | On every retired instruction, one cycle after the retirement, unless inhibited or canceled | Yes, in each half |
 | `time` | `0xC01` | `0xC81` | Only the read form exists | On every divider tick, never inhibited | No |
 
-Addresses `0xB01` and `0xB81` do not exist, and `time` has no machine form. An effective write to `cycle`, `instret` or `time` is an illegal access (`mcause = 2`). Without `ISA_ZICNTR` the counter addresses are nonexistent and access is illegal.
+Addresses `0xB01` and `0xB81` do not exist, and `time` has no machine form. An effective write to `cycle`, `instret` or `time` is an illegal access (`mcause = 2`). Without `ISA_ZICNTR` only `mcycle` and `minstret` exist.
 
 ### 4.2. Instruction retirement
 
@@ -71,26 +71,32 @@ Without `time_external`, `time` derives from the Core's own clock, and the resol
 
 ## 5. `mcountinhibit`
 
-The `mcountinhibit` register sits at `0x320`. Its writable bits depend on what the profile includes, and the other bits read zero and ignore writes. The register exists when there is `ISA_ZICNTR` or `ISA_ZIHPM`, and the event counter bits are in [Zihpm](../Zihpm/description.md).
+The `mcountinhibit` register sits at `0x320` and exists in every profile with `ISA_ZICSR`. The bits of the table below accept writes, the event counter bits are in [Zihpm](../Zihpm/description.md), and the other bits read zero and ignore writes.
 
-| Bit | Inhibits | Exists when |
-| :--- | :--- | :--- |
-| 0 | `mcycle` | `ISA_ZICNTR` |
-| 1 | Nothing (`time` cannot be inhibited) | Never |
-| 2 | `minstret` | `ISA_ZICNTR` |
+| Bit | Inhibits |
+| :--- | :--- |
+| 0 | `mcycle` |
+| 1 | Nothing (`time` cannot be inhibited) |
+| 2 | `minstret` |
 
 An inhibited counter keeps its value and stays readable and writable. Inhibiting `minstret` also suspends the sum of the pending retirement that the read shows.
 
-## 6. Nonexistent address
+## 6. Profile without `ISA_ZICNTR`
 
-Without `ISA_ZICNTR` the addresses of `mcycle`, `minstret`, `time`, their mirrors and `mcountinhibit` (when there is no event counter) are nonexistent. Reading or writing them signals an illegal CSR access, which the Core handles as an illegal-instruction exception (`mcause = 2`). There is no constant return value. The same holds for an effective write to `cycle`, `instret` and `time`.
+The privileged specification requires `mcycle` and `minstret` in M-mode, counting in 64 bits, with or without Zicntr ([section 2.1.1.10](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html#2-1-1-10-hardware-performance-monitor)). Without the extension, what changes is the unprivileged part.
+
+| CSR | Without `ISA_ZICNTR` |
+| :--- | :--- |
+| `mcycle`, `minstret` and the high halves | Count and accept writes |
+| `mcountinhibit` | Bits 0 and 2 writable |
+| `cycle`, `time`, `instret` and the high halves | Nonexistent, and access is illegal (`mcause = 2`) |
 
 ## 7. Formal verification
 
 | Proof | File | What it guarantees |
 | :--- | :--- | :--- |
 | `counter64` | `formal/counter64_props.sv` of the Common-Components | The pair of halves is always the ideal 64-bit value, a write wins over the increment, the carry is never lost and the value does not decrease without a write (induction, cover) |
-| `csr_file` with Zicntr | `formal/csr_cntr_props.sv` | Values read from `mcycle`, `minstret` and mirrors, write per half, read-only mirrors and `time`, bits 0 and 2 of `mcountinhibit` and retirement cancellation (6-cycle BMC, cover) |
+| `csr_file` with and without Zicntr | `formal/csr_cntr_props.sv` | Event counters fixed at zero without Zihpm, illegal mirrors without Zicntr, values read from `mcycle`, `minstret` and mirrors, write per half, read-only mirrors and `time`, bits 0 and 2 of `mcountinhibit` and retirement cancellation (6-cycle BMC, cover) |
 
 The proof procedure is in [FORMAL.md](../../formal/FORMAL.md).
 

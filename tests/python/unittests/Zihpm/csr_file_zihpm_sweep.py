@@ -142,7 +142,8 @@ async def test_indices_past_the_real_counters_read_zero_and_ignore_writes(
             check_equal((await write(dut, base + index, MASK32))[1], 0)
         for base in (EVENT, MLO, MHI, LO, HI):
             check_equal(await read(dut, base + index), 0, hex(base + index))
-    expected = sum(1 << index for index in real)
+    # CY e IR, de mcycle e minstret, existem com ou sem o Zicntr.
+    expected = 0b101 | sum(1 << index for index in real)
     await write(dut, MCOUNTINHIBIT, MASK32)
     check_equal(await read(dut, MCOUNTINHIBIT), expected)
 

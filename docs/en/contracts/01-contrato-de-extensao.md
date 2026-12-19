@@ -143,6 +143,9 @@ Machine-mode CSRs implemented:
 | `0x304`, `0x344` | `mie`, `mip` | `mie` RW, `mip` RO | `0x00000000` | With `PRIV_M_INTERRUPTS`, bits 3, 7 and 11 (`mie` writes, `mip` mirrors the lines); the others hardwired to zero. Without the generic, all bits hardwired to zero |
 | `0x305` | `mtvec` | Read-write | `0x00000000` | `BASE` in bits `[31:2]` and `MODE` in bit 0, which only writes with `PRIV_M_INTERRUPTS` (vectored); bit 1 is hardwired to `0`. In vectored mode bits `[5:2]` of `BASE` read zero |
 | `0x723` to `0x73F` | `mhpmevent3h` to `mhpmevent31h` | Read and write | `0x00000000` | Only with `ISA_SSCOFPMF`: `OF` (bit 31) and `MINH` (bit 30) of the counter with the same index; without the constant the address is nonexistent. Bit 13 of `mie` and `mip` is `LCOFIE` and `LCOFIP` ([Sscofpmf](../ISA/Sscofpmf/description.md)) |
+| `0x320` | `mcountinhibit` | Read and write | `0x00000000` | `CY` (bit 0) and `IR` (bit 2) writable; bits 3 to 31 belong to Zihpm and read zero without it |
+| `0xB00`, `0xB02`, `0xB80`, `0xB82` | `mcycle`, `minstret`, `mcycleh`, `minstreth` | Read and write | `0x00000000` | 64 bits, with or without Zicntr |
+| `0x323` to `0x33F`, `0xB03` to `0xB1F`, `0xB83` to `0xB9F` | `mhpmevent3` to `mhpmevent31`, `mhpmcounter3` to `mhpmcounter31` and the high halves | Read and write | `0x00000000` | Fixed at zero without Zihpm ([Zihpm](../ISA/Zihpm/description.md)) |
 | `0x310` | `mstatush` | Read-write | `0x00000000` | All bits hardwired to zero |
 | `0x340`, `0x342`, `0x343` | `mscratch`, `mcause`, `mtval` | Read-write | `0x00000000` | Full 32 bits |
 | `0x341` | `mepc` | Read-write | `0x00000000` | Bits `[1:0]` hardwired to `"00"` |

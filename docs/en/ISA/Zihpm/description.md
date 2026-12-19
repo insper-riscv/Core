@@ -14,11 +14,11 @@ This document describes how the Core implements the Zihpm event counters. What t
 
 | Parameter | Where it is defined | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `ISA_ZIHPM` | `config_pkg` constant | `false` | Turns the extension on: the 29 addresses of each range exist; requires `ISA_ZICSR` |
+| `ISA_ZIHPM` | `config_pkg` constant | `false` | Turns the extension on: real event counters and the read-only mirrors; requires `ISA_ZICSR` |
 | `hpm_counters` | `core` generic | 29 | Number of real counters, from 0 to 29, at indices 3 to $2+$`hpm_counters` |
 | `hpm_width` | `core` generic | 64 | Width in bits of each real counter, from 0 to 64 |
 
-Elaboration fails if `ISA_ZIHPM` is on without `ISA_ZICSR`. Zihpm is independent of Zicntr and works without it. The two parameters for count and width belong to the profile manifest, and the value of `hpm_counters` and `hpm_width` of each profile comes from there.
+Elaboration fails if `ISA_ZIHPM` is on without `ISA_ZICSR`. Zihpm is independent of Zicntr and works without it. Without `ISA_ZIHPM` the addresses of `mhpmcounterK`, `mhpmcounterKh` and `mhpmeventK`, which the privileged specification requires, still exist, read zero and ignore writes, and `hpmcounterK` and `hpmcounterKh` are illegal. The two parameters for count and width belong to the profile manifest, and the value of `hpm_counters` and `hpm_width` of each profile comes from there.
 
 With `hpm_width` equal to 0 no index has a real counter, as if `hpm_counters` were 0.
 
@@ -79,7 +79,7 @@ Event 9 counts the fusion of multiply or divide pairs (for example `MULH` follow
 
 ## 7. `mcountinhibit`
 
-The `mcountinhibit` register sits at `0x320`, and the bits of `mcycle` and `minstret` are in [Zicntr](../Zicntr/description.md). The register exists with `ISA_ZICNTR` or `ISA_ZIHPM`.
+The `mcountinhibit` register sits at `0x320`, and the bits of `mcycle` and `minstret` are in [Zicntr](../Zicntr/description.md). The register exists in every profile with `ISA_ZICSR`, and without `ISA_ZIHPM` bits 3 to 31 read zero.
 
 | Bit | Inhibits | Exists when |
 | :--- | :--- | :--- |

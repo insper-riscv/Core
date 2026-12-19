@@ -1057,30 +1057,66 @@ def decode_proofs(
 
 
 def counter_proofs(formal: Formal) -> None:
-    """Provas do csr_file com Zicntr e com Zihpm."""
+    """Provas do csr_file com e sem Zicntr, e com Zihpm."""
     csr = SRC / "Zicsr/csr_file.vhd"
-    print("csr_file with Zicntr")
-    cntr = FORMAL / "csr_cntr_props.sv"
-    gens = ("-gisa_zicntr=true", "-gtick_cycles=3")
-    # O estado dos contadores é interno à unidade que o counter64 já
-    # prova, então esta prova é limitada a partir do reset: confere a
-    # fiação (endereços, metades, caminho de escrita, legalidade).
-    formal.prove_unit(
-        Unit(csr, "csr_file", "csrc", gens),
+    zicntr = ("-gisa_zicntr=true", "-gtick_cycles=3")
+    for label, tag, gens, define, claim in (
         (
+            "with",
+            "csrc",
+            zicntr,
+            "",
             "mcycle/minstret follow the 64-bit models, writes per half,"
-            " read-only mirrors (bounded, 6 cycles)",
-            "PASS",
-            Proof("csrc.v", cntr, "bmc", 6, "", "csrc_safety"),
+            " read-only mirrors",
         ),
         (
-            "cover: a write at the carry point and a write with a retire are"
-            " reachable",
+            "without",
+            "csrn",
+            (),
+            "-DNO_ZICNTR",
+            "mcycle/minstret still count, the shadows are illegal and the"
+            " event counters read zero",
+        ),
+    ):
+        print(f"csr_file {label} Zicntr")
+        counter_variant_proofs(
+            formal, Unit(csr, "csr_file", tag, gens), define, claim
+        )
+    hpm_proofs(formal, csr)
+
+
+def counter_variant_proofs(
+    formal: Formal, unit: Unit, define: str, claim: str
+) -> None:
+    """Prova e cobre os contadores básicos numa variante do csr_file.
+
+    O estado dos contadores é interno à unidade que o counter64 já
+    prova, então a prova é limitada a partir do reset: confere a fiação
+    (endereços, metades, caminho de escrita, legalidade).
+    """
+    cntr = FORMAL / "csr_cntr_props.sv"
+    netlist, tag = f"{unit.name}.v", unit.name
+    formal.prove_unit(
+        unit,
+        (
+            f"{claim} (bounded, 6 cycles)",
             "PASS",
-            Proof("csrc.v", cntr, "cover", 12, "-DCOVER", "csrc_cover"),
+            Proof(netlist, cntr, "bmc", 6, define, f"{tag}_safety"),
+        ),
+        (
+            "cover: the carry point, the retirement and the event counter"
+            " writes are reachable",
+            "PASS",
+            Proof(
+                netlist,
+                cntr,
+                "cover",
+                12,
+                f"{define} -DCOVER".strip(),
+                f"{tag}_cover",
+            ),
         ),
     )
-    hpm_proofs(formal, csr)
 
 
 def hpm_proofs(formal: Formal, csr: Path) -> None:

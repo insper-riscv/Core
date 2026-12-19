@@ -143,6 +143,9 @@ Registradores CSR implementados no modo máquina:
 | `0x304`, `0x344` | `mie`, `mip` | `mie` RW, `mip` RO | `0x00000000` | Com `PRIV_M_INTERRUPTS`, bits 3, 7 e 11 (`mie` grava, `mip` espelha as linhas); os demais fixos em zero. Sem a constante, todos fixos em zero |
 | `0x305` | `mtvec` | Leitura e escrita | `0x00000000` | `BASE` nos bits `[31:2]` e `MODE` no bit 0, que só grava com `PRIV_M_INTERRUPTS` (vetorado); o bit 1 é fixo em `0`. No modo vetorado os bits `[5:2]` de `BASE` leem zero |
 | `0x723` a `0x73F` | `mhpmevent3h` a `mhpmevent31h` | Leitura e escrita | `0x00000000` | Só com `ISA_SSCOFPMF`: `OF` (bit 31) e `MINH` (bit 30) do contador de mesmo índice; sem a constante o endereço é inexistente. O bit 13 de `mie` e de `mip` é `LCOFIE` e `LCOFIP` ([Sscofpmf](../ISA/Sscofpmf/description.md)) |
+| `0x320` | `mcountinhibit` | Leitura e escrita | `0x00000000` | `CY` (bit 0) e `IR` (bit 2) graváveis; os bits de 3 a 31 são do Zihpm e leem zero sem ele |
+| `0xB00`, `0xB02`, `0xB80`, `0xB82` | `mcycle`, `minstret`, `mcycleh`, `minstreth` | Leitura e escrita | `0x00000000` | 64 bits, com ou sem o Zicntr |
+| `0x323` a `0x33F`, `0xB03` a `0xB1F`, `0xB83` a `0xB9F` | `mhpmevent3` a `mhpmevent31`, `mhpmcounter3` a `mhpmcounter31` e as metades altas | Leitura e escrita | `0x00000000` | Fixos em zero sem o Zihpm ([Zihpm](../ISA/Zihpm/description.md)) |
 | `0x310` | `mstatush` | Leitura e escrita | `0x00000000` | Todos os bits fixos em zero |
 | `0x340`, `0x342`, `0x343` | `mscratch`, `mcause`, `mtval` | Leitura e escrita | `0x00000000` | 32 bits completos |
 | `0x341` | `mepc` | Leitura e escrita | `0x00000000` | Bits `[1:0]` fixos em `"00"` |

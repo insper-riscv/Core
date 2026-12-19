@@ -13,7 +13,7 @@
 
 ## 2. Equivalência
 
-Os endereços de `mcycle`, `mcycleh`, `minstret`, `minstreth` e `mcountinhibit` são sempre conhecidos e de leitura e escrita quando o perfil inclui Zicntr, então o teste de endereço conhecido e o de somente-leitura do decodificador geral são constantes verdadeiras nesses endereços. Para o banco do Zihpm, o endereço conhecido está contido na seleção do próprio banco, que já exige a faixa e o contador presente; o teste de somente-leitura continua feito fora do banco.
+Os endereços de `mcycle`, `mcycleh`, `minstret`, `minstreth` e `mcountinhibit` são sempre conhecidos e de leitura e escrita em todo perfil com Zicsr, então o teste de endereço conhecido e o de somente-leitura do decodificador geral são constantes verdadeiras nesses endereços. Para o banco do Zihpm, o endereço conhecido está contido na seleção do próprio banco, que já exige a faixa e o contador presente; o teste de somente-leitura continua feito fora do banco.
 
 $$
 we_{cntr} = commit \cdot \overline{trap} \cdot \overline{mret} \cdot write\_effect \cdot (addr = A_{cntr})

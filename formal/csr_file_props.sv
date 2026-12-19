@@ -64,11 +64,14 @@ module props (input clk);
     end
   end
 
+  // mcycle and minstret count by themselves (i_retire is free), so they are not quiet CSRs.
+  wire is_live = addr == 12'hB00 || addr == 12'hB02 || addr == 12'hB80 || addr == 12'hB82;
+
   // The registers clear asynchronously: while reset is high a read gives the reset value,
   // so the properties about what the registers hold apply to the clocks without reset.
   always @(posedge clk) if (f_past && !reset) begin
     // 2. Without commit, trap, MRET or reset no CSR changes.
-    if (!p_event && addr == p_addr) assert (rdata == p_rdata);
+    if (!p_event && !is_live && addr == p_addr) assert (rdata == p_rdata);
 
     // 3. A write followed by a read of the same CSR returns the written value, masked.
     if (p_write && addr == p_addr) begin
