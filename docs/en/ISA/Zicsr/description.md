@@ -30,10 +30,13 @@ Each extension brings its CSR bank in its own folder, and `csr_file` instantiate
 | `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` and the read-only mirrors | `ISA_ZICNTR` |
 | `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` or `ISA_ZIHPM` |
 | `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, the high halves, the mirrors and `mhpmeventKh` | `ISA_ZIHPM` |
+| `src/Smpmp/csr_pmp_bank.vhd` | `pmpcfg` and `pmpaddr` | `PRIV_PMP_ENTRIES` greater than 0 |
+| `src/Smrnmi/csr_rnmi_bank.vhd` | `mnscratch`, `mnepc`, `mncause` and `mnstatus` | `ISA_SMRNMI` |
+| `src/U/csr_umode_bank.vhd` | The current mode, the `MPP`, `MPRV` and `TW` fields, `mcounteren` and `menvcfg` | `ISA_U` |
 
 No address answers in two banks. `csr_file` checks it with an `assert` and the formal proof walks all 4096 addresses. `misa` is built bit by bit: `E` (bit 4) with `RVE`, `I` (bit 8) without it, `M` (bit 12) with `ISA_M` and `U` (bit 20) with `ISA_U`.
 
-The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. Without the [user mode](../U/description.md) the Core implements only machine mode, and `mstatus.MPP` always reads `11`. The banks of user mode, of the [PMP](../Smpmp/description.md) and of [Smrnmi](../Smrnmi/description.md) live in this folder and `csr_file` instantiates them too.
+The packages `csr_addr_consts`, `csr_value_consts`, `trap_consts` and `irq_consts` define the CSR addresses, the operation codes and `misa` values, and the constants for `ECALL`, `EBREAK`, `MRET`, `WFI` and `mcause`, plus the bit positions and causes of the machine interrupts. Without the [user mode](../U/description.md) the Core implements only machine mode, and `mstatus.MPP` always reads `11`. The banks of [U mode](../U/description.md), [PMP](../Smpmp/description.md) and [Smrnmi](../Smrnmi/description.md) live in the `U`, `Smpmp` and `Smrnmi` folders.
 
 ## 3. Decoding in the ID Stage
 

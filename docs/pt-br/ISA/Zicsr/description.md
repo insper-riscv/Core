@@ -30,10 +30,13 @@ Cada extensão traz o seu banco de CSRs na própria pasta, e o `csr_file` instan
 | `src/Zicntr/csr_counter_bank.vhd` | `mcycle`, `minstret`, `time` e os espelhos somente leitura | `ISA_ZICNTR` |
 | `src/Zicsr/csr_inhibit_bank.vhd` | `mcountinhibit` | `ISA_ZICNTR` ou `ISA_ZIHPM` |
 | `src/Zihpm/csr_hpm_bank.vhd` | `mhpmeventK`, `mhpmcounterK`, as metades altas, os espelhos e `mhpmeventKh` | `ISA_ZIHPM` |
+| `src/Smpmp/csr_pmp_bank.vhd` | `pmpcfg` e `pmpaddr` | `PRIV_PMP_ENTRIES` maior que 0 |
+| `src/Smrnmi/csr_rnmi_bank.vhd` | `mnscratch`, `mnepc`, `mncause` e `mnstatus` | `ISA_SMRNMI` |
+| `src/U/csr_umode_bank.vhd` | O modo corrente, os campos `MPP`, `MPRV` e `TW`, `mcounteren` e `menvcfg` | `ISA_U` |
 
 Nenhum endereço responde em dois bancos. O `csr_file` confere com um `assert` e a prova formal percorre os 4096 endereços. O `misa` é montado bit a bit: `E` (bit 4) com `RVE`, `I` (bit 8) sem ele e `M` (bit 12) com `ISA_M` e `U` (bit 20) com `ISA_U`.
 
-Os pacotes `csr_addr_consts`, `csr_value_consts`, `trap_consts` e `irq_consts` definem os endereços de CSR, os códigos de operação e de `misa`, e as constantes de `ECALL`, `EBREAK`, `MRET`, `WFI` e de `mcause`, além das posições de bit e das causas das interrupções de máquina. Sem o [modo usuário](../U/description.md) o Core implementa apenas o modo máquina, e `mstatus.MPP` lê sempre `11`. Os bancos do modo U, da [PMP](../Smpmp/description.md) e da [Smrnmi](../Smrnmi/description.md) ficam nesta pasta e o `csr_file` também os instancia.
+Os pacotes `csr_addr_consts`, `csr_value_consts`, `trap_consts` e `irq_consts` definem os endereços de CSR, os códigos de operação e de `misa`, e as constantes de `ECALL`, `EBREAK`, `MRET`, `WFI` e de `mcause`, além das posições de bit e das causas das interrupções de máquina. Sem o [modo usuário](../U/description.md) o Core implementa apenas o modo máquina, e `mstatus.MPP` lê sempre `11`. Os bancos do [modo U](../U/description.md), da [PMP](../Smpmp/description.md) e da [Smrnmi](../Smrnmi/description.md) ficam nas pastas `U`, `Smpmp` e `Smrnmi`.
 
 ## 3. Decodificação no Estágio ID
 

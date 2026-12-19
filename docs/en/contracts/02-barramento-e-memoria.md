@@ -10,7 +10,7 @@ The limits of the instruction address space (IF stage) and of the data address s
 | `INSTR_BASE`, `INSTR_END` | `0x00001000`, `0x00008000` | Range of the instruction memory in bytes, with the exclusive end (`0x00001000 .. 0x00007FFF` by default); it must have a positive size and start after the Boot memory |
 | `MEM_INSTR_ON_BUS` | `false` | False, the instruction memory is reached through the direct port of the core, of fixed latency and with no handshake; true, through the bus (`o_ext_*` and the instruction port), on or off the chip |
 | `DATA_BASE`, `DATA_END` | `0x00008000`, `0x40000000` | Range of the data memory in bytes, with the exclusive end (`0x00008000 .. 0x3FFFFFFF` by default); it starts after the instruction memory |
-| `MEM_DATA_ON_BUS` | `false` | False, the data memory is reached through the direct port (`o_ram_*`); true, through the bus (`o_ext_*`) |
+| `MEM_DATA_ON_BUS` | `false` | False, the data memory is reached through the direct port (`o_dmem_*`); true, through the bus (`o_ext_*`) |
 | `MEM_L1I`, `MEM_L1D` | `false` | The instruction cache requires `MEM_INSTR_ON_BUS` and the data cache requires `MEM_DATA_ON_BUS`; `check_config` refuses the other combinations |
 
 The path of an access follows the region, not the role of the access:
