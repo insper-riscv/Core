@@ -148,7 +148,7 @@ begin
             rec.insn     := i_wb.insn;
             rec.trap     := i_trap;
             rec.intr     := i_wb.intr;
-            rec.mode     := TRACE_MODE_MACHINE;
+            rec.mode     := i_wb.mode;
             rec.ixl      := TRACE_IXL_32;
             rec.pc_rdata := i_wb.pc_rdata;
             rec.pc_wdata := i_wb.pc_next;
