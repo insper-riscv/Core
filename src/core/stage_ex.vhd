@@ -192,6 +192,8 @@ entity stage_ex is
         o_pmp_napot       : out   pmp_word_array_t;
         -- Alguma entrada de PMP ligada está travada (vale também no modo M).
         o_pmp_locked      : out   std_logic;
+        -- MML e MMWP de mseccfg (Smepmp).
+        o_pmp_secfg       : out   pmp_secfg_st;
         -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
         o_jvt             : out   word_st
     );
@@ -672,6 +674,7 @@ begin
                 o_pmp_paddr      => o_pmp_paddr,
                 o_pmp_napot      => o_pmp_napot,
                 o_pmp_locked     => o_pmp_locked,
+                o_pmp_secfg      => o_pmp_secfg,
                 o_jvt            => o_jvt
             );
 
@@ -791,6 +794,7 @@ begin
         o_pmp_paddr      <= (others => (others => '0'));
         o_pmp_napot      <= (others => (others => '0'));
         o_pmp_locked     <= '0';
+        o_pmp_secfg      <= (others => '0');
         trap_is_irq      <= '0';
         csr_mtvec_vec    <= '0';
         irq_take_pending <= '0';
