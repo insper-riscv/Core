@@ -28,6 +28,8 @@ use work.decode_pkg.all;
 use ieee.numeric_std.all;
 use work.mem_map_consts.all;
 use work.pmp_consts.all;
+use work.trap_consts.all;
+use work.sdext_pkg.all;
 
 entity stage_ex is
     generic (
@@ -195,7 +197,11 @@ entity stage_ex is
         -- MML e MMWP de mseccfg (Smepmp).
         o_pmp_secfg       : out   pmp_secfg_st;
         -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
-        o_jvt             : out   word_st
+        o_jvt             : out   word_st;
+        -- Controle do modo de depuração (Sdext).
+        i_dbg             : in    dbg_ctrl_t                    := DBG_CTRL_NONE;
+        -- O que este estágio diz ao controle de depuração.
+        o_dbg             : out   dbg_stat_t
     );
 end entity stage_ex;
 
@@ -322,6 +328,32 @@ architecture rtl of stage_ex is
     signal nmi_take_int     : std_logic;
     -- Pulso interno de MNRET.
     signal mnret_take_int   : std_logic;
+    -- A parada pendente aborta a instrução em EX.
+    signal dbg_halt_take    : std_logic;
+    -- O EBREAK em EX entra no modo de depuração.
+    signal dbg_ebreak_take  : std_logic;
+    -- O hart entra no modo de depuração neste ciclo.
+    signal dbg_enter        : std_logic;
+    -- Interrupção não mascarável pendente, para dcsr.nmip.
+    signal dbg_nmip         : std_logic;
+    -- Causa (dcsr.cause) dessa entrada.
+    signal dbg_cause        : std_logic_vector(DBG_CAUSE_BITS - 1 downto 0);
+    -- Controle de depuração, ausente sem ISA_SDEXT.
+    signal dbg              : dbg_ctrl_t;
+    -- Classes SYSTEM como a unidade de trap as vê, sem o FENCE.I que a parada aborta.
+    signal dbg_sysf         : std_logic_vector(6 downto 0);
+    -- Endereço de retomada.
+    signal csr_dpc          : word_st;
+    -- dcsr.ebreakm.
+    signal dbg_ebreakm      : std_logic;
+    -- dcsr.ebreaku.
+    signal dbg_ebreaku      : std_logic;
+    -- dcsr.step.
+    signal dbg_step         : std_logic;
+    -- Escrita no espelho de data0.
+    signal dbg_data_we      : std_logic;
+    -- Valor escrito no espelho de data0.
+    signal dbg_data         : word_st;
     -- Indica que houve desvio ou salto tomado na instrução atual em EX.
     signal ex_cf_taken      : std_logic;
     -- Endereço alvo do desvio ou salto tomado em EX.
@@ -369,6 +401,9 @@ architecture rtl of stage_ex is
     signal jalr_taken_int    : std_logic;
 
 begin
+
+    -- Sem ISA_SDEXT a entrada de depuração não é lida.
+    dbg <= i_dbg when ISA_SDEXT else DBG_CTRL_NONE;
 
     -- =========================================================================
     -- Muxes de Operandos com Adiantamento
@@ -551,7 +586,8 @@ begin
     -- Sem cache de dados a unidade de FENCE.I é puramente combinacional, então ela pode enxergar a instrução antes
     -- do descarte por uma exceção de MEM mais antiga. Com cache de dados ela guarda estado (flush pedido), e uma
     -- instrução descartada não pode armá-lo; por isso ali ela só enxerga a instrução válida de fato.
-    fencei_valid <= i_valid when MEM_L1D else i_valid_raw;
+    -- Com uma parada que vale já nesta instrução (passo a passo ou reset), o FENCE.I não começa.
+    fencei_valid <= '0' when dbg.halt_first = '1' else i_valid when MEM_L1D else i_valid_raw;
 
     -- Um FENCE.I descartado por uma exceção de MEM não redireciona o pipeline, mas ainda pode invalidar a cache de
     -- instruções: uma invalidação a mais só custa misses, e assim a invalidação não espera a conferência de
@@ -566,14 +602,31 @@ begin
     gen_csr : if ISA_ZICSR generate
         -- A exceção do estágio MEM é de uma instrução mais antiga: vale no lugar da deste estágio.
         -- A interrupção não mascarável não passa por mstatus nem mepc: chega ao banco por i_nmi_take.
-        csr_trap_take  <= (trap_take_int and (not nmi_take_int)) or i_mem_trap_take;
+        -- No modo de depuração nenhuma exceção é registrada, e a entrada nele não passa por mstatus nem mepc.
+        csr_trap_take  <= ((trap_take_int and (not nmi_take_int)) or i_mem_trap_take) and
+                          (not dbg.mode) and (not dbg_enter);
         csr_trap_early <= trap_take_nocf or i_mem_trap_take;
         csr_trap_cause <= i_mem_trap_cause when i_mem_trap_take = '1' else trap_cause;
         csr_trap_pc    <= i_mem_trap_pc when i_mem_trap_take = '1' else i_pc;
         csr_trap_tval  <= i_mem_trap_tval when i_mem_trap_take = '1' else trap_tval;
 
         csr_commit   <= i_unit(UNIT_CSR) and i_valid and i_pipe_run;
-        irq_take_gated <= irq_take_pending and (not i_seq_atomic);
+        -- A parada entra pelo caminho da interrupção, que já aborta a instrução em EX sem efeito algum; no modo de
+        -- depuração e no passo a passo nenhuma interrupção é tomada.
+        irq_take_gated <= (irq_take_pending and (not dbg.mode) and (not dbg.irq_block) and (not i_seq_atomic)) or
+                          (dbg.halt and ((not i_seq_atomic) or dbg.halt_first));
+        -- A classe FENCE.I, que a unidade de trap não aborta, sai quando a parada vale já nesta instrução.
+        dbg_sysf       <= i_sysf(6) & (i_sysf(5) and (not dbg.halt_first)) & i_sysf(4 downto 0);
+
+        dbg_halt_take   <= trap_take_int and trap_is_irq and dbg.halt;
+        dbg_ebreak_take <= '1' when (ISA_SDEXT and trap_take_int = '1' and trap_is_irq = '0' and dbg.mode = '0' and
+                                        trap_cause = CAUSE_BREAKPOINT and
+                                        ((csr_priv_m and dbg_ebreakm) or
+                                            ((not csr_priv_m) and dbg_ebreaku)) = '1') else
+                           '0';
+        dbg_enter       <= dbg_halt_take or dbg_ebreak_take;
+        dbg_nmip        <= i_nmi when ISA_SMRNMI else '0';
+        dbg_cause       <= DBG_CAUSE_EBREAK when dbg_ebreak_take = '1' else dbg.cause;
         csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
@@ -665,6 +718,16 @@ begin
                 o_mtvec_vectored => csr_mtvec_vec,
                 i_nmi_take       => nmi_take_int,
                 i_mnret_take     => mnret_take_int,
+                i_dbg            => dbg,
+                i_dbg_enter      => dbg_enter,
+                i_dbg_cause      => dbg_cause,
+                i_dbg_nmip       => dbg_nmip,
+                o_dpc            => csr_dpc,
+                o_dbg_step       => dbg_step,
+                o_dbg_ebreakm    => dbg_ebreakm,
+                o_dbg_ebreaku    => dbg_ebreaku,
+                o_dbg_data_we    => dbg_data_we,
+                o_dbg_data       => dbg_data,
                 o_priv_m         => csr_priv_m,
                 o_data_priv_m    => o_data_priv_m,
                 o_tw             => csr_tw,
@@ -714,7 +777,9 @@ begin
         fetch_fault_addr <= i_rs1_val when (i_tbl_fault = '1' and own_fetch_ok = '1') else own_fault_addr;
 
         -- As micro-operações de uma instrução do Zcmp não são interrompidas, nem pela NMI.
-        nmi_pending <= i_nmi and csr_nmie and (not i_seq_atomic) when ISA_SMRNMI else '0';
+        nmi_pending <= i_nmi and csr_nmie and (not i_seq_atomic) and (not dbg.mode) and (not dbg.irq_block) and
+                       (not dbg.halt) when ISA_SMRNMI else
+                       '0';
 
         inst_trap_unit : entity work.trap_unit
             generic map (
@@ -722,7 +787,7 @@ begin
                 predecoded  => true
             )
             port map (
-                i_fetch_ok    => fetch_ok,
+                i_fetch_ok    => fetch_ok or dbg.mode,
                 i_pc          => fetch_fault_addr,
                 i_ex_valid    => i_valid,
                 i_run         => i_pipe_run,
@@ -731,7 +796,7 @@ begin
                 i_rd_idx      => i_rd_idx,
                 i_rs1_idx     => i_rs1_idx,
                 i_imm12       => i_imm(11 downto 0),
-                i_sysf        => i_sysf,
+                i_sysf        => dbg_sysf,
                 i_ea          => (others => '0'),
                 i_cf_taken    => ex_cf_taken,
                 i_cf_target   => ex_cf_target,
@@ -815,6 +880,18 @@ begin
         csr_rdata        <= (others => '0');
         csr_bank_read    <= '0';
         csr_illegal      <= '0';
+        dbg_sysf         <= (others => '0');
+        dbg_halt_take    <= '0';
+        dbg_ebreak_take  <= '0';
+        dbg_enter        <= '0';
+        dbg_nmip         <= '0';
+        dbg_cause        <= DBG_CAUSE_NONE;
+        csr_dpc          <= (others => '0');
+        dbg_ebreakm      <= '0';
+        dbg_ebreaku      <= '0';
+        dbg_step         <= '0';
+        dbg_data_we      <= '0';
+        dbg_data         <= (others => '0');
     end generate gen_csr;
 
     o_trap_take      <= trap_take_int;
@@ -823,14 +900,24 @@ begin
     o_trap_sig_cause <= sig_cause when sig_take = '1' else (others => '0');
     o_trap_sig_pc    <= i_pc when sig_take = '1' else (others => '0');
     -- MNRET descarta o pipeline e reinicia a busca como o MRET.
-    o_mret_take      <= mret_take_int or mnret_take_int;
+    -- A saída do modo de depuração também reinicia a busca, em dpc.
+    o_mret_take      <= mret_take_int or mnret_take_int or dbg.resume;
+    o_dbg            <=
+    (
+        enter   => dbg_enter,
+        exc     => dbg.mode and (trap_take_int or i_mem_trap_take),
+        step    => dbg_step,
+        data_we => dbg_data_we,
+        data    => dbg_data
+    );
     o_priv_m         <= csr_priv_m;
 
     -- Uma interrupção no modo vetorado vai a BASE + 4 x causa; a BASE tem 64 bytes de alinhamento nesse modo e a
     -- causa vale no máximo 13, então a soma é a troca dos bits 5 a 2 pelos 4 bits baixos do código da causa.
     irq_vector_pc <= csr_mtvec((XLEN - 1) downto 6) & trap_cause(3 downto 0) & BYTE_OFFSET_0;
 
-    o_redirect_pc <= csr_mepc when mret_take_int = '1' else
+    o_redirect_pc <= csr_dpc when dbg.resume = '1' else
+                     csr_mepc when mret_take_int = '1' else
                      csr_mnepc when mnret_take_int = '1' else
                      i_pc4 when fencei_take_int = '1' else
                      nmi_vector when nmi_take_int = '1' else

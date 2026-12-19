@@ -70,8 +70,8 @@
 -- Este bloco é o mestre: cada extensão traz o seu banco de CSRs na própria pasta
 -- (csr_mmode_bank e csr_inhibit_bank em Zicsr, csr_counter_bank em Zicntr,
 -- csr_hpm_bank em Zihpm, csr_jvt_bank em Zcmt, csr_umode_bank em U, csr_pmp_bank em
--- Smpmp e csr_rnmi_bank em Smrnmi), e aqui ficam a operação CSR, a ilegalidade, a
--- leitura registrada e a junção das leituras. Nenhum endereço responde em dois bancos.
+-- Smpmp, csr_rnmi_bank em Smrnmi e csr_debug_bank em Sdext), e aqui ficam a operação CSR, a
+-- ilegalidade, a leitura registrada e a junção das leituras. Nenhum endereço responde em dois bancos.
 -- =============================================================================
 
 library ieee;
@@ -85,6 +85,7 @@ use work.csr_event_consts.all;
 use work.csr_value_consts.all;
 use work.decode_pkg.all;
 use work.pmp_consts.all;
+use work.sdext_pkg.all;
 
 entity csr_file is
     generic (
@@ -196,7 +197,27 @@ entity csr_file is
         -- MML e MMWP de mseccfg (Smepmp).
         o_pmp_secfg      : out   pmp_secfg_st;
         -- Base da tabela de saltos (jvt com o modo em zero), zero sem ISA_ZCMT.
-        o_jvt            : out   word_st
+        o_jvt            : out   word_st;
+        -- Controle do modo de depuração (Sdext).
+        i_dbg            : in    dbg_ctrl_t                                         := DBG_CTRL_NONE;
+        -- Pulso de entrada no modo de depuração; i_trap_pc é o endereço gravado em dpc.
+        i_dbg_enter      : in    std_logic                                          := '0';
+        -- Causa (dcsr.cause) dessa entrada.
+        i_dbg_cause      : in    std_logic_vector(DBG_CAUSE_BITS - 1 downto 0)      := DBG_CAUSE_NONE;
+        -- Há interrupção não mascarável pendente (dcsr.nmip).
+        i_dbg_nmip       : in    std_logic                                          := '0';
+        -- Endereço de retomada do modo de depuração.
+        o_dpc            : out   word_st;
+        -- dcsr.step.
+        o_dbg_step       : out   std_logic;
+        -- dcsr.ebreakm.
+        o_dbg_ebreakm    : out   std_logic;
+        -- dcsr.ebreaku.
+        o_dbg_ebreaku    : out   std_logic;
+        -- Pulso de escrita do CSR que espelha data0.
+        o_dbg_data_we    : out   std_logic;
+        -- Valor escrito no CSR que espelha data0.
+        o_dbg_data       : out   word_st
     );
 end entity csr_file;
 
@@ -237,8 +258,16 @@ architecture rtl of csr_file is
     -- Efetiva a escrita nos contadores e em mcountinhibit: instrução com efeito de escrita, válida e sem trap nem mret.
     signal cntr_we          : std_logic;
     -- Endereços reconhecidos por cada banco: bit 0 modo máquina, 1 contadores, 2 mcountinhibit, 3 Zihpm, 4 modo U,
-    -- 5 PMP, 6 Smrnmi e 7 jvt.
-    signal bank_claims      : std_logic_vector(7 downto 0);
+    -- 5 PMP, 6 Smrnmi, 7 jvt e 8 depuração.
+    signal bank_claims      : std_logic_vector(8 downto 0);
+    -- Valor lido do banco de depuração.
+    signal debug_value      : word_st;
+    -- dcsr.prv é M.
+    signal dbg_prv_m        : std_logic;
+    -- Controle de depuração, ausente sem ISA_SDEXT.
+    signal dbg              : dbg_ctrl_t;
+    -- Entrada no modo de depuração, '0' sem ISA_SDEXT.
+    signal dbg_enter        : std_logic;
     -- Valor lido do banco do modo U.
     signal umode_value      : word_st;
     -- Valor lido do banco da PMP.
@@ -274,7 +303,11 @@ architecture rtl of csr_file is
 
 begin
 
-    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value;
+    -- Sem ISA_SDEXT as entradas de depuração não são lidas.
+    dbg       <= i_dbg when ISA_SDEXT else DBG_CTRL_NONE;
+    dbg_enter <= i_dbg_enter when ISA_SDEXT else '0';
+
+    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value;
 
     gen_rdata_comb : if not registered_rdata generate
         old_value  <= direct_value or ext_value;
@@ -316,7 +349,7 @@ begin
 
     o_bank_read <= '1' when registered_rdata else bank_read_req;
 
-    is_known_addr <= '1' when bank_claims /= "00000000" else '0';
+    is_known_addr <= '1' when bank_claims /= "000000000" else '0';
 
     o_rdata <= old_value;
 
@@ -330,9 +363,11 @@ begin
     is_read_only     <= '1' when i_addr(11 downto 10) = CSR_ADDR_READ_ONLY else '0';
     o_illegal        <= (not known_use) or denied_use or (has_write_effect and is_read_only);
 
-    -- A interrupção não mascarável aborta a instrução sem passar por mstatus, então barra a escrita aqui.
+    -- A interrupção não mascarável e a entrada no modo de depuração abortam a instrução sem passar por mstatus, então
+    -- barram a escrita aqui.
     csr_write_valid <= '1' when (i_commit = '1' and has_write_effect = '1' and known_use = '1' and
-                                    is_read_only = '0' and denied_use = '0' and i_nmi_take = '0') else
+                                    is_read_only = '0' and denied_use = '0' and i_nmi_take = '0' and
+                                    dbg_enter = '0') else
                        '0';
 
     -- O banco do Zihpm seleciona o contador cedo; aqui só se exclui a escrita em endereço somente-leitura.
@@ -502,6 +537,9 @@ begin
             i_mnret_take  => i_mnret_take,
             i_mnpp_m      => mnpp_m,
             i_nmie        => nmie,
+            i_dbg_enter   => dbg_enter,
+            i_dbg_resume  => dbg.resume,
+            i_dbg_prv_m   => dbg_prv_m,
             o_known       => bank_claims(4),
             o_rdata       => umode_value,
             o_priv_m      => priv_m,
@@ -543,6 +581,31 @@ begin
             o_nmie       => nmie,
             o_mnpp_m     => mnpp_m,
             o_mnepc      => o_mnepc
+        );
+
+    inst_debug_bank : entity work.csr_debug_bank
+        port map (
+            i_clk     => i_clk,
+            i_rst     => i_rst,
+            i_addr    => i_addr,
+            i_wdata   => new_value,
+            i_we      => csr_write_valid and (not i_trap_early) and (not i_mret_take),
+            i_mode    => dbg.mode,
+            i_enter   => dbg_enter,
+            i_cause   => i_dbg_cause,
+            i_pc      => i_trap_pc,
+            i_priv_m  => priv_m,
+            i_nmip    => i_dbg_nmip,
+            i_data    => dbg.data,
+            o_known   => bank_claims(8),
+            o_rdata   => debug_value,
+            o_dpc     => o_dpc,
+            o_step    => o_dbg_step,
+            o_ebreakm => o_dbg_ebreakm,
+            o_ebreaku => o_dbg_ebreaku,
+            o_prv_m   => dbg_prv_m,
+            o_data_we => o_dbg_data_we,
+            o_data    => o_dbg_data
         );
 
     o_priv_m <= priv_m;

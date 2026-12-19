@@ -60,6 +60,7 @@
 | Smpmp | [requisitos](ISA/Smpmp/instructions.md) | [implementação](ISA/Smpmp/description.md) |  |
 | Smepmp | [requisitos](ISA/Smepmp/instructions.md) | [implementação](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requisitos](ISA/Smrnmi/instructions.md) | [implementação](ISA/Smrnmi/description.md) |  |
+| Sdext | [requisitos](ISA/Sdext/instructions.md) | [implementação](ISA/Sdext/description.md) |  |
 
 ## 4. Verificação e perfis
 

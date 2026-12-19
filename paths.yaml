@@ -33,6 +33,9 @@ tree:
       fetch_aligner: [formal/fetch_aligner_props.sv]
       pmp_fetch: [formal/fetch_guard_props.sv]
       fetch_access: [formal/fetch_guard_props.sv]
+      debug_ctrl: [formal/debug_ctrl_props.sv]
+      csr_debug_bank: [formal/csr_debug_bank_props.sv]
+      debug_instr_filter: [formal/debug_instr_filter_props.sv]
     # Entities without an entity test of their own, and why (changed only with a justification in the pull request).
     exceptions: {}
   # Folders named after an ISA extension keep their capitals: they are identifiers of the ISA.
@@ -97,6 +100,7 @@ provides:
       - src/Zilsd/zilsd_consts.vhd
       - src/Smpmp/pmp_consts.vhd
       - src/Zcmt/zcmt_consts.vhd
+      - src/Sdext/sdext_pkg.vhd
   shared:
     requires: [constants, Common-Components/adder, Common-Components/registers, Common-Components/mux, Common-Components/onehot_decoder]
     sources:
@@ -147,7 +151,7 @@ provides:
       - src/Zihpm/hpm_counter_bank.vhd
       - src/Zihpm/csr_hpm_bank.vhd
   Zicsr:
-    requires: [constants, Zicntr, Zihpm, Zcmt, Smrnmi, U, Smpmp, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
+    requires: [constants, Zicntr, Zihpm, Zcmt, Sdext, Smrnmi, U, Smpmp, Common-Components/registers, Common-Components/utils, Common-Components/counter64]
     sources:
       - src/Zicsr/csr_decode.vhd
       - src/Zicsr/csr_mmode_bank.vhd
@@ -244,6 +248,12 @@ provides:
     requires: [constants, Common-Components/registers]
     sources:
       - src/U/csr_umode_bank.vhd
+  Sdext:
+    requires: [constants]
+    sources:
+      - src/Sdext/csr_debug_bank.vhd
+      - src/Sdext/debug_ctrl.vhd
+      - src/Sdext/debug_instr_filter.vhd
   trace:
     requires: [constants, Common-Components/config]
     sources:

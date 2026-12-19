@@ -123,3 +123,9 @@ smepmp: ISA_ZICSR=true PRIV_PMP_ENTRIES=16 ISA_SMEPMP=true
 m_asic_iter: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_ITER MUL_RADIX=4 DIV_RADIX=4
 m_asic_tree: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_TREE MUL_RADIX=4 MUL_STAGES=4
 m_asic_synth: ISA_M=true ISA_ZMMUL=true MUL_IMPL=ASIC_SYNTH MUL_STAGES=3 DIV_RADIX=4
+# Modo de depuração: controle do hart e banco de CSRs.
+sdext: ISA_ZICSR=true ISA_SDEXT=true
+# Modo de depuração no núcleo, com M e interrupções.
+sdext_core: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true PRIV_M_INTERRUPTS=true ISA_SDEXT=true
+# Modo de depuração com o modo U, a Zca, o Zcmp, o Zcmt e o Zifencei.
+sdext_user: ISA_ZICSR=true ISA_U=true ISA_ZCA=true ISA_ZCMP=true ISA_ZCMT=true ISA_ZIFENCEI=true ISA_SDEXT=true

@@ -102,6 +102,8 @@ sources:
   - src/U/csr_umode_bank.vhd
   - src/Zcmt/zcmt_consts.vhd
   - src/Zcmt/csr_jvt_bank.vhd
+  - src/Sdext/sdext_pkg.vhd
+  - src/Sdext/csr_debug_bank.vhd
   - src/Zicsr/csr_file.vhd
   - src/Zicsr/trap_unit.vhd
   - src/Zifencei/fencei_unit.vhd
@@ -134,4 +136,6 @@ sources:
   - src/Smepmp/pmp_mml.vhd
   - src/Smpmp/pmp_check.vhd
   - src/Smpmp/pmp_fetch.vhd
+  - src/Sdext/debug_ctrl.vhd
+  - src/Sdext/debug_instr_filter.vhd
   - src/core/core.vhd

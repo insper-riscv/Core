@@ -76,6 +76,7 @@ from netlist import (
 )
 from privilege import privilege_proofs
 from retire_trace import trace_proofs
+from sdext import sdext_proofs
 
 OUT = ROOT / "build/formal"
 FORMAL = ROOT / "formal"
@@ -1460,6 +1461,7 @@ def run(formal: Formal) -> None:
     core_alu_proofs(formal)
     trace_proofs(formal)
     compressed_proofs(formal)
+    sdext_proofs(formal)
     table_jump_proofs(formal)
     table_jump_proofs(formal)
     for spec in load_mutants():

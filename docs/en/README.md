@@ -60,6 +60,7 @@ Index of all Core documents. For an overview, start with the [README](../../READ
 | Smpmp | [requirements](ISA/Smpmp/instructions.md) | [implementation](ISA/Smpmp/description.md) |  |
 | Smepmp | [requirements](ISA/Smepmp/instructions.md) | [implementation](ISA/Smepmp/description.md) |  |
 | Smrnmi | [requirements](ISA/Smrnmi/instructions.md) | [implementation](ISA/Smrnmi/description.md) |  |
+| Sdext | [requirements](ISA/Sdext/instructions.md) | [implementation](ISA/Sdext/description.md) |  |
 
 ## 4. Verification and profiles
 
