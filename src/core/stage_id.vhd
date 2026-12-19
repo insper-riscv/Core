@@ -24,6 +24,7 @@ use work.funct3_consts.all;
 use work.trap_consts.all;
 use work.alu_consts.all;
 use work.fwd_consts.all;
+use work.zilsd_consts.all;
 use work.decode_pkg.all;
 
 entity stage_id is
@@ -64,7 +65,7 @@ entity stage_id is
         i_serialize     : in    std_logic := '0';
         -- O IF/ID é descartado neste ciclo (a sequência do Zcmp recomeça do início).
         i_flush         : in    std_logic := '0';
-        -- Micro-operação do Zcmp (bit 1) e há outras depois dela (bit 0).
+        -- Micro-operação do Zcmp ou do Zilsd (bit 1) e há outras depois dela (bit 0).
         o_seq           : out   std_logic_vector(1 downto 0);
         -- Base da tabela de saltos do Zcmt (jvt com o modo em zero).
         i_jvt           : in    word_st := (others => '0');
@@ -223,6 +224,16 @@ architecture rtl of stage_id is
     signal seq_instr     : word_st;
     -- Há mais micro-operações depois da deste ciclo.
     signal seq_more      : std_logic;
+    -- A instrução é ld ou sd (Zilsd) e a micro-operação vem do sequenciador do par.
+    signal pair_active   : std_logic;
+    -- Micro-operação de 32 bits do sequenciador do par.
+    signal pair_instr    : word_st;
+    -- Há mais uma micro-operação do par depois da deste ciclo.
+    signal pair_more     : std_logic;
+    -- A micro-operação do par acessa a palavra alta.
+    signal pair_hi       : std_logic;
+    -- Imediato estendido da instrução do ciclo.
+    signal ext_imm       : word_st;
     -- A instrução de IF/ID é cm.jt ou cm.jalt e o sequenciador do Zcmt produz a de ID.
     signal tj_active     : std_logic;
     -- A entrada da tabela ainda não foi lida.
@@ -278,6 +289,48 @@ begin
         seq_more   <= '0';
     end generate gen_cmp;
 
+    -- ld e sd do Zilsd, já expandidos quando vêm do Zclsd, viram dois acessos de palavra, com o IF/ID e o PC
+    -- parados no primeiro. O imediato da palavra alta é o da instrução mais quatro.
+    gen_zilsd : if ISA_ZILSD generate
+        -- Imediato da palavra alta.
+        signal hi_imm : word_st;
+    begin
+
+        inst_zilsd_sequencer : entity work.zilsd_sequencer
+            port map (
+                i_clk    => i_clk,
+                i_rst    => i_rst,
+                i_instr  => dec_instr,
+                i_valid  => i_ifid_valid,
+                i_accept => hdu_ifid_we,
+                i_flush  => i_flush,
+                o_active => pair_active,
+                o_instr  => pair_instr,
+                o_more   => pair_more,
+                o_hi     => pair_hi
+            );
+
+        inst_hi_imm_adder : entity work.adder
+            generic map (
+                data_width => word_st'length
+            )
+            port map (
+                i_a => ext_imm,
+                i_b => PAIR_STEP,
+                o_d => hi_imm
+            );
+
+        o_imm <= hi_imm when pair_hi = '1' else
+                 ext_imm;
+
+    else generate
+        pair_active <= '0';
+        pair_instr  <= (others => '0');
+        pair_more   <= '0';
+        pair_hi     <= '0';
+        o_imm       <= ext_imm;
+    end generate gen_zilsd;
+
     -- cm.jt e cm.jalt param o IF/ID e o PC enquanto leem a entrada da tabela pela porta de instruções, e depois viram
     -- um jalr com o valor lido no lugar de rs1.
     gen_cmt : if ISA_ZCMT generate
@@ -316,11 +369,12 @@ begin
 
     instr       <= seq_instr when seq_active = '1' else
                    tj_instr when tj_active = '1' else
+                   pair_instr when pair_active = '1' else
                    dec_instr;
-    o_pc_we     <= hdu_pc_we and (not seq_more) and (not tj_wait);
-    o_ifid_we   <= hdu_ifid_we and (not seq_more) and (not tj_wait);
+    o_pc_we     <= hdu_pc_we and (not seq_more) and (not pair_more) and (not tj_wait);
+    o_ifid_we   <= hdu_ifid_we and (not seq_more) and (not pair_more) and (not tj_wait);
     o_hdu_pc_we <= hdu_pc_we;
-    o_seq       <= seq_active & seq_more;
+    o_seq       <= (seq_active or pair_active) & (seq_more or pair_more);
     o_tbl       <= (tj_active and tj_fault) & tj_active;
     id_hold_sel <= id_bubble_sel or tj_wait;
     o_rs1_val   <= tj_value when tj_active = '1' else rf_rs1_val;
@@ -397,7 +451,7 @@ begin
         port map (
             i_instr => instr(31 downto 7),
             i_op    => id_ext_imm_op,
-            o_imm   => o_imm
+            o_imm   => ext_imm
         );
 
     inst_forwarding_match : entity work.forwarding_match

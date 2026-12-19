@@ -96,10 +96,10 @@ sources:
   - src/Zicsr/csr_inhibit_bank.vhd
   - src/Zicntr/csr_counter_bank.vhd
   - src/Zihpm/csr_hpm_bank.vhd
-  - src/Zicsr/pmp_consts.vhd
-  - src/Zicsr/csr_pmp_bank.vhd
-  - src/Zicsr/csr_rnmi_bank.vhd
-  - src/Zicsr/csr_umode_bank.vhd
+  - src/Smpmp/pmp_consts.vhd
+  - src/Smpmp/csr_pmp_bank.vhd
+  - src/Smrnmi/csr_rnmi_bank.vhd
+  - src/U/csr_umode_bank.vhd
   - src/Zcmt/zcmt_consts.vhd
   - src/Zcmt/csr_jvt_bank.vhd
   - src/Zicsr/csr_file.vhd
@@ -113,6 +113,7 @@ sources:
   - src/trace/trace_pkg.vhd
   - src/trace/trace_pipe.vhd
   - src/Zca/zca_consts.vhd
+  - src/Zilsd/zilsd_consts.vhd
   - src/Zca/zca_encode.vhd
   - src/Zca/zc_decompressor.vhd
   - src/trace/trace_retire.vhd
@@ -122,6 +123,7 @@ sources:
   - src/core/decode_hub.vhd
   - src/Zcmp/zcmp_sequencer.vhd
   - src/Zcmt/zcmt_sequencer.vhd
+  - src/Zilsd/zilsd_sequencer.vhd
   - src/core/stage_id.vhd
   - src/core/bitmanip_units.vhd
   - src/core/bitmanip_ex.vhd
@@ -129,6 +131,6 @@ sources:
   - src/core/stage_ex.vhd
   - src/core/stage_mem.vhd
   - src/core/stage_wb.vhd
-  - src/Zicsr/pmp_check.vhd
-  - src/Zicsr/pmp_fetch.vhd
+  - src/Smpmp/pmp_check.vhd
+  - src/Smpmp/pmp_fetch.vhd
   - src/core/core.vhd

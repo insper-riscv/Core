@@ -22,7 +22,7 @@ An **extension** adds instructions or features to the ISA base. A **CSR** is a c
 | Multiplication and division | M, or Zmmul for multiplication only |
 | CSRs and exceptions | Zicsr, in machine mode and, with U, in user mode |
 | Counters | Zicntr (cycles, time and instructions), Zihpm (events) and Sscofpmf (counter overflow) |
-| Memory | Zicclsm (misaligned access) and Zifencei (`FENCE.I`) |
+| Memory | Zicclsm (misaligned access), Zifencei (`FENCE.I`), Zilsd and Zclsd (load and store pairs) |
 | Conditional and reserved | Zicond and Zimop |
 | Bit manipulation | Zba, Zbb and Zbs (the B extension), Zbc, Zbkb, Zbkc and Zbkx |
 | Hints | Zihintntl and Zihintpause |
