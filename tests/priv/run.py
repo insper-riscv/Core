@@ -194,6 +194,8 @@ def build_reference(config: Config, out: Path) -> None:
             "--priv=mu",
             "--disable-dtb",
             "--wfi-as-nop",
+            "--log-commits",
+            f"--log={out / 'commits.log'}",
             f"--pmpregions={config.pmp}",
             *triggers,
             "-m0x0:0x20000",
@@ -259,6 +261,7 @@ def run_core(config: Config, out: Path) -> bool:
         hdl_toplevel="core",
         build_dir=out / "sim",
         build_args=["--std=08"],
+        parameters={"rvfi_trace": True} if config.spike else {},
         always=True,
     )
     results = runner.test(
@@ -266,11 +269,13 @@ def run_core(config: Config, out: Path) -> bool:
         test_module="tests.priv.core_run",
         build_dir=out / "sim",
         test_args=["--std=08"],
+        parameters={"rvfi_trace": True} if config.spike else {},
         extra_env={
             "PRIV_IMAGE": str(out / "priv.elf.bin"),
             "PRIV_SIGNATURE": str(out / "reference.sig"),
             "PRIV_OUTPUT": str(out / "core.sig"),
             "PRIV_FETCH": config.fetch,
+            "PRIV_COMMITS": (str(out / "commits.log") if config.spike else ""),
         },
     )
     return get_results(results)[1] == 0
