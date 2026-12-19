@@ -49,6 +49,8 @@ class Config:
         Endereços de busca que o testbench confere depois da NMI.
     compressed : bool
         Liga a Zca no núcleo, no montador e no Spike.
+    smepmp : bool
+        Liga a Smepmp no núcleo e no Spike.
     """
 
     name: str
@@ -59,6 +61,7 @@ class Config:
     irq: bool = False
     fetch: str = ""
     compressed: bool = False
+    smepmp: bool = False
 
 
 CONFIGS = (
@@ -69,6 +72,7 @@ CONFIGS = (
     Config("split", 16, False, "split.S", compressed=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
+    Config("smepmp", 64, False, "smepmp.S", smepmp=True),
 )
 
 
@@ -146,6 +150,8 @@ def build_reference(config: Config, out: Path) -> None:
     isa = f"rv32i{'c' if config.compressed else ''}_zicsr_zicntr_zicclsm"
     if config.smrnmi:
         isa += "_smrnmi"
+    if config.smepmp:
+        isa += "_smepmp"
     spike = shutil.which("spike")
     if spike is None:
         raise RuntimeError("spike not found")
@@ -165,6 +171,29 @@ def build_reference(config: Config, out: Path) -> None:
     )
 
 
+def core_sets(config: Config) -> str:
+    """Constantes do config_pkg da configuração.
+
+    Parameters
+    ----------
+    config : Config
+        Configuração.
+
+    Returns
+    -------
+    str
+        Lista ``CONSTANTE=valor`` separada por espaço.
+    """
+    switches = (
+        (config.smrnmi, "ISA_SMRNMI=true"),
+        (config.smepmp, "ISA_SMEPMP=true"),
+        (config.compressed, "ISA_ZCA=true"),
+        (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
+    )
+    extra = [constant for wanted, constant in switches if wanted]
+    return " ".join([BASE_SETS, f"PRIV_PMP_ENTRIES={config.pmp}", *extra])
+
+
 def run_core(config: Config, out: Path) -> bool:
     """Roda o programa no núcleo e diz se a assinatura bate.
 
@@ -180,13 +209,7 @@ def run_core(config: Config, out: Path) -> bool:
     bool
         Verdadeiro se a assinatura é igual à do Spike.
     """
-    sets = f"{BASE_SETS} PRIV_PMP_ENTRIES={config.pmp}"
-    if config.smrnmi:
-        sets += " ISA_SMRNMI=true"
-    if config.compressed:
-        sets += " ISA_ZCA=true"
-    if config.irq or config.fetch:
-        sets += " PRIV_M_INTERRUPTS=true"
+    sets = core_sets(config)
     package = out / "config_pkg.vhd"
     run(["bash", "formal/config_variant.sh", "--set", sets, str(package)])
     listed = (ROOT / "profiles/rv32im_zicsr.yaml").read_text("utf-8")

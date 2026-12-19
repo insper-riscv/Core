@@ -67,6 +67,7 @@ from netlist import (
     HUB_SOURCES,
     IRQ_PROBES,
     ROOT,
+    SMEPMP_PROBES,
     SRC,
     Outcome,
     Proof,
@@ -594,6 +595,8 @@ class Formal:
             probes = BANK_PROBES if bank_proof else IRQ_PROBES
             if spec.props.name == "priv_props.sv":
                 probes = ("pr_counteren=dut.counteren_q",)
+            if spec.props.name == "pmp_smepmp_bank_props.sv":
+                probes = SMEPMP_PROBES
         proof = Proof(
             f"{tag}.v",
             spec.props,

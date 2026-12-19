@@ -17,6 +17,7 @@ use work.fwd_consts.all;
 use work.mem_map_consts.all;
 use work.trace_pkg.all;
 use work.pmp_consts.all;
+use work.csr_addr_consts.all;
 
 entity core is
     generic (
@@ -557,6 +558,8 @@ architecture rtl of core is
     signal pmp_napot       : pmp_word_array_t;
     -- Alguma entrada ligada está travada.
     signal pmp_locked      : std_logic;
+    -- MML e MMWP de mseccfg (Smepmp), zero sem ISA_SMEPMP.
+    signal pmp_secfg       : pmp_secfg_st;
     -- A PMP nega a busca da instrução em ID: a palavra do PC (bit 0) ou a seguinte (bit 1).
     signal id_fetch_denied : std_logic_vector(1 downto 0);
     -- A mesma negação registrada em ID/EX.
@@ -1016,6 +1019,7 @@ begin
             o_pmp_paddr       => pmp_paddr,
             o_pmp_napot       => pmp_napot,
             o_pmp_locked      => pmp_locked,
+            o_pmp_secfg       => pmp_secfg,
             i_hpm_events      => hpm_events,
             i_irq_software    => i_irq_software,
             i_mtime           => i_mtime,
@@ -1237,6 +1241,7 @@ begin
                 i_paddr  => pmp_paddr,
                 i_napot  => pmp_napot,
                 i_priv_m => priv_m,
+                i_secfg  => pmp_secfg,
                 o_denied => id_fetch_denied
             );
 
@@ -1254,6 +1259,7 @@ begin
                     i_read    => '0',
                     i_write   => '0',
                     i_exec    => '1',
+                    i_secfg   => pmp_secfg,
                     o_allowed => tbl_allowed
                 );
 
@@ -1274,12 +1280,14 @@ begin
                 i_read    => exmem_re_dmem,
                 i_write   => exmem_we_dmem and (not exmem_re_dmem),
                 i_exec    => '0',
+                i_secfg   => pmp_secfg,
                 o_allowed => pmp_data_ok
             );
 
-        -- pmpcfg e pmpaddr ocupam 0x3A0 a 0x3EF.
+        -- pmpcfg e pmpaddr ocupam 0x3A0 a 0x3EF; o mseccfg da Smepmp também muda o que a busca pode executar.
         pmp_serialize   <= '1' when (ex_valid = '1' and ex_unit(UNIT_CSR) = '1' and
-                                        ex_imm(11 downto 7) = "00111") else
+                                        (ex_imm(11 downto 7) = "00111" or
+                                            (ISA_SMEPMP and ex_imm(11 downto 0) = ADDR_MSECCFG))) else
                            '0';
 
         -- O modo e as travas só mudam por um trap, um MRET ou uma escrita de CSR, que chegam a MEM depois de dois
