@@ -25,7 +25,7 @@ entity trace_return_stack is
         i_clk     : in    std_logic;
         -- Esvazia a pilha; vale junto com i_push.
         i_clear   : in    std_logic;
-        -- Empilha i_address.
+        -- Empilha i_address; junto de i_pop, troca o topo.
         i_push    : in    std_logic;
         -- Desempilha o topo.
         i_pop     : in    std_logic;
@@ -67,7 +67,10 @@ begin
                 level := 0;
             end if;
 
-            if i_push = '1' then
+            if i_push = '1' and i_pop = '1' and level /= 0 then
+                -- Troca de corrotina: o topo sai e o novo entra no lugar.
+                null;
+            elsif i_push = '1' then
                 pointer := pointer + 1;
                 if level /= DEPTH then
                     level := level + 1;
@@ -97,7 +100,11 @@ begin
 
             if rising_edge(i_clk) then
                 if i_push = '1' then
-                    entries_q(to_integer(pointer_q)) <= i_address;
+                    if i_pop = '1' and level_q /= 0 and i_clear = '0' then
+                        entries_q(to_integer(pointer_q - 1)) <= i_address;
+                    else
+                        entries_q(to_integer(pointer_q)) <= i_address;
+                    end if;
                 end if;
             end if;
 

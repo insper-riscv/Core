@@ -141,3 +141,5 @@ rhti_m_zicsr_zca_zcb_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true
 etrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3 DBG_TRACE_BPRED_BITS=4 DBG_TRACE_JTC_BITS=4
 # O mesmo codificador com o trace de dados.
 etrace_data: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_DATA=true
+# Codificador N-Trace com o retorno implícito.
+ntrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3

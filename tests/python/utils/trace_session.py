@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict, Unpack
 
 from tests.python.unittests.checks import check_true
 from tests.python.unittests.cores.harness import DONE_ADDR
@@ -24,7 +24,8 @@ TE_CONTROL, TE_FEATURES = 0, 2
 TE_DATA_CONTROL = 4
 # trTeActive, trTeEnable, trTeInstTracing e trTeEmpty.
 ACTIVE, ENABLE, TRACING, EMPTY = 1, 2, 4, 8
-# trTeInstMode 6 e a parada do hart.
+# trTeInstMode 3 (BTM) e 6 (HTM e E-Trace) e a parada do hart.
+BRANCH_MODE = 3 << 4
 HISTORY_MODE = 6 << 4
 STALL_ENABLE = 1 << 13
 # Sincronização por pacotes a cada 2^(4 + 0) deles.
@@ -88,7 +89,10 @@ def elf_image(code: dict[int, tuple[int, int]]) -> bytes:
 
 
 def decode(
-    elf: bytes, stream: bytes, options: dict[str, str]
+    elf: bytes,
+    stream: bytes,
+    options: dict[str, str],
+    platform: str = "",
 ) -> list[dict[str, Any]]:
     """Decodifica um trace com o ``riscv-tools``.
 
@@ -100,6 +104,8 @@ def decode(
         Os bytes que o codificador entregou.
     options : dict[str, str]
         O ``--option`` do decodificador.
+    platform : str, optional
+        ``platform.yaml`` da N-Trace; vazio decodifica E-Trace.
 
     Returns
     -------
@@ -121,7 +127,7 @@ def decode(
             "trace",
             "decode",
             "--protocol",
-            "ETRACE",
+            "NTRACE" if platform else "ETRACE",
             "--format",
             "json",
             "--addr2line",
@@ -133,11 +139,24 @@ def decode(
         ]
         for name, value in options.items():
             command += ["--option", f"{name}={value}"]
+        if platform:
+            settings = Path(folder) / "platform.yaml"
+            settings.write_text(platform, encoding="utf-8")
+            command += ["--platform", str(settings)]
         done = subprocess.run(
             command, capture_output=True, text=True, check=False
         )
     check_true(done.returncode == 0, f"trace decode: {done.stderr}")
     return [json.loads(line) for line in done.stdout.splitlines()]
+
+
+class SessionOptions(TypedDict, total=False):
+    """Opções por nome de ``TraceSession``."""
+
+    control: int
+    ready: Callable[[int], bool]
+    data: int
+    mode: int
 
 
 class TraceSession:
@@ -149,32 +168,29 @@ class TraceSession:
         O ``trace_core_wrap``.
     features : int
         ``trTeInstFeatures``.
-    control : int
-        Bits a mais de ``trTeControl``.
-    ready : Callable, optional
-        Diz, por ciclo, se o destino aceita uma transferência.
-    data : int, optional
-        ``trTeDataControl``.
+    **options
+        ``control`` (bits a mais de ``trTeControl``), ``ready`` (se o
+        destino aceita no ciclo), ``data`` (``trTeDataControl``) e
+        ``mode`` (``trTeInstMode``, já na posição dele).
     """
 
     def __init__(
         self,
         dut: Any,
         features: int = 0,
-        control: int = SYNC_16,
-        ready: Callable[[int], bool] | None = None,
-        data: int = 0,
+        **options: Unpack[SessionOptions],
     ) -> None:
         self.dut = dut
         self.stream = bytearray()
         self.stalls = 0
-        self._ready = ready
+        self._ready = options.get("ready")
         self._cycle = 0
-        base = ACTIVE | HISTORY_MODE | control
+        mode = options.get("mode", HISTORY_MODE)
+        base = ACTIVE | mode | options.get("control", SYNC_16)
         self._writes = [
             (TE_CONTROL, ACTIVE),
             (TE_FEATURES, features),
-            (TE_DATA_CONTROL, data),
+            (TE_DATA_CONTROL, options.get("data", 0)),
             (TE_CONTROL, base),
             (TE_CONTROL, base | ENABLE),
             (TE_CONTROL, base | ENABLE | TRACING),
@@ -234,7 +250,10 @@ class TraceSession:
         return self.recorder.stop()
 
     def check_path(
-        self, records: list[Record], options: dict[str, str]
+        self,
+        records: list[Record],
+        options: dict[str, str],
+        platform: str = "",
     ) -> list[dict[str, Any]]:
         """Confere o caminho decodificado contra o executado.
 
@@ -254,7 +273,7 @@ class TraceSession:
             r["pc_rdata"]: (r["insn"], 4 if r["insn"] & WIDE == WIDE else 2)
             for r in records
         }
-        events = decode(elf_image(code), bytes(self.stream), options)
+        events = decode(elf_image(code), bytes(self.stream), options, platform)
         decoded = [e["pc"] for e in events if "insn" in e]
         executed = [r["pc_rdata"] for r in records if r["valid"]]
         check_true(bool(decoded), "nada foi decodificado")

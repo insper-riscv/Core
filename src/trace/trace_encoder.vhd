@@ -16,6 +16,7 @@ use work.utils_pkg.all;
 use work.pipeline_types.all;
 use work.rhti_pkg.all;
 use work.etrace_pkg.all;
+use work.ntrace_pkg.all;
 use work.trace_control_pkg.all;
 use work.trace_encoder_pkg.all;
 use work.trace_stream_pkg.all;
@@ -183,89 +184,163 @@ begin
             o_notify => notify
         );
 
-    inst_control : entity work.etrace_control
-        port map (
-            i_clk       => i_clk,
-            i_rst       => reset,
-            i_abort     => lost,
-            i_rhti      => event,
-            i_qualified => qualified,
-            i_stopping  => stopping,
-            i_modes     => config.modes,
-            i_sync_mode => config.sync_mode,
-            i_sync_max  => config.sync_max,
-            o_request   => request,
-            o_empty     => pipe_empty,
-            o_stopped   => stopped,
-            o_status    => stop_status
-        );
+    gen_etrace : if DBG_TRACE_FORMAT = ETRACE generate
 
-    proc_support : process (all) is
+        inst_control : entity work.etrace_control
+            port map (
+                i_clk       => i_clk,
+                i_rst       => reset,
+                i_abort     => lost,
+                i_rhti      => event,
+                i_qualified => qualified,
+                i_stopping  => stopping,
+                i_modes     => config.modes,
+                i_sync_mode => config.sync_mode,
+                i_sync_max  => config.sync_max,
+                o_request   => request,
+                o_empty     => pipe_empty,
+                o_stopped   => stopped,
+                o_status    => stop_status
+            );
 
-        -- Pedido de apoio em montagem.
-        variable rec : te_request_t;
+        proc_support : process (all) is
 
-    begin
+            -- Pedido de apoio em montagem.
+            variable rec : te_request_t;
 
-        rec := TE_REQUEST_NONE;
+        begin
 
-        if lost_pending_q = '1' then
-            rec.kind    := TE_SUPPORT;
-            rec.status  := TE_QUAL_LOST;
-            rec.enabled := tracing;
-        elsif start_pending_q = '1' then
-            rec.kind    := TE_SUPPORT;
-            rec.enabled := '1';
-        elsif stop_pending_q = '1' and pipe_empty = '1' and data_empty = '1' then
-            rec.kind   := TE_SUPPORT;
-            rec.status := status_q;
+            rec := TE_REQUEST_NONE;
+
+            if lost_pending_q = '1' then
+                rec.kind    := TE_SUPPORT;
+                rec.status  := TE_QUAL_LOST;
+                rec.enabled := tracing;
+            elsif start_pending_q = '1' then
+                rec.kind    := TE_SUPPORT;
+                rec.enabled := '1';
+            elsif stop_pending_q = '1' and pipe_empty = '1' and data_empty = '1' then
+                rec.kind   := TE_SUPPORT;
+                rec.status := status_q;
+            end if;
+
+            if DBG_TRACE_FORMAT = NTRACE then
+            rec := TE_REQUEST_NONE;
         end if;
 
         support <= rec;
 
-    end process proc_support;
+        end process proc_support;
 
-    selected   <= request when request.kind /= TE_NOTHING else support;
-    resync_off <= not (or config.sync_mode);
-    data_mode  <= '1' & (not (or config.data_compress)) & config.data_no_value &
-                  config.data_no_addr & config.data_tracing;
+        selected   <= request when request.kind /= TE_NOTHING else support;
+        resync_off <= not (or config.sync_mode);
+        data_mode  <= '1' & (not (or config.data_compress)) & config.data_no_value &
+                      config.data_no_addr & config.data_tracing;
 
-    inst_payload : entity work.etrace_payload
-        port map (
-            i_request    => selected,
-            i_modes      => config.modes,
-            i_resync_off => resync_off,
-            i_data_mode  => data_mode,
-            o_payload    => payload
-        );
+        inst_payload : entity work.etrace_payload
+            port map (
+                i_request    => selected,
+                i_modes      => config.modes,
+                i_resync_off => resync_off,
+                i_data_mode  => data_mode,
+                o_payload    => payload
+            );
 
-    inst_packer : entity work.etrace_packer
-        port map (
-            i_payload   => payload,
-            i_source_on => config.source_on and not config.inhibit_source,
-            i_source    => config.source,
-            o_bytes     => bytes,
-            o_length    => length
-        );
+        inst_packer : entity work.etrace_packer
+            port map (
+                i_payload   => payload,
+                i_source_on => config.source_on and not config.inhibit_source,
+                i_source    => config.source,
+                o_bytes     => bytes,
+                o_length    => length
+            );
 
-    push <= to_sl(selected.kind /= TE_NOTHING);
-    lost <= to_sl(request.kind /= TE_NOTHING and free = 0);
+        push <= to_sl(selected.kind /= TE_NOTHING);
+        lost <= to_sl(request.kind /= TE_NOTHING and free = 0);
 
-    inst_queue : entity work.trace_queue
-        generic map (
-            packet_bytes => TE_PACKET_BYTES,
-            depth        => QUEUE_DEPTH
-        )
-        port map (
-            i_clk    => i_clk,
-            i_rst    => reset,
-            i_push   => push,
-            i_bytes  => bytes,
-            i_length => length,
-            o_free   => free,
-            o_stream => stream,
-            i_ready  => instr_ready
-        );
+        inst_queue : entity work.trace_queue
+            generic map (
+                packet_bytes => TE_PACKET_BYTES,
+                depth        => QUEUE_DEPTH
+            )
+            port map (
+                i_clk    => i_clk,
+                i_rst    => reset,
+                i_push   => push,
+                i_bytes  => bytes,
+                i_length => length,
+                o_free   => free,
+                o_stream => stream,
+                i_ready  => instr_ready
+            );
+
+    end generate gen_etrace;
+
+    gen_ntrace : if DBG_TRACE_FORMAT = NTRACE generate
+        -- Mensagem do algoritmo e o sinal do endereço dela.
+        signal message : nt_message_t;
+        -- Bit de sinal do endereço.
+        signal sign : std_logic;
+        -- Algoritmo sem evento nem mensagem retidos.
+        signal control_empty : std_logic;
+        -- Mensagem empacotada.
+        signal message_bytes : std_logic_vector(8 * NT_MESSAGE_BYTES - 1 downto 0);
+        -- Comprimento da mensagem.
+        signal message_length : natural range 1 to NT_MESSAGE_BYTES;
+        -- A mensagem entra na fila.
+        signal message_push : std_logic;
+        -- Posições livres na fila.
+        signal message_free : natural range 0 to QUEUE_DEPTH;
+    begin
+
+        inst_ntrace_control : entity work.ntrace_control
+            port map (
+                i_clk       => i_clk,
+                i_rst       => reset,
+                i_lost      => lost,
+                i_rhti      => event,
+                i_qualified => qualified,
+                i_stopping  => stopping,
+                i_config    => config,
+                o_message   => message,
+                o_sign      => sign,
+                o_empty     => control_empty
+            );
+
+        inst_ntrace_packer : entity work.ntrace_packer
+            port map (
+                i_message   => message,
+                i_source_on => config.source_on and not config.inhibit_source,
+                i_source    => config.source,
+                i_extend    => config.extend_address,
+                i_sign      => sign,
+                o_bytes     => message_bytes,
+                o_length    => message_length
+            );
+
+        message_push <= message.valid and to_sl(message_free /= 0);
+        lost         <= message.valid and to_sl(message_free = 0);
+
+        inst_message_queue : entity work.trace_queue
+            generic map (
+                packet_bytes => NT_MESSAGE_BYTES,
+                depth        => QUEUE_DEPTH
+            )
+            port map (
+                i_clk    => i_clk,
+                i_rst    => reset,
+                i_push   => message_push,
+                i_bytes  => message_bytes,
+                i_length => message_length,
+                o_free   => message_free,
+                o_stream => stream,
+                i_ready  => instr_ready
+            );
+
+        free       <= message_free;
+        pipe_empty <= control_empty;
+
+    end generate gen_ntrace;
 
     gen_data : if DBG_TRACE_DATA generate
         -- Carga, pacote e fila dos dados.
@@ -395,6 +470,13 @@ begin
 
                 if lost = '1' then
                     lost_pending_q <= '1';
+                end if;
+
+                -- A N-Trace não tem pacote de apoio.
+                if DBG_TRACE_FORMAT = NTRACE then
+                    start_pending_q <= '0';
+                    stop_pending_q  <= '0';
+                    lost_pending_q  <= '0';
                 end if;
             end if;
         end if;
