@@ -19,7 +19,9 @@ from tests.python.unittests.cores.trace_retire import Program
 from tests.python.unittests.dut import Dut
 from tests.python.utils.rvfi import Record
 from tests.python.utils.trace_session import (
+    BRANCH_MODE,
     DRAIN,
+    HISTORY_MODE,
     NO_ZCA,
     SYNC_16,
     TraceSession,
@@ -40,6 +42,16 @@ OPTIONS = (
         "context-width": os.environ.get("TRACE_CONTEXT_BITS", "0"),
     }
 )
+# trTeContext de trTeControl, que liga o Ownership.
+OWNERSHIP = 1 << 9
+# Os TCODEs que o codificador tem de emitir: Ownership, DirectBranch,
+# IndirectBranch, Error, ProgTraceSync, as duas versões Sync,
+# ResourceFull, as duas com histórico, RepeatBranch e
+# ProgTraceCorrelation.
+TCODES = {2, 3, 4, 8, 9, 11, 12, 27, 28, 29, 30, 33}
+# Byte de ociosidade e o MSEO que encerra uma mensagem.
+IDLE_BYTE = 0xFF
+MESSAGE_END = 3
 # Ciclos em que o destino aceita só uma transferência a cada SLOW,
 # o bastante para a fila transbordar no começo do programa.
 SLOW_CYCLES = 1500
@@ -90,6 +102,24 @@ def _find(executed: list[int], segment: list[int], start: int) -> int:
             return index
     check_true(False, f"trecho que o hart não executou: {segment[:8]}")
     return start
+
+
+def _tcodes(stream: bytes) -> set[int]:
+    """Lê os TCODEs sem o decodificador sob teste.
+
+    Cada byte leva o MSEO nos dois bits baixos, 3 no fim da
+    mensagem, e o TCODE são os 6 bits altos do primeiro byte.
+    ``0xFF`` entre mensagens é ociosidade.
+    """
+    found: set[int] = set()
+    first = True
+    for byte in stream:
+        if first and byte == IDLE_BYTE:
+            continue
+        if first:
+            found.add(byte >> 2)
+        first = byte & MESSAGE_END == MESSAGE_END
+    return found
 
 
 async def _run(dut: Dut, prog: Program, trace: TraceSession) -> list[Record]:
@@ -171,3 +201,42 @@ async def test_time_and_context(dut: Dut) -> None:
     check_true(times[-1] > times[0], f"o tempo não anda: {times}")
     # O núcleo não informa contexto, e o campo sai em zero.
     check_equal({e["context"] for e in contexts}, {0}, "contexto")
+
+
+@cocotb.test(skip=not NTRACE)
+async def test_every_message(dut: Dut) -> None:
+    """Todo TCODE sai do codificador e é decodificado.
+
+    O mesmo programa roda em BTM e em HTM com o Ownership ligado, e em
+    HTM com um destino lento, que faz a fila transbordar.
+    """
+
+    def slow(cycle: int) -> bool:
+        return cycle > SLOW_CYCLES or cycle % SLOW == 0
+
+    prog = build_calls()
+    seen: set[int] = set()
+    for mode in (BRANCH_MODE, HISTORY_MODE):
+        trace = TraceSession(dut, 0, mode=mode, control=SYNC_16 | OWNERSHIP)
+        records = await _run(dut, prog, trace)
+        events = trace.check_path(records, OPTIONS, PROTOCOL)
+        names = {event.get("event") for event in events}
+        check_true("context" in names, f"Ownership não decodificado: {names}")
+        found = _tcodes(bytes(trace.stream))
+        cocotb.log.info("modo %#x: TCODEs %s", mode >> 4, sorted(found))
+        seen |= found
+    trace = TraceSession(dut, 0, ready=slow, control=SYNC_16)
+    records = await _run(dut, prog, trace)
+    events = decode(_code(records), bytes(trace.stream), OPTIONS, PROTOCOL)
+    check_true(
+        any(event.get("event") == "lost" for event in events),
+        "Error não decodificado",
+    )
+    executed = [r["pc_rdata"] for r in records if r["valid"]]
+    start = 0
+    for segment in _segments(events):
+        start = _find(executed, segment, start) + len(segment)
+    found = _tcodes(bytes(trace.stream))
+    cocotb.log.info("com perda: TCODEs %s", sorted(found))
+    seen |= found
+    check_equal(sorted(seen), sorted(TCODES), "TCODEs emitidos")
