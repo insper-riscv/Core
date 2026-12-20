@@ -44,6 +44,7 @@ jobs:
           gates: |
             formal|ci-vhdl|!docs/** !**/*.md !LICENSE !AUTHORS* !CITATION.cff !codeclone.baseline.json !.github/workflows/version-bump.yml !.github/workflows/tree.yml !.github/workflows/lint.yml !pyproject.toml !uv.lock
             unit-tests|ci-vhdl|!docs/** !**/*.md !LICENSE !AUTHORS* !CITATION.cff !codeclone.baseline.json !.github/workflows/version-bump.yml !.github/workflows/tree.yml !.github/workflows/lint.yml !formal/**
+            spike-tests|ci-elf|!docs/** !**/*.md !LICENSE !AUTHORS* !CITATION.cff !codeclone.baseline.json !.github/workflows/version-bump.yml !.github/workflows/tree.yml !.github/workflows/lint.yml
 
       - name: Look for a passed pull request run of the same tree
         id: lookup
@@ -133,6 +134,54 @@ jobs:
         with:
           name: waveforms
           path: "**/*.ghw"
+          if-no-files-found: ignore
+
+  spike-tests:
+    name: "VHDL: Spike"
+    needs: reuse
+    if: ${{ needs.reuse.outputs.skip != 'true' && fromJSON(needs.reuse.outputs.gates)['spike-tests'].skip != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    # GHDL, the riscv32-unknown-elf toolchain and Spike of insper-riscv/Infra.
+    container:
+      image: ${{ fromJSON(needs.reuse.outputs.images)['ci-elf'] }}
+    env:
+      SPIKE: /opt/riscv-foundation/spike/bin/spike
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install Python dependencies (cocotb; riscv-tools comes from the image)
+        run: uv sync
+
+      - name: Boot fragments and the bit manipulation reference on Spike
+        run: make test-boot
+
+      - name: Core against Spike (privilege, PMP, pairs, triggers, Zcmp, Zcmt, Sscofpmf)
+        run: make test-priv
+
+      - name: Record the pass of these inputs
+        # Only reached when every step above passed: a later run with the same key skips this gate.
+        env:
+          KEY: ${{ fromJSON(needs.reuse.outputs.gates)['spike-tests'].key }}
+        run: echo "$KEY" > ci-pass.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ fromJSON(needs.reuse.outputs.gates)['spike-tests'].artifact }}
+          path: ci-pass.txt
+          overwrite: true
+
+      - name: Upload the signatures and the commit logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: spike-logs
+          path: |
+            build/priv/*/*.sig
+            build/priv/*/commits.log
           if-no-files-found: ignore
 
   formal-engine:
