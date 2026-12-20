@@ -55,8 +55,6 @@ architecture rtl of trace_registers is
     -- O protocolo é a N-Trace.
     constant IS_NTRACE : boolean := DBG_TRACE_FORMAT = NTRACE;
 
-    -- Configuração registrada.
-    signal config_q : te_config_t;
     -- Estouro ou parada a informar em trTeInstStallOrOverflow.
     signal overflow_q : std_logic := '0';
     -- Unidade de tempo: ativa, contando, modo e divisor.
@@ -118,6 +116,9 @@ architecture rtl of trace_registers is
         comparators      => (others => TE_COMPARATOR_NONE),
         time_enable      => '0'
     );
+
+    -- Configuração registrada, já no estado de reset: um SoC sem Debug Module não tem borda de clock durante o i_rst.
+    signal config_q : te_config_t := CONFIG_RESET;
 
 begin
 
