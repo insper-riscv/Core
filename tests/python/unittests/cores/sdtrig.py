@@ -419,3 +419,95 @@ async def test_debug_action(dut: Dut) -> None:
     )
     check_true(debugger.finished, "the debug script did not finish")
     check_equal(memory.get(WATCHED), ITERATIONS)
+
+
+def c_increment(rd: int) -> int:
+    """Codifica c.addi rd, 1.
+
+    Parameters
+    ----------
+    rd : int
+        Registrador.
+
+    Returns
+    -------
+    int
+        A instrução de 16 bits.
+    """
+    return 0x0005 | rd << 7
+
+
+C_NOP = 0x0001
+# Os dois bits baixos de uma instrução de 32 bits.
+LENGTH_32 = 0b11
+# Instruções de 16 bits em 2 mod 4 e em 0 mod 4 e uma de 32 bits partida
+# entre duas palavras, cada uma somando um no seu registrador.
+SHORT_HIGH = 4 * LOOP_WORD + 2
+SHORT_LOW = SHORT_HIGH + 2
+SPLIT_WORD_PC = SHORT_LOW + 2
+COUNTED = (20, 21, 23, 22)
+STOPS = (SHORT_HIGH, SHORT_LOW, SPLIT_WORD_PC)
+
+
+def halfword_program() -> list[int]:
+    """Monta o programa dos pontos de parada em instruções de 16 bits.
+
+    Returns
+    -------
+    list of int
+        As palavras a partir do endereço 0.
+    """
+    split = addi(23, 23, 1)
+    words = [NOP, lui(7, DATA_BASE >> 12)]
+    words += [addi(rd, 0, 0) for rd in COUNTED]
+    words += [NOP] * (LOOP_WORD - len(words))
+    words += [
+        C_NOP | c_increment(20) << 16,
+        c_increment(21) | (split & 0xFFFF) << 16,
+        split >> 16 | c_increment(22) << 16,
+    ]
+    words += [sw(rd, 7, 4 * i) for i, rd in enumerate(COUNTED)]
+    words += [addi(14, 0, 1), sw(14, 7, DONE_ADDR - DATA_BASE), jal_self()]
+    return words
+
+
+@cocotb.test()
+async def test_breakpoint_on_a_16_bit_instruction(dut: Dut) -> None:
+    """Ponto de parada de hardware em instruções de 16 e de 32 bits."""
+    words = halfword_program()
+
+    def parcel(address: int) -> int:
+        return words[address // 4] >> (8 * (address % 4)) & 0xFFFF
+
+    # Os dois primeiros alvos são de 16 bits e o terceiro é de 32.
+    wide = [parcel(pc) & LENGTH_32 == LENGTH_32 for pc in STOPS]
+    check_equal(wide, [False, False, True])
+
+    def script(dbg: Debugger) -> Script:
+        yield from dbg.halt()
+        for index, address in enumerate(STOPS):
+            yield from dbg.write_csr(TSELECT, index)
+            yield from dbg.write_csr(TDATA2, address)
+            yield from dbg.write_csr(
+                TDATA1, MCONTROL6 | DMODE | ACT_DEBUG | M | EXECUTE
+            )
+        for index, address in enumerate(STOPS):
+            yield from dbg.resume()
+            yield from dbg.until("o_dbg_halted")
+            dcsr = yield from dbg.read_csr(DCSR)
+            check_equal(cause_of(dcsr), CAUSE_TRIGGER)
+            check_equal((yield from dbg.read_csr(DPC)), address)
+            # A instrução parada ainda não executou, as anteriores sim.
+            for done, rd in enumerate(COUNTED):
+                value = yield from dbg.read_gpr(rd)
+                check_equal(value, int(done < index), f"x{rd} em {address}")
+            yield from dbg.write_csr(TSELECT, index)
+            yield from dbg.write_csr(TDATA1, 0)
+        yield from dbg.resume()
+
+    debugger = Debugger(dut, script)
+    memory = await run_program(
+        dut, words, max_cycles=60000, boot_fetch=True, monitor=debugger
+    )
+    check_true(debugger.finished, "the debug script did not finish")
+    check_equal([memory.get(DATA_BASE + 4 * i) for i in range(4)], [1] * 4)

@@ -34,6 +34,7 @@ As provas formais do Core rodam no SymbiYosys sobre o netlist Verilog que o GHDL
 | `trace_retire` | `trace_retire_props.sv` | indução, cover, com os campos zerados, o destino `x0` e o acesso que cruza a palavra |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, com as habilitações do pipeline, a marca `intr` e o pulso de exceção de um ciclo |
 | Controle do modo de depuração, banco e filtro | `debug_ctrl_props.sv`, `csr_debug_bank_props.sv`, `debug_instr_filter_props.sv` | BMC, indução, cover, com os mutantes da retomada, do passo, da visibilidade dos CSRs e do filtro |
+| `zcmp_sequencer` e `zcmt_sequencer` | `zcmp_sequencer_props.sv`, `zcmt_sequencer_props.sv` | indução ou BMC, cover, com os mutantes do deslocamento, do ajuste de `sp`, do flush e da busca da tabela |
 
 Cada defeito proposital do VHDL (um mutante) precisa fazer uma prova falhar, e esse resultado esperado é `fail`. Uma prova de indução ou de BMC espera `pass`, e um cover espera `pass` quando o objetivo é alcançável. Os mutantes estão em `formal/mutants.json`, um por entrada, com a expressão `sed` que aplica o defeito a uma cópia do arquivo.
 

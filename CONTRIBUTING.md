@@ -150,10 +150,13 @@ make profiles  # Compila e elabora cada perfil em profiles/*.yaml no GHDL
 make test      # Executa os testes por entidade (cocotb + GHDL)
 make paths     # Confere os caminhos de paths.yaml e a árvore do repositório (riscv-tools check-tree)
 make test-boot # Monta os fragmentos de boot em todas as combinações e os roda no Spike (toolchain e Spike da imagem ci-elf)
+make test-priv # Compara o núcleo com o Spike: privilégio, PMP, pares, gatilhos, Zcmp, Zcmt e Sscofpmf
 make formal    # Executa as provas formais (SymbiYosys) com o engine de FORMAL_ENGINE (bitwuzla por padrão)
 ```
 
 O CI roda as provas uma vez por engine, nos jobs (`VHDL: Formal (yices)`, `VHDL: Formal (bitwuzla)` e `VHDL: Formal (abc-bmc3)`) e o job agregador `VHDL: Formal` decide a partir dos resultados: cada prova precisa ter uma resposta e os engines que responderam precisam concordar entre si e com o esperado. O nome `VHDL: Formal` é o check que o ruleset da branch padrão exige, então renomeá-lo exige atualizar o ruleset Only-PR junto; os jobs `VHDL: Formal (<engine>)` não são exigidos.
+
+O job `VHDL: Spike` roda `make test-boot` e `make test-priv` na imagem `ci-elf`, e o ruleset ainda não o exige.
 
 Warning no formal é erro. O fluxo de verificação formal varre a saída do GHDL e os logs do Yosys e do SymbiYosys depois de cada passo, inclusive nos mutantes, e falha apontando o arquivo e a linha do aviso. A correção é sempre no código ou nas propriedades, nunca em uma opção que esconda o aviso (`-Wno-*`). Os detalhes estão em [docs/pt-br/formal/FORMAL.md](docs/pt-br/formal/FORMAL.md).
 

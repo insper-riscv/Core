@@ -68,6 +68,7 @@ Com `ISA_SSCOFPMF = false` o `csr_file` fixa `LCOFIP` e `LCOFIE` em zero, a faix
 | O estouro põe `OF` e `LCOFIP` uma vez, com `OF` em `1` não pede, a escrita não estoura, `MINH` impede a contagem, o timer vem antes do estouro | Os mesmos testes e a prova `csr_ofp_props` com oito mutantes |
 | O pulso `o_wrap` é o estouro ideal do ciclo anterior, para toda largura | Prova `counter64_props` e os mutantes `wrap_without_hi` e `wrap_on_lo_write` |
 | A interrupção é tomada com a causa 13 e vai a `BASE + 52` | Programas `irq-lcofi` e `irq-lcofi-priority` do repositório Tests |
+| Os bits `OF`, `MINH` e `UINH`, `LCOFIP`, `LCOFIE` e a causa 13 pedida por software concordam com o Spike | `tests/priv/sscofpmf.S`. O Spike não conta eventos, então o estouro fica com os testes e a prova acima |
 
 ---
 

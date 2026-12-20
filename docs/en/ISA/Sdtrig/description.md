@@ -58,6 +58,7 @@ The PC comparison starts from a register. The load and store address comparison 
 | :--- | :--- |
 | `tests/python/unittests/cores/sdtrig.py` | Exception action (execution, load, store, range, NAPOT, `icount`) and debug action (execution, store, `icount`, `etrigger`, `itrigger`, `dmode` protection) |
 | `tests/priv/sdtrig.S` | The M and U mode firings compared with Spike |
+| `tests/priv/sdtrig_c.S` and the 16 bit test of `cores/sdtrig.py` | Breakpoints on 16 bit instructions, at 0 and at 2 mod 4, and on a split 32 bit one, with both actions |
 
 ---
 

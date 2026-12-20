@@ -150,10 +150,13 @@ make profiles  # Compile and elaborate every profile in profiles/*.yaml under GH
 make test      # Run the per-entity tests (cocotb + GHDL)
 make paths     # Verify the paths of paths.yaml and the repository tree (riscv-tools check-tree)
 make test-boot # Assemble the boot fragments in every combination and run them on Spike (toolchain and Spike of the ci-elf image)
+make test-priv # Compares the core with Spike: privilege, PMP, pairs, triggers, Zcmp, Zcmt, and Sscofpmf
 make formal    # Run the formal proofs (SymbiYosys) with the engine of FORMAL_ENGINE (bitwuzla by default)
 ```
 
 The CI runs the proofs once per engine, in the jobs (`VHDL: Formal (yices)`, `VHDL: Formal (bitwuzla)`, and `VHDL: Formal (abc-bmc3)`) and the aggregator job `VHDL: Formal` decides from the results: every proof must have an answer, and the engines that answered must agree with each other and with the expected result. The name `VHDL: Formal` is the check the default-branch ruleset requires, so renaming it requires updating the Only-PR ruleset together; the `VHDL: Formal (<engine>)` jobs are not required.
+
+The `VHDL: Spike` job runs `make test-boot` and `make test-priv` in the `ci-elf` image, and the ruleset does not require it yet.
 
 A warning in the formal run is an error. The formal flow scans the GHDL output and the Yosys and SymbiYosys logs after every step, including on the mutants, and fails pointing at the file and line of the warning. The fix is always in the code or in the properties, never in an option that hides the warning (`-Wno-*`). The details are in [docs/en/formal/FORMAL.md](docs/en/formal/FORMAL.md).
 

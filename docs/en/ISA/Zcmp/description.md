@@ -43,6 +43,8 @@ The instruction holds the ID stage for one micro-operation per cycle, plus the m
 | :--- | :--- |
 | Entity `zcmp_sequencer` | The sequence of each instruction, lists, adjustments, stalls and flush |
 | Core | Programs with push, pop, returns and traps in the middle of the sequence |
+| Core against Spike | `tests/priv/zcmp.S`: every list and every register pair, reserved forms, `minstret` and access faults in the middle of the sequence |
+| Formal proof | `formal/zcmp_sequencer_props.sv`: each instruction becomes the micro-operations of the manual, in the exact order and number |
 
 ---
 

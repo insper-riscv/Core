@@ -43,6 +43,8 @@ A instrução ocupa o estágio ID por uma micro-operação a cada ciclo, mais as
 | :--- | :--- |
 | Entidade `zcmp_sequencer` | A sequência de cada instrução, listas, ajustes, paradas e flush |
 | Núcleo | Programas com push, pop, retornos e traps no meio da sequência |
+| Núcleo contra o Spike | `tests/priv/zcmp.S`: todas as listas e todos os pares de registradores, formas reservadas, `minstret` e falhas de acesso no meio da sequência |
+| Prova formal | `formal/zcmp_sequencer_props.sv`: cada instrução vira as micro-operações do manual, na ordem e no número exatos |
 
 ---
 
