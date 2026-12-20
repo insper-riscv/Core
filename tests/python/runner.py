@@ -3,8 +3,10 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,9 @@ from cocotb_tools.runner import get_runner
 
 def _build_dir(tests_root: Path, test_module: str, toplevel: str) -> Path:
     """Devolve o diretório de build de um teste, criado se faltar.
+
+    Cada entrada do tests.json tem o seu, para rodarem ao mesmo tempo:
+    ``TEST_ENTRY`` dá o nome dela, e sem ele vale o do topo.
 
     Parameters
     ----------
@@ -40,11 +45,77 @@ def _build_dir(tests_root: Path, test_module: str, toplevel: str) -> Path:
         group = "instructions"
     else:
         group = "misc"
-    name = test_module.rsplit(".", maxsplit=1)[-1]
-    leaf = name if group == "instructions" else toplevel
+    leaf = os.environ.get("TEST_ENTRY", toplevel)
     build_dir = tests_root / "python/sim_build" / group / leaf
     build_dir.mkdir(parents=True, exist_ok=True)
     return build_dir
+
+
+def _with_trace(package: Path, written: Path) -> None:
+    """Copia um config_pkg com ``DBG_TRACE`` ligado.
+
+    Parameters
+    ----------
+    package : pathlib.Path
+        O pacote do teste.
+    written : pathlib.Path
+        A cópia.
+
+    Raises
+    ------
+    ValueError
+        Se o pacote não declara ``DBG_TRACE``.
+    """
+    text, count = re.subn(
+        r"^( +constant DBG_TRACE +: +boolean +:= )\w+;",
+        r"\g<1>true;",
+        package.read_text(encoding="utf-8"),
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError(f"{package}: DBG_TRACE not found")
+    written.write_text(text, encoding="utf-8")
+
+
+def _checked_against_rvfi(
+    config: dict[str, Any], repo_root: Path, build_dir: Path
+) -> dict[str, Any]:
+    """Liga a conferência da RHTI contra o RVFI num teste do núcleo.
+
+    Todo teste que roda o ``core`` ganha um config_pkg com
+    ``DBG_TRACE``, o generic ``rvfi_trace`` e ``CHECK_RHTI``. O
+    ``trace_off`` confere o núcleo sem o trace e fica como está.
+
+    Parameters
+    ----------
+    config : dict
+        Entrada do tests.json.
+    repo_root : pathlib.Path
+        Raiz do repositório.
+    build_dir : pathlib.Path
+        Diretório do teste, que recebe o config_pkg.
+
+    Returns
+    -------
+    dict
+        A entrada a rodar.
+    """
+    module = str(config["test_module"])
+    if config["toplevel"] != "core" or module.endswith(".trace_off"):
+        return config
+    package = build_dir / "config_pkg.vhd"
+    sources: list[str] = []
+    for source in config["sources"]:
+        if not source.endswith("/config_pkg.vhd"):
+            sources.append(source)
+            continue
+        _with_trace(repo_root / source, package)
+        sources.append(str(package))
+    return config | {
+        "sources": sources,
+        "parameters": config.get("parameters", {}) | {"rvfi_trace": True},
+        "env": config.get("env", {}) | {"CHECK_RHTI": "1"},
+    }
 
 
 def _resolve_parameter(value: bool | int | str, repo_root: Path) -> str:
@@ -180,17 +251,66 @@ def _load_configs(json_path: Path) -> dict[str, dict[str, Any]]:
         sys.exit(1)
 
 
-def _run_config(config: dict[str, Any]) -> None:
+def _run_config(name: str, config: dict[str, Any]) -> None:
     """Roda uma entrada do tests.json, sem as chaves de exclusão.
 
     Parameters
     ----------
+    name : str
+        Nome da entrada no tests.json.
     config : dict
         Entrada do tests.json.
     """
+    tests_root = Path(__file__).resolve().parents[1]
+    os.environ["TEST_ENTRY"] = name
+    build_dir = _build_dir(
+        tests_root, config["test_module"], config["toplevel"]
+    )
+    config = _checked_against_rvfi(config, tests_root.parent, build_dir)
     run_cocotb_test(
         **{k: v for k, v in config.items() if k not in _OPT_OUT_KEYS}
     )
+
+
+def _run_alone(name: str, config: dict[str, Any]) -> tuple[str, bool, str]:
+    """Roda uma entrada num processo do pool e junta a saída dela.
+
+    A saída do processo, e a do simulador que ele chama, vai para um
+    arquivo na pasta do teste.
+
+    Parameters
+    ----------
+    name : str
+        Nome da entrada no tests.json.
+    config : dict
+        Entrada do tests.json.
+
+    Returns
+    -------
+    tuple[str, bool, str]
+        O nome, se o teste falhou e a saída dele.
+    """
+    tests_root = Path(__file__).resolve().parents[1]
+    log = tests_root / "python/sim_build" / f"{name}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    sys.stdout.flush()
+    saved = os.dup(1), os.dup(2)
+    failed = False
+    with log.open("w", encoding="utf-8") as handle:
+        os.dup2(handle.fileno(), 1)
+        os.dup2(handle.fileno(), 2)
+        try:
+            _run_config(name, config)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+            failed = True
+            print(error)
+        finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
+            for target, original in enumerate(saved, 1):
+                os.dup2(original, target)
+                os.close(original)
+    return name, failed, log.read_text(encoding="utf-8", errors="replace")
 
 
 def _run_all(configs: dict[str, dict[str, Any]]) -> None:
@@ -204,29 +324,35 @@ def _run_all(configs: dict[str, dict[str, Any]]) -> None:
     nome (`runner.py <nome>`) ainda o executa, por exemplo para
     conferir se uma correção resolveu o problema.
 
+    As entradas rodam ao mesmo tempo, uma por processador ou o número
+    de ``TEST_JOBS``, e a saída de cada uma é impressa quando termina.
+
     Parameters
     ----------
     configs : dict
         Entradas do tests.json, por nome.
     """
     print("Executando TODOS os testes definidos em tests.json...")
-    failures: list[str] = []
+    selected: list[str] = []
     for name, config in configs.items():
         if config.get("skip"):
             reason = config.get("skip_reason", "no reason given")
             print(f"\n{'=' * 20} PULANDO TESTE: {name.upper()} {'=' * 20}")
             print(f"[SKIP] {reason}")
             continue
-        print(f"\n{'=' * 20} INICIANDO TESTE: {name.upper()} {'=' * 20}")
-        try:
-            _run_config(config)
-            print(
-                f"{'-' * 20} TESTE {name.upper()} FINALIZADO COM SUCESSO "
-                f"{'-' * 20}"
-            )
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-            failures.append(name)
-            print(f"[ERRO] O teste '{name}' falhou: {e}")
+        selected.append(name)
+    jobs = int(os.environ.get("TEST_JOBS", "0")) or os.cpu_count() or 1
+    failures: list[str] = []
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        running = [pool.submit(_run_alone, n, configs[n]) for n in selected]
+        for done in as_completed(running):
+            name, failed, output = done.result()
+            print(f"\n{'=' * 20} TESTE: {name.upper()} {'=' * 20}")
+            print(output, end="")
+            if failed:
+                failures.append(name)
+                print(f"[ERRO] O teste '{name}' falhou")
+            sys.stdout.flush()
     print("\nTodos os testes foram executados.")
     if failures:
         print(
@@ -253,7 +379,7 @@ def _run_named(configs: dict[str, dict[str, Any]], test_name: str) -> None:
             f"({config.get('skip_reason', 'no reason given')}) -- "
             f"rodando mesmo assim, por ter sido pedido explicitamente."
         )
-    _run_config(config)
+    _run_config(test_name, config)
     print(f"\nTeste {test_name} finalizado.")
 
 

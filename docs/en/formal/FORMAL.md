@@ -34,6 +34,7 @@ The formal proofs of the Core run in SymbiYosys over the Verilog netlist that GH
 | `trace_retire` | `trace_retire_props.sv` | induction, cover, with the zeroed fields, the `x0` destination and the access that crosses the word |
 | `trace_pipe` | `trace_pipe_props.sv` | BMC, cover, with the pipeline enables, the `intr` mark and the one-cycle exception pulse |
 | Debug mode control, bank and filter | `debug_ctrl_props.sv`, `csr_debug_bank_props.sv`, `debug_instr_filter_props.sv` | BMC, induction, cover, with the mutants of the resume, the step, the CSR visibility and the filter |
+| `zcmp_sequencer` and `zcmt_sequencer` | `zcmp_sequencer_props.sv`, `zcmt_sequencer_props.sv` | induction or BMC, cover, with the mutants of the offset, the `sp` adjust, the flush and the table fetch |
 
 Each deliberate defect of the VHDL (a mutant) must make a proof fail, and that wanted result is `fail`. A proof by induction or by BMC wants `pass`, and a cover wants `pass` when the goal is reachable. The mutants are in `formal/mutants.json`, one per entry, with the `sed` expression that applies the defect to a copy of the file.
 

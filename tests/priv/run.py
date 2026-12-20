@@ -56,6 +56,10 @@ class Config:
     triggers : bool
         Liga a Sdtrig, com 8 gatilhos mcontrol6 no núcleo e os mesmos 11
         gatilhos no Spike.
+    extensions : tuple of str
+        Outras extensões ligadas no núcleo, no montador e no Spike.
+    spike_modes : str
+        Modos de privilégio do Spike.
     """
 
     name: str
@@ -69,6 +73,8 @@ class Config:
     pairs: bool = False
     smepmp: bool = False
     triggers: bool = False
+    extensions: tuple[str, ...] = ()
+    spike_modes: str = "mu"
 
     @property
     def march(self) -> str:
@@ -92,6 +98,17 @@ class Config:
         """
         return "_zilsd_zclsd" if self.pairs else ""
 
+    @property
+    def extension_suffix(self) -> str:
+        """Sufixo das demais extensões.
+
+        Returns
+        -------
+        str
+            Um ``_nome`` por extensão.
+        """
+        return "".join(f"_{name}" for name in self.extensions)
+
 
 CONFIGS = (
     Config("pmp16_smrnmi", 16, True),
@@ -100,10 +117,23 @@ CONFIGS = (
     Config("umode", 0, False),
     Config("split", 16, False, "split.S", compressed=True),
     Config("sdtrig", 0, False, "sdtrig.S", triggers=True),
+    Config("sdtrig_c", 0, False, "sdtrig_c.S", compressed=True, triggers=True),
     Config("nmi", 16, True, "nmi.S", spike=False, irq=True),
     Config("boot", 0, True, "bootsim.S", spike=False, fetch="0x4 0xC"),
     Config("pairs", 16, False, "pairs.S", compressed=True, pairs=True),
     Config("smepmp", 64, False, "smepmp.S", smepmp=True),
+    Config("zcmp", 16, False, "zcmp.S", compressed=True, extensions=("zcmp",)),
+    Config("zcmt", 16, False, "zcmt.S", compressed=True, extensions=("zcmt",)),
+    Config(
+        "sscofpmf",
+        0,
+        False,
+        "sscofpmf.S",
+        irq=True,
+        extensions=("zihpm", "sscofpmf"),
+        # o Spike só aceita a Sscofpmf num hart com modo S
+        spike_modes="msu",
+    ),
 )
 
 
@@ -144,7 +174,8 @@ def build_reference(config: Config, out: Path) -> None:
     run(
         [
             GCC,
-            f"-march={config.march}_zicsr_zifencei{config.pair_extensions}",
+            f"-march={config.march}_zicsr_zifencei{config.pair_extensions}"
+            f"{config.extension_suffix}",
             "-mabi=ilp32",
             "-nostdlib",
             "-nostartfiles",
@@ -179,6 +210,7 @@ def build_reference(config: Config, out: Path) -> None:
         )
         return
     isa = f"{config.march}_zicsr_zicntr_zicclsm{config.pair_extensions}"
+    isa += config.extension_suffix
     if config.smrnmi:
         isa += "_smrnmi"
     if config.smepmp:
@@ -191,7 +223,7 @@ def build_reference(config: Config, out: Path) -> None:
         [
             spike,
             f"--isa={isa}",
-            "--priv=mu",
+            f"--priv={config.spike_modes}",
             "--disable-dtb",
             "--wfi-as-nop",
             "--log-commits",
@@ -228,6 +260,7 @@ def core_sets(config: Config) -> str:
         (config.irq or bool(config.fetch), "PRIV_M_INTERRUPTS=true"),
     )
     extra = [constant for wanted, constant in switches if wanted]
+    extra += [f"ISA_{name.upper()}=true" for name in config.extensions]
     return " ".join([BASE_SETS, f"PRIV_PMP_ENTRIES={config.pmp}", *extra])
 
 

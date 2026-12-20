@@ -255,6 +255,11 @@ begin
                         next_q.valid <= '1';
                         next_q.rhti  <= i_rhti;
                     end if;
+                    -- O que entrou antes da sincronização, depois de uma perda, fica de fora: a mensagem dela
+                    -- recomeça do evento que chega agora.
+                    if opening = '1' then
+                        curr_q <= TE_EVENT_NONE;
+                    end if;
                 end if;
             end if;
         end if;

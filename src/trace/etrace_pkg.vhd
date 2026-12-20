@@ -21,7 +21,7 @@ package etrace_pkg is
     -- Bits do campo irets.
     constant TE_IRETS_BITS : natural := 8;
     -- Bits da carga de um pacote, com o campo type do envelope e a folga do sinal.
-    constant TE_PAYLOAD_BITS : natural := 128;
+    constant TE_PAYLOAD_BITS : natural := 128 + DBG_TRACE_CONTEXT_BITS;
     -- Bytes da carga.
     constant TE_PAYLOAD_BYTES : natural := TE_PAYLOAD_BITS / 8;
     -- Bytes de um pacote no fluxo: cabeçalho, srcID e carga.
@@ -72,6 +72,10 @@ package etrace_pkg is
         priv : rhti_priv_st;
         -- Carimbo de tempo.
         timestamp : rhti_time_st;
+        -- Contexto que o hart informa.
+        context_id : rhti_context_st;
+        -- Pacote de apoio: houve perda de pacotes de dados (dloss).
+        data_lost : std_logic;
         -- Causa do trap.
         cause : rhti_ecause_st;
         -- O trap é uma interrupção.
@@ -116,6 +120,8 @@ package etrace_pkg is
         branch       => '1',
         priv         => RHTI_PRIV_MACHINE,
         timestamp    => (others => '0'),
+        context_id   => (others => '0'),
+        data_lost    => '0',
         cause        => (others => '0'),
         interrupt    => '0',
         thaddr       => '0',

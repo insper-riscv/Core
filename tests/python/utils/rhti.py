@@ -6,6 +6,7 @@ tipo da instrução sai da própria codificação e do ``pc`` seguinte. Ele
 precisa do núcleo com ``rvfi_trace`` verdadeiro e ``DBG_TRACE`` ligado.
 """
 
+import os
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -185,6 +186,24 @@ def watch(dut: Any, sample: Callable[[], None]) -> Task[None]:
                 sample()
 
     return cocotb.start_soon(run())
+
+
+def monitor_if_enabled(dut: Any) -> Callable[[], None]:
+    """Liga a conferência da RHTI contra o RVFI, com ``CHECK_RHTI``.
+
+    Parameters
+    ----------
+    dut : Any
+        Núcleo sob teste.
+
+    Returns
+    -------
+    Callable
+        Encerra a conferência no fim do programa.
+    """
+    if os.environ.get("CHECK_RHTI") != "1":
+        return lambda: None
+    return RhtiMonitor(dut).stop
 
 
 def read(record: Any, *names: str) -> tuple[int, ...]:

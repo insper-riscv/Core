@@ -89,6 +89,8 @@ O `ld` do GNU Binutils 2.47 monta `cm.jt` e `cm.jalt` escritos no programa, mas 
 
 As propriedades de `formal/zcmt_sequencer_props.sv` verificam o sequenciador por BMC e cobertura, com três mutantes (ver [FORMAL.md](../../formal/FORMAL.md)). A porta só lê a entrada da tabela enquanto o estágio espera, nunca um endereço negado, o `jalr` traz o `rd` do índice e sai com a palavra que a memória respondeu, ou com o endereço da entrada na falha.
 
+No núcleo, `tests/priv/zcmt.S` compara com o Spike o `jvt`, os saltos com e sem ligação, o acesso do modo U e a falha de busca da tabela.
+
 ---
 
 Copyright 2026 Insper. Licenciado sob a [Apache License, Version 2.0](../../../../LICENSE).

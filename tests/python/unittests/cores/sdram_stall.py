@@ -21,6 +21,7 @@ from tests.python.unittests.checks import (
     log_info,
 )
 from tests.python.unittests.dut import Dut
+from tests.python.utils.rhti import monitor_if_enabled
 
 SDRAM_BASE = 0x40000000
 DATA_BASE = 0x00008000
@@ -555,6 +556,7 @@ async def _run(
     for _ in range(3):
         await RisingEdge(dut.i_clk)
     dut.i_rst.value = 0
+    finish_rhti = monitor_if_enabled(dut)
 
     slave = SdramSlave(dut, sdram, stall_for)
     for _ in range(4000):
@@ -566,6 +568,7 @@ async def _run(
         if dmem.get(0x807C) == 1 and slave.state == "idle":
             break
 
+    finish_rhti()
     return dmem, sdram, slave.accesses
 
 

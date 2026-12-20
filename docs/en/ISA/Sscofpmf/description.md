@@ -68,6 +68,7 @@ With `ISA_SSCOFPMF = false` the `csr_file` fixes `LCOFIP` and `LCOFIE` at zero, 
 | The overflow sets `OF` and `LCOFIP` once, with `OF` at `1` it asks nothing, a write does not overflow, `MINH` stops the counting, the timer goes before the overflow | The same tests and the `csr_ofp_props` proof with eight mutants |
 | The `o_wrap` pulse is the ideal overflow of the previous cycle, for every width | Proof `counter64_props` and the mutants `wrap_without_hi` and `wrap_on_lo_write` |
 | The interrupt is taken with cause 13 and goes to `BASE + 52` | Programs `irq-lcofi` and `irq-lcofi-priority` of the Tests repository |
+| The `OF`, `MINH` and `UINH` bits, `LCOFIP`, `LCOFIE` and cause 13 asked by software agree with Spike | `tests/priv/sscofpmf.S`. Spike does not count events, so the overflow stays with the tests and the proof above |
 
 ---
 

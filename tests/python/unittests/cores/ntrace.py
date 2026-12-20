@@ -5,6 +5,7 @@ caminho que o ``riscv-tools trace decode`` reconstrói das mensagens tem
 de ser o que o RVFI registrou.
 """
 
+import os
 from typing import Any
 
 import cocotb
@@ -43,13 +44,15 @@ FEATURES = (
     | ALL_JUMPS
     | EXTEND_ADDRESS,
 )
-PLATFORM = """\
+# O retorno implícito do config_pkg sob teste, como MODO:PILHA.
+RETURN_MODE, RETURN_STACK = os.environ.get("TRACE_RETURN", "FULL:3").split(":")
+PLATFORM = f"""\
 core:
   parameters:
     DBG_TRACE: true
     DBG_TRACE_FORMAT: NTRACE
-    DBG_TRACE_RETURN_MODE: FULL
-    DBG_TRACE_RETURN_STACK: 3
+    DBG_TRACE_RETURN_MODE: {RETURN_MODE}
+    DBG_TRACE_RETURN_STACK: {RETURN_STACK}
 """
 # Sem retorno implícito o decodificador não usa a pilha.
 PLAIN = """\

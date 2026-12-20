@@ -40,7 +40,7 @@ Com `trTeActive` em zero o componente fica em reset. Os modos só mudam com o tr
 | 4 | Preditor de desvios | `DBG_TRACE_BPRED_BITS` diferente de 0 |
 | 5 | Cache de destinos | `DBG_TRACE_JTC_BITS` diferente de 0 |
 
-No modo `PARTIAL` a pilha guarda os 16 bits baixos do endereço de retorno.
+No modo `PARTIAL` a pilha guarda os 16 bits baixos do endereço de retorno. No modo `COUNTER` ela não guarda endereço nenhum, e todo retorno com a contagem diferente de zero é inferido, o que supõe um programa bem comportado.
 
 ## 4. Início, fim e perda
 
@@ -48,6 +48,8 @@ No modo `PARTIAL` a pilha guarda os 16 bits baixos do endereço de retorno.
 2. Ao desligar, a última instrução qualificada é informada, e um pacote de apoio encerra o trace.
 3. Com `trTeInstStallEna` o codificador para o hart antes de a fila encher.
 4. Sem a parada, um pacote que não cabe se perde. Um pacote de apoio informa a perda, e o trace recomeça com uma sincronização.
+
+Os formatos 3 levam o carimbo de tempo com `DBG_TRACE_TIME_BITS` e o contexto com `DBG_TRACE_CONTEXT_BITS`. O núcleo não tem fonte de contexto, e o campo sai em zero.
 
 ## 5. Decodificação
 
@@ -63,14 +65,16 @@ Com `DBG_TRACE_DATA`, a porta `i_rhti_data` recebe `o_rhti_data`, e `trTeDataCon
 | Load e store do `Zcmp` | 1 | O mesmo do load e do store |
 | CSR | 2 | Número, valor lido e operando |
 
-O envelope ganha o campo `type` de um bit, 0 nas instruções e 1 nos dados, que o decodificador recebe em `type-bits=1`. Os dois fluxos se unem pacote a pacote, com o de instruções na frente. Um acesso que não cabe na fila se perde, e o endereço seguinte de cada tamanho volta a ir inteiro. Com `trTeDataStallEna` o codificador para o hart antes disso.
+O envelope ganha o campo `type` de um bit, 0 nas instruções e 1 nos dados, que o decodificador recebe em `type-bits=1`. Os dois fluxos se unem pacote a pacote, com o de instruções na frente. Um acesso que não cabe na fila se perde. Depois que a fila de dados esvazia, um pacote de apoio com `dloss` informa a perda, e os endereços e valores seguintes voltam a ir inteiros. Com `trTeDataStallEna` o codificador para o hart antes disso.
 
 ## 7. Verificação
 
 | Onde | O que confere |
 | :--- | :--- |
-| `CoreETrace` | O caminho decodificado contra o RVFI em cada modo, com traps, interrupções e destino lento |
-| `CoreETraceData` | Os acessos decodificados contra o RVFI, com o endereço inteiro e em diferença |
+| `CoreETrace`, `CoreETraceCounter`, `CoreETracePartial` | O caminho decodificado contra o RVFI em cada modo, com traps, interrupções e destino lento, nos três tipos de retorno implícito |
+| `CoreETraceUser` | O caminho no modo usuário com instruções comprimidas |
+| `CoreETraceFeatures` | A perda e a ressincronização, o filtro por faixa de endereços, o tempo e o contexto |
+| `CoreETraceData`, `CoreETraceDataZcmp` | Endereço, tamanho e valor de cada acesso, inclusive os do `Zcmp`, as opções de só endereços, só valores e só dados, e a perda de dados informada |
 | Testes por entidade | Pilha, preditor, cache, envelope, fila, filtro e registradores |
 
 ---

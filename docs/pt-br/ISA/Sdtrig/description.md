@@ -58,6 +58,7 @@ A comparação do PC parte de um registrador. A comparação do endereço de loa
 | :--- | :--- |
 | `tests/python/unittests/cores/sdtrig.py` | Ação de exceção (execução, load, store, faixa, NAPOT, `icount`) e ação de depuração (execução, store, `icount`, `etrigger`, `itrigger`, proteção por `dmode`) |
 | `tests/priv/sdtrig.S` | Os disparos de modo M e U comparados com o Spike |
+| `tests/priv/sdtrig_c.S` e o teste de 16 bits de `cores/sdtrig.py` | Pontos de parada em instruções de 16 bits, em 0 e em 2 mod 4, e de 32 bits partida, nas duas ações |
 
 ---
 

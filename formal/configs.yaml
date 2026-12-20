@@ -145,3 +145,17 @@ etrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRAC
 etrace_data: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_DATA=true
 # Codificador N-Trace com o retorno implícito.
 ntrace: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE DBG_TRACE_RETURN_MODE=FULL DBG_TRACE_RETURN_STACK=3
+# Codificador E-Trace com carimbo de tempo e contexto nos pacotes.
+etrace_time: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_TIME_BITS=48 DBG_TRACE_CONTEXT_BITS=32
+# Retorno implícito só com o contador, e com a pilha parcial.
+etrace_counter: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_RETURN_MODE=COUNTER DBG_TRACE_RETURN_STACK=3 DBG_TRACE_BPRED_BITS=4 DBG_TRACE_JTC_BITS=4
+etrace_partial: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_RETURN_MODE=PARTIAL DBG_TRACE_RETURN_STACK=5 DBG_TRACE_BPRED_BITS=4 DBG_TRACE_JTC_BITS=4
+ntrace_counter: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE DBG_TRACE_RETURN_MODE=COUNTER DBG_TRACE_RETURN_STACK=3
+# Pilha de 32 níveis, a maior da N-Trace.
+ntrace_partial: PRIV_M_INTERRUPTS=true ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE DBG_TRACE_RETURN_MODE=PARTIAL DBG_TRACE_RETURN_STACK=5
+# Trace de dados com os acessos múltiplos do Zcmp.
+etrace_data_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=true ISA_ZCMP=true DBG_TRACE=true DBG_TRACE_DATA=true
+# RHTI e trace com o modo usuário e instruções comprimidas.
+rhti_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true DBG_TRACE_DATA=true
+etrace_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true
+ntrace_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE
