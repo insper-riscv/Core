@@ -4,6 +4,8 @@ Uma região NA4 só de leitura cobre uma palavra e o resto é executável:
 confere quais palavras de cada instrução são negadas.
 """
 
+from typing import Any, cast
+
 import cocotb
 from cocotb.triggers import Timer
 
@@ -20,7 +22,7 @@ DENIED_WORD = 0x104
 
 def _drive(port: object, items: list[int]) -> None:
     """Põe um item por posição de uma porta que é vetor de vetores."""
-    setattr(port, "value", list(reversed(items)))  # noqa: B010
+    cast(Any, port).value = list(reversed(items))
 
 
 @cocotb.test()
