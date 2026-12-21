@@ -157,6 +157,10 @@ architecture rtl of alu is
 
 begin
 
+    assert data_width >= 2
+        report "alu: data_width deve ser de pelo menos 2 bits"
+        severity failure;
+
     op_class <= i_op(ALU_BIT_CLASS);
     op_inv   <= i_op(ALU_BIT_INV);
     op_sel   <= i_op(2 downto 0);
