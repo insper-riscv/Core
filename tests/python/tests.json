@@ -4561,7 +4561,7 @@
         "toplevel": "core",
         "sources": [
             "src/common/src/utils_pkg.vhd",
-            "build/configs/zicntr_zicsr_zihpm_access_faults/config_pkg.vhd",
+            "build/configs/m_zicntr_zicsr_zihpm_access_faults/config_pkg.vhd",
             "src/common/src/rhti_pkg.vhd",
             "src/shared/pipeline_types.vhd",
             "src/shared/decode_pkg.vhd",
