@@ -112,6 +112,8 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `hpm_width` | `64` | Width in bits of each event counter |
 | `early_fetch_addr` | `false` | Sends the fetch address one cycle early to the instruction memories |
 | `rvfi_trace` | `false` | Publishes each completed instruction on `o_trace`, in the RVFI (RISC-V Formal Interface) format |
+| `nmi_vector` | `4` | Address of the non-maskable interrupt handler (Smrnmi), aligned to 4 bytes |
+| `nmi_exc_vector` | `8` | Address of the handler of exceptions taken with `mnstatus.NMIE` at zero (Smrnmi), aligned to 4 bytes |
 
 ## 4. Use it in a design
 

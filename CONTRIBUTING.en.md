@@ -137,7 +137,7 @@ The project follows the *Design for Reuse* practice described in the *Reuse Meth
 | 4 | **Lean ports:** the entity exposes only the ports and generics it uses | Signals or generics "for future use" do not belong in an entity |
 | 5 | **Dependence on ports only:** the upper level knows the entity declaration, never the internals of its architecture | The top level never carries fine-grained implementation logic |
 | 6 | **Composition with already verified leaf blocks:** reuse existing primitives | Do not reimplement with ad-hoc processes or operators what a primitive or an already computed signal provides |
-| 7 | **Extensions as optional blocks:** each extension lives in its own directory, enabled by a boolean constant of the `config_pkg` on the `core` top level, and, when disabled, generates no logic and its instructions write no register and no memory | Contract in [docs/en/contracts/01-contrato-de-extensao.md](docs/en/contracts/01-contrato-de-extensao.md); the top level `src/core/core.vhd` only connects the five stages and the four barrier registers |
+| 7 | **Extensions as optional blocks:** each extension lives in its own directory, enabled by a boolean constant of the `config_pkg` on the `core` top level, and, when disabled, generates no logic and its instructions write no register and no memory | Contract in [docs/en/contracts/01-contrato-de-extensao.md](docs/en/contracts/01-contrato-de-extensao.md); the top level `src/core/core.vhd` connects the five stages and the four barrier registers and also carries the global stall, flush and redirect coordination, the PMP wait and the debug multiplexing, which is control logic to move into entities of their own |
 
 ## 6. Mandatory Verification Before Opening a Pull Request
 
