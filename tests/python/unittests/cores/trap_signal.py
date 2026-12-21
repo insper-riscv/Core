@@ -14,12 +14,12 @@ registrador e não inicia acesso à memória.
 import cocotb
 
 from tests.python.unittests.checks import check_equal, check_true
+from tests.python.unittests.cores.fetch_stall import jalr
 from tests.python.unittests.cores.harness import (
     DATA_BASE,
     DONE_ADDR,
     run_program,
 )
-from tests.python.unittests.cores.fetch_stall import jalr
 from tests.python.unittests.cores.illegal_instruction import NOP
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
@@ -30,7 +30,7 @@ MIN_TRAP_CYCLE = 4
 ECALL = 0x00000073
 EBREAK = 0x00100073
 UNDEFINED = 0xFFFFFFFF
-# JALR com funct3 = 1, ilegal: se redirecionasse, o programa recomeçaria.
+# JALR com funct3 = 1, ilegal: redirecionar recomeçaria o programa.
 ILLEGAL_JALR = jalr(24, 0, 0) | (1 << 12)
 SENTINEL = 0x55
 IMEM_PAGE = 0x2

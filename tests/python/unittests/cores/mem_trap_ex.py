@@ -9,10 +9,10 @@ estágio MEM, então a instrução seguinte já está em EX quando o trap é
 tomado.
 Cada caso coloca uma instrução com efeito visível logo atrás de um
 acesso com falha (escrita de CSR, store, escrita de registrador, desvio
-tomado ou desalinhado, multiplicação ou divisão) e retoma o programa depois dela a
-partir do handler. O efeito não pode aparecer, o handler deve ver o PC e
-o endereço do acesso com falha, e o contador de retirada não pode contar
-o acesso nem a instrução atrás dele.
+tomado ou desalinhado, multiplicação ou divisão) e retoma o programa
+depois dela a partir do handler. O efeito não pode aparecer, o handler
+deve ver o PC e o endereço do acesso com falha, e o contador de retirada
+não pode contar o acesso nem a instrução atrás dele.
 
 A instrução logo à frente do acesso (um ``addi`` num registrador) já
 retirou e precisa manter a escrita, mesmo quando a multiplicação ou a
@@ -434,10 +434,11 @@ async def test_misaligned_load_with_an_error_in_the_second_word(
 
 @cocotb.test()
 async def test_trap_behind_a_multiplication(dut: Dut) -> None:
-    """Verifica que a multiplicação atrás do trap não perde a escrita anterior.
+    """Verifica que o mul atrás do trap mantém a escrita anterior.
 
-    O ``mul`` segura o pipeline no ciclo em que o acesso com falha em MEM
-    toma o trap; o ``addi`` que já está em WB precisa chegar ao banco.
+    O ``mul`` segura o pipeline no ciclo em que o acesso com falha em
+    MEM toma o trap; o ``addi`` que já está em WB precisa chegar ao
+    banco.
     """
     for fault in FAULTS:
         await _run(dut, fault, "mul")
@@ -445,7 +446,7 @@ async def test_trap_behind_a_multiplication(dut: Dut) -> None:
 
 @cocotb.test()
 async def test_trap_behind_a_division(dut: Dut) -> None:
-    """Verifica que a divisão atrás do trap não perde a escrita anterior.
+    """Verifica que o div atrás do trap mantém a escrita anterior.
 
     O ``divu`` segura o pipeline várias vezes, e a escrita do ``addi``
     à frente do acesso precisa sobreviver ao trap tomado nesse ciclo.
@@ -457,7 +458,7 @@ async def test_trap_behind_a_division(dut: Dut) -> None:
 
 @cocotb.test()
 async def test_trap_behind_a_misaligned_branch(dut: Dut) -> None:
-    """Verifica que o desvio desalinhado atrás do trap não perde a escrita.
+    """Verifica que o desvio desalinhado atrás do trap mantém a escrita.
 
     O desvio com alvo desalinhado gasta um ciclo a mais em EX, e esse
     ciclo não pode segurar o trap tomado em MEM.
