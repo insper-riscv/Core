@@ -661,7 +661,8 @@ begin
         trig_step       <= (i_retire or (trap_take_int and (not trap_is_irq)) or i_mem_trap_take) and
                            (not dbg.mode) and (not dbg_enter);
         trig_pend_taken <= trap_take_int and trap_is_trig and trig_pend_fire;
-        csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
+        csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and
+                        (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
         -- Com ISA_ZCA todo alvo é múltiplo de 2 e não há alvo desalinhado.
@@ -1033,8 +1034,8 @@ begin
                     ex_bitm_result;
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
-    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold or trig_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0') or
-                    bitm_hold;
+    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold or trig_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold,
+                             others => '0') or bitm_hold;
     o_unit_drain <= (UNIT_FENCEI => fencei_busy, others => '0');
     o_unit_flush <= (UNIT_FENCEI => fencei_take_int, others => '0');
 
@@ -1063,7 +1064,8 @@ begin
         not br_lt when FUNCT3_BGE | FUNCT3_BGEU,
         '0' when others;
 
-    branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
+    branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and
+                         i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
                         i_valid when i_opcode = OPCODE_JAL else
                         '0';
 

@@ -6,8 +6,8 @@
 -- ao que o traz para essa posição, quando o próximo já é conhecido. Um evento é uma retirada ou um trap.
 --
 -- O estado que o decodificador repete (mapa de desvios, preditor, pilha de retorno, cache de destinos e último
--- endereço) muda só ao processar o evento atual, na ordem em que o decodificador o percorre. Quatro regras conservadoras
--- mantêm os dois lados iguais:
+-- endereço) muda só ao processar o evento atual, na ordem em que o decodificador o percorre. Quatro regras
+-- conservadoras mantêm os dois lados iguais:
 --   1. A ressincronização não cai no alvo de um retorno mal previsto, porque o formato 3 não leva irets.
 --   2. O destino de um retorno implícito invalida a entrada dele no cache, em vez de ser guardado.
 --   3. Todo formato 3 de início ou de trap invalida o cache inteiro.
@@ -237,7 +237,8 @@ begin
     -- Só com contador não há endereço a comparar, e todo retorno inferido vale: o modo supõe um programa bem
     -- comportado.
     mispredicted <= HAS_RETURN and DBG_TRACE_RETURN_MODE /= COUNTER and i_modes.implicit_return = '1' and
-                    prev_q.rhti.itype = RHTI_ITYPE_RETURN and target_valid_q = '1' and curr_address(ENTRY_BITS - 1 downto 0) /= target_q(ENTRY_BITS - 1 downto 0);
+                    prev_q.rhti.itype = RHTI_ITYPE_RETURN and target_valid_q = '1' and
+                    curr_address(ENTRY_BITS - 1 downto 0) /= target_q(ENTRY_BITS - 1 downto 0);
 
     prev_updiscon <= prev_q.valid = '1' and prev_q.rhti.iretire = '1' and is_uninferable(prev_q.rhti.itype) and
                      not (sequential_q = '1') and

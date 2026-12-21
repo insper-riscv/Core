@@ -115,7 +115,8 @@ begin
             when TE_TRAP =>
                 if i_request.interrupt = '1' then
                     if i_modes.implicit_exception = '1' and i_request.thaddr = '1' then
-                        packet <= extend(i_request.thaddr & i_request.interrupt & i_request.cause & header & "01" & "11");
+                        packet <= extend(i_request.thaddr & i_request.interrupt & i_request.cause & header & "01" &
+                                         "11");
                     else
                         packet <= extend(i_request.address & i_request.thaddr & i_request.interrupt &
                                              i_request.cause & header & "01" & "11");

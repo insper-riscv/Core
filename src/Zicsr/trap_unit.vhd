@@ -53,8 +53,8 @@ use work.trap_consts.all;
 
 entity trap_unit is
     generic (
-        -- As classes da instrução SYSTEM (ECALL, EBREAK, MRET, WFI e SYSTEM ilegal) vêm decodificadas e registradas do ID
-        -- por i_sysf, em vez de decodificadas aqui dos campos da instrução: tira essa decodificação do estágio EX.
+        -- As classes da instrução SYSTEM (ECALL, EBREAK, MRET, WFI e SYSTEM ilegal) vêm decodificadas e registradas do
+        -- ID por i_sysf, em vez de decodificadas aqui dos campos da instrução: tira essa decodificação do estágio EX.
         predecoded        : boolean := false;
         -- Confere o endereço efetivo de loads e stores (causas 4 e 6); '0' ignora i_ea, para a instância que não o
         -- conhece.
@@ -311,7 +311,8 @@ begin
 
     has_exc <= i_trig_exec or i_trig_data or fetch_fault or cf_misal or any_illegal or is_ebreak or
                ld_misal or st_misal or st_fault or is_ecall;
-    has_exc_nocf <= i_trig_exec or i_trig_data or fetch_fault or any_illegal or is_ebreak or ld_misal or st_misal or st_fault or is_ecall;
+    has_exc_nocf <= i_trig_exec or i_trig_data or fetch_fault or any_illegal or is_ebreak or ld_misal or st_misal or
+                    st_fault or is_ecall;
 
     gen_fencei_decode : if not predecoded generate
         is_fencei <= '1' when (i_opcode = OPCODE_MISC_MEM and i_funct3 = FUNCT3_FENCE_I) else '0';

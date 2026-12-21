@@ -177,7 +177,8 @@ begin
     -- O bit de sinal só vale onde a instrução lê o operando com sinal.
     same_values <= '1' when (i_funct3(2) = '1' or i_funct3 = FUNCT3_MUL or
                              ((i_a(data_width - 1) and (mul_a_signed(i_funct3) xor mul_a_signed(rec_funct3))) = '0' and
-                              (i_b(data_width - 1) and (mul_b_signed(i_funct3) xor mul_b_signed(rec_funct3))) = '0')) else
+                              (i_b(data_width - 1) and
+                               (mul_b_signed(i_funct3) xor mul_b_signed(rec_funct3))) = '0')) else
                    '0';
 
     hit   <= check_q and rec_valid and same_operands and pair_ops and same_values;

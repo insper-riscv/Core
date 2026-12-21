@@ -176,7 +176,8 @@ begin
     minstret_rd_lo <= std_logic_vector(unsigned(minstret_lo) +
                                        unsigned'(0 => retire_pending and (not inhibit_reg(2))));
     minstret_rd_hi <= std_logic_vector(unsigned(minstret_hi) +
-		                  unsigned'(0 => retire_pending and (not inhibit_reg(2)) and to_sl(minstret_lo = WORD_ALL_ONES)));
+                                       unsigned'(0 => retire_pending and (not inhibit_reg(2)) and
+                                                 to_sl(minstret_lo = WORD_ALL_ONES)));
 
     -- minstret soma 1 a cada instrução retirada em EX, um ciclo depois da retirada e salvo cancelamento.
     inst_minstret : entity work.counter64
