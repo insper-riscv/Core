@@ -12,7 +12,7 @@ A profile is a combination of RISC-V extensions that the `core` implements, sele
 
 ## 2. Matrix
 
-The matrix is the single source of the valid profiles. The command `riscv-tools profiles --spec profiles/matrix.yaml` expands it into 480 profiles, and the `profile-matrix` target of the `Makefile`, which builds a fixed sample of `MATRIX_SAMPLE` profiles (96 by default, because of the 15-minute limit of the CI job), with each base and each extension alone and combinations spread over the matrix (`riscv-tools profiles --sample`), writes the `config_pkg` of each one (`formal/build_profile.sh`, which swaps the default package of `src/common` for a variant of `formal/config_variant.sh`), analyzes the sources with it and elaborates the `core`, in parallel.
+The matrix is the single source of the valid profiles. The command `riscv-tools profiles --spec profiles/matrix.yaml` expands it into 2,082,816 profiles, and the `profile-matrix` target of the `Makefile`, which builds a fixed sample of `MATRIX_SAMPLE` profiles (96 by default, because of the 15-minute limit of the CI job), with each base and each extension alone and combinations spread over the matrix (`riscv-tools profiles --sample`), writes the `config_pkg` of each one (`formal/build_profile.sh`, which swaps the default package of `src/common` for a variant of `formal/config_variant.sh`), analyzes the sources with it and elaborates the `core`, in parallel.
 
 ### 2.1. Bases and extensions
 
@@ -28,6 +28,13 @@ The matrix is the single source of the valid profiles. The command `riscv-tools 
 | Zimop | `ISA_ZIMOP` | The 40 `mop.r.n` and `mop.rr.n` encodings |
 | Zicond | `ISA_ZICOND` | `czero.eqz` and `czero.nez` |
 | Zmmul | `ISA_ZMMUL` | Multiplication without division |
+| B | `ISA_B` | Group of Zba, Zbb and Zbs; implies the three |
+| Zba, Zbb, Zbs | `ISA_ZBA`, `ISA_ZBB`, `ISA_ZBS` | Bit manipulation: addresses, basic and single-bit |
+| Zbc, Zbkc | `ISA_ZBC`, `ISA_ZBKC` | Carry-less multiplication; Zbc implies Zbkc |
+| Zbkb, Zbkx | `ISA_ZBKB`, `ISA_ZBKX` | Bit manipulation and permutation for cryptography |
+| Zca | `ISA_ZCA` | 16-bit compressed instructions |
+| Zcb, Zcmp, Zcmop | `ISA_ZCB`, `ISA_ZCMP`, `ISA_ZCMOP` | Compressed byte and halfword, push and pop, may-be-operations; imply Zca |
+| Zilsd, Zclsd | `ISA_ZILSD`, `ISA_ZCLSD` | Register pair load and store, and the compressed form; Zclsd implies Zilsd and Zca |
 | M | `ISA_M` | Multiplication and division; implies Zmmul |
 | Zcmt | `ISA_ZCMT` | Table jump; implies Zca and Zicsr |
 | Zce | `ISA_ZCE` | Group of Zca, Zcb, Zcmp and Zcmt; implies the four and Zicsr |
@@ -69,10 +76,12 @@ The `provides` section of `paths.yaml` splits `src/` into components, one per fo
 | Component | Depends on |
 | :--- | :--- |
 | `constants`, `boot` | none |
-| `shared`, `I-E`, `M`, `Zicclsm`, `Zicntr`, `Zicond`, `Zifencei`, `Zimop`, `Zihintntl`, `Zihintpause`, `trace` | `constants` |
+| `shared`, `I-E`, `M`, `Zicclsm`, `Zicntr`, `Zicond`, `Zifencei`, `Zimop`, `Zihintntl`, `Zihintpause`, `Zca`, `Zilsd`, `Zba`, `Zbb`, `Zbs`, `Zbkb`, `Zbc`, `Zbkx`, `Smrnmi`, `Smepmp`, `U`, `Sdext`, `Sdtrig`, `trace` | `constants` |
 | `Zihpm` | `constants`, `Zicntr` |
-| `Zicsr` | `constants`, `Zicntr`, `Zihpm` |
-| `core` | all the previous ones except `boot` (`Zicntr` and `Zihpm` come in through `Zicsr`) |
+| `Zcmp`, `Zcmt` | `constants`, `Zca` |
+| `Smpmp` | `constants`, `Smepmp` |
+| `Zicsr` | `constants`, `Zicntr`, `Zihpm`, `Zcmt`, `Sdext`, `Sdtrig`, `Smrnmi`, `U`, `Smpmp` |
+| `core` | `constants`, `shared`, `I-E`, `M`, `Zicclsm`, `Zicond`, `Zicsr`, `Zifencei`, `Zimop`, `Zihintntl`, `Zihintpause`, `Zba`, `Zbb`, `Zbs`, `Zbkb`, `Zbc`, `Zbkx`, `trace`, `Zcmp`, `Zilsd` |
 
 Each component lists in `requires` the blocks of `src/common/` (the Common-Components submodule) it uses, as `Common-Components/<component>`, and `riscv-tools sources core` resolves them in the manifest of the submodule. The order of the sources inside each component is the GHDL dependency order, and `check-paths` confirms that every listed file exists.
 

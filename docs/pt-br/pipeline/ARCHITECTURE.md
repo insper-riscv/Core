@@ -4,7 +4,7 @@ Este documento descreve a organização microarquitetural do processador, a divi
 
 ## 1. Visão Geral e Decomposição Estrutural
 
-O processador executa o conjunto de instruções RISC-V de 32 bits em um pipeline em ordem de 5 estágios sincronizados pela borda de subida de um único relógio (`i_clk`). O topo estrutural conecta exclusivamente os cinco estágios e os quatro registradores de barreira temporal:
+O processador executa o conjunto de instruções RISC-V de 32 bits em um pipeline em ordem de 5 estágios sincronizados pela borda de subida de um único relógio (`i_clk`). O topo `core` conecta os cinco estágios e os quatro registradores de barreira temporal e reúne a coordenação global de stalls, flushes e redirecionamento (seção 2.4), a espera da PMP e a multiplexação de depuração:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../figuras/pipeline-dark.svg">
@@ -65,17 +65,20 @@ Duas instruções gastam um ciclo de espera em EX, que para o pipeline inteiro. 
 
 ### 2.4. Coordenação Global de Stalls Multiciclo
 
-As condições de parada dos estágios EX e MEM pausam o avanço do pipeline. `mis_stall` é a etapa 1 de um acesso que cruza a palavra, e `csr_wait` é o ciclo de espera de EX:
+As condições de parada dos estágios EX e MEM pausam o avanço do pipeline. `unit_hold` reúne as esperas de EX: a do multiplicador e divisor (`muldiv_stall`), a da leitura de CSR, a do desvio com alvo desalinhado, a do gatilho e a das unidades de manipulação de bits. `mis_stall` é a etapa 1 de um acesso que cruza a palavra, e `pmp_stall` é a espera da conferência da PMP:
 
 $$
 \begin{aligned}
-\text{base\_run} &= \neg (\text{muldiv\_stall} \lor \text{sdram\_wait} \lor \text{csr\_wait} \lor \text{mis\_stall}) \\
-\text{pipe\_run} &= \text{base\_run} \land \neg \text{fencei\_busy} \\
-\text{pipe\_stall} &= \text{muldiv\_stall} \lor \text{sdram\_wait} \lor \text{csr\_wait} \lor \text{fencei\_busy} \lor \text{mis\_stall}
+\text{unit\_hold}' &= \text{unit\_hold} \land \neg \text{mem\_trap\_take} \\
+\text{mem\_run} &= \neg (\text{unit\_hold}' \lor \text{sdram\_wait}) \\
+\text{base\_run} &= \text{mem\_run} \land \neg \text{mis\_stall} \land \neg \text{pmp\_stall} \\
+\text{pipe\_run} &= \text{base\_run} \land \neg \text{unit\_drain} \\
+\text{pipe\_stall} &= \text{unit\_hold} \lor \text{sdram\_wait} \lor \text{unit\_drain} \lor \text{mis\_stall} \lor \text{pmp\_stall}
 \end{aligned}
 $$
 
-- Enquanto `muldiv_stall`, `sdram_wait`, `csr_wait` ou `mis_stall` vale `'1'`, `base_run` vale `'0'`, mantendo congelados `reg_id_ex`, `reg_ex_mem` e `reg_mem_wb`, além do PC e de `reg_if_id` via `pipe_stall` na HDU.
+- `mem_run` é o avanço do estágio MEM, entregue ao escravo externo em `o_mem_advance`. O trap de MEM descarta a instrução de EX, então a espera dela não segura o ciclo do trap.
+- Enquanto `unit_hold`, `sdram_wait`, `mis_stall` ou `pmp_stall` vale `'1'`, `base_run` vale `'0'`, mantendo congelados `reg_id_ex`, `reg_ex_mem` e `reg_mem_wb`, além do PC e de `reg_if_id` via `pipe_stall` na HDU.
 - Enquanto `fencei_busy = '1'` (esperando o término do flush da cache de dados write-back) com `base_run = '1'`, o início do pipeline (`PC`, `IF/ID` e `ID/EX`) permanece retido (`pipe_run = '0'`), `reg_ex_mem` recebe `i_flush = '1'` (injetando bolhas) e `reg_mem_wb` continua avançando para esvaziar acessos pendentes na memória de dados.
 
 ## 3. Extensões da ISA

@@ -125,7 +125,8 @@ entity stage_ex is
         i_wb2_data        : in    word_st;
         -- Confirmação de término do flush da cache de dados write-back (Zifencei).
         i_dc_done         : in    std_logic;
-        -- Validade da instrução em EX antes do descarte pela exceção de MEM (usada só pelo FENCE.I sem cache de dados).
+        -- Validade da instrução em EX antes do descarte pela exceção de MEM (FENCE.I sem cache de dados, espera de CSR e de desvio
+        -- desalinhado, gatilho e trace).
         i_valid_raw       : in    std_logic;
         -- Exceção de endereço do acesso à memória do estágio MEM: tem prioridade sobre a deste estágio.
         i_mem_trap_take   : in    std_logic                     := '0';
