@@ -22,8 +22,8 @@ entity pc_fetch is
     generic (
         -- Endereço adiantado das memórias de instrução: o_addr_nx traz o endereço que o PC terá no ciclo seguinte, sem
         -- a decisão tardia de EX (desvio, salto, exceção, MRET, FENCE.I), e a busca da instrução do alvo toma um ciclo
-        -- a mais (o PC fica parado no alvo um ciclo, enquanto as memórias leem o endereço novo). Com false, o_addr_nx é o
-        -- próprio PC e nada muda.
+        -- a mais (o PC fica parado no alvo um ciclo, enquanto as memórias leem o endereço novo). Com false, o_addr_nx é
+        -- o próprio PC e nada muda.
         early_fetch_addr      : boolean := false
     );
     port (
@@ -46,8 +46,8 @@ entity pc_fetch is
         i_replay        : in    std_logic := '0';
         -- Endereço da instrução a repetir (o PC da instrução que está em IF/ID).
         i_replay_pc     : in    word_st    := (others => '0');
-        -- Desvio ou salto decidido no estágio EX e liberado pelo pipeline, a decisão que chega mais tarde no ciclo: carrega o
-        -- alvo e liga a escrita do PC, sem passar pela seleção de i_pc_src, e perde para o redirecionamento.
+        -- Desvio ou salto decidido no estágio EX e liberado pelo pipeline, a decisão que chega mais tarde no ciclo:
+        -- carrega o alvo e liga a escrita do PC, sem passar pela seleção de i_pc_src, e perde para o redirecionamento.
         i_late_take     : in    std_logic := '0';
         -- O alvo de i_late_take é o do JALR (i_jalr_target) em vez do desvio ou JAL (i_branch_target).
         i_late_jalr     : in    std_logic := '0';
@@ -61,8 +61,8 @@ entity pc_fetch is
         o_pc4           : out   word_st;
         -- Endereço da instrução seguinte à atual: PC + 4, ou PC + 2 numa instrução de 16 bits.
         o_pc_seq        : out   word_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_fetch_addr), ou o
-        -- PC atual (sem ele).
+        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com
+        -- early_fetch_addr), ou o PC atual (sem ele).
         o_addr_nx       : out   word_st;
         -- O PC foi carregado com um alvo de EX na borda anterior: as memórias leram o endereço sequencial, a instrução
         -- deste ciclo não vale e o PC fica parado (com early_fetch_addr; sempre '0' sem ele).

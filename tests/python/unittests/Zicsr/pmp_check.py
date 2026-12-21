@@ -1,5 +1,7 @@
 """Testes do pmp_check, o verificador de acesso da PMP."""
 
+from typing import Any, cast
+
 import cocotb
 from cocotb.triggers import Timer
 
@@ -18,7 +20,7 @@ def _napot(paddr: int) -> int:
 
 def _drive(port: object, items: list[int]) -> None:
     """Põe um item por posição de uma porta que é vetor de vetores."""
-    setattr(port, "value", list(reversed(items)))  # noqa: B010
+    cast(Any, port).value = list(reversed(items))
 
 
 def _hit(word: int, cfg: int, paddr: int, floor: int) -> bool:

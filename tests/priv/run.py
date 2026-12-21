@@ -150,7 +150,7 @@ def run(command: list[str]) -> None:
     RuntimeError
         Quando o comando sai com erro.
     """
-    done = subprocess.run(  # noqa: S603
+    done = subprocess.run(
         command, capture_output=True, text=True, check=False, cwd=ROOT
     )
     if done.returncode != 0:

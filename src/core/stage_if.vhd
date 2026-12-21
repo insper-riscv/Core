@@ -91,7 +91,8 @@ entity stage_if is
         o_instr_valid      : out   std_logic;
         -- Endereço de busca enviado às memórias de instrução externas.
         o_if_addr          : out   addr_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com early_fetch_addr).
+        -- Endereço que as memórias de instrução leem na borda deste ciclo, o PC do ciclo seguinte (com
+        -- early_fetch_addr).
         o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura das memórias de instrução externas.
         o_if_rden          : out   std_logic;
@@ -264,8 +265,8 @@ begin
     if_in_sdram       <= '1' when (is_boot_memory_if = '0' and
                                       is_external_addr(unsigned(port_addr))) else
                          '0';
-    -- No ciclo depois de um alvo de EX a leitura é a do endereço sequencial: a instrução não vale, e não é falta da cache
-    -- (nenhuma repetição): vira bolha e o PC fica parado, para as memórias lerem o alvo.
+    -- No ciclo depois de um alvo de EX a leitura é a do endereço sequencial: a instrução não vale, e não é falta da
+    -- cache (nenhuma repetição): vira bolha e o PC fica parado, para as memórias lerem o alvo.
     if_wait           <= if_in_sdram and (not i_ic_ready) and (not late_q) and (needs_word or tbl_fetch);
 
     o_tbl_word    <= (others => '0') when if_beyond = '1' else mem_word;
