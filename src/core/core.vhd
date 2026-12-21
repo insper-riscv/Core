@@ -38,8 +38,8 @@ entity core is
         hpm_counters  : natural range 0 to 29        := 29;
         -- Largura em bits de cada contador de eventos real, de 0 a 64.
         hpm_width     : natural range 0 to 64        := 64;
-        -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo de
-        -- um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
+        -- Endereço adiantado às memórias de instrução (o_if_addr_nx traz o PC do ciclo seguinte e a instrução do alvo
+        -- de um desvio chega um ciclo depois): as memórias de instrução têm o mesmo clock do núcleo.
         early_fetch_addr : boolean                   := false;
         -- Liga o registro de instruções retiradas (RVFI) na porta o_trace, usado na verificação; desligado, a porta
         -- fica em TRACE_NONE. Os sinais para o codificador de trace (o_rhti) dependem só de DBG_TRACE.
@@ -57,7 +57,8 @@ entity core is
 
         -- Endereço de busca de instrução (PC atual no estágio IF).
         o_if_addr          : out   addr_st;
-        -- Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte, com early_fetch_addr).
+        -- Endereço que as memórias de instrução leem na borda deste ciclo (o PC do ciclo seguinte, com
+        -- early_fetch_addr).
         o_if_addr_nx       : out   addr_st;
         -- Habilitação de leitura da memória de instruções no estágio IF.
         o_if_rden          : out   std_logic;
@@ -103,11 +104,11 @@ entity core is
         -- barramento), decidido em EX e registrado no EX/MEM; o interconector o usa no lugar de decodificar o endereço
         -- (vale com o acesso).
         o_ext_is_mem  : out   std_logic;
-        -- Endereço efetivo do acesso que está no estágio EX (a saída do somador da ULA), que chega a MEM no próximo avanço
-        -- do pipeline. Uma cache atrás da porta externa pode ler as suas RAMs com ele um ciclo antes do acesso.
+        -- Endereço efetivo do acesso que está no estágio EX (a saída do somador da ULA), que chega a MEM no próximo
+        -- avanço do pipeline. Uma cache atrás da porta externa pode ler as suas RAMs com ele um ciclo antes do acesso.
         o_ex_ea       : out   addr_st;
-        -- O acesso em MEM cruza o limite de uma palavra e usa dois endereços de memória; só o primeiro é o de EX, então uma
-        -- cache que leu adiantado com o_ex_ea não pode usar essa leitura para ele.
+        -- O acesso em MEM cruza o limite de uma palavra e usa dois endereços de memória; só o primeiro é o de EX, então
+        -- uma cache que leu adiantado com o_ex_ea não pode usar essa leitura para ele.
         o_ext_cross   : out   std_logic;
         -- O acesso em MEM é um store (o bit do EX/MEM, sem o bloqueio do trap): uma cache decide o ready com ele, sem
         -- esperar a decisão do trap, que bloqueia só o pedido de escrita.
@@ -659,7 +660,8 @@ architecture rtl of core is
     signal mis_step_done   : std_logic;
     -- O acesso em MEM tem exceção de endereço, que não espera a PMP.
     signal mem_ea_trap     : std_logic;
-    -- A memória avança e o acesso não espera a conferência da PMP (a etapa 1 de um acesso desalinhado só conclui assim).
+    -- A memória avança e o acesso não espera a conferência da PMP (a etapa 1 de um acesso desalinhado só conclui
+    -- assim).
     signal mem_advance_ok  : std_logic;
     -- O acesso a dados em MEM pode ser negado: o modo dele é abaixo de M ou há entrada travada, registrado.
     signal pmp_active_q    : std_logic := '0';

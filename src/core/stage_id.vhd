@@ -125,8 +125,8 @@ entity stage_id is
         o_fwd_rs2       : out   fwd_sel_st;
         -- Unidade que executa a instrução, um bit por unidade (record de decodificação).
         o_unit          : out   unit_st;
-        -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2 MRET,
-        -- 3 WFI, 4 instrução SYSTEM ilegal, 5 FENCE.I e 6 MNRET.
+        -- Classes da instrução SYSTEM decodificadas em ID, para o estágio EX não decodificar: bit 0 ECALL, 1 EBREAK, 2
+        -- MRET, 3 WFI, 4 instrução SYSTEM ilegal, 5 FENCE.I e 6 MNRET.
         o_sysf          : out   std_logic_vector(6 downto 0);
         -- Habilitação de escrita na memória de dados (filtrada pelo bubble_mux).
         o_we_dmem        : out   std_logic;
@@ -431,8 +431,10 @@ begin
                                instr(14 downto 12) /= FUNCT3_SYSTEM_RESERVED) else '0';
     sys_no_regs   <= '1' when (instr(14 downto 12) = FUNCT3_PRIV and id_rd_idx = REG_ZERO and
                                id_rs1_idx = REG_ZERO) else '0';
-    sys_ecall     <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_ECALL) else '0';
-    sys_ebreak    <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_EBREAK) else '0';
+    sys_ecall     <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and
+                               instr(31 downto 20) = IMM12_ECALL) else '0';
+    sys_ebreak    <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and
+                               instr(31 downto 20) = IMM12_EBREAK) else '0';
     sys_mret      <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_MRET) else '0';
     sys_wfi       <= '1' when (sys_is_system = '1' and sys_no_regs = '1' and instr(31 downto 20) = IMM12_WFI) else '0';
     sys_illegal   <= '1' when (sys_is_system = '1' and sys_is_csr = '0' and sys_ecall = '0' and sys_ebreak = '0' and

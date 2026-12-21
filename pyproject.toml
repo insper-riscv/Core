@@ -1,6 +1,6 @@
 [project]
 name = "riscv-core"
-version = "0.21.2"
+version = "0.21.4"
 description = "RV32 pipeline core in VHDL, organized by ISA extension, with per-entity cocotb tests."
 license = "Apache-2.0"
 # Same Python as the ci-vhdl image of Infra, which also carries riscv-tools.
@@ -80,6 +80,8 @@ extend-select = [
 # os testes sorteiam com semente fixa (não é criptografia).
 "tests/python/unittests/Zca/*.py" = ["PLR2004", "PLR0913", "PLR0917", "S311"]
 "tests/python/unittests/Zcmp/*.py" = ["PLR2004"]
+# O run.py de tests/priv chama o toolchain, o Spike e o ghdl, achados no PATH, com argumentos montados aqui.
+"tests/priv/run.py" = ["S603"]
 # O spike.py chama o montador, o ligador e o Spike do toolchain, achados no PATH, com argumentos montados aqui.
 "tests/bitmanip/spike.py" = ["S603"]
 # A sessão de trace chama o riscv-tools, achado no PATH, com argumentos montados aqui.

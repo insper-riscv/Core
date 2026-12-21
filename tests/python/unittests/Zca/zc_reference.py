@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 ILLEGAL = 0xFFFFFFFF
 LOAD, STORE, OP_IMM, OP = 0b0000011, 0b0100011, 0b0010011, 0b0110011
+OPCODE_MASK = 0x7F
 LUI, BRANCH, JALR, JAL = 0b0110111, 0b1100011, 0b1100111, 0b1101111
 EBREAK, NOP, SP, RA = 0x00100073, 0x00000013, 2, 1
 
@@ -96,10 +97,8 @@ def _signed(value: int, width: int) -> int:
     return value - (1 << width) if value >> (width - 1) else value
 
 
-def enc_r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    funct7: int, rs2: int, rs1: int, funct3: int, rd: int, opcode: int = OP
-) -> int:
-    """Codifique o formato R.
+def enc_r(funct7: int, rs2: int, rs1: int, funct3: int, rd: int) -> int:
+    """Codifique o formato R com o opcode OP.
 
     Parameters
     ----------
@@ -113,8 +112,6 @@ def enc_r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         Campo funct3.
     rd : int
         Destino.
-    opcode : int
-        Opcode.
 
     Returns
     -------
@@ -127,8 +124,26 @@ def enc_r(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         | (rs1 << 15)
         | (funct3 << 12)
         | (rd << 7)
-        | opcode
+        | OP
     )
+
+
+def with_opcode(word: int, opcode: int) -> int:
+    """Troque o opcode de uma instrução de 32 bits.
+
+    Parameters
+    ----------
+    word : int
+        Instrução com o opcode OP, como ``enc_r`` a codifica.
+    opcode : int
+        Opcode novo.
+
+    Returns
+    -------
+    int
+        A instrução com o opcode trocado.
+    """
+    return (word & ~OPCODE_MASK) | opcode
 
 
 def enc_i(
@@ -182,7 +197,9 @@ def enc_s(imm: int, rs2: int, rs1: int, funct3: int) -> int:
     int
         Instrução de 32 bits.
     """
-    return enc_r(_bits(imm, 11, 5), rs2, rs1, funct3, imm & 31, STORE)
+    return with_opcode(
+        enc_r(_bits(imm, 11, 5), rs2, rs1, funct3, imm & 31), STORE
+    )
 
 
 def _jal(imm: int, rd: int) -> int:
@@ -366,9 +383,9 @@ def _unary(c: int, rd: int, ext: Extensions) -> int:
     if group == 5:
         return enc_i(-1, rd, 4, rd)
     if ext.zbb and group == 1:
-        return enc_r(0x30, 4, rd, 1, rd, OP_IMM)
+        return with_opcode(enc_r(0x30, 4, rd, 1, rd), OP_IMM)
     if ext.zbb and group == 3:
-        return enc_r(0x30, 5, rd, 1, rd, OP_IMM)
+        return with_opcode(enc_r(0x30, 5, rd, 1, rd), OP_IMM)
     if ext.zbb and group == 2:
         return enc_r(4, 0, rd, 4, rd)
     return ILLEGAL
@@ -394,7 +411,11 @@ def _alu(c: int, ext: Extensions) -> int:
     if group == 2:
         return enc_i(_signed(high << 5 | low, 6), rd, 7, rd)
     if group < 2:
-        return ILLEGAL if high else enc_r(0x20 * group, low, rd, 5, rd, OP_IMM)
+        return (
+            ILLEGAL
+            if high
+            else with_opcode(enc_r(0x20 * group, low, rd, 5, rd), OP_IMM)
+        )
     kind = _bits(c, 6, 5)
     if not high:
         funct7, funct3 = [(0x20, 0), (0, 4), (0, 6), (0, 7)][kind]
@@ -531,7 +552,7 @@ def _quadrant2(c: int, ext: Extensions) -> int:
         return (
             ILLEGAL
             if _bits(c, 12, 12)
-            else enc_r(0, _bits(c, 6, 2), rd, 1, rd, OP_IMM)
+            else with_opcode(enc_r(0, _bits(c, 6, 2), rd, 1, rd), OP_IMM)
         )
     if funct3 == 2:
         imm = _scatter(c, {12: 5, 6: 4, 5: 3, 4: 2, 3: 7, 2: 6})
