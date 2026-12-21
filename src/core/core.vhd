@@ -708,6 +708,15 @@ architecture rtl of core is
 
 begin
 
+    -- Faixas dos generics: os vetores do tratador de NMI são de instrução, então ficam alinhados a 4 bytes.
+    assert nmi_vector(1 downto 0) = "00"
+        report "core: nmi_vector deve ser alinhado a 4 bytes"
+        severity failure;
+
+    assert nmi_exc_vector(1 downto 0) = "00"
+        report "core: nmi_exc_vector deve ser alinhado a 4 bytes"
+        severity failure;
+
     -- Coordenação global de stalls e flushes entre os estágios.
     unit_hold     <= '1' when ex_unit_hold /= UNIT_NONE else '0';
     unit_drain    <= '1' when ex_unit_drain /= UNIT_NONE else '0';
