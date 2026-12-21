@@ -1063,11 +1063,13 @@ begin
         not br_lt when FUNCT3_BGE | FUNCT3_BGEU,
         '0' when others;
 
+    -- Uma palavra ilegal (JALR com funct3 diferente de 0, JAL com rd acima de x15 no RV32E) não redireciona o PC, com
+    -- Zicsr ou sem ele.
     branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
-                        i_valid when i_opcode = OPCODE_JAL else
+                        (i_valid and (not i_illegal)) when i_opcode = OPCODE_JAL else
                         '0';
 
-    jalr_taken_int <= i_valid when i_opcode = OPCODE_JALR else '0';
+    jalr_taken_int <= (i_valid and (not i_illegal)) when i_opcode = OPCODE_JALR else '0';
 
     o_branch_target <= branch_target_int;
     -- O alvo do JALR, (rs1 + imm) & ~1, sai direto do somador, sem a seleção do resultado da ULA.

@@ -712,7 +712,10 @@ begin
     unit_flush    <= '1' when ex_unit_flush /= UNIT_NONE else '0';
     muldiv_stall  <= ex_unit_hold(UNIT_MULDIV);
     fencei_take   <= ex_unit_flush(UNIT_FENCEI);
-    mem_run       <= not (unit_hold or sdram_wait);
+    -- O trap de MEM descarta a instrução de EX, então a espera dela (multiplicador, divisor, desvio desalinhado,
+    -- gatilho) não segura o ciclo do trap: com MEM/WB limpo por mem_trap_take, a instrução em WB só chega ao banco de
+    -- registradores se o pipeline andar nesse ciclo.
+    mem_run       <= not ((unit_hold and (not mem_trap_take)) or sdram_wait);
     mem_advance_ok <= mem_run and (not pmp_wait);
     base_run      <= mem_run and (not mis_stall) and (not pmp_stall);
     pipe_stall    <= unit_hold or sdram_wait or unit_drain or mis_stall or pmp_stall;
