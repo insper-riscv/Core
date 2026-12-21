@@ -112,6 +112,8 @@ bash formal/config_variant.sh --set "ISA_M=true ISA_ZMMUL=true" build/config_pkg
 | `hpm_width` | `64` | Largura em bits de cada contador de eventos |
 | `early_fetch_addr` | `false` | Envia o endereço de busca um ciclo adiantado às memórias de instruções |
 | `rvfi_trace` | `false` | Publica cada instrução concluída em `o_trace`, no formato RVFI (RISC-V Formal Interface) |
+| `nmi_vector` | `4` | Endereço do tratador da interrupção não mascarável (Smrnmi), alinhado a 4 bytes |
+| `nmi_exc_vector` | `8` | Endereço do tratador das exceções tomadas com `mnstatus.NMIE` em zero (Smrnmi), alinhado a 4 bytes |
 
 ## 4. Usar num projeto
 

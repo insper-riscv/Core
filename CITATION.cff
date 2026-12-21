@@ -4,9 +4,10 @@ type: software
 title: "Core: processador RISC-V RV32 em pipeline de 5 estágios em VHDL-2008"
 abstract: >-
   Processador RISC-V RV32 em VHDL-2008 com pipeline em ordem de 5 estágios,
-  modularizado por extensão da ISA (base I ou E e as extensões M, Zmmul,
-  Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond, Zimop, Zihintntl,
-  Zihintpause e Sscofpmf), com testes por entidade em cocotb/GHDL e
+  modularizado por extensão da ISA (base I ou E e 25 extensões, entre elas
+  M, Zmmul, B e as Zb*, Zicsr, Zicntr, Zihpm, Zifencei, Zicclsm, Zicond,
+  Zimop, Zihint*, as Zc*, Zilsd, Zclsd e Sscofpmf, mais o modo U, a PMP,
+  a Smrnmi, o modo de depuração e o trace), com testes por entidade em cocotb/GHDL e
   verificação formal com SymbiYosys. Desenvolvido
   no Capstone do Insper, financiado pelo CTI Renato Archer.
 authors:
@@ -45,7 +46,7 @@ url: "https://github.com/insper-riscv/Core"
 license: Apache-2.0
 keywords:
   - RISC-V
-  - RV32IM
+  - RV32
   - VHDL
   - pipeline
   - FPGA
