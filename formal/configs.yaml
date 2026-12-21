@@ -159,3 +159,5 @@ etrace_data_zcmp: ISA_ZICSR=true ISA_M=true ISA_ZMMUL=true ISA_ZCA=true ISA_ZCB=
 rhti_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true DBG_TRACE_DATA=true
 etrace_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true
 ntrace_user_zca: ISA_ZICSR=true ISA_U=true ISA_ZCA=true DBG_TRACE=true DBG_TRACE_FORMAT=NTRACE
+# Com zicntr, com zicsr, com zihpm, com falhas de acesso, com M.
+m_zicntr_zicsr_zihpm_access_faults: ISA_ZICNTR=true ISA_ZICSR=true ISA_ZIHPM=true PRIV_ACCESS_FAULTS=true ISA_M=true ISA_ZMMUL=true
