@@ -3,11 +3,12 @@
 Sem Zicsr o núcleo não tem CSRs: a exceção é sinalizada em o_trap e a
 instrução não tem efeito.
 
-ECALL, EBREAK, uma codificação indefinida e um load e um store
-desalinhados na memória de instruções direta levantam o_trap por um
-ciclo cada, com o código de mcause em o_trap_cause e o PC da instrução
-em o_trap_pc. O núcleo não redireciona o PC, não escreve registrador e
-não inicia acesso à memória.
+ECALL, EBREAK, uma codificação indefinida, um JALR com funct3 diferente
+de 0 e um load e um store desalinhados na memória de instruções direta
+levantam o_trap por um ciclo cada, com o código de mcause em
+o_trap_cause e o PC da instrução em o_trap_pc. O núcleo não redireciona
+o PC (o JALR ilegal aponta para o início do programa), não escreve
+registrador e não inicia acesso à memória.
 """
 
 import cocotb
@@ -18,6 +19,7 @@ from tests.python.unittests.cores.harness import (
     DONE_ADDR,
     run_program,
 )
+from tests.python.unittests.cores.fetch_stall import jalr
 from tests.python.unittests.cores.illegal_instruction import NOP
 from tests.python.unittests.cores.misaligned_half import lw
 from tests.python.unittests.cores.sdram_stall import addi, jal_self, lui, sw
@@ -28,12 +30,14 @@ MIN_TRAP_CYCLE = 4
 ECALL = 0x00000073
 EBREAK = 0x00100073
 UNDEFINED = 0xFFFFFFFF
+# JALR com funct3 = 1, ilegal: se redirecionasse, o programa recomeçaria.
+ILLEGAL_JALR = jalr(24, 0, 0) | (1 << 12)
 SENTINEL = 0x55
 IMEM_PAGE = 0x2
 
 
 def build() -> list[int]:
-    """Monta o programa com as cinco instruções que geram exceção.
+    """Monta o programa com as seis instruções que geram exceção.
 
     Returns
     -------
@@ -48,6 +52,7 @@ def build() -> list[int]:
         ECALL,
         EBREAK,
         UNDEFINED,
+        ILLEGAL_JALR,
         lw(24, 16, 2),
         sw(24, 16, 2),
         sw(24, 7, 8),
@@ -57,14 +62,21 @@ def build() -> list[int]:
     ]
 
 
-EXPECTED = [(4 * 4, 11), (5 * 4, 3), (6 * 4, 2), (7 * 4, 4), (8 * 4, 6)]
+EXPECTED = [
+    (4 * 4, 11),
+    (5 * 4, 3),
+    (6 * 4, 2),
+    (7 * 4, 2),
+    (8 * 4, 4),
+    (9 * 4, 6),
+]
 
 
 @cocotb.test()
 async def test_trap_is_signalled_without_effect(dut: Dut) -> None:
     """Verifica que a exceção é sinalizada sem efeito.
 
-    Cada uma das cinco instruções levanta o_trap uma vez, com a sua
+    Cada uma das seis instruções levanta o_trap uma vez, com a sua
     causa e o seu PC, e não altera nada.
     """
     seen: list[tuple[int, int]] = []

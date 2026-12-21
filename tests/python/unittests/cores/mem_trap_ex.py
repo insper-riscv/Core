@@ -8,11 +8,15 @@ porta externa informa com sua resposta de erro, são decididas no
 estágio MEM, então a instrução seguinte já está em EX quando o trap é
 tomado.
 Cada caso coloca uma instrução com efeito visível logo atrás de um
-acesso com falha (escrita de CSR, store, escrita de registrador ou
-desvio tomado) e retoma o programa depois dela a partir do handler. O
-efeito não pode aparecer, o handler deve ver o PC e o endereço do
-acesso com falha, e o contador de retirada não pode contar o acesso
-nem a instrução atrás dele.
+acesso com falha (escrita de CSR, store, escrita de registrador, desvio
+tomado ou desalinhado, multiplicação ou divisão) e retoma o programa depois dela a
+partir do handler. O efeito não pode aparecer, o handler deve ver o PC e
+o endereço do acesso com falha, e o contador de retirada não pode contar
+o acesso nem a instrução atrás dele.
+
+A instrução logo à frente do acesso (um ``addi`` num registrador) já
+retirou e precisa manter a escrita, mesmo quando a multiplicação ou a
+divisão segura o pipeline no ciclo em que o trap é tomado.
 """
 
 from collections.abc import Callable
@@ -36,6 +40,7 @@ from tests.python.unittests.cores.illegal_instruction import (
     csrrw,
 )
 from tests.python.unittests.cores.misaligned_half import lh, lw, sh
+from tests.python.unittests.cores.mul_div import m_op
 from tests.python.unittests.cores.sdram_stall import (
     addi,
     beq,
@@ -57,7 +62,7 @@ LOG_WORDS = 3
 
 # Registradores do programa.
 DMEM, LOG, INSTR_BASE, IMEM_DATA, EXT, EXT_EDGE = 7, 11, 15, 16, 17, 18
-VALUE, COUNT, RESUME, KEPT = 9, 10, 27, 24
+VALUE, COUNT, RESUME, KEPT, ELDER = 9, 10, 27, 24, 25
 KEPT_VALUE = 0x55
 # Endereço que a porta externa responde com erro: nenhum escravo atende.
 EXT_ADDRESS = 0x90000000
@@ -88,6 +93,9 @@ def _victims() -> dict[str, int]:
         "store": sw(VALUE, DMEM, 0x300),
         "register": addi(COUNT, COUNT, 1),
         "branch": beq(0, 0, 8),
+        "mul": m_op("mul", COUNT, VALUE, VALUE),
+        "div": m_op("divu", COUNT, VALUE, VALUE),
+        "misaligned_branch": beq(0, 0, 6),
     }
 
 
@@ -121,7 +129,8 @@ def _prologue() -> list[int]:
 def _case(start: int, fault: int, victim: int) -> list[int]:
     """Devolva as palavras de um caso, a partir da palavra start.
 
-    O caso lê o minstret, executa o acesso com falha e a vítima, e o
+    O caso lê o minstret, escreve o registrador ELDER na instrução logo
+    à frente do acesso, executa o acesso com falha e a vítima, e o
     handler retoma logo depois da vítima, onde o minstret é lido de novo
     e a diferença é gravada na primeira palavra da memória de dados.
 
@@ -139,10 +148,11 @@ def _case(start: int, fault: int, victim: int) -> list[int]:
     list[int]
         Palavras do caso.
     """
-    resume = start + 5
+    resume = start + 6
     return [
         addi(RESUME, 0, 4 * resume),
         csrrs(20, MINSTRET, 0),
+        addi(ELDER, ELDER, 1),
         fault,
         victim,
         NOP,
@@ -188,6 +198,7 @@ def _epilogue() -> list[int]:
         sw(23, DMEM, 0x204),
         sw(COUNT, DMEM, 0x208),
         sw(KEPT, DMEM, 0x20C),
+        sw(ELDER, DMEM, 0x210),
         addi(14, 0, 1),
         sw(14, DMEM, DONE_ADDR - DATA_BASE),
         jal_self(),
@@ -211,7 +222,7 @@ def build(fault_name: str, victim_name: str) -> tuple[list[int], int]:
     """
     fault, _, _ = FAULTS[fault_name]
     program = _prologue()
-    access_pc = 4 * (len(program) + 2)
+    access_pc = 4 * (len(program) + 3)
     program += _case(len(program), fault, _victims()[victim_name])
     program += _epilogue()
     check_true(len(program) < HANDLER_WORD, len(program))
@@ -263,8 +274,11 @@ async def _run(
     check_equal(dmem.get(DATA_BASE + 0x208), 0, f"{name}: register written")
     check_true(DATA_BASE + 0x300 not in dmem, f"{name}: store written")
     check_equal(
+        dmem.get(DATA_BASE + 0x210), 1, f"{name}: the older write was lost"
+    )
+    check_equal(
         dmem.get(DATA_BASE),
-        1 + HANDLER_RETIRES,
+        2 + HANDLER_RETIRES,
         f"{name}: retired instructions between the two reads",
     )
 
@@ -416,3 +430,38 @@ async def test_misaligned_load_with_an_error_in_the_second_word(
     """
     for victim in ("csr", "store", "register", "branch"):
         await _run(dut, "ext_cross_second", victim)
+
+
+@cocotb.test()
+async def test_trap_behind_a_multiplication(dut: Dut) -> None:
+    """Verifica que a multiplicação atrás do trap não perde a escrita anterior.
+
+    O ``mul`` segura o pipeline no ciclo em que o acesso com falha em MEM
+    toma o trap; o ``addi`` que já está em WB precisa chegar ao banco.
+    """
+    for fault in FAULTS:
+        await _run(dut, fault, "mul")
+
+
+@cocotb.test()
+async def test_trap_behind_a_division(dut: Dut) -> None:
+    """Verifica que a divisão atrás do trap não perde a escrita anterior.
+
+    O ``divu`` segura o pipeline várias vezes, e a escrita do ``addi``
+    à frente do acesso precisa sobreviver ao trap tomado nesse ciclo.
+    """
+    for fault in FAULTS:
+        await _run(dut, fault, "div")
+        await _run(dut, fault, "div", lambda _n: 2)
+
+
+@cocotb.test()
+async def test_trap_behind_a_misaligned_branch(dut: Dut) -> None:
+    """Verifica que o desvio desalinhado atrás do trap não perde a escrita.
+
+    O desvio com alvo desalinhado gasta um ciclo a mais em EX, e esse
+    ciclo não pode segurar o trap tomado em MEM.
+    """
+    for fault in FAULTS:
+        await _run(dut, fault, "misaligned_branch")
+        await _run(dut, fault, "misaligned_branch", lambda _n: 2)
