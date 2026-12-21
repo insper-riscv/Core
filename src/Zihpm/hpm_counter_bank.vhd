@@ -387,10 +387,10 @@ begin
         );
 
     rdata_comb <= (event_word   and (word_st'range => i_sel_event)) or
-	           (lo_word      and (word_st'range    => i_sel_lo)) or
-	           (hi_word      and (word_st'range    => i_sel_hi)) or
-	           (eventh_word  and (word_st'range    => i_sel_eventh)) or
-	           (inhibit_word and (word_st'range    => i_sel_inhibit));
+                   (lo_word      and (word_st'range    => i_sel_lo)) or
+                   (hi_word      and (word_st'range    => i_sel_hi)) or
+                   (eventh_word  and (word_st'range    => i_sel_eventh)) or
+                   (inhibit_word and (word_st'range    => i_sel_inhibit));
 
     gen_comb_read : if not registered_read generate
         o_rdata <= rdata_comb;

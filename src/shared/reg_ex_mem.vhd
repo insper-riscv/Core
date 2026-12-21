@@ -250,7 +250,8 @@ begin
 
     -- O cruzamento da palavra também sai de EX e fica registrado: o estágio MEM só confere o bit.
     in_rd_nz <= '1' when i_rd /= REG_IDX_ZERO else '0';
-    in_cross <= is_cross_access(i_re_dmem, i_we_dmem, i_ext_dmem_op, i_byte_mask, i_ea(1 downto 0)) when ISA_ZICCLSM else '0';
+    in_cross <= is_cross_access(i_re_dmem, i_we_dmem, i_ext_dmem_op, i_byte_mask, i_ea(1 downto 0))
+                when ISA_ZICCLSM else '0';
 
     -- A exceção de endereço do acesso (as causas 4 e 6 do desalinhamento que o hardware não executa e a falha de store
     -- da causa 7 em região só de leitura) é decidida em MEM por três bits que saem de EX só do funct3, dos controles e

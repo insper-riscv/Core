@@ -323,7 +323,8 @@ begin
     dbg       <= i_dbg when ISA_SDEXT else DBG_CTRL_NONE;
     dbg_enter <= i_dbg_enter when ISA_SDEXT else '0';
 
-    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value or trigger_value;
+    direct_value <= mmode_value or cntr_value or umode_value or pmp_value or rnmi_value or jvt_value or debug_value or
+                    trigger_value;
 
     gen_rdata_comb : if not registered_rdata generate
         old_value  <= direct_value or ext_value;

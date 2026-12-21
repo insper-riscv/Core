@@ -48,8 +48,9 @@ entity alu is
         i_b       : in    std_logic_vector((data_width - 1) downto 0);
         -- Resultado de dados da operação.
         o_d       : out   std_logic_vector((data_width - 1) downto 0);
-        -- Soma de A e B direto do somador, sem a seleção do resultado: é o endereço efetivo de um load ou store (a operação
-        -- é a soma), de onde a classificação do endereço sai sem esperar os deslocadores e o E-OU do resultado.
+        -- Soma de A e B direto do somador, sem a seleção do resultado: é o endereço efetivo de um load ou store (a
+        -- operação é a soma), de onde a classificação do endereço sai sem esperar os deslocadores e o E-OU do
+        -- resultado.
         o_sum     : out   std_logic_vector((data_width - 1) downto 0);
         -- Condição de desvio avaliada ('1' = desvio tomado); '0' fora dos desvios.
         o_branch  : out   std_logic
@@ -157,6 +158,10 @@ architecture rtl of alu is
 
 begin
 
+    assert data_width >= 2
+        report "alu: data_width deve ser de pelo menos 2 bits"
+        severity failure;
+
     op_class <= i_op(ALU_BIT_CLASS);
     op_inv   <= i_op(ALU_BIT_INV);
     op_sel   <= i_op(2 downto 0);
@@ -207,14 +212,14 @@ begin
 
     -- Resultado de dados: E-OU com a seleção one-hot, em dois grupos.
     fast_out <= ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_XOR)) and (i_a xor i_b)) or
-	            ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_OR))  and (i_a or i_b))  or
-	            ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_AND)) and (i_a and i_b)) or
-	            ((data_width - 1 downto 1 => '0') & (i_res_sel(ALU_SEL_SLT)  and lt_signed)) or
-	            ((data_width - 1 downto 1 => '0') & (i_res_sel(ALU_SEL_SLTU) and lt_unsigned));
+                ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_OR))  and (i_a or i_b))  or
+                ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_AND)) and (i_a and i_b)) or
+                ((data_width - 1 downto 1 => '0') & (i_res_sel(ALU_SEL_SLT)  and lt_signed)) or
+                ((data_width - 1 downto 1 => '0') & (i_res_sel(ALU_SEL_SLTU) and lt_unsigned));
 
     slow_out <= ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_SUM)) and sum) or
-	            ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_SLL)) and shl_stage(SHIFT_STAGES)) or
-	            ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_SHR)) and shr_stage(SHIFT_STAGES));
+                ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_SLL)) and shl_stage(SHIFT_STAGES)) or
+                ((data_width - 1 downto 0 => i_res_sel(ALU_SEL_SHR)) and shr_stage(SHIFT_STAGES));
 
     o_d <= fast_out or slow_out;
     o_sum <= std_logic_vector(sum_ext((data_width - 1) downto 0));

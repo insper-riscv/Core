@@ -56,7 +56,7 @@ Utilizada para leitura de constantes (`.rodata`) e cópia da seção `.data` na 
 | Porta no topo `core` | Direção | Estágio | Significado |
 | :--- | :--- | :--- | :--- |
 | `o_imem_addr2` | `out` (`addr_st`) | MEM | Endereço de byte da leitura na memória de instruções |
-| `o_imem_rden2` | `out` | MEM | Habilitação de leitura (`exmem_re_dmem and exmem_valid and is_imem_data`) |
+| `o_imem_rden2` | `out` | MEM | Habilitação de leitura (`exmem_re_dmem and access_valid and is_imem_data`) |
 | `i_imem_data2` | `in` | WB | Palavra de 32 bits retornada no ciclo seguinte |
 
 ### 3.2. Memória de Dados Direta (`[DATA_BASE, DATA_END)` com `MEM_DATA_ON_BUS` falso)
@@ -87,7 +87,7 @@ Todo acesso de leitura ou escrita que as duas portas diretas não atendem utiliz
 | `i_ext_rdata` | `in` | WB | Palavra de 32 bits retornada pelo escravo externo |
 | `i_ext_ready` | `in` | MEM | Nível lógico que indica conclusão da transação externa (`'0'` retém o pipeline; padrão `'1'` quando desconectado) |
 | `i_ext_error` | `in` | MEM | Nível lógico levantado junto com `i_ext_ready` quando nenhum escravo atende o endereço (padrão `'0'` quando desconectado) |
-| `o_mem_advance` | `out` | Global | Indica ao escravo externo que o estágio MEM avançou na borda de clock atual (`base_run = '1'`) |
+| `o_mem_advance` | `out` | Global | Indica ao escravo externo que o estágio MEM avançou na borda de clock atual (`mem_run = '1'`) |
 | `o_ext_is_mem` | `out` | MEM | O acesso cai na memória de instruções ou na memória de dados no barramento, decidido em EX e registrado em EX/MEM |
 | `o_ex_ea` | `out` (`addr_st`) | EX | Endereço efetivo do acesso que está em EX, para uma cache ler as RAMs um ciclo antes |
 | `o_ext_cross` | `out` | MEM | O acesso em MEM cruza a palavra e usa dois endereços |

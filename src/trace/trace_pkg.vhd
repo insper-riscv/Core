@@ -49,8 +49,8 @@ package trace_pkg is
         valid     : std_logic;
         -- Palavra da instrução, como foi buscada.
         insn      : trace_insn_st;
-        -- A instrução gerou uma exceção síncrona e não escreveu registrador nem memória; sai com valid em '0', nunca junto
-        -- de o_retire, e só insn e pc_rdata valem.
+        -- A instrução gerou uma exceção síncrona e não escreveu registrador nem memória; sai com valid em '0', nunca
+        -- junto de o_retire, e só insn e pc_rdata valem.
         trap      : std_logic;
         -- A instrução é a última antes de o núcleo parar (sem uso: o núcleo não para).
         halt      : std_logic;

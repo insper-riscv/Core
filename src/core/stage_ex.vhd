@@ -125,7 +125,8 @@ entity stage_ex is
         i_wb2_data        : in    word_st;
         -- Confirmação de término do flush da cache de dados write-back (Zifencei).
         i_dc_done         : in    std_logic;
-        -- Validade da instrução em EX antes do descarte pela exceção de MEM (usada só pelo FENCE.I sem cache de dados).
+        -- Validade da instrução em EX antes do descarte pela exceção de MEM (FENCE.I sem cache de dados, espera de CSR
+        -- e de desvio desalinhado, gatilho e trace).
         i_valid_raw       : in    std_logic;
         -- Exceção de endereço do acesso à memória do estágio MEM: tem prioridade sobre a deste estágio.
         i_mem_trap_take   : in    std_logic                     := '0';
@@ -661,7 +662,8 @@ begin
         trig_step       <= (i_retire or (trap_take_int and (not trap_is_irq)) or i_mem_trap_take) and
                            (not dbg.mode) and (not dbg_enter);
         trig_pend_taken <= trap_take_int and trap_is_trig and trig_pend_fire;
-        csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and (not i_mem_trap_take);
+        csr_wait_now <= i_unit(UNIT_CSR) and i_valid_raw and csr_bank_read and (not csr_wait_done) and
+                        (not i_mem_trap_take);
         -- Um desvio com alvo desalinhado, caso de exceção, gasta um ciclo a mais: o trap usa a condição registrada,
         -- e o comparador não alimenta o detector de trap nem o descarte do pipeline.
         -- Com ISA_ZCA todo alvo é múltiplo de 2 e não há alvo desalinhado.
@@ -1033,8 +1035,8 @@ begin
                     ex_bitm_result;
     o_final_result <= final_other or (ex_alu_result and (word_st'range => final_alu_en));
 
-    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold or trig_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold, others => '0') or
-                    bitm_hold;
+    o_unit_hold  <= unit_st'(UNIT_ALU => cf_hold or trig_hold, UNIT_MULDIV => muldiv_stall, UNIT_CSR => csr_hold,
+                             others => '0') or bitm_hold;
     o_unit_drain <= (UNIT_FENCEI => fencei_busy, others => '0');
     o_unit_flush <= (UNIT_FENCEI => fencei_take_int, others => '0');
 
@@ -1063,11 +1065,14 @@ begin
         not br_lt when FUNCT3_BGE | FUNCT3_BGEU,
         '0' when others;
 
-    branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
-                        i_valid when i_opcode = OPCODE_JAL else
+    -- Uma palavra ilegal (JALR com funct3 diferente de 0, JAL com rd acima de x15 no RV32E) não redireciona o PC,
+    -- com Zicsr ou sem ele.
+    branch_taken_int <= (i_valid and br_cond and i_alu_op(ALU_BIT_CLASS) and
+                         i_alu_op(ALU_BIT_INV)) when i_opcode = OPCODE_BRANCH else
+                        (i_valid and (not i_illegal)) when i_opcode = OPCODE_JAL else
                         '0';
 
-    jalr_taken_int <= i_valid when i_opcode = OPCODE_JALR else '0';
+    jalr_taken_int <= (i_valid and (not i_illegal)) when i_opcode = OPCODE_JALR else '0';
 
     o_branch_target <= branch_target_int;
     -- O alvo do JALR, (rs1 + imm) & ~1, sai direto do somador, sem a seleção do resultado da ULA.

@@ -56,7 +56,7 @@ Used to read constants (`.rodata`) and to copy the `.data` section at start-up, 
 | `core` top-level port | Direction | Stage | Meaning |
 | :--- | :--- | :--- | :--- |
 | `o_imem_addr2` | `out` (`addr_st`) | MEM | Byte address of the instruction memory read |
-| `o_imem_rden2` | `out` | MEM | Read enable (`exmem_re_dmem and exmem_valid and is_imem_data`) |
+| `o_imem_rden2` | `out` | MEM | Read enable (`exmem_re_dmem and access_valid and is_imem_data`) |
 | `i_imem_data2` | `in` | WB | 32-bit word returned in the next cycle |
 
 ### 3.2. Direct Data Memory (`[DATA_BASE, DATA_END)` with `MEM_DATA_ON_BUS` false)
@@ -87,7 +87,7 @@ Every read or write that the two direct ports do not serve uses the external mas
 | `i_ext_rdata` | `in` | WB | 32-bit word returned by the external slave |
 | `i_ext_ready` | `in` | MEM | Logic level that indicates completion of the external transaction (`'0'` holds the pipeline; default `'1'` when unconnected) |
 | `i_ext_error` | `in` | MEM | Logic level raised together with `i_ext_ready` when no slave takes the address (default `'0'` when unconnected) |
-| `o_mem_advance` | `out` | Global | Indicates to the external slave that the MEM stage advanced on the current clock edge (`base_run = '1'`) |
+| `o_mem_advance` | `out` | Global | Indicates to the external slave that the MEM stage advanced on the current clock edge (`mem_run = '1'`) |
 | `o_ext_is_mem` | `out` | MEM | The access falls in the instruction memory or the data memory on the bus, decided in EX and registered in EX/MEM |
 | `o_ex_ea` | `out` (`addr_st`) | EX | Effective address of the access in EX, so a cache can read its RAMs one cycle earlier |
 | `o_ext_cross` | `out` | MEM | The access in MEM crosses the word and uses two addresses |
