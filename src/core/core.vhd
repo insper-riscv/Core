@@ -1626,10 +1626,10 @@ begin
             o_wb_data    => wb_data_raw
         );
 
-    -- A instrução em WB é segurada enquanto base_run = '0' e escreve o banco de registradores e o
-    -- forwarding a cada ciclo desse stall. A memória síncrona, porém, passa a responder ao endereço
-    -- da instrução parada em MEM, então o dado de um load em WB só vale no primeiro ciclo. Os ciclos
-    -- seguintes repetem o dado do ciclo anterior.
+    -- A instrução em WB é segurada enquanto base_run = '0' e oferece o seu dado a cada ciclo desse stall. A memória
+    -- síncrona, porém, passa a responder ao endereço da instrução parada em MEM, então o dado de um load em WB só vale
+    -- no primeiro ciclo. Os ciclos seguintes repetem o dado do ciclo anterior (wb_data_prev). O banco de registradores
+    -- só é escrito pelo registrador WB2, que avança com base_run.
     wb_repeat_nxt <= not base_run;
 
     inst_wb_repeat_ff : entity work.flip_flop
