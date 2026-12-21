@@ -77,6 +77,14 @@ architecture rtl of reg_file is
 
 begin
 
+    assert data_width >= 1
+        report "reg_file: data_width deve ser de pelo menos 1 bit"
+        severity failure;
+
+    assert addr_width >= 1
+        report "reg_file: addr_width deve ser de pelo menos 1 bit, para haver um registrador além do x0"
+        severity failure;
+
     -- Decodifica o registrador a ser escrito.
     inst_write_decoder : entity work.onehot_decoder
         generic map (
